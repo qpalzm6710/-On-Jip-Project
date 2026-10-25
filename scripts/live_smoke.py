@@ -12,7 +12,7 @@ import argparse
 import asyncio
 import sys
 import tempfile
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -28,15 +28,14 @@ from app.settings import Settings  # noqa: E402
 from sqlalchemy import create_engine  # noqa: E402
 from sqlalchemy.orm import sessionmaker  # noqa: E402
 
+KST = timezone(timedelta(hours=9))  # Asia/Seoul, no DST; Windows lacks tzdata
 KST_FMT = "%Y-%m-%d %H:%M KST"
 
 
 def fmt_time(dt: datetime | None) -> str:
     if dt is None:
         return "-"
-    from zoneinfo import ZoneInfo
-
-    return dt.astimezone(ZoneInfo("Asia/Seoul")).strftime(KST_FMT)
+    return dt.astimezone(KST).strftime(KST_FMT)
 
 
 def show(title: str, result) -> None:
