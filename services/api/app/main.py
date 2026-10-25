@@ -1,22 +1,192 @@
-"""FastAPI app factory. WP1 implements wiring; demo router mounting rule is contract."""
+"""Application wiring, lifecycle, error contract and secret-safe logging."""
 
-from fastapi import FastAPI
+import logging
+import re
+import traceback
+from contextlib import asynccontextmanager
+from datetime import UTC, datetime
+from urllib.parse import quote, quote_plus
 
+from alembic import command
+from alembic.config import Config
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import FileResponse, JSONResponse
+from starlette.exceptions import HTTPException
+
+from app.db.recorder import DatabaseCallRecorder
+from app.db.session import create_database
 from app.domain.enums import Mode
+from app.domain.regions import RegionRegistry
+from app.providers.ggclimate import NullRegionProvider
 from app.routers import actions, admin, feedback, history, home, households, indoor
-from app.settings import Settings, get_settings
+from app.rules import engine as rule_engine
+from app.settings import REPO_ROOT, Settings, SettingsError, load_settings
+
+_SECRET_VALUES = set()
+_QUERY_KEY = re.compile(r"(?i)(servicekey(?:=|%3d))([^&\s\"'<>]+)")
 
 
-def create_app(settings: Settings | None = None) -> FastAPI:
-    settings = settings or get_settings()  # raises SettingsError -> server does not start
-    app = FastAPI(title="On-Jip P0 internal API", version="0.1.0")
-    app.state.settings = settings
-    for r in (households, home, indoor, actions, feedback, history, admin):
-        app.include_router(r.router)
+def redact(text):
+    text = _QUERY_KEY.sub(r"\1[REDACTED]", str(text))
+    for secret in sorted(_SECRET_VALUES, key=len, reverse=True):
+        text = text.replace(secret, "[REDACTED]")
+    return text
+
+
+def redact_data(value):
+    if isinstance(value, str):
+        return redact(value)
+    if isinstance(value, list):
+        return [redact_data(item) for item in value]
+    if isinstance(value, dict):
+        return {key: redact_data(item) for key, item in value.items()}
+    return value
+
+
+def install_log_redaction(settings):
+    for field in (
+        settings.kma_service_key,
+        settings.airkorea_service_key,
+        settings.ggclimate_api_key,
+    ):
+        if field and field.get_secret_value():
+            value = field.get_secret_value()
+            _SECRET_VALUES.update((value, quote(value, safe=""), quote_plus(value)))
+    previous = logging.getLogRecordFactory()
+    if getattr(previous, "onjip_redaction", False):
+        return
+
+    def factory(*args, **kwargs):
+        record = previous(*args, **kwargs)
+        record.msg = redact(record.getMessage())
+        record.args = ()
+        if record.exc_info:
+            record.exc_text = redact("".join(traceback.format_exception(*record.exc_info)))
+            record.exc_info = None
+        if record.stack_info:
+            record.stack_info = redact(record.stack_info)
+        return record
+
+    factory.onjip_redaction = True
+    logging.setLogRecordFactory(factory)
+
+
+def error_response(status_code, message):
+    code = {
+        401: "AUTH_REQUIRED",
+        403: "FORBIDDEN",
+        404: "NOT_FOUND",
+        409: "CONFLICT",
+        422: "VALIDATION_ERROR",
+    }.get(status_code, "PROVIDER_UNAVAILABLE")
+    return JSONResponse(
+        status_code=status_code, content={"error": {"code": code, "message": redact(message)}}
+    )
+
+
+def create_app(settings: Settings | None = None, *, deps_overrides=None) -> FastAPI:
+    settings = settings or load_settings()
+    if settings.session_secret is None or not settings.session_secret.get_secret_value():
+        raise SettingsError("SESSION_SECRET is required")
+    install_log_redaction(settings)
+    overrides = deps_overrides or {}
+    engine, session_factory = create_database(settings.database_url)
+    cfg = Config(str(REPO_ROOT / "alembic.ini"))
+    cfg.set_main_option("script_location", str(REPO_ROOT / "migrations"))
+    with engine.begin() as connection:
+        cfg.attributes["connection"] = connection
+        command.upgrade(cfg, "head")
+    rules = rule_engine.load_rules(settings.rules_path)
+
+    @asynccontextmanager
+    async def lifespan(app):
+        try:
+            yield
+        finally:
+            for provider in (app.state.weather_provider, app.state.air_provider):
+                if provider is not None and hasattr(provider, "aclose"):
+                    await provider.aclose()
+            engine.dispose()
+
+    app = FastAPI(title="On-Jip P0 internal API", version="0.1.0", lifespan=lifespan)
+    state = app.state
+    state.settings = settings
+    state.engine = engine
+    state.session_factory = session_factory
+    state.now = overrides.get("clock", overrides.get("now", lambda: datetime.now(UTC)))
+    state.rules = rules
+    state.registry = RegionRegistry.from_csv(settings.region_csv_path)
+    state.region_provider = overrides.get("region_provider", NullRegionProvider())
+    state.weather_provider = overrides.get("weather_provider")
+    state.air_provider = overrides.get("air_provider")
+    state.redact_data = redact_data
+    recorder = DatabaseCallRecorder(session_factory, redact_data)
+
+    def live_providers():
+        if state.weather_provider is None:
+            from app.providers.kma import KmaWeatherProvider
+
+            state.weather_provider = KmaWeatherProvider(
+                settings.kma_service_key,
+                mode=Mode.LIVE,
+                available_after_min=settings.kma_ncst_available_after_min,
+                timeout_s=settings.http_timeout_s,
+                recorder=recorder,
+            )
+        if state.air_provider is None:
+            from app.providers.airkorea import AirKoreaProvider
+
+            state.air_provider = AirKoreaProvider(
+                settings.airkorea_service_key,
+                session_factory=session_factory,
+                mode=Mode.LIVE,
+                timeout_s=settings.http_timeout_s,
+                recorder=recorder,
+            )
+        return state.weather_provider, state.air_provider
+
+    state.live_providers = live_providers
+    app.dependency_overrides.update({k: v for k, v in overrides.items() if callable(k)})
+
+    @app.exception_handler(HTTPException)
+    async def http_error(request: Request, exc):
+        return error_response(exc.status_code, str(exc.detail))
+
+    @app.exception_handler(RequestValidationError)
+    async def validation_error(request: Request, exc):
+        return error_response(422, "입력 형식을 확인해 주세요.")
+
+    @app.exception_handler(Exception)
+    async def unexpected_error(request: Request, exc):
+        logging.getLogger("onjip").error("Request failed", exc_info=exc)
+        return error_response(500, "요청을 처리할 수 없습니다.")
+
+    for router in (households, home, indoor, actions, feedback, history, admin):
+        app.include_router(router.router)
     if settings.app_mode == Mode.DEMO:
         from app.routers import demo
 
         app.include_router(demo.router)
+
+    @app.api_route(
+        "/{path:path}",
+        methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "HEAD"],
+        include_in_schema=False,
+    )
+    async def spa(path: str, request: Request):
+        if path == "api" or path.startswith("api/"):
+            return error_response(404, "경로를 찾을 수 없습니다.")
+        if request.method not in {"GET", "HEAD"}:
+            return error_response(405, "허용되지 않은 요청 방식입니다.")
+        root = settings.web_dist_path.resolve()
+        candidate = (root / path).resolve()
+        if candidate.is_relative_to(root) and candidate.is_file():
+            return FileResponse(candidate)
+        if (root / "index.html").is_file():
+            return FileResponse(root / "index.html")
+        return error_response(404, "경로를 찾을 수 없습니다.")
+
     return app
 
 
@@ -25,6 +195,6 @@ def build_contract_app() -> FastAPI:
     from app.routers import demo
 
     app = FastAPI(title="On-Jip P0 internal API", version="0.1.0")
-    for r in (households, home, indoor, actions, feedback, history, admin, demo):
-        app.include_router(r.router)
+    for router in (households, home, indoor, actions, feedback, history, admin, demo):
+        app.include_router(router.router)
     return app

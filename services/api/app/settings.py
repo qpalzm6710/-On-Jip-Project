@@ -4,6 +4,7 @@ APP_MODE must be "demo" or "live"; a missing or invalid value aborts startup.
 Secrets are SecretStr so they never appear in repr/logs.
 """
 
+import os
 from functools import lru_cache
 from pathlib import Path
 
@@ -13,11 +14,16 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 from app.domain.enums import Mode
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
+# ONJIP_ENV_FILE="" disables .env loading (tests must never read real keys).
+_ENV_FILE = os.environ.get("ONJIP_ENV_FILE", str(REPO_ROOT / ".env")) or None
 
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
-        env_file=REPO_ROOT / ".env", env_file_encoding="utf-8", extra="ignore"
+        env_file=_ENV_FILE,
+        env_file_encoding="utf-8",
+        extra="ignore",
+        env_ignore_empty=True,  # blank lines in .env (e.g. DATABASE_URL=) keep defaults
     )
 
     app_mode: Mode = Field(validation_alias="APP_MODE")  # required, no default
@@ -53,6 +59,8 @@ class Settings(BaseSettings):
         default=10, validation_alias="KMA_NCST_AVAILABLE_AFTER_MIN"
     )
     http_timeout_s: float = Field(default=10.0, validation_alias="HTTP_TIMEOUT_S")
+    session_ttl_s: int = Field(default=2592000, validation_alias="SESSION_TTL_S", gt=0)
+    admin_session_ttl_s: int = Field(default=1800, validation_alias="ADMIN_SESSION_TTL_S", gt=0)
 
 
 class SettingsError(RuntimeError):

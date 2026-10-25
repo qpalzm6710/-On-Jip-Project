@@ -1,0 +1,289 @@
+// Generated from docs/openapi_p0.json. Run npm run types.
+export type ActionCode = "VENTILATE" | "CLOSE_WINDOW" | "USE_COOLING" | "USE_HEATING" | "CHECK_COMFORT" | "KEEP_SETTING";
+
+export type ActionIn = {
+  response: ActionResponse;
+  reason?: DifficultReason | null;
+  idempotency_key: string;
+};
+
+export type ActionOut = {
+  action_event_id: string;
+  recommendation_id: string;
+  response: ActionResponse;
+  reason: DifficultReason | null;
+  created_at: string;
+  duplicate: boolean;
+};
+
+export type ActionResponse = "done" | "difficult" | "later";
+
+export type AdminLoginIn = {
+  password: string;
+};
+
+export type AdminSummary = {
+  mode: Mode;
+  household_count: number;
+  recommendation_count: number;
+  action_count: number;
+  action_by_response: Record<string, number>;
+  difficult_count: number;
+  comfort_count: number;
+  comfort_by_feeling: Record<string, number>;
+  generated_at: string;
+};
+
+export type ComfortFeeling = "hot" | "ok" | "cold";
+
+export type ComfortIn = {
+  feeling: ComfortFeeling;
+  recommendation_id?: string | null;
+  idempotency_key: string;
+};
+
+export type ComfortOut = {
+  comfort_feedback_id: string;
+  recommendation_id: string | null;
+  feeling: ComfortFeeling;
+  created_at: string;
+  duplicate: boolean;
+};
+
+export type DataStatus = "ok" | "partial" | "insufficient";
+
+export type DemoScenario = "ventilate_ok" | "rain_block" | "dust_block" | "heat_alert" | "cold_alert" | "no_indoor";
+
+export type DemoScenarioInfo = {
+  id: DemoScenario;
+  label: string;
+  description: string;
+};
+
+export type DemoScenarioList = {
+  current: DemoScenario | null;
+  items: Array<DemoScenarioInfo>;
+};
+
+export type DemoScenarioSelect = {
+  scenario: DemoScenario;
+};
+
+export type DifficultReason = "no_device" | "cost_concern" | "window_hard";
+
+export type EnvKey = "temp_c" | "humidity_pct" | "pty" | "wind_ms" | "pm10" | "pm25" | "pm10_grade" | "pm25_grade";
+
+export type EnvValueOut = {
+  key: EnvKey;
+  value: number | null;
+  unit: string;
+  source: string;
+  observed_at: string | null;
+  fetched_at: string;
+  quality: Quality;
+  mode: Mode;
+  note?: string | null;
+};
+
+export type ErrorBody = {
+  code: ErrorCode;
+  message: string;
+};
+
+export type ErrorCode = "AUTH_REQUIRED" | "FORBIDDEN" | "NOT_FOUND" | "VALIDATION_ERROR" | "DATA_STALE" | "PROVIDER_UNAVAILABLE" | "CONFLICT";
+
+export type ErrorResponse = {
+  error: ErrorBody;
+};
+
+export type HTTPValidationError = {
+  detail?: Array<ValidationError>;
+};
+
+export type HeatingType = "individual_gas" | "district" | "central" | "electric" | "other" | "unknown";
+
+export type HistoryItem = {
+  type: HistoryItemType;
+  id: string;
+  occurred_at: string;
+  recommendation_id?: string | null;
+  action_code?: ActionCode | null;
+  title?: string | null;
+  response?: ActionResponse | null;
+  reason?: DifficultReason | null;
+  feeling?: ComfortFeeling | null;
+  temperature_c?: number | null;
+};
+
+export type HistoryItemType = "recommendation" | "action" | "comfort" | "indoor";
+
+export type HistoryResponse = {
+  mode: Mode;
+  items: Array<HistoryItem>;
+  next_cursor?: string | null;
+};
+
+export type HomeResponse = {
+  mode: Mode;
+  household: HouseholdOut;
+  status_sentence: string;
+  data_status: DataStatus;
+  recommendation: RecommendationOut;
+  outdoor: OutdoorOut;
+  indoor: IndoorOut | null;
+  region_context: RegionContextOut;
+  notices: Array<Notice>;
+  rule_version: string;
+  my_responses: MyResponses;
+  demo_scenario?: DemoScenario | null;
+  generated_at: string;
+};
+
+export type HouseholdIn = {
+  dong_code?: string | null;
+  has_cooling?: YesNoUnknown;
+  heating_type?: HeatingType;
+  housing_type?: HousingType;
+};
+
+export type HouseholdOut = {
+  id: string;
+  mode: Mode;
+  dong_code: string | null;
+  region: RegionOut | null;
+  has_cooling: YesNoUnknown;
+  heating_type: HeatingType;
+  housing_type: HousingType;
+  created_at: string;
+  updated_at: string;
+};
+
+export type HouseholdPatch = {
+  dong_code?: string | null;
+  has_cooling?: YesNoUnknown | null;
+  heating_type?: HeatingType | null;
+  housing_type?: HousingType | null;
+};
+
+export type HousingType = "apartment" | "row_multiplex" | "detached" | "officetel" | "other" | "unknown";
+
+export type IndoorCreated = {
+  observation_id: string;
+  temperature_c: number;
+  source: string;
+  observed_at: string;
+  entered_at: string;
+};
+
+export type IndoorIn = {
+  temperature_c: number;
+  observed_at?: string | null;
+  location?: string | null;
+};
+
+export type IndoorOut = {
+  observation_id: string | null;
+  temperature_c: number;
+  source: string;
+  observed_at: string;
+  entered_at: string;
+  quality: Quality;
+};
+
+export type MetaOut = {
+  mode: Mode;
+  rule_version: string;
+  region_context_status: string;
+  demo_scenarios_enabled: boolean;
+};
+
+export type Mode = "demo" | "live";
+
+export type MyResponses = {
+  action?: ActionResponse | null;
+  action_reason?: DifficultReason | null;
+  comfort?: ComfortFeeling | null;
+};
+
+export type Notice = {
+  code: NoticeCode;
+  message: string;
+};
+
+export type NoticeCode = "ALERTS_NOT_CONNECTED" | "DEV_RULES" | "DEMO_DATA" | "REGION_UNKNOWN" | "REGION_CONTEXT_PENDING" | "REGION_CONTEXT_UNCONFIRMED" | "PROVIDER_KEY_PENDING";
+
+export type OutdoorOut = {
+  values: Record<string, EnvValueOut>;
+  station: StationOut | null;
+  grid: Record<string, number> | null;
+  errors: Array<ProviderErrorOut>;
+};
+
+export type ProviderErrorOut = {
+  provider: string;
+  error_type: ProviderErrorType;
+  result_code?: string | null;
+  result_msg?: string | null;
+  occurred_at: string;
+};
+
+export type ProviderErrorType = "not_configured" | "key_inactive" | "access_denied" | "quota_exceeded" | "bad_request" | "no_data" | "upstream_unavailable" | "parse_error" | "unknown";
+
+export type Quality = "valid" | "stale" | "missing" | "suspect" | "imputed";
+
+export type RecommendationOut = {
+  recommendation_id: string;
+  mode: Mode;
+  action_code: ActionCode;
+  title: string;
+  message: string;
+  reason_codes: Array<string>;
+  alternatives: Array<string>;
+  withheld: Array<ActionCode>;
+  data_status: DataStatus;
+  rule_version: string;
+  model_version?: string | null;
+  snapshot_id: string;
+  created_at: string;
+  valid_until: string;
+  control_allowed?: boolean;
+};
+
+export type RegionContextOut = {
+  status: string;
+  indicator?: string | null;
+  value?: number | null;
+  unit?: string | null;
+  base_year?: string | null;
+  direction?: string | null;
+  source?: string | null;
+  display_text: string;
+};
+
+export type RegionOut = {
+  dong_code: string;
+  sido: string;
+  sigungu: string;
+  eupmyeondong: string;
+  label: string;
+};
+
+export type RegionSearchResponse = {
+  items: Array<RegionOut>;
+};
+
+export type StationOut = {
+  station_name: string;
+  addr?: string | null;
+  distance_km?: number | null;
+};
+
+export type ValidationError = {
+  loc: Array<string | number>;
+  msg: string;
+  type: string;
+  input?: unknown;
+  ctx?: Record<string, unknown>;
+};
+
+export type YesNoUnknown = "yes" | "no" | "unknown";

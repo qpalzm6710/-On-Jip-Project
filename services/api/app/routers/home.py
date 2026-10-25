@@ -1,21 +1,256 @@
-from fastapi import APIRouter
+from uuid import uuid4
 
-from app.domain.api import ErrorResponse, HomeResponse, MetaOut
+from fastapi import APIRouter, Depends, Request
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.context import builder
+from app.db.models import (
+    ActionEvent,
+    ComfortFeedback,
+    EnvironmentSnapshotRow,
+    Household,
+    IndoorObservation,
+    RecommendationRow,
+)
+from app.domain.api import (
+    ErrorResponse,
+    HomeResponse,
+    IndoorOut,
+    MetaOut,
+    MyResponses,
+    Notice,
+    OutdoorOut,
+    RecommendationOut,
+    RegionContextOut,
+)
+from app.domain.enums import DemoScenario, Mode
+from app.domain.env import IndoorReading
+from app.routers.deps import current_household, get_db, utc
+from app.routers.households import household_out
+from app.rules import engine
+
+DB_DEP = Depends(get_db)
+HOUSEHOLD_DEP = Depends(current_household)
 
 router = APIRouter(prefix="/api/v1", tags=["home"])
 
 
+def latest(db, model, household, timefield, recommendation_id=None):
+    query = select(model).where(model.household_id == household.id, model.mode == household.mode)
+    if recommendation_id is not None:
+        query = query.where(model.recommendation_id == recommendation_id)
+    return db.scalar(query.order_by(timefield.desc(), model.id.desc()).limit(1))
+
+
+def effective_indoor(db, household, scenario, now):
+    manual = latest(db, IndoorObservation, household, IndoorObservation.entered_at)
+    selected = utc(household.demo_scenario_set_at) if household.demo_scenario_set_at else now
+    if manual and (
+        household.mode == Mode.LIVE
+        or household.demo_scenario_set_at is None
+        or utc(manual.entered_at) > selected
+    ):
+        return IndoorReading(
+            observation_id=manual.id,
+            temperature_c=manual.temperature_c,
+            source=manual.source,
+            observed_at=utc(manual.observed_at),
+            entered_at=utc(manual.entered_at),
+            mode=household.mode,
+        )
+    if scenario is not None and scenario.indoor_temp_c is not None:
+        from app.providers.fixtures import demo_observed_at
+
+        return IndoorReading(
+            observation_id=None,
+            temperature_c=scenario.indoor_temp_c,
+            source="demo",
+            observed_at=demo_observed_at(now),
+            entered_at=demo_observed_at(now),
+            mode=household.mode,
+        )
+    return None
+
+
+def observation_signature(values):
+    return sorted((key, item.get("observed_at"), item["quality"]) for key, item in values.items())
+
+
+def recommendation_out(row):
+    fields = {
+        name: getattr(row, name)
+        for name in RecommendationOut.model_fields
+        if name not in {"recommendation_id", "control_allowed"}
+    }
+    fields["created_at"] = utc(row.created_at)
+    fields["valid_until"] = utc(row.valid_until)
+    return RecommendationOut(recommendation_id=row.id, **fields)
+
+
 @router.get("/meta", response_model=MetaOut)
-def get_meta():
-    """Public: server mode, rule version. Mode is read-only here."""
-    raise NotImplementedError
+def get_meta(request: Request):
+    state = request.app.state
+    return MetaOut(
+        mode=state.settings.app_mode,
+        rule_version=state.rules.rule_version,
+        region_context_status=state.region_provider.status(),
+        demo_scenarios_enabled=state.settings.app_mode == Mode.DEMO,
+    )
 
 
 @router.get("/home", response_model=HomeResponse, responses={401: {"model": ErrorResponse}})
-async def get_home():
-    """providers -> snapshot persisted -> rules.evaluate -> recommendation persisted -> response.
+async def get_home(request: Request, household: Household = HOUSEHOLD_DEP, db: Session = DB_DEP):
+    state = request.app.state
+    now = state.now()
+    mode = state.settings.app_mode
+    region = state.registry.get(household.dong_code)
+    scenario = None
+    scenario_id = None
+    if mode == Mode.DEMO:
+        from app.providers import fixtures
 
-    Reuses the latest recommendation while it is unexpired and its inputs (snapshot source
-    observations, effective indoor reading, demo scenario) are unchanged.
-    """
-    raise NotImplementedError
+        scenario_id = DemoScenario(household.demo_scenario or DemoScenario.VENTILATE_OK)
+        scenario = fixtures.get_scenario(scenario_id)
+        weather = state.weather_provider or fixtures.DemoWeatherProvider(scenario_id)
+        air = state.air_provider or fixtures.DemoAirProvider(scenario_id)
+    else:
+        weather, air = state.live_providers() if region else (None, None)
+    snapshot = await builder.build_snapshot(region, mode, weather, air, state.rules, now)
+    # Sanitize all provider text before persistence and before returning it to the browser.
+    snapshot = type(snapshot).model_validate(state.redact_data(snapshot.model_dump(mode="json")))
+    indoor = effective_indoor(db, household, scenario, now)
+    indoor_json = indoor.model_dump(mode="json") if indoor else None
+    indoor_out = (
+        IndoorOut(
+            **{k: v for k, v in indoor.model_dump().items() if k != "mode"},
+            quality=builder.indoor_quality(indoor, state.rules, now),
+        )
+        if indoor
+        else None
+    )
+    values = {k: v.model_dump(mode="json") for k, v in snapshot.values.items()}
+    previous = latest(db, RecommendationRow, household, RecommendationRow.created_at)
+    reuse = False
+    if previous and utc(previous.valid_until) > now:
+        old_snapshot = db.get(EnvironmentSnapshotRow, previous.snapshot_id)
+        reuse = (
+            old_snapshot is not None
+            and old_snapshot.dong_code == household.dong_code
+            and previous.demo_scenario == scenario_id
+            and previous.indoor_json == indoor_json
+            and observation_signature(old_snapshot.values_json) == observation_signature(values)
+            and utc(household.updated_at) <= utc(previous.created_at)
+            and previous.rule_version == state.rules.rule_version
+        )
+        # Crossing the indoor freshness boundary invalidates a recommendation too.
+        if reuse and indoor:
+            reuse = builder.indoor_quality(
+                indoor, state.rules, utc(previous.created_at)
+            ) == builder.indoor_quality(indoor, state.rules, now)
+    if reuse:
+        recommendation = previous
+    else:
+        snapshot_id = str(uuid4())
+        snapshot = snapshot.model_copy(update={"id": snapshot_id})
+        db.add(
+            EnvironmentSnapshotRow(
+                id=snapshot_id,
+                household_id=household.id,
+                mode=mode,
+                dong_code=household.dong_code,
+                created_at=now,
+                data_status=snapshot.data_status,
+                values_json=values,
+                grid_json=snapshot.grid.model_dump() if snapshot.grid else None,
+                station_json=snapshot.station.model_dump() if snapshot.station else None,
+                errors_json=[error.model_dump(mode="json") for error in snapshot.errors],
+                demo_scenario=scenario_id,
+            )
+        )
+        db.flush()
+        if mode == Mode.DEMO:
+            draft = engine.evaluate(snapshot, indoor, state.rules, now, demo_flags=scenario.flags)
+        else:
+            draft = engine.evaluate(snapshot, indoor, state.rules, now)
+        recommendation = RecommendationRow(
+            id=str(uuid4()),
+            household_id=household.id,
+            snapshot_id=snapshot_id,
+            indoor_observation_id=indoor.observation_id if indoor else None,
+            indoor_json=indoor_json,
+            demo_scenario=scenario_id,
+            **draft.model_dump(),
+        )
+        db.add(recommendation)
+        db.commit()
+    action = latest(db, ActionEvent, household, ActionEvent.created_at, recommendation.id)
+    comfort = latest(db, ComfortFeedback, household, ComfortFeedback.created_at, recommendation.id)
+    notices = [
+        Notice(code="DEV_RULES", message="개발용 규칙입니다. 검토된 건강 보호 기준이 아닙니다.")
+    ]
+    if mode == Mode.LIVE:
+        notices.append(
+            Notice(
+                code="ALERTS_NOT_CONNECTED",
+                message="폭염·한파 특보 정보는 아직 연결되지 않았습니다",
+            )
+        )
+    else:
+        notices.append(Notice(code="DEMO_DATA", message="시연 데이터입니다"))
+    if region is None:
+        notices.append(
+            Notice(
+                code="REGION_UNKNOWN", message="행정동을 선택하면 외기 자료를 확인할 수 있습니다."
+            )
+        )
+    region_status = state.region_provider.status()
+    context = await state.region_provider.get_context(household.dong_code) if region else None
+    context_fields = {}
+    if context:
+        context_fields = {
+            k: getattr(context, k)
+            for k in ("indicator", "value", "unit", "base_year", "direction", "source")
+        }
+    if region_status != "완료":
+        notices.append(Notice(code="REGION_CONTEXT_PENDING", message="지역 열환경 자료 준비 중"))
+    if any(
+        error.error_type in {"not_configured", "key_inactive", "access_denied"}
+        for error in snapshot.errors
+    ):
+        notices.append(
+            Notice(code="PROVIDER_KEY_PENDING", message="외기 자료 제공 서비스 연결 준비 중입니다.")
+        )
+    sentence = {
+        "insufficient": "외기 자료가 부족합니다. 현재 체감을 확인해 주세요.",
+        "partial": "일부 외기 자료를 확인할 수 없습니다. 안내 근거를 확인해 주세요.",
+        "ok": recommendation.title,
+    }[snapshot.data_status]
+    return HomeResponse(
+        mode=mode,
+        household=household_out(household, request),
+        status_sentence=sentence,
+        data_status=snapshot.data_status,
+        recommendation=recommendation_out(recommendation),
+        outdoor=OutdoorOut(
+            values=values,
+            station=snapshot.station.model_dump() if snapshot.station else None,
+            grid=snapshot.grid.model_dump() if snapshot.grid else None,
+            errors=[e.model_dump() for e in snapshot.errors],
+        ),
+        indoor=indoor_out,
+        region_context=RegionContextOut(
+            status=region_status,
+            display_text="지역 열환경 자료 준비 중" if not context else "지역 열환경 자료",
+            **context_fields,
+        ),
+        notices=notices,
+        rule_version=state.rules.rule_version,
+        my_responses=MyResponses(
+            action=action.response if action else None,
+            action_reason=action.reason if action else None,
+            comfort=comfort.feeling if comfort else None,
+        ),
+        demo_scenario=scenario_id,
+        generated_at=now,
+    )

@@ -1,0 +1,9 @@
+﻿{
+  "response": {
+    "header": {"resultCode": "00", "resultMsg": "NORMAL_CODE"},
+    "body": {
+      "items": [{"dataTime": "2020-11-25 13:00", "pm10Value": "73", "pm25Value": "44", "pm10Grade1h": "2", "pm25Grade1h": "2", "pm10Flag": null, "pm25Flag": null}],
+      "numOfRows": 1, "pageNo": 1, "totalCount": 1
+    }
+  }
+}
