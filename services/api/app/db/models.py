@@ -1,0 +1,170 @@
+"""SQLAlchemy models (schema draft by master; WP1 owns afterwards).
+
+Every row carries `mode`. Datetimes are stored as UTC (timezone-aware).
+"""
+
+from datetime import datetime
+
+from sqlalchemy import (
+    JSON,
+    Boolean,
+    DateTime,
+    Float,
+    ForeignKey,
+    Integer,
+    String,
+    UniqueConstraint,
+)
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+
+
+class Base(DeclarativeBase):
+    type_annotation_map = {datetime: DateTime(timezone=True)}
+
+
+class Household(Base):
+    __tablename__ = "households"
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    mode: Mapped[str] = mapped_column(String(8), index=True)
+    dong_code: Mapped[str | None] = mapped_column(String(10))  # None = 모름
+    has_cooling: Mapped[str] = mapped_column(String(16))  # YesNoUnknown
+    heating_type: Mapped[str] = mapped_column(String(32))  # HeatingType
+    housing_type: Mapped[str] = mapped_column(String(32))  # HousingType
+    demo_scenario: Mapped[str | None] = mapped_column(String(32))  # demo mode only
+    demo_scenario_set_at: Mapped[datetime | None]
+    created_at: Mapped[datetime]
+    updated_at: Mapped[datetime]
+
+
+class Session(Base):
+    __tablename__ = "sessions"
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)  # random, sent signed in cookie
+    household_id: Mapped[str] = mapped_column(ForeignKey("households.id"), index=True)
+    mode: Mapped[str] = mapped_column(String(8))
+    created_at: Mapped[datetime]
+    expires_at: Mapped[datetime]
+    revoked_at: Mapped[datetime | None]
+
+
+class EnvironmentSnapshotRow(Base):
+    __tablename__ = "environment_snapshots"
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    household_id: Mapped[str | None] = mapped_column(ForeignKey("households.id"), index=True)
+    mode: Mapped[str] = mapped_column(String(8), index=True)
+    dong_code: Mapped[str | None] = mapped_column(String(10))
+    created_at: Mapped[datetime]
+    data_status: Mapped[str] = mapped_column(String(16))
+    values_json: Mapped[dict] = mapped_column(JSON)  # {EnvKey: EnvValue.model_dump(mode="json")}
+    grid_json: Mapped[dict | None] = mapped_column(JSON)
+    station_json: Mapped[dict | None] = mapped_column(JSON)
+    errors_json: Mapped[list] = mapped_column(JSON)  # [ProviderError]; never contains keys
+    demo_scenario: Mapped[str | None] = mapped_column(String(32))
+
+
+class IndoorObservation(Base):
+    __tablename__ = "indoor_observations"
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    household_id: Mapped[str] = mapped_column(ForeignKey("households.id"), index=True)
+    mode: Mapped[str] = mapped_column(String(8))
+    temperature_c: Mapped[float] = mapped_column(Float)
+    source: Mapped[str] = mapped_column(String(16))  # "manual"
+    location: Mapped[str | None] = mapped_column(String(32))
+    observed_at: Mapped[datetime]
+    entered_at: Mapped[datetime]
+
+
+class RecommendationRow(Base):
+    __tablename__ = "recommendations"
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    household_id: Mapped[str] = mapped_column(ForeignKey("households.id"), index=True)
+    mode: Mapped[str] = mapped_column(String(8), index=True)
+    snapshot_id: Mapped[str] = mapped_column(ForeignKey("environment_snapshots.id"))
+    indoor_observation_id: Mapped[str | None] = mapped_column(ForeignKey("indoor_observations.id"))
+    indoor_json: Mapped[dict | None] = mapped_column(JSON)  # effective IndoorReading used
+    action_code: Mapped[str] = mapped_column(String(32))
+    reason_codes: Mapped[list] = mapped_column(JSON)
+    title: Mapped[str] = mapped_column(String(200))
+    message: Mapped[str] = mapped_column(String(1000))
+    alternatives: Mapped[list] = mapped_column(JSON)
+    withheld: Mapped[list] = mapped_column(JSON)
+    data_status: Mapped[str] = mapped_column(String(16))
+    rule_version: Mapped[str] = mapped_column(String(64))
+    model_version: Mapped[str | None] = mapped_column(String(64))
+    demo_scenario: Mapped[str | None] = mapped_column(String(32))
+    created_at: Mapped[datetime]
+    valid_until: Mapped[datetime]
+
+
+class ActionEvent(Base):
+    __tablename__ = "action_events"
+    __table_args__ = (UniqueConstraint("household_id", "idempotency_key"),)
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    household_id: Mapped[str] = mapped_column(ForeignKey("households.id"), index=True)
+    recommendation_id: Mapped[str] = mapped_column(ForeignKey("recommendations.id"), index=True)
+    mode: Mapped[str] = mapped_column(String(8), index=True)
+    response: Mapped[str] = mapped_column(String(16))  # ActionResponse
+    reason: Mapped[str | None] = mapped_column(String(32))  # DifficultReason
+    verification: Mapped[str] = mapped_column(String(16), default="self_reported")
+    idempotency_key: Mapped[str] = mapped_column(String(80))
+    created_at: Mapped[datetime]
+
+
+class ComfortFeedback(Base):
+    __tablename__ = "comfort_feedback"
+    __table_args__ = (UniqueConstraint("household_id", "idempotency_key"),)
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    household_id: Mapped[str] = mapped_column(ForeignKey("households.id"), index=True)
+    recommendation_id: Mapped[str | None] = mapped_column(ForeignKey("recommendations.id"))
+    mode: Mapped[str] = mapped_column(String(8), index=True)
+    feeling: Mapped[str] = mapped_column(String(8))  # ComfortFeeling
+    idempotency_key: Mapped[str] = mapped_column(String(80))
+    created_at: Mapped[datetime]
+
+
+class RegionContextRow(Base):
+    __tablename__ = "region_contexts"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    mode: Mapped[str] = mapped_column(String(8))
+    dong_code: Mapped[str | None] = mapped_column(String(10), index=True)
+    sigungu: Mapped[str | None] = mapped_column(String(40))
+    layer_name: Mapped[str] = mapped_column(String(200))
+    indicator: Mapped[str] = mapped_column(String(200))
+    value: Mapped[float | None] = mapped_column(Float)
+    unit: Mapped[str | None] = mapped_column(String(32))
+    base_year: Mapped[str | None] = mapped_column(String(16))
+    direction: Mapped[str] = mapped_column(String(24))  # higher_is_better|_worse|unconfirmed
+    aggregation: Mapped[str | None] = mapped_column(String(64))
+    source: Mapped[str] = mapped_column(String(200))
+    fetched_at: Mapped[datetime]
+    raw_json: Mapped[dict | None] = mapped_column(JSON)
+
+
+class DongStationMapping(Base):
+    """Cached dong -> nearest AirKorea station. Resolved once, not per request."""
+
+    __tablename__ = "dong_station_mappings"
+    dong_code: Mapped[str] = mapped_column(String(10), primary_key=True)
+    mode: Mapped[str] = mapped_column(String(8))
+    station_name: Mapped[str] = mapped_column(String(64))
+    station_addr: Mapped[str | None] = mapped_column(String(200))
+    distance_km: Mapped[float | None] = mapped_column(Float)
+    tm_x: Mapped[float | None] = mapped_column(Float)
+    tm_y: Mapped[float | None] = mapped_column(Float)
+    coord_system: Mapped[str] = mapped_column(String(64))
+    source: Mapped[str] = mapped_column(String(200))
+    resolved_at: Mapped[datetime]
+
+
+class ProviderCallLog(Base):
+    __tablename__ = "provider_call_log"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    provider: Mapped[str] = mapped_column(String(16), index=True)
+    operation: Mapped[str] = mapped_column(String(64))
+    cache_key: Mapped[str | None] = mapped_column(String(128))
+    mode: Mapped[str] = mapped_column(String(8))
+    called_at: Mapped[datetime] = mapped_column(index=True)
+    success: Mapped[bool] = mapped_column(Boolean)
+    http_status: Mapped[int | None]
+    error_type: Mapped[str | None] = mapped_column(String(32))
+    result_code: Mapped[str | None] = mapped_column(String(16))
+    duration_ms: Mapped[int | None]

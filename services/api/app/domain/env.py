@@ -1,0 +1,144 @@
+"""Environment value / snapshot contracts. Master-owned contract.
+
+Every environment value carries value, unit, source, observed_at, fetched_at, quality, mode.
+All datetimes are timezone-aware UTC. Display conversion to Asia/Seoul happens at the edge.
+"""
+
+from datetime import UTC, datetime
+from typing import Annotated
+
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
+
+from .enums import DataStatus, EnvKey, Mode, ProviderErrorType, Quality
+
+
+def ensure_utc(v: datetime | None) -> datetime | None:
+    if v is None:
+        return None
+    if v.tzinfo is None:
+        raise ValueError("datetime must be timezone-aware")
+    return v.astimezone(UTC)
+
+
+UtcDatetime = Annotated[datetime, AfterValidator(ensure_utc)]
+
+
+class EnvValue(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    key: EnvKey
+    value: float | None
+    unit: str
+    source: str  # e.g. "kma.getUltraSrtNcst", "airkorea.getMsrstnAcctoRltmMesureDnsty", "demo"
+    observed_at: UtcDatetime | None  # provider observation/base time, never the request time
+    fetched_at: UtcDatetime  # when we received it from the provider (kept on cache reads)
+    quality: Quality
+    mode: Mode
+    note: str | None = None  # e.g. raw flag text, reason for missing/suspect
+
+    @model_validator(mode="after")
+    def _check_quality(self) -> "EnvValue":
+        if self.quality == Quality.MISSING and self.value is not None:
+            raise ValueError("missing values must have value=None")
+        if self.quality in (Quality.VALID, Quality.STALE) and self.value is None:
+            raise ValueError(f"{self.quality} values must carry a value")
+        if self.quality == Quality.VALID and self.observed_at is None:
+            raise ValueError("valid values need observed_at")
+        return self
+
+    @classmethod
+    def missing(
+        cls,
+        key: EnvKey,
+        unit: str,
+        source: str,
+        mode: Mode,
+        fetched_at: datetime,
+        observed_at: UtcDatetime | None = None,
+        note: str | None = None,
+    ) -> "EnvValue":
+        return cls(
+            key=key,
+            value=None,
+            unit=unit,
+            source=source,
+            observed_at=observed_at,
+            fetched_at=fetched_at,
+            quality=Quality.MISSING,
+            mode=mode,
+            note=note,
+        )
+
+
+class ProviderError(BaseModel):
+    provider: str  # "kma" | "airkorea" | "ggclimate"
+    error_type: ProviderErrorType
+    result_code: str | None = None  # raw provider code e.g. "30"
+    result_msg: str | None = None  # raw provider message e.g. SERVICE_KEY_IS_NOT_REGISTERED_ERROR
+    http_status: int | None = None
+    occurred_at: UtcDatetime
+
+
+class GridRef(BaseModel):
+    nx: int
+    ny: int
+
+
+class StationRef(BaseModel):
+    station_name: str
+    addr: str | None = None
+    distance_km: float | None = None
+    mapping_source: str  # how the dong->station mapping was obtained
+    coord_system: str  # e.g. "TM (AirKorea getTMStdrCrdnt)"
+
+
+class WeatherResult(BaseModel):
+    values: dict[EnvKey, EnvValue]  # always contains every WEATHER_KEYS entry
+    grid: GridRef | None
+    base_time_kst: str | None = None  # "YYYYMMDD HHMM" requested base, for display/debug
+    error: ProviderError | None = None
+    cache_hit: bool = False
+
+
+class AirResult(BaseModel):
+    values: dict[EnvKey, EnvValue]  # always contains every AIR_KEYS entry
+    station: StationRef | None
+    error: ProviderError | None = None
+    cache_hit: bool = False
+
+
+class RegionContext(BaseModel):
+    dong_code: str
+    indicator: str
+    layer_name: str
+    value: float | None
+    unit: str | None
+    base_year: str | None
+    direction: str  # "higher_is_better" | "higher_is_worse" | "unconfirmed"
+    source: str
+    fetched_at: UtcDatetime
+
+
+class EnvironmentSnapshot(BaseModel):
+    """What the rule engine sees. Persisted to environment_snapshots before evaluation."""
+
+    id: str | None = None  # assigned when persisted
+    mode: Mode
+    dong_code: str | None
+    created_at: UtcDatetime
+    values: dict[EnvKey, EnvValue] = Field(default_factory=dict)
+    grid: GridRef | None = None
+    station: StationRef | None = None
+    errors: list[ProviderError] = Field(default_factory=list)
+    data_status: DataStatus
+
+
+class IndoorReading(BaseModel):
+    """Effective indoor input passed to the rule engine."""
+
+    observation_id: str | None
+    temperature_c: float
+    source: str  # "manual" | "demo"
+    observed_at: UtcDatetime
+    entered_at: UtcDatetime
+    mode: Mode

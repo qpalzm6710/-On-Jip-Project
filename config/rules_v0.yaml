@@ -1,0 +1,21 @@
+# On-Jip rule engine v0 — 개발용 임시 기준값 (design 19.5).
+# 검토된 건강 보호 정책이 아니다. 6주차에 확정한다. 모든 숫자는 개발·시연용 임시값이다.
+rule_version: "rules-v0-dev-2026-10-26"
+
+# VENTILATE: 외기온이 실내보다 이 값(℃) 이상 낮아야 함 (개발용 임시값)
+ventilate_temp_margin_c: 2.0
+
+# CLOSE_WINDOW: 풍속(m/s)이 이 값 이상이면 강풍으로 간주 (개발용 임시값)
+wind_limit_ms: 9.0
+
+# CLOSE_WINDOW: 에어코리아 등급(1좋음 2보통 3나쁨 4매우나쁨)이 이 값 이상이면 차단 (개발용 임시값)
+air_grade_block_at: 3
+
+# 관측 시각 기준 최신성(분). 넘으면 stale (개발용 임시값)
+stale_after_min:
+  kma: 90
+  airkorea: 120
+  indoor_manual: 180
+
+# 권고 유효기간(분) (개발용 임시값)
+recommendation_valid_min: 60

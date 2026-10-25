@@ -1,0 +1,2205 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "On-Jip P0 internal API",
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/api/v1/regions": {
+      "get": {
+        "tags": [
+          "households"
+        ],
+        "summary": "Search Regions",
+        "description": "Search Gyeonggi 읍면동 from gyeonggi_dong_grid.csv. Only these codes are accepted.",
+        "operationId": "search_regions_api_v1_regions_get",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 40,
+              "title": "Q"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegionSearchResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/households": {
+      "post": {
+        "tags": [
+          "households"
+        ],
+        "summary": "Create Household",
+        "description": "Create household in the server's mode and set the signed `onjip_session` cookie.",
+        "operationId": "create_household_api_v1_households_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HouseholdIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HouseholdOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/households/current": {
+      "get": {
+        "tags": [
+          "households"
+        ],
+        "summary": "Get Current Household",
+        "operationId": "get_current_household_api_v1_households_current_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HouseholdOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "households"
+        ],
+        "summary": "Patch Current Household",
+        "operationId": "patch_current_household_api_v1_households_current_patch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HouseholdPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HouseholdOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/meta": {
+      "get": {
+        "tags": [
+          "home"
+        ],
+        "summary": "Get Meta",
+        "description": "Public: server mode, rule version. Mode is read-only here.",
+        "operationId": "get_meta_api_v1_meta_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MetaOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/home": {
+      "get": {
+        "tags": [
+          "home"
+        ],
+        "summary": "Get Home",
+        "description": "providers -> snapshot persisted -> rules.evaluate -> recommendation persisted -> response.\n\nReuses the latest recommendation while it is unexpired and its inputs (snapshot source\nobservations, effective indoor reading, demo scenario) are unchanged.",
+        "operationId": "get_home_api_v1_home_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HomeResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/indoor-observations": {
+      "post": {
+        "tags": [
+          "indoor"
+        ],
+        "summary": "Create Indoor Observation",
+        "description": "source=manual. entered_at=server now; observed_at defaults to now.",
+        "operationId": "create_indoor_observation_api_v1_indoor_observations_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IndoorIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IndoorCreated"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/recommendations/{recommendation_id}/actions": {
+      "post": {
+        "tags": [
+          "actions"
+        ],
+        "summary": "Record Action",
+        "description": "Recommendation must belong to the session household (else 404). Same idempotency_key\nreturns the stored row with duplicate=true and status 200.",
+        "operationId": "record_action_api_v1_recommendations__recommendation_id__actions_post",
+        "parameters": [
+          {
+            "name": "recommendation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Recommendation Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ActionIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActionOut"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "duplicate idempotency_key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActionOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/comfort-feedback": {
+      "post": {
+        "tags": [
+          "feedback"
+        ],
+        "summary": "Record Comfort",
+        "operationId": "record_comfort_api_v1_comfort_feedback_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ComfortIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ComfortOut"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "duplicate idempotency_key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ComfortOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/history": {
+      "get": {
+        "tags": [
+          "history"
+        ],
+        "summary": "Get History",
+        "description": "Only the session household's rows of the server mode. No household_id parameter.",
+        "operationId": "get_history_api_v1_history_get",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HistoryResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/session": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Admin Login",
+        "description": "Compare with ADMIN_DEMO_PASSWORD (constant-time); set signed `onjip_admin` cookie.",
+        "operationId": "admin_login_api_v1_admin_session_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminLoginIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/summary": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Admin Summary",
+        "description": "Counts only rows whose mode == server mode.",
+        "operationId": "admin_summary_api_v1_admin_summary_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminSummary"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/demo/scenarios": {
+      "get": {
+        "tags": [
+          "demo"
+        ],
+        "summary": "List Scenarios",
+        "operationId": "list_scenarios_api_v1_demo_scenarios_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DemoScenarioList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/demo/scenario": {
+      "put": {
+        "tags": [
+          "demo"
+        ],
+        "summary": "Select Scenario",
+        "description": "Sets households.demo_scenario (+ demo_scenario_set_at) for the session household.",
+        "operationId": "select_scenario_api_v1_demo_scenario_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DemoScenarioSelect"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DemoScenarioList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ActionCode": {
+        "type": "string",
+        "enum": [
+          "VENTILATE",
+          "CLOSE_WINDOW",
+          "USE_COOLING",
+          "USE_HEATING",
+          "CHECK_COMFORT",
+          "KEEP_SETTING"
+        ],
+        "title": "ActionCode",
+        "description": "Design doc 7.2, subset used in P0."
+      },
+      "ActionIn": {
+        "properties": {
+          "response": {
+            "$ref": "#/components/schemas/ActionResponse"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DifficultReason"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "idempotency_key": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 8,
+            "title": "Idempotency Key"
+          }
+        },
+        "type": "object",
+        "required": [
+          "response",
+          "idempotency_key"
+        ],
+        "title": "ActionIn"
+      },
+      "ActionOut": {
+        "properties": {
+          "action_event_id": {
+            "type": "string",
+            "title": "Action Event Id"
+          },
+          "recommendation_id": {
+            "type": "string",
+            "title": "Recommendation Id"
+          },
+          "response": {
+            "$ref": "#/components/schemas/ActionResponse"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DifficultReason"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "duplicate": {
+            "type": "boolean",
+            "title": "Duplicate"
+          }
+        },
+        "type": "object",
+        "required": [
+          "action_event_id",
+          "recommendation_id",
+          "response",
+          "reason",
+          "created_at",
+          "duplicate"
+        ],
+        "title": "ActionOut"
+      },
+      "ActionResponse": {
+        "type": "string",
+        "enum": [
+          "done",
+          "difficult",
+          "later"
+        ],
+        "title": "ActionResponse"
+      },
+      "AdminLoginIn": {
+        "properties": {
+          "password": {
+            "type": "string",
+            "title": "Password"
+          }
+        },
+        "type": "object",
+        "required": [
+          "password"
+        ],
+        "title": "AdminLoginIn"
+      },
+      "AdminSummary": {
+        "properties": {
+          "mode": {
+            "$ref": "#/components/schemas/Mode"
+          },
+          "household_count": {
+            "type": "integer",
+            "title": "Household Count"
+          },
+          "recommendation_count": {
+            "type": "integer",
+            "title": "Recommendation Count"
+          },
+          "action_count": {
+            "type": "integer",
+            "title": "Action Count"
+          },
+          "action_by_response": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "propertyNames": {
+              "$ref": "#/components/schemas/ActionResponse"
+            },
+            "type": "object",
+            "title": "Action By Response"
+          },
+          "difficult_count": {
+            "type": "integer",
+            "title": "Difficult Count"
+          },
+          "comfort_count": {
+            "type": "integer",
+            "title": "Comfort Count"
+          },
+          "comfort_by_feeling": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "propertyNames": {
+              "$ref": "#/components/schemas/ComfortFeeling"
+            },
+            "type": "object",
+            "title": "Comfort By Feeling"
+          },
+          "generated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Generated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "mode",
+          "household_count",
+          "recommendation_count",
+          "action_count",
+          "action_by_response",
+          "difficult_count",
+          "comfort_count",
+          "comfort_by_feeling",
+          "generated_at"
+        ],
+        "title": "AdminSummary"
+      },
+      "ComfortFeeling": {
+        "type": "string",
+        "enum": [
+          "hot",
+          "ok",
+          "cold"
+        ],
+        "title": "ComfortFeeling"
+      },
+      "ComfortIn": {
+        "properties": {
+          "feeling": {
+            "$ref": "#/components/schemas/ComfortFeeling"
+          },
+          "recommendation_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recommendation Id"
+          },
+          "idempotency_key": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 8,
+            "title": "Idempotency Key"
+          }
+        },
+        "type": "object",
+        "required": [
+          "feeling",
+          "idempotency_key"
+        ],
+        "title": "ComfortIn"
+      },
+      "ComfortOut": {
+        "properties": {
+          "comfort_feedback_id": {
+            "type": "string",
+            "title": "Comfort Feedback Id"
+          },
+          "recommendation_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recommendation Id"
+          },
+          "feeling": {
+            "$ref": "#/components/schemas/ComfortFeeling"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "duplicate": {
+            "type": "boolean",
+            "title": "Duplicate"
+          }
+        },
+        "type": "object",
+        "required": [
+          "comfort_feedback_id",
+          "recommendation_id",
+          "feeling",
+          "created_at",
+          "duplicate"
+        ],
+        "title": "ComfortOut"
+      },
+      "DataStatus": {
+        "type": "string",
+        "enum": [
+          "ok",
+          "partial",
+          "insufficient"
+        ],
+        "title": "DataStatus"
+      },
+      "DemoScenario": {
+        "type": "string",
+        "enum": [
+          "ventilate_ok",
+          "rain_block",
+          "dust_block",
+          "heat_alert",
+          "cold_alert",
+          "no_indoor"
+        ],
+        "title": "DemoScenario",
+        "description": "Design 19.3 demo scenarios."
+      },
+      "DemoScenarioInfo": {
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/DemoScenario"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "label",
+          "description"
+        ],
+        "title": "DemoScenarioInfo"
+      },
+      "DemoScenarioList": {
+        "properties": {
+          "current": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DemoScenario"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DemoScenarioInfo"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "current",
+          "items"
+        ],
+        "title": "DemoScenarioList"
+      },
+      "DemoScenarioSelect": {
+        "properties": {
+          "scenario": {
+            "$ref": "#/components/schemas/DemoScenario"
+          }
+        },
+        "type": "object",
+        "required": [
+          "scenario"
+        ],
+        "title": "DemoScenarioSelect"
+      },
+      "DifficultReason": {
+        "type": "string",
+        "enum": [
+          "no_device",
+          "cost_concern",
+          "window_hard"
+        ],
+        "title": "DifficultReason",
+        "description": "Optional (design 19.6)."
+      },
+      "EnvKey": {
+        "type": "string",
+        "enum": [
+          "temp_c",
+          "humidity_pct",
+          "pty",
+          "wind_ms",
+          "pm10",
+          "pm25",
+          "pm10_grade",
+          "pm25_grade"
+        ],
+        "title": "EnvKey",
+        "description": "Canonical outdoor value keys. Provider-specific names map onto these."
+      },
+      "EnvValueOut": {
+        "properties": {
+          "key": {
+            "$ref": "#/components/schemas/EnvKey"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          },
+          "unit": {
+            "type": "string",
+            "title": "Unit"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "observed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Observed At"
+          },
+          "fetched_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Fetched At"
+          },
+          "quality": {
+            "$ref": "#/components/schemas/Quality"
+          },
+          "mode": {
+            "$ref": "#/components/schemas/Mode"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "value",
+          "unit",
+          "source",
+          "observed_at",
+          "fetched_at",
+          "quality",
+          "mode"
+        ],
+        "title": "EnvValueOut"
+      },
+      "ErrorBody": {
+        "properties": {
+          "code": {
+            "$ref": "#/components/schemas/ErrorCode"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "ErrorBody"
+      },
+      "ErrorCode": {
+        "type": "string",
+        "enum": [
+          "AUTH_REQUIRED",
+          "FORBIDDEN",
+          "NOT_FOUND",
+          "VALIDATION_ERROR",
+          "DATA_STALE",
+          "PROVIDER_UNAVAILABLE",
+          "CONFLICT"
+        ],
+        "title": "ErrorCode"
+      },
+      "ErrorResponse": {
+        "properties": {
+          "error": {
+            "$ref": "#/components/schemas/ErrorBody"
+          }
+        },
+        "type": "object",
+        "required": [
+          "error"
+        ],
+        "title": "ErrorResponse"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "HeatingType": {
+        "type": "string",
+        "enum": [
+          "individual_gas",
+          "district",
+          "central",
+          "electric",
+          "other",
+          "unknown"
+        ],
+        "title": "HeatingType"
+      },
+      "HistoryItem": {
+        "properties": {
+          "type": {
+            "$ref": "#/components/schemas/HistoryItemType"
+          },
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "occurred_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Occurred At"
+          },
+          "recommendation_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recommendation Id"
+          },
+          "action_code": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ActionCode"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "response": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ActionResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DifficultReason"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "feeling": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ComfortFeeling"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "temperature_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Temperature C"
+          }
+        },
+        "type": "object",
+        "required": [
+          "type",
+          "id",
+          "occurred_at"
+        ],
+        "title": "HistoryItem"
+      },
+      "HistoryItemType": {
+        "type": "string",
+        "enum": [
+          "recommendation",
+          "action",
+          "comfort",
+          "indoor"
+        ],
+        "title": "HistoryItemType"
+      },
+      "HistoryResponse": {
+        "properties": {
+          "mode": {
+            "$ref": "#/components/schemas/Mode"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/HistoryItem"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "type": "object",
+        "required": [
+          "mode",
+          "items"
+        ],
+        "title": "HistoryResponse"
+      },
+      "HomeResponse": {
+        "properties": {
+          "mode": {
+            "$ref": "#/components/schemas/Mode"
+          },
+          "household": {
+            "$ref": "#/components/schemas/HouseholdOut"
+          },
+          "status_sentence": {
+            "type": "string",
+            "title": "Status Sentence"
+          },
+          "data_status": {
+            "$ref": "#/components/schemas/DataStatus"
+          },
+          "recommendation": {
+            "$ref": "#/components/schemas/RecommendationOut"
+          },
+          "outdoor": {
+            "$ref": "#/components/schemas/OutdoorOut"
+          },
+          "indoor": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/IndoorOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "region_context": {
+            "$ref": "#/components/schemas/RegionContextOut"
+          },
+          "notices": {
+            "items": {
+              "$ref": "#/components/schemas/Notice"
+            },
+            "type": "array",
+            "title": "Notices"
+          },
+          "rule_version": {
+            "type": "string",
+            "title": "Rule Version"
+          },
+          "my_responses": {
+            "$ref": "#/components/schemas/MyResponses"
+          },
+          "demo_scenario": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DemoScenario"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "generated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Generated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "mode",
+          "household",
+          "status_sentence",
+          "data_status",
+          "recommendation",
+          "outdoor",
+          "indoor",
+          "region_context",
+          "notices",
+          "rule_version",
+          "my_responses",
+          "generated_at"
+        ],
+        "title": "HomeResponse"
+      },
+      "HouseholdIn": {
+        "properties": {
+          "dong_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dong Code",
+            "description": "From /api/v1/regions only; null=모름"
+          },
+          "has_cooling": {
+            "$ref": "#/components/schemas/YesNoUnknown",
+            "default": "unknown"
+          },
+          "heating_type": {
+            "$ref": "#/components/schemas/HeatingType",
+            "default": "unknown"
+          },
+          "housing_type": {
+            "$ref": "#/components/schemas/HousingType",
+            "default": "unknown"
+          }
+        },
+        "type": "object",
+        "title": "HouseholdIn",
+        "description": "POST /api/v1/households. dong_code=None means 모름. All fields accept 'unknown'."
+      },
+      "HouseholdOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "mode": {
+            "$ref": "#/components/schemas/Mode"
+          },
+          "dong_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dong Code"
+          },
+          "region": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RegionOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "has_cooling": {
+            "$ref": "#/components/schemas/YesNoUnknown"
+          },
+          "heating_type": {
+            "$ref": "#/components/schemas/HeatingType"
+          },
+          "housing_type": {
+            "$ref": "#/components/schemas/HousingType"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "mode",
+          "dong_code",
+          "region",
+          "has_cooling",
+          "heating_type",
+          "housing_type",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "HouseholdOut"
+      },
+      "HouseholdPatch": {
+        "properties": {
+          "dong_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dong Code"
+          },
+          "has_cooling": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/YesNoUnknown"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "heating_type": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HeatingType"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "housing_type": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HousingType"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "title": "HouseholdPatch",
+        "description": "PATCH /api/v1/households/current. Omitted fields unchanged; explicit null dong_code=모름."
+      },
+      "HousingType": {
+        "type": "string",
+        "enum": [
+          "apartment",
+          "row_multiplex",
+          "detached",
+          "officetel",
+          "other",
+          "unknown"
+        ],
+        "title": "HousingType"
+      },
+      "IndoorCreated": {
+        "properties": {
+          "observation_id": {
+            "type": "string",
+            "title": "Observation Id"
+          },
+          "temperature_c": {
+            "type": "number",
+            "title": "Temperature C"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "observed_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Observed At"
+          },
+          "entered_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Entered At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "observation_id",
+          "temperature_c",
+          "source",
+          "observed_at",
+          "entered_at"
+        ],
+        "title": "IndoorCreated"
+      },
+      "IndoorIn": {
+        "properties": {
+          "temperature_c": {
+            "type": "number",
+            "maximum": 50.0,
+            "minimum": -10.0,
+            "title": "Temperature C"
+          },
+          "observed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Observed At"
+          },
+          "location": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 32
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location"
+          }
+        },
+        "type": "object",
+        "required": [
+          "temperature_c"
+        ],
+        "title": "IndoorIn"
+      },
+      "IndoorOut": {
+        "properties": {
+          "observation_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Observation Id"
+          },
+          "temperature_c": {
+            "type": "number",
+            "title": "Temperature C"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "observed_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Observed At"
+          },
+          "entered_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Entered At"
+          },
+          "quality": {
+            "$ref": "#/components/schemas/Quality"
+          }
+        },
+        "type": "object",
+        "required": [
+          "observation_id",
+          "temperature_c",
+          "source",
+          "observed_at",
+          "entered_at",
+          "quality"
+        ],
+        "title": "IndoorOut",
+        "description": "Present only when an effective indoor reading exists; otherwise HomeResponse.indoor=null."
+      },
+      "MetaOut": {
+        "properties": {
+          "mode": {
+            "$ref": "#/components/schemas/Mode"
+          },
+          "rule_version": {
+            "type": "string",
+            "title": "Rule Version"
+          },
+          "region_context_status": {
+            "type": "string",
+            "title": "Region Context Status"
+          },
+          "demo_scenarios_enabled": {
+            "type": "boolean",
+            "title": "Demo Scenarios Enabled"
+          }
+        },
+        "type": "object",
+        "required": [
+          "mode",
+          "rule_version",
+          "region_context_status",
+          "demo_scenarios_enabled"
+        ],
+        "title": "MetaOut"
+      },
+      "Mode": {
+        "type": "string",
+        "enum": [
+          "demo",
+          "live"
+        ],
+        "title": "Mode"
+      },
+      "MyResponses": {
+        "properties": {
+          "action": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ActionResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "action_reason": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DifficultReason"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "comfort": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ComfortFeeling"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "title": "MyResponses"
+      },
+      "Notice": {
+        "properties": {
+          "code": {
+            "$ref": "#/components/schemas/NoticeCode"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "Notice"
+      },
+      "NoticeCode": {
+        "type": "string",
+        "enum": [
+          "ALERTS_NOT_CONNECTED",
+          "DEV_RULES",
+          "DEMO_DATA",
+          "REGION_UNKNOWN",
+          "REGION_CONTEXT_PENDING",
+          "REGION_CONTEXT_UNCONFIRMED",
+          "PROVIDER_KEY_PENDING"
+        ],
+        "title": "NoticeCode"
+      },
+      "OutdoorOut": {
+        "properties": {
+          "values": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/EnvValueOut"
+            },
+            "propertyNames": {
+              "$ref": "#/components/schemas/EnvKey"
+            },
+            "type": "object",
+            "title": "Values"
+          },
+          "station": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StationOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "grid": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "integer"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Grid"
+          },
+          "errors": {
+            "items": {
+              "$ref": "#/components/schemas/ProviderErrorOut"
+            },
+            "type": "array",
+            "title": "Errors"
+          }
+        },
+        "type": "object",
+        "required": [
+          "values",
+          "station",
+          "grid",
+          "errors"
+        ],
+        "title": "OutdoorOut"
+      },
+      "ProviderErrorOut": {
+        "properties": {
+          "provider": {
+            "type": "string",
+            "title": "Provider"
+          },
+          "error_type": {
+            "$ref": "#/components/schemas/ProviderErrorType"
+          },
+          "result_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Result Code"
+          },
+          "result_msg": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Result Msg"
+          },
+          "occurred_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Occurred At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "provider",
+          "error_type",
+          "occurred_at"
+        ],
+        "title": "ProviderErrorOut"
+      },
+      "ProviderErrorType": {
+        "type": "string",
+        "enum": [
+          "not_configured",
+          "key_inactive",
+          "access_denied",
+          "quota_exceeded",
+          "bad_request",
+          "no_data",
+          "upstream_unavailable",
+          "parse_error",
+          "unknown"
+        ],
+        "title": "ProviderErrorType",
+        "description": "Classified provider failure. Only KEY_INACTIVE may be reported as 외부 대기."
+      },
+      "Quality": {
+        "type": "string",
+        "enum": [
+          "valid",
+          "stale",
+          "missing",
+          "suspect",
+          "imputed"
+        ],
+        "title": "Quality"
+      },
+      "RecommendationOut": {
+        "properties": {
+          "recommendation_id": {
+            "type": "string",
+            "title": "Recommendation Id"
+          },
+          "mode": {
+            "$ref": "#/components/schemas/Mode"
+          },
+          "action_code": {
+            "$ref": "#/components/schemas/ActionCode"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "reason_codes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Reason Codes"
+          },
+          "alternatives": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Alternatives"
+          },
+          "withheld": {
+            "items": {
+              "$ref": "#/components/schemas/ActionCode"
+            },
+            "type": "array",
+            "title": "Withheld"
+          },
+          "data_status": {
+            "$ref": "#/components/schemas/DataStatus"
+          },
+          "rule_version": {
+            "type": "string",
+            "title": "Rule Version"
+          },
+          "model_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Version"
+          },
+          "snapshot_id": {
+            "type": "string",
+            "title": "Snapshot Id"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "valid_until": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Valid Until"
+          },
+          "control_allowed": {
+            "type": "boolean",
+            "title": "Control Allowed",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "recommendation_id",
+          "mode",
+          "action_code",
+          "title",
+          "message",
+          "reason_codes",
+          "alternatives",
+          "withheld",
+          "data_status",
+          "rule_version",
+          "snapshot_id",
+          "created_at",
+          "valid_until"
+        ],
+        "title": "RecommendationOut"
+      },
+      "RegionContextOut": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "indicator": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Indicator"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          },
+          "base_year": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base Year"
+          },
+          "direction": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Direction"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
+          "display_text": {
+            "type": "string",
+            "title": "Display Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "display_text"
+        ],
+        "title": "RegionContextOut"
+      },
+      "RegionOut": {
+        "properties": {
+          "dong_code": {
+            "type": "string",
+            "title": "Dong Code"
+          },
+          "sido": {
+            "type": "string",
+            "title": "Sido"
+          },
+          "sigungu": {
+            "type": "string",
+            "title": "Sigungu"
+          },
+          "eupmyeondong": {
+            "type": "string",
+            "title": "Eupmyeondong"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          }
+        },
+        "type": "object",
+        "required": [
+          "dong_code",
+          "sido",
+          "sigungu",
+          "eupmyeondong",
+          "label"
+        ],
+        "title": "RegionOut"
+      },
+      "RegionSearchResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/RegionOut"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "RegionSearchResponse"
+      },
+      "StationOut": {
+        "properties": {
+          "station_name": {
+            "type": "string",
+            "title": "Station Name"
+          },
+          "addr": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Addr"
+          },
+          "distance_km": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Distance Km"
+          }
+        },
+        "type": "object",
+        "required": [
+          "station_name"
+        ],
+        "title": "StationOut"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      },
+      "YesNoUnknown": {
+        "type": "string",
+        "enum": [
+          "yes",
+          "no",
+          "unknown"
+        ],
+        "title": "YesNoUnknown"
+      }
+    }
+  }
+}
