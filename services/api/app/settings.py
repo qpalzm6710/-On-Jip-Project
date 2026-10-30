@@ -7,6 +7,7 @@ Secrets are SecretStr so they never appear in repr/logs.
 import os
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
 from pydantic import Field, SecretStr, ValidationError
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -27,6 +28,14 @@ class Settings(BaseSettings):
     )
 
     app_mode: Mode = Field(validation_alias="APP_MODE")  # required, no default
+    app_env: Literal["development", "production"] = Field(
+        default="development", validation_alias="APP_ENV"
+    )
+    serve_static: bool = Field(default=True, validation_alias="SERVE_STATIC")
+    live_access_password: SecretStr | None = Field(
+        default=None, validation_alias="LIVE_ACCESS_PASSWORD"
+    )
+    access_session_ttl_s: int = Field(default=28800, validation_alias="ACCESS_SESSION_TTL_S", gt=0)
 
     kma_service_key: SecretStr | None = Field(default=None, validation_alias="KMA_SERVICE_KEY")
     airkorea_service_key: SecretStr | None = Field(
@@ -35,13 +44,22 @@ class Settings(BaseSettings):
     ggclimate_api_key: SecretStr | None = Field(default=None, validation_alias="GGCLIMATE_API_KEY")
 
     database_url: str = Field(
-        default=f"sqlite:///{(REPO_ROOT / 'onjip.db').as_posix()}", validation_alias="DATABASE_URL"
+        default=f"sqlite:///{(REPO_ROOT / 'onjip.db').as_posix()}",
+        validation_alias="DATABASE_URL",
+        repr=False,
     )
+    db_pool_size: int = Field(default=1, validation_alias="DB_POOL_SIZE", ge=1)
+    db_max_overflow: int = Field(default=1, validation_alias="DB_MAX_OVERFLOW", ge=0)
+    db_pool_timeout_s: int = Field(default=5, validation_alias="DB_POOL_TIMEOUT_S", gt=0)
+    db_connect_timeout_s: int = Field(default=5, validation_alias="DB_CONNECT_TIMEOUT_S", gt=0)
     session_secret: SecretStr | None = Field(default=None, validation_alias="SESSION_SECRET")
     admin_demo_password: SecretStr | None = Field(
         default=None, validation_alias="ADMIN_DEMO_PASSWORD"
     )
-    cookie_secure: bool = Field(default=False, validation_alias="COOKIE_SECURE")
+    cookie_secure: bool = Field(
+        default_factory=lambda data: data.get("app_env") == "production",
+        validation_alias="COOKIE_SECURE",
+    )
 
     rules_path: Path = Field(
         default=REPO_ROOT / "config" / "rules_v0.yaml", validation_alias="RULES_PATH"
@@ -58,9 +76,29 @@ class Settings(BaseSettings):
     kma_ncst_available_after_min: int = Field(
         default=10, validation_alias="KMA_NCST_AVAILABLE_AFTER_MIN"
     )
-    http_timeout_s: float = Field(default=10.0, validation_alias="HTTP_TIMEOUT_S")
+    http_timeout_s: float = Field(default=5.0, validation_alias="HTTP_TIMEOUT_S", gt=0, le=5)
+    http_max_retries: int = Field(default=1, validation_alias="HTTP_MAX_RETRIES", ge=0, le=1)
+    provider_request_timeout_s: float = Field(
+        default=20.0, validation_alias="PROVIDER_REQUEST_TIMEOUT_S", gt=0, le=25
+    )
+    airkorea_daily_call_limit: int = Field(
+        default=400, validation_alias="AIRKOREA_DAILY_CALL_LIMIT", ge=0
+    )
+    # Zero disables the optional KMA cap; AirKorea zero stops all new calls.
+    kma_daily_call_limit: int = Field(default=0, validation_alias="KMA_DAILY_CALL_LIMIT", ge=0)
     session_ttl_s: int = Field(default=2592000, validation_alias="SESSION_TTL_S", gt=0)
     admin_session_ttl_s: int = Field(default=1800, validation_alias="ADMIN_SESSION_TTL_S", gt=0)
+    # Participation codes: wrong tries per device before a lock, a looser cap per client IP
+    # (many homes can share one IP, e.g. a building's Wi-Fi), lock length, and how long a
+    # correct-but-unregistered code stays good while the 4 setup steps are filled in.
+    login_max_failures: int = Field(default=5, validation_alias="LOGIN_MAX_FAILURES", gt=0)
+    login_ip_max_failures: int = Field(default=30, validation_alias="LOGIN_IP_MAX_FAILURES", gt=0)
+    login_lock_s: int = Field(default=300, validation_alias="LOGIN_LOCK_S", gt=0)
+    code_pending_ttl_s: int = Field(default=3600, validation_alias="CODE_PENDING_TTL_S", gt=0)
+    # Proxies in front of the app that append to X-Forwarded-For (0 = use the socket peer).
+    # The client IP is the entry this many places from the right; set it to the real hop count,
+    # otherwise a client can spoof the header to dodge the IP cap.
+    forwarded_hops: int = Field(default=0, validation_alias="FORWARDED_HOPS", ge=0)
 
 
 class SettingsError(RuntimeError):

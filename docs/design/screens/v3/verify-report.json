@@ -1,0 +1,747 @@
+{
+  "states": [
+    "VENTILATE",
+    "CLOSE_WINDOW",
+    "USE_HEATING",
+    "USE_COOLING",
+    "HOLD_DATA_MISSING",
+    "KEEP_SETTING",
+    "CHECK_COMFORT",
+    "indoor-unknown",
+    "air-missing",
+    "air-stale",
+    "air-stale-evidence",
+    "long-title",
+    "expired",
+    "loading",
+    "server-error",
+    "offline",
+    "save-failed",
+    "sheet",
+    "indoor-sheet",
+    "preview-pressed"
+  ],
+  "sizes": [
+    {
+      "w": 360,
+      "screen": "start",
+      "overflow": 0
+    },
+    {
+      "w": 360,
+      "screen": "setup",
+      "overflow": 0
+    },
+    {
+      "w": 360,
+      "screen": "home",
+      "overflow": 0
+    },
+    {
+      "w": 360,
+      "screen": "home-cold",
+      "overflow": 0
+    },
+    {
+      "w": 360,
+      "screen": "now",
+      "overflow": 0
+    },
+    {
+      "w": 360,
+      "screen": "now-evidence",
+      "overflow": 0
+    },
+    {
+      "w": 360,
+      "screen": "now-history",
+      "overflow": 0
+    },
+    {
+      "w": 360,
+      "screen": "history",
+      "overflow": 0
+    },
+    {
+      "w": 360,
+      "screen": "settings",
+      "overflow": 0
+    },
+    {
+      "w": 360,
+      "screen": "admin",
+      "overflow": 0
+    },
+    {
+      "w": 390,
+      "screen": "start",
+      "overflow": 0
+    },
+    {
+      "w": 390,
+      "screen": "setup",
+      "overflow": 0
+    },
+    {
+      "w": 390,
+      "screen": "home",
+      "overflow": 0
+    },
+    {
+      "w": 390,
+      "screen": "home-cold",
+      "overflow": 0
+    },
+    {
+      "w": 390,
+      "screen": "now",
+      "overflow": 0
+    },
+    {
+      "w": 390,
+      "screen": "now-evidence",
+      "overflow": 0
+    },
+    {
+      "w": 390,
+      "screen": "now-history",
+      "overflow": 0
+    },
+    {
+      "w": 390,
+      "screen": "history",
+      "overflow": 0
+    },
+    {
+      "w": 390,
+      "screen": "settings",
+      "overflow": 0
+    },
+    {
+      "w": 390,
+      "screen": "admin",
+      "overflow": 0
+    },
+    {
+      "w": 768,
+      "screen": "start",
+      "overflow": 0
+    },
+    {
+      "w": 768,
+      "screen": "setup",
+      "overflow": 0
+    },
+    {
+      "w": 768,
+      "screen": "home",
+      "overflow": 0
+    },
+    {
+      "w": 768,
+      "screen": "home-cold",
+      "overflow": 0
+    },
+    {
+      "w": 768,
+      "screen": "now",
+      "overflow": 0
+    },
+    {
+      "w": 768,
+      "screen": "now-evidence",
+      "overflow": 0
+    },
+    {
+      "w": 768,
+      "screen": "now-history",
+      "overflow": 0
+    },
+    {
+      "w": 768,
+      "screen": "history",
+      "overflow": 0
+    },
+    {
+      "w": 768,
+      "screen": "settings",
+      "overflow": 0
+    },
+    {
+      "w": 768,
+      "screen": "admin",
+      "overflow": 0
+    },
+    {
+      "w": 1280,
+      "screen": "start",
+      "overflow": 0
+    },
+    {
+      "w": 1280,
+      "screen": "setup",
+      "overflow": 0
+    },
+    {
+      "w": 1280,
+      "screen": "home",
+      "overflow": 0
+    },
+    {
+      "w": 1280,
+      "screen": "home-cold",
+      "overflow": 0
+    },
+    {
+      "w": 1280,
+      "screen": "now",
+      "overflow": 0
+    },
+    {
+      "w": 1280,
+      "screen": "now-evidence",
+      "overflow": 0
+    },
+    {
+      "w": 1280,
+      "screen": "now-history",
+      "overflow": 0
+    },
+    {
+      "w": 1280,
+      "screen": "history",
+      "overflow": 0
+    },
+    {
+      "w": 1280,
+      "screen": "settings",
+      "overflow": 0
+    },
+    {
+      "w": 1280,
+      "screen": "admin",
+      "overflow": 0
+    }
+  ],
+  "zoom": [
+    {
+      "screen": "start",
+      "variant": "zoom200",
+      "issues": []
+    },
+    {
+      "screen": "start",
+      "variant": "root20",
+      "issues": []
+    },
+    {
+      "screen": "setup",
+      "variant": "zoom200",
+      "issues": []
+    },
+    {
+      "screen": "setup",
+      "variant": "root20",
+      "issues": []
+    },
+    {
+      "screen": "home",
+      "variant": "zoom200",
+      "issues": []
+    },
+    {
+      "screen": "home",
+      "variant": "root20",
+      "issues": []
+    },
+    {
+      "screen": "home-cold",
+      "variant": "zoom200",
+      "issues": []
+    },
+    {
+      "screen": "home-cold",
+      "variant": "root20",
+      "issues": []
+    },
+    {
+      "screen": "now",
+      "variant": "zoom200",
+      "issues": []
+    },
+    {
+      "screen": "now",
+      "variant": "root20",
+      "issues": []
+    },
+    {
+      "screen": "now-evidence",
+      "variant": "zoom200",
+      "issues": []
+    },
+    {
+      "screen": "now-evidence",
+      "variant": "root20",
+      "issues": []
+    },
+    {
+      "screen": "now-history",
+      "variant": "zoom200",
+      "issues": []
+    },
+    {
+      "screen": "now-history",
+      "variant": "root20",
+      "issues": []
+    },
+    {
+      "screen": "history",
+      "variant": "zoom200",
+      "issues": []
+    },
+    {
+      "screen": "history",
+      "variant": "root20",
+      "issues": []
+    },
+    {
+      "screen": "settings",
+      "variant": "zoom200",
+      "issues": []
+    },
+    {
+      "screen": "settings",
+      "variant": "root20",
+      "issues": []
+    },
+    {
+      "screen": "admin",
+      "variant": "zoom200",
+      "issues": []
+    },
+    {
+      "screen": "admin",
+      "variant": "root20",
+      "issues": []
+    }
+  ],
+  "stackAt200": {
+    "homeButtons": true,
+    "sheetButtons": true,
+    "detailBar": true
+  },
+  "contrast": [
+    {
+      "scene": "ventilate",
+      "fallback": false,
+      "minRatio": 7.15,
+      "pass": true
+    },
+    {
+      "scene": "ventilate",
+      "fallback": true,
+      "minRatio": 12.24,
+      "pass": true
+    },
+    {
+      "scene": "close",
+      "fallback": false,
+      "minRatio": 13.22,
+      "pass": true
+    },
+    {
+      "scene": "close",
+      "fallback": true,
+      "minRatio": 12.45,
+      "pass": true
+    },
+    {
+      "scene": "heating",
+      "fallback": false,
+      "minRatio": 10.97,
+      "pass": true
+    },
+    {
+      "scene": "heating",
+      "fallback": true,
+      "minRatio": 12.3,
+      "pass": true
+    },
+    {
+      "scene": "cooling",
+      "fallback": false,
+      "minRatio": 8.41,
+      "pass": true
+    },
+    {
+      "scene": "cooling",
+      "fallback": true,
+      "minRatio": 14.15,
+      "pass": true
+    },
+    {
+      "scene": "hold",
+      "fallback": false,
+      "minRatio": 8.5,
+      "pass": true
+    },
+    {
+      "scene": "hold",
+      "fallback": true,
+      "minRatio": 13.95,
+      "pass": true
+    },
+    {
+      "scene": "keep",
+      "fallback": false,
+      "minRatio": 8.85,
+      "pass": true
+    },
+    {
+      "scene": "keep",
+      "fallback": true,
+      "minRatio": 12.3,
+      "pass": true
+    },
+    {
+      "scene": "preview",
+      "fallback": false,
+      "minRatio": 9.5,
+      "pass": true
+    },
+    {
+      "scene": "preview",
+      "fallback": true,
+      "minRatio": 12.28,
+      "pass": true
+    },
+    {
+      "scene": "hero-ventilate",
+      "fallback": false,
+      "minRatio": 11.75,
+      "pass": true
+    },
+    {
+      "scene": "hero-ventilate",
+      "fallback": true,
+      "minRatio": 12.46,
+      "pass": true
+    },
+    {
+      "scene": "hero-cooling",
+      "fallback": false,
+      "minRatio": 12.67,
+      "pass": true
+    },
+    {
+      "scene": "hero-cooling",
+      "fallback": true,
+      "minRatio": 14.34,
+      "pass": true
+    },
+    {
+      "scene": "hero-pill-cooling",
+      "fallback": false,
+      "minRatio": 4.86,
+      "pass": true
+    },
+    {
+      "scene": "hero-pill-ventilate",
+      "fallback": false,
+      "minRatio": 11.34,
+      "pass": true
+    },
+    {
+      "scene": "start-pill",
+      "fallback": false,
+      "minRatio": 7.68,
+      "pass": true
+    }
+  ],
+  "axe": [
+    {
+      "screen": "start",
+      "violations": []
+    },
+    {
+      "screen": "setup",
+      "violations": []
+    },
+    {
+      "screen": "home",
+      "violations": []
+    },
+    {
+      "screen": "home-cold",
+      "violations": []
+    },
+    {
+      "screen": "now",
+      "violations": []
+    },
+    {
+      "screen": "now-evidence",
+      "violations": []
+    },
+    {
+      "screen": "now-history",
+      "violations": []
+    },
+    {
+      "screen": "history",
+      "violations": []
+    },
+    {
+      "screen": "settings",
+      "violations": []
+    },
+    {
+      "screen": "admin",
+      "violations": []
+    },
+    {
+      "screen": "sheet-open",
+      "violations": []
+    }
+  ],
+  "keyboard": {
+    "chipArrowSelects": true,
+    "comfortArrowMovesFocusOnly": true,
+    "sheetTrapsFocus": true,
+    "sheetReturnsFocus": true,
+    "navAriaCurrent": "page",
+    "tabsArrowAndUrl": false
+  },
+  "metrics": [
+    {
+      "screen": "start",
+      "touchUnder44": [],
+      "buttonHeights": [
+        56
+      ],
+      "under16": [
+        "14px:Caption"
+      ]
+    },
+    {
+      "screen": "setup",
+      "touchUnder44": [],
+      "buttonHeights": [
+        56
+      ],
+      "under16": [
+        "14px:Caption"
+      ]
+    },
+    {
+      "screen": "home",
+      "touchUnder44": [],
+      "buttonHeights": [
+        54
+      ],
+      "under16": [
+        "14px:Caption"
+      ]
+    },
+    {
+      "screen": "home-cold",
+      "touchUnder44": [],
+      "buttonHeights": [
+        54
+      ],
+      "under16": [
+        "14px:Caption"
+      ]
+    },
+    {
+      "screen": "now",
+      "touchUnder44": [],
+      "buttonHeights": [
+        56
+      ],
+      "under16": [
+        "14px:Caption"
+      ]
+    },
+    {
+      "screen": "now-evidence",
+      "touchUnder44": [],
+      "buttonHeights": [],
+      "under16": [
+        "14px:Caption"
+      ]
+    },
+    {
+      "screen": "now-history",
+      "touchUnder44": [],
+      "buttonHeights": [
+        56
+      ],
+      "under16": [
+        "14px:Caption"
+      ]
+    },
+    {
+      "screen": "history",
+      "touchUnder44": [],
+      "buttonHeights": [],
+      "under16": [
+        "14px:Caption"
+      ]
+    },
+    {
+      "screen": "settings",
+      "touchUnder44": [],
+      "buttonHeights": [],
+      "under16": [
+        "14px:Caption"
+      ]
+    }
+  ],
+  "motion": {
+    "animationsAtLoad": 0,
+    "chip": "0.18s, 0.18s",
+    "rail": "smooth",
+    "sheet": "sheet-in 0.2s"
+  },
+  "motionReduced": {
+    "chip": "0s",
+    "sheet": "none",
+    "rail": "auto"
+  },
+  "wording": [
+    {
+      "screen": "start",
+      "banned": [],
+      "modePills": 1
+    },
+    {
+      "screen": "setup",
+      "banned": [],
+      "modePills": 1
+    },
+    {
+      "screen": "home",
+      "banned": [],
+      "modePills": 1
+    },
+    {
+      "screen": "home-cold",
+      "banned": [],
+      "modePills": 1
+    },
+    {
+      "screen": "now",
+      "banned": [],
+      "modePills": 1
+    },
+    {
+      "screen": "now-evidence",
+      "banned": [],
+      "modePills": 1
+    },
+    {
+      "screen": "now-history",
+      "banned": [],
+      "modePills": 1
+    },
+    {
+      "screen": "history",
+      "banned": [],
+      "modePills": 1
+    },
+    {
+      "screen": "settings",
+      "banned": [],
+      "modePills": 1
+    },
+    {
+      "screen": "admin",
+      "banned": [],
+      "modePills": "n/a"
+    },
+    {
+      "screen": "VENTILATE",
+      "banned": [],
+      "modePills": 1
+    },
+    {
+      "screen": "CLOSE_WINDOW",
+      "banned": [],
+      "modePills": 1
+    },
+    {
+      "screen": "USE_HEATING",
+      "banned": [],
+      "modePills": 1
+    },
+    {
+      "screen": "USE_COOLING",
+      "banned": [],
+      "modePills": 1
+    },
+    {
+      "screen": "HOLD_DATA_MISSING",
+      "banned": [],
+      "modePills": 1
+    },
+    {
+      "screen": "KEEP_SETTING",
+      "banned": [],
+      "modePills": 1
+    },
+    {
+      "screen": "CHECK_COMFORT",
+      "banned": [],
+      "modePills": 1
+    },
+    {
+      "screen": "indoor-unknown",
+      "banned": [],
+      "modePills": 1
+    },
+    {
+      "screen": "air-missing",
+      "banned": [],
+      "modePills": 1
+    },
+    {
+      "screen": "air-stale",
+      "banned": [],
+      "modePills": 1
+    },
+    {
+      "screen": "air-stale-evidence",
+      "banned": [],
+      "modePills": 1
+    },
+    {
+      "screen": "long-title",
+      "banned": [],
+      "modePills": 1
+    },
+    {
+      "screen": "expired",
+      "banned": [],
+      "modePills": 1
+    },
+    {
+      "screen": "loading",
+      "banned": [],
+      "modePills": 1
+    },
+    {
+      "screen": "server-error",
+      "banned": [],
+      "modePills": 1
+    }
+  ],
+  "summary": {
+    "sizesOverflow": "0 / 40",
+    "zoomIssues": "0 / 20",
+    "contrastFail": "0 / 21",
+    "axeViolations": 0,
+    "bannedWords": 0,
+    "modePillNot1": []
+  }
+}

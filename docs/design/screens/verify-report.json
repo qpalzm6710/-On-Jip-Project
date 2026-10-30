@@ -1,0 +1,888 @@
+{
+  "flow": [
+    "01-start",
+    "02-setup-dong",
+    "03-setup-cooling",
+    "04-setup-heating",
+    "05-setup-housing",
+    "06-home-first",
+    "07-ventilate",
+    "08-dust",
+    "09-cold",
+    "10-sheet",
+    "11-difficult-saved",
+    "12-comfort-saved",
+    "13-history",
+    "14-admin"
+  ],
+  "sizes": [
+    {
+      "width": 360,
+      "screen": "start",
+      "horizontal": false,
+      "clipped": 0,
+      "outside": [],
+      "rulers": [
+        {
+          "inside": true,
+          "overlap": false
+        }
+      ]
+    },
+    {
+      "width": 360,
+      "screen": "setup",
+      "horizontal": false,
+      "clipped": 0,
+      "outside": [],
+      "rulers": []
+    },
+    {
+      "width": 360,
+      "screen": "home-ventilate",
+      "horizontal": false,
+      "clipped": 0,
+      "outside": [],
+      "rulers": [
+        {
+          "inside": true,
+          "overlap": false
+        }
+      ]
+    },
+    {
+      "width": 360,
+      "screen": "home-close",
+      "horizontal": false,
+      "clipped": 0,
+      "outside": [],
+      "rulers": [
+        {
+          "inside": true,
+          "overlap": false
+        }
+      ]
+    },
+    {
+      "width": 360,
+      "screen": "home-cold",
+      "horizontal": false,
+      "clipped": 0,
+      "outside": [],
+      "rulers": [
+        {
+          "inside": true,
+          "overlap": false
+        }
+      ]
+    },
+    {
+      "width": 360,
+      "screen": "home-missing",
+      "horizontal": false,
+      "clipped": 0,
+      "outside": [],
+      "rulers": [
+        {
+          "inside": true,
+          "overlap": false
+        }
+      ]
+    },
+    {
+      "width": 360,
+      "screen": "home-one-degree",
+      "horizontal": false,
+      "clipped": 0,
+      "outside": [],
+      "rulers": [
+        {
+          "inside": true,
+          "overlap": false
+        }
+      ]
+    },
+    {
+      "width": 360,
+      "screen": "history",
+      "horizontal": false,
+      "clipped": 0,
+      "outside": [],
+      "rulers": []
+    },
+    {
+      "width": 360,
+      "screen": "admin",
+      "horizontal": false,
+      "clipped": 0,
+      "outside": [],
+      "rulers": []
+    },
+    {
+      "width": 390,
+      "screen": "start",
+      "horizontal": false,
+      "clipped": 0,
+      "outside": [],
+      "rulers": [
+        {
+          "inside": true,
+          "overlap": false
+        }
+      ]
+    },
+    {
+      "width": 390,
+      "screen": "setup",
+      "horizontal": false,
+      "clipped": 0,
+      "outside": [],
+      "rulers": []
+    },
+    {
+      "width": 390,
+      "screen": "home-ventilate",
+      "horizontal": false,
+      "clipped": 0,
+      "outside": [],
+      "rulers": [
+        {
+          "inside": true,
+          "overlap": false
+        }
+      ]
+    },
+    {
+      "width": 390,
+      "screen": "home-close",
+      "horizontal": false,
+      "clipped": 0,
+      "outside": [],
+      "rulers": [
+        {
+          "inside": true,
+          "overlap": false
+        }
+      ]
+    },
+    {
+      "width": 390,
+      "screen": "home-cold",
+      "horizontal": false,
+      "clipped": 0,
+      "outside": [],
+      "rulers": [
+        {
+          "inside": true,
+          "overlap": false
+        }
+      ]
+    },
+    {
+      "width": 390,
+      "screen": "home-missing",
+      "horizontal": false,
+      "clipped": 0,
+      "outside": [],
+      "rulers": [
+        {
+          "inside": true,
+          "overlap": false
+        }
+      ]
+    },
+    {
+      "width": 390,
+      "screen": "home-one-degree",
+      "horizontal": false,
+      "clipped": 0,
+      "outside": [],
+      "rulers": [
+        {
+          "inside": true,
+          "overlap": false
+        }
+      ]
+    },
+    {
+      "width": 390,
+      "screen": "history",
+      "horizontal": false,
+      "clipped": 0,
+      "outside": [],
+      "rulers": []
+    },
+    {
+      "width": 390,
+      "screen": "admin",
+      "horizontal": false,
+      "clipped": 0,
+      "outside": [],
+      "rulers": []
+    },
+    {
+      "width": 768,
+      "screen": "start",
+      "horizontal": false,
+      "clipped": 0,
+      "outside": [],
+      "rulers": [
+        {
+          "inside": true,
+          "overlap": false
+        }
+      ]
+    },
+    {
+      "width": 768,
+      "screen": "setup",
+      "horizontal": false,
+      "clipped": 0,
+      "outside": [],
+      "rulers": []
+    },
+    {
+      "width": 768,
+      "screen": "home-ventilate",
+      "horizontal": false,
+      "clipped": 0,
+      "outside": [],
+      "rulers": [
+        {
+          "inside": true,
+          "overlap": false
+        }
+      ]
+    },
+    {
+      "width": 768,
+      "screen": "home-close",
+      "horizontal": false,
+      "clipped": 0,
+      "outside": [],
+      "rulers": [
+        {
+          "inside": true,
+          "overlap": false
+        }
+      ]
+    },
+    {
+      "width": 768,
+      "screen": "home-cold",
+      "horizontal": false,
+      "clipped": 0,
+      "outside": [],
+      "rulers": [
+        {
+          "inside": true,
+          "overlap": false
+        }
+      ]
+    },
+    {
+      "width": 768,
+      "screen": "home-missing",
+      "horizontal": false,
+      "clipped": 0,
+      "outside": [],
+      "rulers": [
+        {
+          "inside": true,
+          "overlap": false
+        }
+      ]
+    },
+    {
+      "width": 768,
+      "screen": "home-one-degree",
+      "horizontal": false,
+      "clipped": 0,
+      "outside": [],
+      "rulers": [
+        {
+          "inside": true,
+          "overlap": false
+        }
+      ]
+    },
+    {
+      "width": 768,
+      "screen": "history",
+      "horizontal": false,
+      "clipped": 0,
+      "outside": [],
+      "rulers": []
+    },
+    {
+      "width": 768,
+      "screen": "admin",
+      "horizontal": false,
+      "clipped": 0,
+      "outside": [],
+      "rulers": []
+    },
+    {
+      "width": 1280,
+      "screen": "start",
+      "horizontal": false,
+      "clipped": 0,
+      "outside": [],
+      "rulers": [
+        {
+          "inside": true,
+          "overlap": false
+        }
+      ]
+    },
+    {
+      "width": 1280,
+      "screen": "setup",
+      "horizontal": false,
+      "clipped": 0,
+      "outside": [],
+      "rulers": []
+    },
+    {
+      "width": 1280,
+      "screen": "home-ventilate",
+      "horizontal": false,
+      "clipped": 0,
+      "outside": [],
+      "rulers": [
+        {
+          "inside": true,
+          "overlap": false
+        }
+      ]
+    },
+    {
+      "width": 1280,
+      "screen": "home-close",
+      "horizontal": false,
+      "clipped": 0,
+      "outside": [],
+      "rulers": [
+        {
+          "inside": true,
+          "overlap": false
+        }
+      ]
+    },
+    {
+      "width": 1280,
+      "screen": "home-cold",
+      "horizontal": false,
+      "clipped": 0,
+      "outside": [],
+      "rulers": [
+        {
+          "inside": true,
+          "overlap": false
+        }
+      ]
+    },
+    {
+      "width": 1280,
+      "screen": "home-missing",
+      "horizontal": false,
+      "clipped": 0,
+      "outside": [],
+      "rulers": [
+        {
+          "inside": true,
+          "overlap": false
+        }
+      ]
+    },
+    {
+      "width": 1280,
+      "screen": "home-one-degree",
+      "horizontal": false,
+      "clipped": 0,
+      "outside": [],
+      "rulers": [
+        {
+          "inside": true,
+          "overlap": false
+        }
+      ]
+    },
+    {
+      "width": 1280,
+      "screen": "history",
+      "horizontal": false,
+      "clipped": 0,
+      "outside": [],
+      "rulers": []
+    },
+    {
+      "width": 1280,
+      "screen": "admin",
+      "horizontal": false,
+      "clipped": 0,
+      "outside": [],
+      "rulers": []
+    }
+  ],
+  "zoom": [
+    {
+      "mode": "zoom200",
+      "screen": "start",
+      "horizontal": false,
+      "clipped": 0,
+      "outside": [],
+      "rulers": [
+        {
+          "inside": true,
+          "overlap": false
+        }
+      ]
+    },
+    {
+      "mode": "zoom200",
+      "screen": "setup",
+      "horizontal": false,
+      "clipped": 0,
+      "outside": [],
+      "rulers": []
+    },
+    {
+      "mode": "zoom200",
+      "screen": "home-ventilate",
+      "horizontal": false,
+      "clipped": 0,
+      "outside": [],
+      "rulers": [
+        {
+          "inside": true,
+          "overlap": false
+        }
+      ]
+    },
+    {
+      "mode": "zoom200",
+      "screen": "home-close",
+      "horizontal": false,
+      "clipped": 0,
+      "outside": [],
+      "rulers": [
+        {
+          "inside": true,
+          "overlap": false
+        }
+      ]
+    },
+    {
+      "mode": "zoom200",
+      "screen": "home-cold",
+      "horizontal": false,
+      "clipped": 0,
+      "outside": [],
+      "rulers": [
+        {
+          "inside": true,
+          "overlap": false
+        }
+      ]
+    },
+    {
+      "mode": "zoom200",
+      "screen": "home-missing",
+      "horizontal": false,
+      "clipped": 0,
+      "outside": [],
+      "rulers": [
+        {
+          "inside": true,
+          "overlap": false
+        }
+      ]
+    },
+    {
+      "mode": "zoom200",
+      "screen": "home-one-degree",
+      "horizontal": false,
+      "clipped": 0,
+      "outside": [],
+      "rulers": [
+        {
+          "inside": true,
+          "overlap": false
+        }
+      ]
+    },
+    {
+      "mode": "zoom200",
+      "screen": "history",
+      "horizontal": false,
+      "clipped": 0,
+      "outside": [],
+      "rulers": []
+    },
+    {
+      "mode": "font20",
+      "screen": "start",
+      "horizontal": false,
+      "clipped": 0,
+      "outside": [],
+      "rulers": [
+        {
+          "inside": true,
+          "overlap": false
+        }
+      ]
+    },
+    {
+      "mode": "font20",
+      "screen": "setup",
+      "horizontal": false,
+      "clipped": 0,
+      "outside": [],
+      "rulers": []
+    },
+    {
+      "mode": "font20",
+      "screen": "home-ventilate",
+      "horizontal": false,
+      "clipped": 0,
+      "outside": [],
+      "rulers": [
+        {
+          "inside": true,
+          "overlap": false
+        }
+      ]
+    },
+    {
+      "mode": "font20",
+      "screen": "home-close",
+      "horizontal": false,
+      "clipped": 0,
+      "outside": [],
+      "rulers": [
+        {
+          "inside": true,
+          "overlap": false
+        }
+      ]
+    },
+    {
+      "mode": "font20",
+      "screen": "home-cold",
+      "horizontal": false,
+      "clipped": 0,
+      "outside": [],
+      "rulers": [
+        {
+          "inside": true,
+          "overlap": false
+        }
+      ]
+    },
+    {
+      "mode": "font20",
+      "screen": "home-missing",
+      "horizontal": false,
+      "clipped": 0,
+      "outside": [],
+      "rulers": [
+        {
+          "inside": true,
+          "overlap": false
+        }
+      ]
+    },
+    {
+      "mode": "font20",
+      "screen": "home-one-degree",
+      "horizontal": false,
+      "clipped": 0,
+      "outside": [],
+      "rulers": [
+        {
+          "inside": true,
+          "overlap": false
+        }
+      ]
+    },
+    {
+      "mode": "font20",
+      "screen": "history",
+      "horizontal": false,
+      "clipped": 0,
+      "outside": [],
+      "rulers": []
+    }
+  ],
+  "metrics": [
+    {
+      "screen": "start",
+      "small": [],
+      "primaryMin": 48,
+      "radioMin": 999,
+      "bodySize": 16,
+      "under16": 15,
+      "under16Kinds": [
+        "type-label",
+        "type-caption"
+      ]
+    },
+    {
+      "screen": "setup",
+      "small": [],
+      "primaryMin": 48,
+      "radioMin": 76,
+      "bodySize": 16,
+      "under16": 4,
+      "under16Kinds": [
+        "type-label",
+        "type-caption"
+      ]
+    },
+    {
+      "screen": "home-ventilate",
+      "small": [],
+      "primaryMin": 48,
+      "radioMin": 999,
+      "bodySize": 16,
+      "under16": 23,
+      "under16Kinds": [
+        "type-label",
+        "type-caption"
+      ]
+    },
+    {
+      "screen": "home-close",
+      "small": [],
+      "primaryMin": 48,
+      "radioMin": 999,
+      "bodySize": 16,
+      "under16": 21,
+      "under16Kinds": [
+        "type-label",
+        "type-caption"
+      ]
+    },
+    {
+      "screen": "home-cold",
+      "small": [],
+      "primaryMin": 48,
+      "radioMin": 999,
+      "bodySize": 16,
+      "under16": 20,
+      "under16Kinds": [
+        "type-label",
+        "type-caption"
+      ]
+    },
+    {
+      "screen": "home-missing",
+      "small": [],
+      "primaryMin": 999,
+      "radioMin": 999,
+      "bodySize": 16,
+      "under16": 20,
+      "under16Kinds": [
+        "type-label",
+        "type-caption"
+      ]
+    },
+    {
+      "screen": "home-one-degree",
+      "small": [],
+      "primaryMin": 999,
+      "radioMin": 999,
+      "bodySize": 16,
+      "under16": 20,
+      "under16Kinds": [
+        "type-label",
+        "type-caption"
+      ]
+    },
+    {
+      "screen": "history",
+      "small": [],
+      "primaryMin": 999,
+      "radioMin": 999,
+      "bodySize": 16,
+      "under16": 13,
+      "under16Kinds": [
+        "type-label",
+        "type-caption"
+      ]
+    },
+    {
+      "screen": "admin",
+      "small": [],
+      "primaryMin": 999,
+      "radioMin": 999,
+      "bodySize": 16,
+      "under16": 19,
+      "under16Kinds": [
+        "type-label",
+        "type-caption"
+      ]
+    }
+  ],
+  "axe": [
+    {
+      "screen": "start",
+      "violations": []
+    },
+    {
+      "screen": "setup",
+      "violations": []
+    },
+    {
+      "screen": "home-ventilate",
+      "violations": []
+    },
+    {
+      "screen": "home-close",
+      "violations": []
+    },
+    {
+      "screen": "home-cold",
+      "violations": []
+    },
+    {
+      "screen": "home-missing",
+      "violations": []
+    },
+    {
+      "screen": "home-one-degree",
+      "violations": []
+    },
+    {
+      "screen": "history",
+      "violations": []
+    },
+    {
+      "screen": "admin",
+      "violations": []
+    },
+    {
+      "screen": "sheet",
+      "violations": []
+    },
+    {
+      "screen": "new-registration-sheet",
+      "violations": []
+    }
+  ],
+  "keyboard": {
+    "rulerSr": "바깥 18도, 집 안 21도, 3도 차이",
+    "comfortReachedByTab": true,
+    "comfortStart": "더워요",
+    "afterArrowRight": "딱 좋아요",
+    "checkedAfterSpace": "딱 좋아요",
+    "sheetTrap": true,
+    "focusReturned": true
+  },
+  "states": [
+    {
+      "name": "missing-and-no-indoor",
+      "disabledControls": 0
+    },
+    {
+      "name": "stale",
+      "disabledControls": 0
+    },
+    {
+      "name": "indoor-unknown-cold",
+      "disabledControls": 0
+    },
+    {
+      "name": "heat-demo",
+      "disabledControls": 0
+    },
+    {
+      "name": "no-indoor-demo",
+      "disabledControls": 0
+    },
+    {
+      "name": "keep-setting",
+      "disabledControls": 0
+    },
+    {
+      "name": "expired",
+      "disabledControls": 0
+    },
+    {
+      "name": "server-error",
+      "disabledControls": 0
+    },
+    {
+      "name": "save-failed",
+      "disabledControls": 6
+    },
+    {
+      "name": "saving",
+      "disabledControls": 6
+    },
+    {
+      "name": "offline",
+      "disabledControls": 7
+    },
+    {
+      "name": "loading",
+      "disabledControls": 0
+    },
+    {
+      "name": "setup-unknown-region",
+      "disabledControls": 0
+    },
+    {
+      "name": "admin-login",
+      "disabledControls": 1
+    },
+    {
+      "name": "admin-narrow",
+      "disabledControls": 0
+    },
+    {
+      "name": "start-returning-redirects-home",
+      "disabledControls": 0
+    }
+  ],
+  "motion": {
+    "reduce": {
+      "button": "0s",
+      "comfort": "0s",
+      "sheet": "none"
+    },
+    "no-preference": {
+      "button": "0.16s, 0.16s",
+      "comfort": "0.16s, 0.16s",
+      "sheet": "sheet-in"
+    }
+  },
+  "qa": {
+    "scenario180": {
+      "text": "비·미세먼지",
+      "lines": 1,
+      "words": 1,
+      "width": 84
+    },
+    "ruler300": {
+      "width": 260,
+      "ticks": 2,
+      "stacked": false,
+      "overlap": [
+        {
+          "inside": true,
+          "overlap": false
+        }
+      ]
+    },
+    "menuExpandedLabel": "true",
+    "adminAll": 6,
+    "adminDifficult": 2,
+    "hold": {
+      "title": "미세먼지 자료가 없어 환기 안내를 쉬고 있어요",
+      "doneButtons": 0,
+      "cause": 3
+    }
+  }
+}

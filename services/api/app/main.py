@@ -7,21 +7,31 @@ from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from urllib.parse import quote, quote_plus
 
-from alembic import command
-from alembic.config import Config
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
+from sqlalchemy.engine import make_url
 from starlette.exceptions import HTTPException
 
 from app.db.recorder import DatabaseCallRecorder
 from app.db.session import create_database
 from app.domain.enums import Mode
 from app.domain.regions import RegionRegistry
+from app.participation import LoginLimiter
 from app.providers.ggclimate import NullRegionProvider
-from app.routers import actions, admin, feedback, history, home, households, indoor
+from app.routers import (
+    access,
+    actions,
+    admin,
+    feedback,
+    history,
+    home,
+    households,
+    indoor,
+    participation,
+)
 from app.rules import engine as rule_engine
-from app.settings import REPO_ROOT, Settings, SettingsError, load_settings
+from app.settings import Settings, SettingsError, load_settings
 
 _SECRET_VALUES = set()
 _QUERY_KEY = re.compile(r"(?i)(servicekey(?:=|%3d))([^&\s\"'<>]+)")
@@ -49,10 +59,24 @@ def install_log_redaction(settings):
         settings.kma_service_key,
         settings.airkorea_service_key,
         settings.ggclimate_api_key,
+        getattr(settings, "session_secret", None),
+        getattr(settings, "admin_demo_password", None),
+        getattr(settings, "live_access_password", None),
     ):
         if field and field.get_secret_value():
             value = field.get_secret_value()
             _SECRET_VALUES.update((value, quote(value, safe=""), quote_plus(value)))
+    database_url = getattr(settings, "database_url", None)
+    if database_url:
+        _SECRET_VALUES.add(database_url)
+        try:
+            parsed = make_url(database_url)
+            if parsed.get_backend_name() in {"postgres", "postgresql"}:
+                for value in (parsed.username, parsed.password, parsed.host, parsed.database):
+                    if value:
+                        _SECRET_VALUES.update((value, quote(value, safe=""), quote_plus(value)))
+        except Exception:
+            pass  # Never log malformed connection information.
     previous = logging.getLogRecordFactory()
     if getattr(previous, "onjip_redaction", False):
         return
@@ -79,6 +103,7 @@ def error_response(status_code, message):
         404: "NOT_FOUND",
         409: "CONFLICT",
         422: "VALIDATION_ERROR",
+        429: "RATE_LIMITED",
     }.get(status_code, "PROVIDER_UNAVAILABLE")
     return JSONResponse(
         status_code=status_code, content={"error": {"code": code, "message": redact(message)}}
@@ -91,12 +116,9 @@ def create_app(settings: Settings | None = None, *, deps_overrides=None) -> Fast
         raise SettingsError("SESSION_SECRET is required")
     install_log_redaction(settings)
     overrides = deps_overrides or {}
-    engine, session_factory = create_database(settings.database_url)
-    cfg = Config(str(REPO_ROOT / "alembic.ini"))
-    cfg.set_main_option("script_location", str(REPO_ROOT / "migrations"))
-    with engine.begin() as connection:
-        cfg.attributes["connection"] = connection
-        command.upgrade(cfg, "head")
+    engine, session_factory = create_database(
+        settings.database_url, settings=settings, require_schema=True
+    )
     rules = rule_engine.load_rules(settings.rules_path)
 
     @asynccontextmanager
@@ -110,12 +132,14 @@ def create_app(settings: Settings | None = None, *, deps_overrides=None) -> Fast
             engine.dispose()
 
     app = FastAPI(title="On-Jip P0 internal API", version="0.1.0", lifespan=lifespan)
+    access.install(app)
     state = app.state
     state.settings = settings
     state.engine = engine
     state.session_factory = session_factory
     state.now = overrides.get("clock", overrides.get("now", lambda: datetime.now(UTC)))
     state.rules = rules
+    state.login_limiter = LoginLimiter(settings)
     state.registry = RegionRegistry.from_csv(settings.region_csv_path)
     state.region_provider = overrides.get("region_provider", NullRegionProvider())
     state.weather_provider = overrides.get("weather_provider")
@@ -132,6 +156,10 @@ def create_app(settings: Settings | None = None, *, deps_overrides=None) -> Fast
                 mode=Mode.LIVE,
                 available_after_min=settings.kma_ncst_available_after_min,
                 timeout_s=settings.http_timeout_s,
+                session_factory=session_factory,
+                max_retries=settings.http_max_retries,
+                request_timeout_s=settings.provider_request_timeout_s,
+                daily_call_limit=settings.kma_daily_call_limit,
                 recorder=recorder,
             )
         if state.air_provider is None:
@@ -142,6 +170,9 @@ def create_app(settings: Settings | None = None, *, deps_overrides=None) -> Fast
                 session_factory=session_factory,
                 mode=Mode.LIVE,
                 timeout_s=settings.http_timeout_s,
+                max_retries=settings.http_max_retries,
+                request_timeout_s=settings.provider_request_timeout_s,
+                daily_call_limit=settings.airkorea_daily_call_limit,
                 recorder=recorder,
             )
         return state.weather_provider, state.air_provider
@@ -151,7 +182,10 @@ def create_app(settings: Settings | None = None, *, deps_overrides=None) -> Fast
 
     @app.exception_handler(HTTPException)
     async def http_error(request: Request, exc):
-        return error_response(exc.status_code, str(exc.detail))
+        response = error_response(exc.status_code, str(exc.detail))
+        for name, value in (exc.headers or {}).items():
+            response.headers.append(name, value)
+        return response
 
     @app.exception_handler(RequestValidationError)
     async def validation_error(request: Request, exc):
@@ -160,9 +194,11 @@ def create_app(settings: Settings | None = None, *, deps_overrides=None) -> Fast
     @app.exception_handler(Exception)
     async def unexpected_error(request: Request, exc):
         logging.getLogger("onjip").error("Request failed", exc_info=exc)
-        return error_response(500, "요청을 처리할 수 없습니다.")
+        response = error_response(500, "요청을 처리할 수 없습니다.")
+        response.headers.update(access.SECURITY_HEADERS)
+        return response
 
-    for router in (households, home, indoor, actions, feedback, history, admin):
+    for router in (participation, households, home, indoor, actions, feedback, history, admin):
         app.include_router(router.router)
     if settings.app_mode == Mode.DEMO:
         from app.routers import demo
@@ -175,6 +211,8 @@ def create_app(settings: Settings | None = None, *, deps_overrides=None) -> Fast
         include_in_schema=False,
     )
     async def spa(path: str, request: Request):
+        if not settings.serve_static:
+            return error_response(404, "경로를 찾을 수 없습니다.")
         if path == "api" or path.startswith("api/"):
             return error_response(404, "경로를 찾을 수 없습니다.")
         if request.method not in {"GET", "HEAD"}:
@@ -195,6 +233,16 @@ def build_contract_app() -> FastAPI:
     from app.routers import demo
 
     app = FastAPI(title="On-Jip P0 internal API", version="0.1.0")
-    for router in (households, home, indoor, actions, feedback, history, admin, demo):
+    for router in (
+        participation,
+        households,
+        home,
+        indoor,
+        actions,
+        feedback,
+        history,
+        admin,
+        demo,
+    ):
         app.include_router(router.router)
     return app

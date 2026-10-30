@@ -1,6 +1,6 @@
 # On-Jip rule engine v0 — 개발용 임시 기준값 (design 19.5).
 # 검토된 건강 보호 정책이 아니다. 6주차에 확정한다. 모든 숫자는 개발·시연용 임시값이다.
-rule_version: "rules-v0-dev-2026-10-26"
+rule_version: "rules-v0.1-dev-2026-10-26"
 
 # VENTILATE: 외기온이 실내보다 이 값(℃) 이상 낮아야 함 (개발용 임시값)
 ventilate_temp_margin_c: 2.0
@@ -19,3 +19,10 @@ stale_after_min:
 
 # 권고 유효기간(분) (개발용 임시값)
 recommendation_valid_min: 60
+
+# 규칙 v0.1 (QA X1, 개발용): 최근 체감 '더워요'+냉방기 있음 → 냉방, '추워요'+난방 방식 확인 → 난방.
+# 주민의 답을 따르는 규칙이며 온도 숫자로 건강 기준을 정하지 않는다. 켤지 여부는 팀 결정 대상.
+comfort_based_hvac: true
+
+# 이 시간(분) 안에 남긴 체감만 '최근 체감'으로 본다 (개발용 임시값)
+comfort_recent_min: 180

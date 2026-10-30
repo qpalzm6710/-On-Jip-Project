@@ -1,7 +1,8 @@
 """Shared request dependencies and signed session helpers."""
 
 from collections.abc import Iterator
-from datetime import UTC
+from datetime import UTC, timedelta
+from uuid import uuid4
 
 from fastapi import HTTPException, Request
 from itsdangerous import BadSignature, URLSafeTimedSerializer
@@ -9,15 +10,21 @@ from sqlalchemy.orm import Session
 
 from app.db.models import Household
 from app.db.models import Session as SessionRow
+from app.domain.enums import Mode
 from app.settings import Settings
+
+HOUSEHOLD_COOKIE = "onjip_session"
+PENDING_CODE_COOKIE = "onjip_code"
+# Random id per browser, only used to count wrong participation codes per device.
+DEVICE_COOKIE = "onjip_device"
 
 
 def utc(value):
     return value.replace(tzinfo=UTC) if value.tzinfo is None else value.astimezone(UTC)
 
 
-def fail(status, message):
-    raise HTTPException(status, message)
+def fail(status, message, headers=None):
+    raise HTTPException(status, message, headers=headers)
 
 
 def signer(request, purpose):
@@ -35,10 +42,34 @@ def get_db(request: Request) -> Iterator[Session]:
         yield db
 
 
+def open_session(db, request, response, household_id, code_id=None):
+    """Store a new household session, commit, and set its signed cookie."""
+    settings = request.app.state.settings
+    now = request.app.state.now()
+    session = SessionRow(
+        id=uuid4().hex,
+        household_id=household_id,
+        mode=settings.app_mode,
+        code_id=code_id,
+        created_at=now,
+        expires_at=now + timedelta(seconds=settings.session_ttl_s),
+    )
+    db.add(session)
+    db.commit()
+    response.set_cookie(
+        HOUSEHOLD_COOKIE,
+        signer(request, "household").dumps(session.id),
+        httponly=True,
+        samesite="lax",
+        secure=settings.cookie_secure,
+        max_age=settings.session_ttl_s,
+    )
+
+
 def current_household(request: Request) -> Household:
     settings = get_settings_dep(request)
     try:
-        sid = signer(request, "household").loads(request.cookies.get("onjip_session", ""))
+        sid = signer(request, "household").loads(request.cookies.get(HOUSEHOLD_COOKIE, ""))
     except BadSignature:
         fail(401, "가구 등록이 필요합니다.")
     with request.app.state.session_factory() as db:
@@ -48,6 +79,8 @@ def current_household(request: Request) -> Household:
             or session.revoked_at
             or session.mode != settings.app_mode
             or utc(session.expires_at) <= request.app.state.now()
+            # live: only sessions opened with a participation code
+            or (settings.app_mode == Mode.LIVE and session.code_id is None)
         ):
             fail(401, "가구 세션이 만료되었습니다.")
         household = db.get(Household, session.household_id)

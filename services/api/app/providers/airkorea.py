@@ -1,7 +1,10 @@
 """AirKorea adapters, using the supplied station v1.2 / air v1.4 guides.
 
 PM grades: ver=1.3, pm10Grade1h/pm25Grade1h (never derive grades).
-TM: getTMStdrCrdnt -> getNearbyMsrstnList without ver (central-origin TM).
+TM (QA E2): the dong's WGS84 lon/lat from the grid file is converted with pyproj to
+EPSG:5181 (Korea 2000 / Central Belt = guide "TM좌표(중부원점)", see DECISIONS D-013) and
+sent to getNearbyMsrstnList without ver. getTMStdrCrdnt name search is only the fallback
+when a region has no coordinates (it returns nothing for e.g. 행궁동).
 Names: strip whitespace only; never drop city/district or fuzzy-match a dong.
 Choose the nearest candidate whose getMsrstnList.item explicitly contains both
 PM10 and PM2.5. Unknown capabilities stop resolution (TODO: live verification).
@@ -19,6 +22,7 @@ from xml.etree import ElementTree
 
 import httpx
 from pydantic import SecretStr
+from pyproj import Transformer
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
@@ -28,12 +32,26 @@ from app.domain.env import AirResult, EnvValue, ProviderError, StationRef
 from app.domain.regions import Region
 
 from .base import CallRecorder, ProviderCallRecord, null_recorder
-from .cache import TTLCache
+from .cache import DailyLimitExceeded, DatabaseCache
 
 AIR_OPERATION = "getMsrstnAcctoRltmMesureDnsty"
 SOURCE = f"airkorea.{AIR_OPERATION}"
-COORD_SYSTEM = "TM (AirKorea getTMStdrCrdnt)"
-MAPPING_SOURCE = "airkorea.getTMStdrCrdnt/getNearbyMsrstnList/getMsrstnList"
+TM_EPSG = "EPSG:5181"
+COORD_SYSTEM = f"{TM_EPSG} (pyproj from grid lon/lat)"
+MAPPING_SOURCE = "pyproj/airkorea.getNearbyMsrstnList/getMsrstnList"
+NAME_COORD_SYSTEM = "TM (AirKorea getTMStdrCrdnt)"
+NAME_MAPPING_SOURCE = "airkorea.getTMStdrCrdnt/getNearbyMsrstnList/getMsrstnList"
+_to_tm = Transformer.from_crs("EPSG:4326", TM_EPSG, always_xy=True)
+
+
+def to_tm(lon: float, lat: float) -> tuple[float, float]:
+    """WGS84 lon/lat -> AirKorea TM (중부원점) x, y in metres."""
+    x, y = _to_tm.transform(lon, lat)
+    if not (math.isfinite(x) and math.isfinite(y)):
+        raise ValueError("coordinates outside the TM projection")
+    return round(x, 3), round(y, 3)
+
+
 KST = timezone(timedelta(hours=9))
 FIELDS = {
     EnvKey.PM10: ("pm10Value", "pm10Flag", "㎍/㎥"),
@@ -160,7 +178,10 @@ class AirKoreaProvider:
         *,
         session_factory: Callable[[], Session],
         mode: Mode = Mode.LIVE,
-        timeout_s: float = 10.0,
+        timeout_s: float = 5.0,
+        max_retries: int = 1,
+        request_timeout_s: float = 20.0,
+        daily_call_limit: int = 400,
         recorder: CallRecorder = null_recorder,
         base_url: str | None = None,
     ) -> None:
@@ -170,53 +191,69 @@ class AirKoreaProvider:
         self._mode = mode
         self._recorder = recorder
         self._base_url = (base_url or "https://apis.data.go.kr/B552584").rstrip("/")
+        self._http_timeout_s = timeout_s
         self._client = httpx.AsyncClient(timeout=timeout_s, follow_redirects=False)
-        self._cache: TTLCache[str, AirResult] = TTLCache(3600)
-        self._mapping_locks: TTLCache[str, StationRef] = TTLCache(3600)
+        self._cache = DatabaseCache(session_factory, "airkorea", mode, AirResult)
+        self._max_retries = max_retries
+        self._request_timeout_s = request_timeout_s
+        self._daily_call_limit = daily_call_limit
 
     async def _request(self, operation: str, params: dict, cache_key: str) -> dict:
         service = "ArpltnInforInqireSvc" if operation == AIR_OPERATION else "MsrstnInfoInqireSvc"
-        for attempt in range(3):  # initial attempt + at most two retries
-            started = monotonic()
-            called_at = datetime.now(UTC)
-            failure = None
-            status = None
-            code = None
-            try:
-                response = await self._client.get(
-                    f"{self._base_url}/{service}/{operation}",
-                    params={
-                        **params,
-                        "returnType": "json",
-                        "serviceKey": self._key.get_secret_value(),
-                    },
+        for attempt in range(self._max_retries + 1):
+            async with self._cache.call_slot(self._daily_call_limit):
+                started = monotonic()
+                called_at = datetime.now(UTC)
+                failure = None
+                status = None
+                code = None
+                try:
+                    async with asyncio.timeout(self._http_timeout_s):
+                        response = await self._client.get(
+                            f"{self._base_url}/{service}/{operation}",
+                            params={
+                                **params,
+                                "returnType": "json",
+                                "serviceKey": self._key.get_secret_value(),
+                            },
+                        )
+                    status = response.status_code
+                    body, code = _body(response)
+                except (
+                    httpx.TimeoutException,
+                    httpx.NetworkError,
+                    httpx.RemoteProtocolError,
+                    TimeoutError,
+                ):
+                    failure = _Failure(ProviderErrorType.UPSTREAM_UNAVAILABLE, "transport failure")
+                except httpx.RequestError:
+                    failure = _Failure(
+                        ProviderErrorType.PARSE_ERROR, "non-transient request failure"
+                    )
+                except _Failure as exc:
+                    failure = exc
+                    code = exc.code
+                self._cache.record(
+                    ProviderCallRecord(
+                        provider="airkorea",
+                        operation=operation,
+                        cache_key=cache_key,
+                        mode=self._mode,
+                        called_at=called_at,
+                        success=failure is None,
+                        http_status=status,
+                        error_type=failure.kind if failure else None,
+                        result_code=code,
+                        duration_ms=int((monotonic() - started) * 1000),
+                    ),
+                    self._recorder,
                 )
-                status = response.status_code
-                body, code = _body(response)
-            except (httpx.TimeoutException, httpx.NetworkError, httpx.RemoteProtocolError):
-                failure = _Failure(ProviderErrorType.UPSTREAM_UNAVAILABLE, "transport failure")
-            except httpx.RequestError:
-                failure = _Failure(ProviderErrorType.PARSE_ERROR, "non-transient request failure")
-            except _Failure as exc:
-                failure = exc
-                code = exc.code
-            self._recorder(
-                ProviderCallRecord(
-                    provider="airkorea",
-                    operation=operation,
-                    cache_key=cache_key,
-                    mode=self._mode,
-                    called_at=called_at,
-                    success=failure is None,
-                    http_status=status,
-                    error_type=failure.kind if failure else None,
-                    result_code=code,
-                    duration_ms=int((monotonic() - started) * 1000),
-                )
-            )
             if failure is None:
                 return body
-            if failure.kind != ProviderErrorType.UPSTREAM_UNAVAILABLE or attempt == 2:
+            if (
+                failure.kind != ProviderErrorType.UPSTREAM_UNAVAILABLE
+                or attempt == self._max_retries
+            ):
                 raise failure
             await asyncio.sleep(0.1 * (2**attempt))
         raise AssertionError("unreachable")
@@ -258,27 +295,42 @@ class AirKoreaProvider:
                 coord_system=row.coord_system,
             )
 
+    async def _tm_by_name(self, region: Region) -> tuple[float, float]:
+        """Fallback for regions without lon/lat: exact 시도·시군구·읍면동 name match only."""
+        rows = await self._list(
+            "getTMStdrCrdnt", {"umdName": region.eupmyeondong}, region.dong_code
+        )
+        matches = [
+            r
+            for r in rows
+            if (_name(r.get("sidoName")), _name(r.get("sggName")), _name(r.get("umdName")))
+            == (_name(region.sido), _name(region.sigungu), _name(region.eupmyeondong))
+        ]
+        if len(matches) != 1:
+            if matches:
+                raise _Failure(ProviderErrorType.NO_DATA, "ambiguous TM region")
+            raise _Failure(ProviderErrorType.STATION_NOT_FOUND, "TM region not found")
+        try:
+            return _number(matches[0]["tmX"]), _number(matches[0]["tmY"])
+        except (KeyError, TypeError, ValueError):
+            raise _Failure(ProviderErrorType.PARSE_ERROR, "invalid TM coordinates") from None
+
     async def _station(self, region: Region, now: datetime) -> StationRef:
-        async with self._mapping_locks.lock(region.dong_code):
+        async with self._cache.lock(f"mapping:{region.dong_code}"):
             stored = self._stored_station(region)
             if stored:
                 return stored
-            rows = await self._list(
-                "getTMStdrCrdnt", {"umdName": region.eupmyeondong}, region.dong_code
-            )
-            matches = [
-                r
-                for r in rows
-                if (_name(r.get("sidoName")), _name(r.get("sggName")), _name(r.get("umdName")))
-                == (_name(region.sido), _name(region.sigungu), _name(region.eupmyeondong))
-            ]
-            if len(matches) != 1:
-                reason = "ambiguous TM region" if matches else "TM region not found"
-                raise _Failure(ProviderErrorType.NO_DATA, reason)
-            try:
-                x, y = _number(matches[0]["tmX"]), _number(matches[0]["tmY"])
-            except (KeyError, TypeError, ValueError):
-                raise _Failure(ProviderErrorType.PARSE_ERROR, "invalid TM coordinates") from None
+            if region.lon is not None and region.lat is not None:
+                try:
+                    x, y = to_tm(region.lon, region.lat)
+                except ValueError:
+                    raise _Failure(
+                        ProviderErrorType.STATION_NOT_FOUND, "invalid coordinates"
+                    ) from None
+                coord_system, mapping_source = COORD_SYSTEM, MAPPING_SOURCE
+            else:
+                x, y = await self._tm_by_name(region)
+                coord_system, mapping_source = NAME_COORD_SYSTEM, NAME_MAPPING_SOURCE
             body = await self._request(
                 "getNearbyMsrstnList", {"tmX": x, "tmY": y}, region.dong_code
             )
@@ -307,8 +359,8 @@ class AirKoreaProvider:
                     station_name=name,
                     addr=candidate.get("addr"),
                     distance_km=_number(candidate["tm"]),
-                    mapping_source=MAPPING_SOURCE,
-                    coord_system=COORD_SYSTEM,
+                    mapping_source=mapping_source,
+                    coord_system=coord_system,
                 )
                 try:
                     with self._sessions() as session:
@@ -321,8 +373,8 @@ class AirKoreaProvider:
                                 distance_km=station.distance_km,
                                 tm_x=x,
                                 tm_y=y,
-                                coord_system=COORD_SYSTEM,
-                                source=MAPPING_SOURCE,
+                                coord_system=coord_system,
+                                source=mapping_source,
                                 resolved_at=now,
                             )
                         )
@@ -333,7 +385,9 @@ class AirKoreaProvider:
                         return stored
                     raise
                 return station
-            raise _Failure(ProviderErrorType.NO_DATA, "no nearby station providing both PM items")
+            raise _Failure(
+                ProviderErrorType.STATION_NOT_FOUND, "no nearby station providing both PM items"
+            )
 
     async def _air(self, station: StationRef) -> AirResult:
         body = await self._request(
@@ -402,12 +456,17 @@ class AirKoreaProvider:
         try:
             if self._key is None or not self._key.get_secret_value().strip():
                 raise _Failure(ProviderErrorType.NOT_CONFIGURED, "service key not configured")
-            station = await self._station(region, now)
-            result, hit = await self._cache.get_or_load(
-                station.station_name, lambda: self._air(station)
-            )
+            async with asyncio.timeout(self._request_timeout_s):
+                station = await self._station(region, now)
+                result, hit = await self._cache.get_or_load(
+                    station.station_name, lambda: self._air(station)
+                )
             # Mapping distance belongs to this dong, not to the first cache-populating dong.
             return result.model_copy(deep=True, update={"cache_hit": hit, "station": station})
+        except DailyLimitExceeded:
+            failure = _Failure(ProviderErrorType.QUOTA_EXCEEDED, "daily call limit reached")
+        except TimeoutError:
+            failure = _Failure(ProviderErrorType.UPSTREAM_UNAVAILABLE, "provider deadline exceeded")
         except SQLAlchemyError:
             failure = _Failure(ProviderErrorType.UPSTREAM_UNAVAILABLE, "mapping storage failure")
         except _Failure as exc:
@@ -431,3 +490,4 @@ class AirKoreaProvider:
 
     async def aclose(self) -> None:
         await self._client.aclose()
+        self._cache.close()

@@ -5,13 +5,67 @@
     "version": "0.1.0"
   },
   "paths": {
+    "/api/v1/session": {
+      "post": {
+        "tags": [
+          "session"
+        ],
+        "summary": "Enter Code",
+        "description": "Correct code → household session cookie, or a short-lived code cookie when the household\nis not set up yet. The response carries nothing else (e.g. whether a household exists).",
+        "operationId": "enter_code_api_v1_session_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ParticipationCodeIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/regions": {
       "get": {
         "tags": [
           "households"
         ],
         "summary": "Search Regions",
-        "description": "Search Gyeonggi 읍면동 from gyeonggi_dong_grid.csv. Only these codes are accepted.",
         "operationId": "search_regions_api_v1_regions_get",
         "parameters": [
           {
@@ -56,7 +110,6 @@
           "households"
         ],
         "summary": "Create Household",
-        "description": "Create household in the server's mode and set the signed `onjip_session` cookie.",
         "operationId": "create_household_api_v1_households_post",
         "requestBody": {
           "content": {
@@ -75,6 +128,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HouseholdOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             }
@@ -178,7 +241,6 @@
           "home"
         ],
         "summary": "Get Meta",
-        "description": "Public: server mode, rule version. Mode is read-only here.",
         "operationId": "get_meta_api_v1_meta_get",
         "responses": {
           "200": {
@@ -200,7 +262,6 @@
           "home"
         ],
         "summary": "Get Home",
-        "description": "providers -> snapshot persisted -> rules.evaluate -> recommendation persisted -> response.\n\nReuses the latest recommendation while it is unexpired and its inputs (snapshot source\nobservations, effective indoor reading, demo scenario) are unchanged.",
         "operationId": "get_home_api_v1_home_get",
         "responses": {
           "200": {
@@ -232,7 +293,6 @@
           "indoor"
         ],
         "summary": "Create Indoor Observation",
-        "description": "source=manual. entered_at=server now; observed_at defaults to now.",
         "operationId": "create_indoor_observation_api_v1_indoor_observations_post",
         "requestBody": {
           "content": {
@@ -284,7 +344,6 @@
           "actions"
         ],
         "summary": "Record Action",
-        "description": "Recommendation must belong to the session household (else 404). Same idempotency_key\nreturns the stored row with duplicate=true and status 200.",
         "operationId": "record_action_api_v1_recommendations__recommendation_id__actions_post",
         "parameters": [
           {
@@ -438,7 +497,6 @@
           "history"
         ],
         "summary": "Get History",
-        "description": "Only the session household's rows of the server mode. No household_id parameter.",
         "operationId": "get_history_api_v1_history_get",
         "parameters": [
           {
@@ -510,7 +568,6 @@
           "admin"
         ],
         "summary": "Admin Login",
-        "description": "Compare with ADMIN_DEMO_PASSWORD (constant-time); set signed `onjip_admin` cookie.",
         "operationId": "admin_login_api_v1_admin_session_post",
         "requestBody": {
           "content": {
@@ -555,7 +612,6 @@
           "admin"
         ],
         "summary": "Admin Summary",
-        "description": "Counts only rows whose mode == server mode.",
         "operationId": "admin_summary_api_v1_admin_summary_get",
         "responses": {
           "200": {
@@ -574,6 +630,164 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/recent-records": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Admin Recent Records",
+        "description": "QA D2: latest recommendation per household active today (Asia/Seoul), newest first.",
+        "operationId": "admin_recent_records_api_v1_admin_recent_records_get",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "only_difficult",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Only Difficult"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminRecentRecords"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/codes": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Admin Codes",
+        "description": "Who has a working participation code. Codes themselves are never listed.",
+        "operationId": "admin_codes_api_v1_admin_codes_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminCodeList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Admin Issue Code",
+        "description": "Issue a code; re-issuing blocks the previous code at once and signs out every device of\nthat household (a lost code may be in someone else's hands). Records stay.",
+        "operationId": "admin_issue_code_api_v1_admin_codes_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminCodeIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminCodeIssued"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -675,7 +889,8 @@
           "USE_COOLING",
           "USE_HEATING",
           "CHECK_COMFORT",
-          "KEEP_SETTING"
+          "KEEP_SETTING",
+          "HOLD_DATA_MISSING"
         ],
         "title": "ActionCode",
         "description": "Design doc 7.2, subset used in P0."
@@ -762,6 +977,189 @@
         ],
         "title": "ActionResponse"
       },
+      "AdminCodeIn": {
+        "properties": {
+          "household": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Household"
+          },
+          "replaces": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Replaces"
+          }
+        },
+        "type": "object",
+        "title": "AdminCodeIn",
+        "description": "Issue a code. `household` (pseudonym) re-issues for that household; `replaces` swaps an\nunused code. Neither = a new code for a household that has not registered yet."
+      },
+      "AdminCodeIssued": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "code_id": {
+            "type": "string",
+            "title": "Code Id"
+          },
+          "household": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Household"
+          },
+          "issued_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Issued At"
+          },
+          "sessions_ended": {
+            "type": "integer",
+            "title": "Sessions Ended",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "code_id",
+          "household",
+          "issued_at"
+        ],
+        "title": "AdminCodeIssued",
+        "description": "The only response that ever carries the full code."
+      },
+      "AdminCodeList": {
+        "properties": {
+          "mode": {
+            "$ref": "#/components/schemas/Mode"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AdminCodeRow"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "mode",
+          "items"
+        ],
+        "title": "AdminCodeList"
+      },
+      "AdminCodeRow": {
+        "properties": {
+          "code_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code Id"
+          },
+          "household": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Household"
+          },
+          "dong_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dong Label"
+          },
+          "status": {
+            "$ref": "#/components/schemas/CodeStatus"
+          },
+          "issued_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Issued At"
+          },
+          "last_used_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Used At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code_id",
+          "household",
+          "dong_label",
+          "status",
+          "issued_at",
+          "last_used_at"
+        ],
+        "title": "AdminCodeRow"
+      },
+      "AdminCount": {
+        "properties": {
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "label",
+          "count"
+        ],
+        "title": "AdminCount"
+      },
       "AdminLoginIn": {
         "properties": {
           "password": {
@@ -774,6 +1172,189 @@
           "password"
         ],
         "title": "AdminLoginIn"
+      },
+      "AdminPeriodStats": {
+        "properties": {
+          "start": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Start"
+          },
+          "household_count": {
+            "type": "integer",
+            "title": "Household Count"
+          },
+          "households_by_dong": {
+            "items": {
+              "$ref": "#/components/schemas/AdminCount"
+            },
+            "type": "array",
+            "title": "Households By Dong"
+          },
+          "recommendation_count": {
+            "type": "integer",
+            "title": "Recommendation Count"
+          },
+          "action_count": {
+            "type": "integer",
+            "title": "Action Count"
+          },
+          "action_by_response": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "propertyNames": {
+              "$ref": "#/components/schemas/ActionResponse"
+            },
+            "type": "object",
+            "title": "Action By Response"
+          },
+          "difficult_count": {
+            "type": "integer",
+            "title": "Difficult Count"
+          },
+          "difficult_by_reason": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "propertyNames": {
+              "$ref": "#/components/schemas/DifficultReason"
+            },
+            "type": "object",
+            "title": "Difficult By Reason"
+          },
+          "comfort_count": {
+            "type": "integer",
+            "title": "Comfort Count"
+          },
+          "comfort_by_feeling": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "propertyNames": {
+              "$ref": "#/components/schemas/ComfortFeeling"
+            },
+            "type": "object",
+            "title": "Comfort By Feeling"
+          }
+        },
+        "type": "object",
+        "required": [
+          "start",
+          "household_count",
+          "households_by_dong",
+          "recommendation_count",
+          "action_count",
+          "action_by_response",
+          "difficult_count",
+          "difficult_by_reason",
+          "comfort_count",
+          "comfort_by_feeling"
+        ],
+        "title": "AdminPeriodStats",
+        "description": "QA D2: counts for one Asia/Seoul calendar day [start, now]."
+      },
+      "AdminRecentRecords": {
+        "properties": {
+          "mode": {
+            "$ref": "#/components/schemas/Mode"
+          },
+          "period_start": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Period Start"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AdminRecord"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "mode",
+          "period_start",
+          "items"
+        ],
+        "title": "AdminRecentRecords"
+      },
+      "AdminRecord": {
+        "properties": {
+          "household": {
+            "type": "string",
+            "title": "Household"
+          },
+          "dong_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dong Label"
+          },
+          "action_code": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ActionCode"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "response": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ActionResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DifficultReason"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "feeling": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ComfortFeeling"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "occurred_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Occurred At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "household",
+          "dong_label",
+          "action_code",
+          "response",
+          "reason",
+          "feeling",
+          "occurred_at"
+        ],
+        "title": "AdminRecord",
+        "description": "One household's latest recommendation today. No name, contact, address or session."
       },
       "AdminSummary": {
         "properties": {
@@ -820,6 +1401,9 @@
             "type": "object",
             "title": "Comfort By Feeling"
           },
+          "today": {
+            "$ref": "#/components/schemas/AdminPeriodStats"
+          },
           "generated_at": {
             "type": "string",
             "format": "date-time",
@@ -836,9 +1420,21 @@
           "difficult_count",
           "comfort_count",
           "comfort_by_feeling",
+          "today",
           "generated_at"
         ],
-        "title": "AdminSummary"
+        "title": "AdminSummary",
+        "description": "Top-level counts are cumulative for this mode; `today` is what the 현황 screen shows."
+      },
+      "CodeStatus": {
+        "type": "string",
+        "enum": [
+          "unused",
+          "active",
+          "none"
+        ],
+        "title": "CodeStatus",
+        "description": "Admin view of a participation code slot."
       },
       "ComfortFeeling": {
         "type": "string",
@@ -1007,7 +1603,10 @@
         "enum": [
           "no_device",
           "cost_concern",
-          "window_hard"
+          "window_hard",
+          "device_broken",
+          "heating_unavailable",
+          "other"
         ],
         "title": "DifficultReason",
         "description": "Optional (design 19.6)."
@@ -1125,7 +1724,8 @@
           "VALIDATION_ERROR",
           "DATA_STALE",
           "PROVIDER_UNAVAILABLE",
-          "CONFLICT"
+          "CONFLICT",
+          "RATE_LIMITED"
         ],
         "title": "ErrorCode"
       },
@@ -1761,6 +2361,16 @@
         ],
         "title": "NoticeCode"
       },
+      "Outcome": {
+        "type": "string",
+        "enum": [
+          "advice",
+          "hold",
+          "no_match"
+        ],
+        "title": "Outcome",
+        "description": "QA X1: the three kinds of rule result."
+      },
       "OutdoorOut": {
         "properties": {
           "values": {
@@ -1813,6 +2423,21 @@
           "errors"
         ],
         "title": "OutdoorOut"
+      },
+      "ParticipationCodeIn": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "maxLength": 32,
+            "title": "Code"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code"
+        ],
+        "title": "ParticipationCodeIn",
+        "description": "6 letters/digits. Lower case, spaces and hyphens are accepted and normalised."
       },
       "ProviderErrorOut": {
         "properties": {
@@ -1868,6 +2493,7 @@
           "quota_exceeded",
           "bad_request",
           "no_data",
+          "station_not_found",
           "upstream_unavailable",
           "parse_error",
           "unknown"
@@ -1897,6 +2523,19 @@
           },
           "action_code": {
             "$ref": "#/components/schemas/ActionCode"
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/Outcome"
+          },
+          "secondary_action": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ActionCode"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "title": {
             "type": "string",
@@ -1970,6 +2609,7 @@
           "recommendation_id",
           "mode",
           "action_code",
+          "outcome",
           "title",
           "message",
           "reason_codes",

@@ -11,6 +11,7 @@ from sqlalchemy import (
     DateTime,
     Float,
     ForeignKey,
+    Index,
     Integer,
     String,
     UniqueConstraint,
@@ -44,6 +45,33 @@ class Session(Base):
     created_at: Mapped[datetime]
     expires_at: Mapped[datetime]
     revoked_at: Mapped[datetime | None]
+    # Participation code this session was opened with (live requires one).
+    code_id: Mapped[str | None] = mapped_column(ForeignKey("participation_codes.id"))
+
+
+class ParticipationCode(Base):
+    """One code = one household. Only an HMAC of the code is stored, never the code itself."""
+
+    __tablename__ = "participation_codes"
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    mode: Mapped[str] = mapped_column(String(8), index=True)
+    code_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    household_id: Mapped[str | None] = mapped_column(ForeignKey("households.id"), index=True)
+    created_at: Mapped[datetime]
+    last_used_at: Mapped[datetime | None]
+    revoked_at: Mapped[datetime | None]  # set when re-issued; old code stops working
+
+
+class LoginFailure(Base):
+    """One wrong participation code. Kept in the DB so a lock holds across restarts and across
+    server instances. Keys are HMACs of the device id or client IP, never the raw values."""
+
+    __tablename__ = "login_failures"
+    __table_args__ = (Index("ix_login_failures_key_failed_at", "key_hash", "failed_at"),)
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    mode: Mapped[str] = mapped_column(String(8), index=True)
+    key_hash: Mapped[str] = mapped_column(String(64))
+    failed_at: Mapped[datetime]
 
 
 class EnvironmentSnapshotRow(Base):
@@ -82,6 +110,10 @@ class RecommendationRow(Base):
     indoor_observation_id: Mapped[str | None] = mapped_column(ForeignKey("indoor_observations.id"))
     indoor_json: Mapped[dict | None] = mapped_column(JSON)  # effective IndoorReading used
     action_code: Mapped[str] = mapped_column(String(32))
+    outcome: Mapped[str] = mapped_column(String(16))  # Outcome (QA X1)
+    secondary_action: Mapped[str | None] = mapped_column(String(32))
+    status: Mapped[str] = mapped_column(String(16), default="active")  # RecommendationStatus
+    comfort_json: Mapped[dict | None] = mapped_column(JSON)  # ComfortContext used (QA X1)
     reason_codes: Mapped[list] = mapped_column(JSON)
     title: Mapped[str] = mapped_column(String(200))
     message: Mapped[str] = mapped_column(String(1000))
@@ -168,3 +200,18 @@ class ProviderCallLog(Base):
     error_type: Mapped[str | None] = mapped_column(String(32))
     result_code: Mapped[str | None] = mapped_column(String(16))
     duration_ms: Mapped[int | None]
+
+
+class ProviderCache(Base):
+    """Shared observations and expiring leases; keys include provider and mode."""
+
+    __tablename__ = "provider_cache"
+    key: Mapped[str] = mapped_column(String(256), primary_key=True)
+    provider: Mapped[str] = mapped_column(String(16))
+    mode: Mapped[str] = mapped_column(String(8))
+    payload: Mapped[dict | None] = mapped_column(JSON)
+    observed_at: Mapped[datetime | None]
+    fetched_at: Mapped[datetime | None]
+    expires_at: Mapped[datetime | None]
+    lock_owner: Mapped[str | None] = mapped_column(String(32))
+    lock_expires_at: Mapped[datetime | None]

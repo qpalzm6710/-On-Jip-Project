@@ -1,7 +1,8 @@
+from datetime import timedelta
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, Request
-from sqlalchemy import select
+from sqlalchemy import exists, or_, select
 from sqlalchemy.orm import Session
 
 from app.context import builder
@@ -24,8 +25,9 @@ from app.domain.api import (
     RecommendationOut,
     RegionContextOut,
 )
-from app.domain.enums import DemoScenario, Mode
+from app.domain.enums import DemoScenario, Mode, RecommendationStatus
 from app.domain.env import IndoorReading
+from app.domain.recommendation import ComfortContext
 from app.routers.deps import current_household, get_db, utc
 from app.routers.households import household_out
 from app.rules import engine
@@ -71,6 +73,45 @@ def effective_indoor(db, household, scenario, now):
             mode=household.mode,
         )
     return None
+
+
+def comfort_context(db, household, rules, now):
+    """Latest 체감 within rules.comfort_recent_min, plus the household's devices (QA X1)."""
+    since = now - timedelta(minutes=rules.comfort_recent_min)
+    row = db.scalar(
+        select(ComfortFeedback)
+        .where(
+            ComfortFeedback.household_id == household.id,
+            ComfortFeedback.mode == household.mode,
+            ComfortFeedback.created_at >= since,
+        )
+        .order_by(ComfortFeedback.created_at.desc(), ComfortFeedback.id.desc())
+        .limit(1)
+    )
+    return ComfortContext(
+        feeling=row.feeling if row else None,
+        has_cooling=household.has_cooling,
+        heating_type=household.heating_type,
+    )
+
+
+def has_response(model_id):
+    """SQL condition: the recommendation received an action or comfort answer."""
+    return or_(
+        exists().where(ActionEvent.recommendation_id == model_id),
+        exists().where(ComfortFeedback.recommendation_id == model_id),
+    )
+
+
+def supersede_unanswered(db, previous, now):
+    """QA X4: a still-valid recommendation replaced without any answer is marked superseded."""
+    if previous is None or previous.status != RecommendationStatus.ACTIVE:
+        return
+    if utc(previous.valid_until) <= now:
+        return
+    if db.scalar(select(has_response(previous.id))):
+        return
+    previous.status = RecommendationStatus.SUPERSEDED
 
 
 def observation_signature(values):
@@ -130,7 +171,15 @@ async def get_home(request: Request, household: Household = HOUSEHOLD_DEP, db: S
         else None
     )
     values = {k: v.model_dump(mode="json") for k, v in snapshot.values.items()}
+    comfort_ctx = comfort_context(db, household, state.rules, now)
+    comfort_json = comfort_ctx.model_dump(mode="json")
     previous = latest(db, RecommendationRow, household, RecommendationRow.created_at)
+
+    def evaluate():
+        flags = scenario.flags if mode == Mode.DEMO else None
+        return engine.evaluate(snapshot, indoor, state.rules, now, flags, comfort=comfort_ctx)
+
+    draft = None
     reuse = False
     if previous and utc(previous.valid_until) > now:
         old_snapshot = db.get(EnvironmentSnapshotRow, previous.snapshot_id)
@@ -148,9 +197,24 @@ async def get_home(request: Request, household: Household = HOUSEHOLD_DEP, db: S
             reuse = builder.indoor_quality(
                 indoor, state.rules, utc(previous.created_at)
             ) == builder.indoor_quality(indoor, state.rules, now)
+        # A new 체감 answer only replaces the recommendation when it changes the result.
+        if reuse and previous.comfort_json != comfort_json:
+            draft = evaluate()
+            reuse = (
+                draft.action_code,
+                draft.outcome,
+                draft.secondary_action,
+                draft.reason_codes,
+            ) == (
+                previous.action_code,
+                previous.outcome,
+                previous.secondary_action,
+                previous.reason_codes,
+            )
     if reuse:
         recommendation = previous
     else:
+        supersede_unanswered(db, previous, now)
         snapshot_id = str(uuid4())
         snapshot = snapshot.model_copy(update={"id": snapshot_id})
         db.add(
@@ -169,19 +233,21 @@ async def get_home(request: Request, household: Household = HOUSEHOLD_DEP, db: S
             )
         )
         db.flush()
-        if mode == Mode.DEMO:
-            draft = engine.evaluate(snapshot, indoor, state.rules, now, demo_flags=scenario.flags)
-        else:
-            draft = engine.evaluate(snapshot, indoor, state.rules, now)
+        draft = draft or evaluate()
         recommendation = RecommendationRow(
             id=str(uuid4()),
             household_id=household.id,
             snapshot_id=snapshot_id,
             indoor_observation_id=indoor.observation_id if indoor else None,
             indoor_json=indoor_json,
+            comfort_json=comfort_json,
+            status=RecommendationStatus.ACTIVE,
             demo_scenario=scenario_id,
             **draft.model_dump(),
         )
+        # "Latest" orders by created_at; ties (same clock tick) would fall back to random ids.
+        if previous is not None and utc(previous.created_at) >= recommendation.created_at:
+            recommendation.created_at = utc(previous.created_at) + timedelta(microseconds=1)
         db.add(recommendation)
         db.commit()
     action = latest(db, ActionEvent, household, ActionEvent.created_at, recommendation.id)
@@ -249,7 +315,10 @@ async def get_home(request: Request, household: Household = HOUSEHOLD_DEP, db: S
         my_responses=MyResponses(
             action=action.response if action else None,
             action_reason=action.reason if action else None,
-            comfort=comfort.feeling if comfort else None,
+            # The 체감 this recommendation was based on stays selected after re-evaluation.
+            comfort=comfort.feeling
+            if comfort
+            else (recommendation.comfort_json or {}).get("feeling"),
         ),
         demo_scenario=scenario_id,
         generated_at=now,

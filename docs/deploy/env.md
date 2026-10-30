@@ -1,0 +1,54 @@
+# 배포 환경변수
+
+Root Directory는 저장소 루트이며 프로젝트를 `onjip-demo`, `onjip-live`로 분리한다.
+값 칸은 의도적으로 비워 두었다. 비밀값은 각 서비스의 환경변수 관리 화면에서만 입력하고
+코드·이슈·로그·명령 인수에 붙이지 않는다. Preview도 실제 배포이므로 같은 접근 제한을 적용한다.
+
+| 변수 | demo 설정 | live 설정 | 용도 / 기본값 | 값 |
+| --- | --- | --- | --- | --- |
+| APP_MODE | demo | live | 필수; 누락/오류면 시작 실패 | |
+| APP_ENV | production | production | 기본 development; production의 Secure 쿠키 기본값 | |
+| DATABASE_URL | 전용 Postgres | 별도 전용 Postgres | 두 프로젝트 DB를 공유하지 않음 | |
+| SESSION_SECRET | 별도 무작위 비밀 | 다른 무작위 비밀 | 쿠키·참여 코드·잠금 키 서명; 교체하면 참여 코드도 무효 | |
+| ADMIN_DEMO_PASSWORD | 시연 담당자용 | 팀 담당자용 | 담당자 기능 비밀번호 | |
+| LIVE_ACCESS_PASSWORD | 미설정 | 팀 접근 비밀번호 | 설정 시 모든 화면·자산·API 앞에 팀 접근 확인; 모드와 독립 | |
+| KMA_SERVICE_KEY | 미설정 | 승인 키 | 기상청 서버 호출 | |
+| AIRKOREA_SERVICE_KEY | 미설정 | 승인 키 | 에어코리아 서버 호출 | |
+| GGCLIMATE_API_KEY | 미설정 | 승인 후 설정 | 지역 보조 API, 미승인 필드 추측 금지 | |
+| COOKIE_SECURE | true | true | APP_ENV=production이면 기본 true; 로컬 HTTP만 false | |
+| SERVE_STATIC | true | true | 기본 true; dist가 없으면 화면 404, API는 정상 | |
+| FORWARDED_HOPS | 확인된 프록시 단계 수 | 확인된 프록시 단계 수 | 기본 0; D-019, 한 단계면 1 | |
+| ACCESS_SESSION_TTL_S | 필요 시 | 필요 시 | 팀 접근 쿠키 수명, 기본 28800초 | |
+| SESSION_TTL_S | 필요 시 | 필요 시 | 가구 세션 기본 2592000초 | |
+| ADMIN_SESSION_TTL_S | 필요 시 | 필요 시 | 담당자 세션 기본 1800초 | |
+| CODE_PENDING_TTL_S | 필요 시 | 필요 시 | 등록 전 참여 코드 기본 3600초 | |
+| LOGIN_MAX_FAILURES | 필요 시 | 필요 시 | 기기별 실패 기본 5회; 팀 접근도 별도 카운터로 사용 | |
+| LOGIN_IP_MAX_FAILURES | 필요 시 | 필요 시 | IP별 실패 기본 30회 | |
+| LOGIN_LOCK_S | 필요 시 | 필요 시 | 잠금 기본 300초; DB에 영속 저장 | |
+| DB_POOL_SIZE | 필요 시 | 필요 시 | 인스턴스별 연결 풀 기본 1 | |
+| DB_MAX_OVERFLOW | 필요 시 | 필요 시 | 추가 연결 기본 1 | |
+| DB_POOL_TIMEOUT_S | 필요 시 | 필요 시 | 연결 풀 대기 기본 5초 | |
+| DB_CONNECT_TIMEOUT_S | 필요 시 | 필요 시 | DB 연결 제한 기본 5초 | |
+| HTTP_TIMEOUT_S | 미설정 가능 | 필요 시 | 외부 HTTP 기본 5초, 최대 5초 | |
+| HTTP_MAX_RETRIES | 미설정 가능 | 필요 시 | 기본/최대 1회 | |
+| PROVIDER_REQUEST_TIMEOUT_S | 미설정 가능 | 필요 시 | 공급자 전체 작업 기본 20초, 최대 25초 | |
+| AIRKOREA_DAILY_CALL_LIMIT | 미설정 가능 | 승인 한도에 맞춤 | 기본 400; 0은 신규 호출 중지 | |
+| KMA_DAILY_CALL_LIMIT | 미설정 가능 | 필요 시 | 기본 0은 선택 한도 비활성 | |
+| KMA_NCST_AVAILABLE_AFTER_MIN | 미설정 가능 | 필요 시 | 초단기실황 제공 지연 기본 10분 | |
+| RULES_PATH | 기본 사용 | 기본 사용 | config/rules_v0.yaml | |
+| REGION_CSV_PATH | 기본 사용 | 기본 사용 | data/reference/gyeonggi_dong_grid.csv | |
+| WEB_DIST_PATH | 기본 사용 | 기본 사용 | apps/web/dist | |
+| ONJIP_ENV_FILE | 빈 문자열 권장 | 빈 문자열 권장 | .env 로딩 비활성; 배포에는 .env를 넣지 않음 | |
+| PORT | 일반 서버에서 지정 | 일반 서버에서 지정 | Procfile의 Uvicorn 포트; Vercel에는 불필요 | |
+| TEST_DATABASE_URL | 배포에 미설정 | 배포에 미설정 | 테스트 전용 Postgres, 운영 DB 사용 금지 | |
+
+AUTO_MIGRATE는 사용하지 않는다. 앱 시작은 마이그레이션을 수행하지 않으며 배포 전에
+`uv run python scripts/migrate.py`를 별도 실행한다. 이 변수는 설정 목록에 추가하지 않았다.
+
+FORWARDED_HOPS는 플랫폼 이름으로 자동 설정하지 않는다. 배포 후 실제 프록시 체인에서
+신뢰 프록시가 추가/덮어쓰는 X-Forwarded-For 위치를 확인한다. Procfile은 `--no-proxy-headers`로
+Uvicorn의 추가 주소 해석을 끄고 앱의 명시적인 오른쪽 기준 해석만 사용한다.
+
+팀 접근 쿠키는 HttpOnly, SameSite=Lax이며 비밀번호 변경 또는 SESSION_SECRET 변경 시 무효화된다.
+잠금은 D-019와 같은 동시 요청 경쟁 한계를 가진다. 두 프로젝트 모두 robots와 noindex 헤더로
+검색 노출을 요청 차단하지만 이는 인증의 대체 수단이 아니다.

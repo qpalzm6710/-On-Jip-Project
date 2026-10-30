@@ -18,3 +18,6 @@ class RulesConfig(BaseModel):
     air_grade_block_at: int = Field(gt=0)
     stale_after_min: StaleAfterMin
     recommendation_valid_min: int = Field(gt=0)
+    # rules v0.1 (QA X1): follow the resident's 더워요/추워요 answer. Off = v0 behaviour.
+    comfort_based_hvac: bool = False
+    comfort_recent_min: int = Field(default=180, gt=0)

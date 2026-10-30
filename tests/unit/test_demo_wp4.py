@@ -5,20 +5,18 @@ from types import SimpleNamespace
 
 import pytest
 from app.db.models import Base, Household
+from app.db.session import create_database
 from app.domain.enums import DemoScenario, Mode
 from app.routers import demo
 from app.routers.deps import current_household, get_db, get_settings_dep
 from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 
 
 @pytest.fixture
-def app_db(tmp_path):
-    engine = create_engine(
-        f"sqlite:///{(tmp_path / 'demo.db').as_posix()}", connect_args={"check_same_thread": False}
-    )
+def app_db(tmp_path, test_database_url):
+    engine, _ = create_database(test_database_url(f"sqlite:///{(tmp_path / 'demo.db').as_posix()}"))
     Base.metadata.create_all(engine)
     now = datetime.now(UTC)
     with Session(engine) as db:
@@ -52,7 +50,7 @@ def test_list_and_persist_only_current_household(app_db):
     _, client, db, engine = app_db
     response = client.get("/api/v1/demo/scenarios")
     assert response.status_code == 200
-    assert response.json()["current"] is None
+    assert response.json()["current"] == "ventilate_ok"  # QA X5: home default, DB stays null
     assert {item["id"] for item in response.json()["items"]} == {s.value for s in DemoScenario}
     before = datetime.now(UTC)
     response = client.put("/api/v1/demo/scenario", json={"scenario": "rain_block"})

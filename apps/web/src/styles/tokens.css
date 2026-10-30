@@ -1,0 +1,29 @@
+/* Figma 변수 컬렉션 "Onjip Theme v3" (파일 1jrbYkrOg4Z1P3DMhCrum2). 이름은 Figma 이름의 '/'를 '-'로 바꾼 것.
+   v2 "Onjip Tokens"는 담당자 화면까지 v3로 옮겨 더 쓰지 않으므로 지웠다(docs/design/progress.md). */
+:root {
+  --v3-brand-sky-top: #4a78bc;
+  --v3-brand-sky-bottom: #0d1a4a;
+  --v3-brand-navy: #13235e;
+  --v3-bg-surface: #ffffff;
+  --v3-bg-muted: #f4f5f7;
+  --v3-bg-frost: #141a33;
+  --v3-text-strong: #1c1c1e;
+  --v3-text-body: #3c3f45;
+  --v3-text-sub: #646973;
+  --v3-text-on-dark: #ffffff;
+  --v3-line-default: #e6e8ec;
+  --v3-line-strong: #d3d6dc;
+  --v3-action-primary: #1c1c1e;
+  --v3-accent-dot: #e5484d;
+  --v3-thermal-cool: #5b8def;
+  --v3-thermal-warm: #f08a4b;
+  --v3-status-caution: #b45309;
+  --v3-status-caution-soft: #fef3e2;
+  --v3-status-missing-soft: #f1f2f4;
+
+  --v3-radius-sm: 12px;
+  --v3-radius-md: 16px;
+  --v3-radius-lg: 24px;
+  --v3-radius-xl: 28px;
+  --v3-radius-full: 999px;
+}

@@ -2,7 +2,16 @@
 
 from pydantic import BaseModel, Field
 
-from .enums import ActionCode, DataStatus, Mode, ReasonCode
+from .enums import (
+    ActionCode,
+    ComfortFeeling,
+    DataStatus,
+    HeatingType,
+    Mode,
+    Outcome,
+    ReasonCode,
+    YesNoUnknown,
+)
 from .env import UtcDatetime
 
 
@@ -13,11 +22,21 @@ class DemoFlags(BaseModel):
     cold_alert: bool = False
 
 
+class ComfortContext(BaseModel):
+    """Latest resident comfort answer (within rules.comfort_recent_min) plus household devices."""
+
+    feeling: ComfortFeeling | None = None
+    has_cooling: YesNoUnknown = YesNoUnknown.UNKNOWN
+    heating_type: HeatingType = HeatingType.UNKNOWN
+
+
 class RecommendationDraft(BaseModel):
     """Output of rules.engine.evaluate(). Persisted by the home router."""
 
     mode: Mode
     action_code: ActionCode
+    outcome: Outcome
+    secondary_action: ActionCode | None = None  # e.g. USE_COOLING shown with CLOSE_WINDOW
     reason_codes: list[ReasonCode]
     title: str  # short resident-facing sentence (Korean)
     message: str  # reason text (Korean)

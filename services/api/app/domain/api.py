@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field
 from .enums import (
     ActionCode,
     ActionResponse,
+    CodeStatus,
     ComfortFeeling,
     DataStatus,
     DemoScenario,
@@ -21,6 +22,7 @@ from .enums import (
     HeatingType,
     HousingType,
     Mode,
+    Outcome,
     ProviderErrorType,
     Quality,
     YesNoUnknown,
@@ -36,6 +38,7 @@ class ErrorCode(StrEnum):
     DATA_STALE = "DATA_STALE"
     PROVIDER_UNAVAILABLE = "PROVIDER_UNAVAILABLE"
     CONFLICT = "CONFLICT"
+    RATE_LIMITED = "RATE_LIMITED"  # too many wrong participation codes
 
 
 class ErrorBody(BaseModel):
@@ -146,6 +149,8 @@ class RecommendationOut(BaseModel):
     recommendation_id: str
     mode: Mode
     action_code: ActionCode
+    outcome: Outcome  # advice: show 했어요/하기 어려워요/나중에; hold/no_match: hide them
+    secondary_action: ActionCode | None = None  # e.g. USE_COOLING alongside CLOSE_WINDOW
     title: str
     message: str
     reason_codes: list[str]
@@ -293,16 +298,99 @@ class AdminLoginIn(BaseModel):
     password: str
 
 
+# ---------- participation codes ----------
+
+
+class ParticipationCodeIn(BaseModel):
+    """6 letters/digits. Lower case, spaces and hyphens are accepted and normalised."""
+
+    code: str = Field(max_length=32)
+
+
+class AdminCodeIn(BaseModel):
+    """Issue a code. `household` (pseudonym) re-issues for that household; `replaces` swaps an
+    unused code. Neither = a new code for a household that has not registered yet."""
+
+    household: str | None = None
+    replaces: str | None = None
+
+
+class AdminCodeRow(BaseModel):
+    code_id: str | None
+    household: str | None  # pseudonym "H-03"; None = not registered yet
+    dong_label: str | None
+    status: CodeStatus
+    issued_at: UtcDatetime | None
+    last_used_at: UtcDatetime | None
+
+
+class AdminCodeList(BaseModel):
+    mode: Mode
+    items: list[AdminCodeRow]  # households in registration order, then unused codes
+
+
+class AdminCodeIssued(BaseModel):
+    """The only response that ever carries the full code."""
+
+    code: str
+    code_id: str
+    household: str | None
+    issued_at: UtcDatetime
+    # devices of that household signed out by this re-issue (0 for a new code)
+    sessions_ended: int = 0
+
+
+class AdminCount(BaseModel):
+    label: str  # e.g. 행정동 display name "행궁동" or "동네 모름"
+    count: int
+
+
+class AdminPeriodStats(BaseModel):
+    """QA D2: counts for one Asia/Seoul calendar day [start, now]."""
+
+    start: UtcDatetime  # Asia/Seoul midnight, as UTC
+    household_count: int  # households with a (non-superseded) recommendation or answer today
+    households_by_dong: list[AdminCount]
+    recommendation_count: int  # superseded recommendations are excluded (QA X4)
+    action_count: int
+    action_by_response: dict[ActionResponse, int]
+    difficult_count: int
+    difficult_by_reason: dict[DifficultReason, int]  # answers without a reason are not counted
+    comfort_count: int
+    comfort_by_feeling: dict[ComfortFeeling, int]
+
+
 class AdminSummary(BaseModel):
+    """Top-level counts are cumulative for this mode; `today` is what the 현황 screen shows."""
+
     mode: Mode  # aggregation only includes rows of this server mode
     household_count: int
-    recommendation_count: int
+    recommendation_count: int  # superseded recommendations are excluded (QA X4)
     action_count: int  # all 실행 응답
     action_by_response: dict[ActionResponse, int]
     difficult_count: int
     comfort_count: int
     comfort_by_feeling: dict[ComfortFeeling, int]
+    today: AdminPeriodStats
     generated_at: UtcDatetime
+
+
+class AdminRecord(BaseModel):
+    """One household's latest recommendation today. No name, contact, address or session."""
+
+    household: str  # pseudonym "H-03" (order of registration within this mode)
+    dong_label: str | None  # 읍면동 display name; None = 동네 모름
+    action_code: ActionCode | None
+    response: ActionResponse | None
+    reason: DifficultReason | None
+    feeling: ComfortFeeling | None
+    occurred_at: UtcDatetime  # latest activity on that recommendation
+
+
+class AdminRecentRecords(BaseModel):
+    mode: Mode
+    period_start: UtcDatetime
+    items: list[AdminRecord]  # newest first
 
 
 # ---------- demo (exists only when APP_MODE=demo) ----------

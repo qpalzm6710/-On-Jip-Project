@@ -1,0 +1,255 @@
+// QA 2026-10-26 회귀 시험(docs/qa/2026-10-26-aside-final.md의 ID별)
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import { MemoryRouter } from 'react-router-dom';
+import { App } from './App';
+import { MoreMenu } from './components/AppHeader';
+import { reasonChoices } from './components/DifficultySheet';
+import { ScenarioSelect } from './components/ScenarioSelect';
+import { separateDots } from './components/CompareBar';
+import type { HomeResponse, ProviderErrorOut } from './contracts';
+import { ko } from './copy/ko';
+import { regionLabel, spaceSigungu } from './format';
+import { airCause, evidenceGroups, headline, indoorLine } from './home-model';
+import { makeMockHome, mockMeta } from './mock';
+import { HomeView } from './pages/HomePage';
+
+function response(data: unknown, status = 200) { return { ok: status >= 200 && status < 300, status, json: async () => data } as Response; }
+const live = { ...mockMeta, mode: 'live' as const, demo_scenarios_enabled: false };
+const renderHome = (home: HomeResponse) => render(<MemoryRouter><HomeView home={home} meta={live} refresh={async () => {}} onError={() => {}}/></MemoryRouter>);
+
+/** X1 live 상황: 날씨 정상, 미세먼지 missing */
+function heldHome(error?: Partial<ProviderErrorOut>, station: string | null = null): HomeResponse {
+  const h = makeMockHome('ventilate_ok');
+  h.mode = 'live'; h.household.dong_code = '4111574000';
+  for (const k of ['pm10', 'pm25', 'pm10_grade', 'pm25_grade'] as const) h.outdoor.values[k] = { ...h.outdoor.values[k]!, value: null, quality: 'missing', observed_at: null, source: 'airkorea.getMsrstnAcctoRltmMesureDnsty' };
+  h.outdoor.errors = error ? [{ provider: 'airkorea', error_type: 'no_data', occurred_at: h.generated_at, ...error }] : [];
+  h.outdoor.station = station ? { station_name: station } : null;
+  h.recommendation = { ...h.recommendation, action_code: 'HOLD_DATA_MISSING', outcome: 'hold', reason_codes: ['REQUIRED_DATA_MISSING', 'AIR_DATA_MISSING'], withheld: ['VENTILATE'] };
+  return h;
+}
+
+describe('X1 보류·체감 기반 안내', () => {
+  it('미세먼지 missing 보류는 보류를 그대로 말하고 원인과 할 일을 쓴다', () => {
+    const { title, body } = headline(heldHome({ error_type: 'station_not_found' }));
+    expect(title).toBe('미세먼지 자료가 없어 환기 안내를 쉬고 있어요');
+    expect(body).toContain('가까운 측정소를 찾지 못해');
+    expect(body).toContain(ko.holdNext);
+    expect(title).not.toBe(ko.actionTitle.KEEP_SETTING);
+  });
+  it('보류에서는 했어요/하기 어려워요/나중에를 숨긴다(1-6)', () => {
+    renderHome(heldHome({ error_type: 'station_not_found' }));
+    expect(screen.queryByRole('button', { name: '했어요' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '하기 어려워요' })).not.toBeInTheDocument();
+  });
+  it('더워요 + 냉방기 있음 → 냉방 권고, 응답 버튼 표시', () => {
+    const h = heldHome(); h.recommendation = { ...h.recommendation, action_code: 'USE_COOLING', outcome: 'advice', reason_codes: ['COMFORT_HOT', 'AIR_DATA_MISSING'] };
+    expect(headline(h)).toEqual({ title: '냉방을 켜 보세요', body: '덥다고 하셨어요. 냉방을 켜 보세요.' });
+    renderHome(h);
+    expect(screen.getByRole('button', { name: '했어요' })).toBeInTheDocument();
+  });
+  it('냉방기가 없으면 하기 어려워요로 이유를 남기도록 안내한다', () => {
+    const h = heldHome(); h.recommendation = { ...h.recommendation, action_code: 'USE_COOLING', outcome: 'advice', reason_codes: ['COMFORT_HOT', 'COOLING_UNAVAILABLE'] };
+    expect(headline(h).body).toContain('‘하기 어려워요’로 이유를 남겨');
+    expect(headline(h).body).not.toMatch(/안전/);
+  });
+  it('추워요 + 규칙 없음은 바꿀 것이 없어요가 아니다', () => {
+    const h = makeMockHome('ventilate_ok'); h.recommendation = { ...h.recommendation, action_code: 'CHECK_COMFORT', outcome: 'no_match', reason_codes: ['NO_CONDITION_MATCHED', 'COMFORT_COLD'] };
+    expect(headline(h).title).not.toBe(ko.actionTitle.KEEP_SETTING);
+  });
+  it('창문 닫기와 겹치면 닫기 이유와 냉방 권고를 함께 보여 준다', () => {
+    const h = makeMockHome('rain_block'); h.recommendation = { ...h.recommendation, secondary_action: 'USE_COOLING', reason_codes: ['PRECIPITATION', 'COMFORT_HOT'] };
+    renderHome(h);
+    expect(screen.getByRole('heading', { level: 1, name: '창문을 닫아 두세요' })).toBeInTheDocument();
+    expect(screen.getByText(ko.comfortAdvice.withCloseCooling)).toBeInTheDocument();
+  });
+});
+
+describe('E2 미세먼지 원인 문구', () => {
+  it('측정소를 찾지 못함 / 값 없음 / 호출 실패를 구분한다', () => {
+    expect(airCause(heldHome({ error_type: 'station_not_found' }))).toBe(ko.airCause.stationNotFound);
+    expect(airCause(heldHome({ error_type: 'no_data' }, '신풍동'))).toBe(ko.airCause.noValue);
+    expect(airCause(heldHome(undefined, '신풍동'))).toBe(ko.airCause.noValue);
+    expect(airCause(heldHome({ error_type: 'key_inactive' }))).toBe(ko.airCause.fetchFailed);
+    expect(airCause(heldHome({ error_type: 'upstream_unavailable' }))).toBe(ko.airCause.fetchFailed);
+  });
+  it('출처 줄은 측정 시각 없음 대신 원인 문구를 쓰고, 값이 있으면 측정소명과 시각을 쓴다', () => {
+    const air = evidenceGroups(heldHome({ error_type: 'no_data' }, '신풍동'))[1].source;
+    expect(air).toContain('신풍동 측정소'); expect(air).toContain(ko.airCause.noValue); expect(air).not.toContain('측정 시각 없음');
+    const ok = makeMockHome('ventilate_ok'); ok.outdoor.station = { station_name: '신풍동' };
+    expect(evidenceGroups(ok)[1].source).toMatch(/신풍동 측정소, .+ 측정$/);
+  });
+});
+
+describe('X3·C7 집 안 온도 한 줄', () => {
+  it('값이 있으면 "집 안 21°, 오전 4:35 입력" + 고치기, 고치기는 현재 값으로 채운다', () => {
+    const h = makeMockHome('ventilate_ok'); h.indoor = { observation_id: 'o1', temperature_c: 21, source: 'manual', observed_at: '2026-10-25T19:35:00Z', entered_at: '2026-10-25T19:35:00Z', quality: 'valid' };
+    expect(indoorLine(h)).toBe('집 안 21° · 오전 4:35 입력');
+    renderHome(h);
+    fireEvent.click(screen.getByRole('button', { name: '집 안 온도 고치기' }));
+    expect(screen.getByLabelText(ko.home.indoorLabel)).toHaveValue(21);
+  });
+  it('값이 없으면 "집 안 온도 모름" + 입력하기', () => {
+    renderHome(makeMockHome('no_indoor'));
+    expect(screen.getByRole('button', { name: '집 안 온도 입력하기' })).toBeInTheDocument();
+  });
+  it('고쳐 저장하면 새 관측으로 POST한다(덮어쓰지 않음)', async () => {
+    const fetcher = vi.fn().mockResolvedValue(response({ observation_id: 'o2' }, 201)); vi.stubGlobal('fetch', fetcher);
+    const h = makeMockHome('ventilate_ok'); h.indoor = { ...h.indoor!, source: 'manual' };
+    renderHome(h);
+    fireEvent.click(screen.getByRole('button', { name: '집 안 온도 고치기' }));
+    fireEvent.change(screen.getByLabelText(ko.home.indoorLabel), { target: { value: '23' } });
+    fireEvent.click(screen.getByRole('button', { name: ko.home.indoorSave }));
+    await waitFor(() => expect(fetcher).toHaveBeenCalled());
+    expect(fetcher.mock.calls[0][0]).toBe('/api/v1/indoor-observations');
+    expect(fetcher.mock.calls[0][1].method).toBe('POST');
+  });
+});
+
+describe('X5 시연 상황 초기값', () => {
+  it('목록의 current가 비어 있어도 홈 응답 값으로 처음부터 보여 준다', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(response({ current: null, items: [{ id: 'ventilate_ok', label: '환기 가능', description: '' }] }))));
+    render(<ScenarioSelect meta={mockMeta} current="ventilate_ok" onChanged={async () => {}} onError={() => {}}/>);
+    expect(await screen.findByText('환기 가능', { selector: '.scenario__value' })).toBeInTheDocument();
+    expect(screen.queryByText('–', { selector: '.scenario__value' })).not.toBeInTheDocument();
+  });
+});
+
+describe('X6 하기 어려워요', () => {
+  it('사유는 행동에 맞춘다', () => {
+    const labels = (a: Parameters<typeof reasonChoices>[0]) => reasonChoices(a).map(c => c.title);
+    expect(labels('VENTILATE')).toEqual(['창문을 열기 어려워요', '다른 이유가 있어요']);
+    expect(labels('CLOSE_WINDOW')).toEqual(['창문을 닫기 어려워요', '다른 이유가 있어요']);
+    expect(labels('USE_COOLING')).toEqual(['냉방기가 없어요', '냉방기가 고장 났어요', '요금이 걱정돼요', '다른 이유가 있어요']);
+    expect(labels('USE_HEATING')).toEqual(['난방이 안 돼요', '요금이 걱정돼요', '다른 이유가 있어요']);
+  });
+  it('이미 응답했으면 안내 대신 남긴 응답을 한 줄로 보여 준다', () => {
+    const h = makeMockHome('cold_alert'); h.my_responses = { action: 'difficult', action_reason: 'cost_concern', comfort: null };
+    renderHome(h);
+    expect(screen.getByText('‘하기 어려워요’로 남겼어요. 요금이 걱정돼요')).toBeInTheDocument();
+    expect(screen.queryByText(ko.home.heatingHint)).not.toBeInTheDocument();
+  });
+  it('체감을 골라도 행동 응답 저장 확인이 남는다', async () => {
+    const fetcher = vi.fn()
+      .mockResolvedValueOnce(response({ response: 'done', reason: null }))
+      .mockResolvedValueOnce(response({ feeling: 'ok' })); vi.stubGlobal('fetch', fetcher);
+    renderHome(makeMockHome('ventilate_ok'));
+    fireEvent.click(screen.getByRole('button', { name: '했어요' }));
+    expect(await screen.findByText('‘했어요’로 저장했어요')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('radio', { name: '딱 좋아요' }));
+    expect(await screen.findByText(ko.common.saved)).toBeInTheDocument();
+    expect(screen.getByText('‘했어요’로 저장했어요')).toBeInTheDocument();
+  });
+});
+
+describe('X7 문구', () => {
+  it('측정소 이름 중복을 막는다', () => { expect(ko.evidence.station('시연 측정소')).toBe('시연 측정소'); expect(ko.evidence.station('신풍동')).toBe('신풍동 측정소'); });
+  it('등급 표시명은 띄어쓴다', () => { expect(ko.evidence.grade[4]).toBe('매우 나쁨'); });
+  it('시군구를 띄어 쓴다(원본은 그대로)', () => {
+    expect(spaceSigungu('수원시팔달구')).toBe('수원시 팔달구'); expect(spaceSigungu('포천시')).toBe('포천시'); expect(spaceSigungu('양평군')).toBe('양평군');
+    const r = { sigungu: '수원시팔달구', eupmyeondong: '행궁동' };
+    expect(regionLabel(r)).toBe('수원시 팔달구 행궁동'); expect(r.sigungu).toBe('수원시팔달구');
+  });
+  // [v3] 동네 메뉴 대신 04 상세 그림 카드의 더보기 메뉴가 같은 규칙을 따른다.
+  it('메뉴 버튼은 열리면 메뉴 닫기, aria-expanded를 반영한다', () => {
+    render(<MemoryRouter><MoreMenu/></MemoryRouter>);
+    const btn = screen.getByRole('button', { name: /메뉴 열기/ });
+    expect(btn).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(btn);
+    expect(screen.getByRole('button', { name: /메뉴 닫기/ })).toHaveAttribute('aria-expanded', 'true');
+  });
+  it('기준 시각과 확인 시각을 문장으로 구분한다', () => {
+    renderHome(makeMockHome('ventilate_ok'));
+    expect(screen.getByText(/ 기준$/)).toBeInTheDocument();
+    expect(screen.getByText(/^바깥 자료는 .+에 확인했어요$/)).toBeInTheDocument();
+  });
+});
+
+describe('X2 시작·새로 등록', () => {
+  it('유효한 세션이 있으면 /start는 /home으로 보낸다', async () => {
+    const home = makeMockHome('ventilate_ok');
+    vi.stubGlobal('fetch', vi.fn((path: string) => Promise.resolve(path.endsWith('/meta') ? response(mockMeta) : path.endsWith('/home') ? response(home) : path.endsWith('/demo/scenarios') ? response({ current: 'ventilate_ok', items: [] }) : response(home.household))));
+    render(<MemoryRouter initialEntries={['/start']}><App/></MemoryRouter>);
+    expect(await screen.findByRole('heading', { level: 1, name: '창문을 열어 환기해 보세요' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: ko.login.title })).not.toBeInTheDocument();
+  });
+  it('세션이 없으면 시작 화면, demo는 시연임을 밝힌다', async () => {
+    vi.stubGlobal('fetch', vi.fn((path: string) => Promise.resolve(path.endsWith('/meta') ? response(mockMeta) : response({ error: { code: 'AUTH_REQUIRED', message: 'x' } }, 401))));
+    render(<MemoryRouter initialEntries={['/start']}><App/></MemoryRouter>);
+    // [참여 코드 로그인] '시작하기' 자리에 참여 코드 시트. demo는 코드 없이 시연 보기도 있다
+    expect(await screen.findByRole('heading', { name: ko.login.title })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: ko.login.demo })).toHaveAttribute('href', '/setup');
+    // [v3] 시작 화면 설명 목록을 없앴고, 맨 위 공지 알약이 시연임을 밝힌다.
+    expect(screen.getByRole('complementary', { name: '시연 데이터' })).toHaveTextContent('시연 데이터 · 실제 날씨가 아니에요');
+    expect(screen.queryByText('실시간 날씨와 미세먼지')).not.toBeInTheDocument();
+  });
+  it('메뉴의 새로 등록은 확인 시트를 거쳐 POST로 새 가구를 만든다', async () => {
+    const home = makeMockHome('ventilate_ok');
+    const fetcher = vi.fn((path: string, init?: RequestInit) => Promise.resolve(path.endsWith('/meta') ? response({ ...mockMeta, demo_scenarios_enabled: false }) : path.endsWith('/home') ? response(home) : response(init ? home.household : home.household, init?.method === 'POST' ? 201 : 200)));
+    vi.stubGlobal('fetch', fetcher);
+    // [v3] 새로 등록하기는 '우리 집'(/settings) 목록 맨 아래로 옮겼다.
+    render(<MemoryRouter initialEntries={['/settings']}><App/></MemoryRouter>);
+    fireEvent.click(await screen.findByRole('button', { name: '새로 등록하기' }));
+    const dialog = screen.getByRole('dialog', { name: '새로 등록할까요?' });
+    expect(within(dialog).getByText(ko.newRegistration.text)).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole('button', { name: '새로 등록' }));
+    fireEvent.click(await screen.findByLabelText(/^잘 모르겠어요/));
+    for (let i = 0; i < 3; i++) { fireEvent.click(screen.getByRole('button', { name: '다음' })); fireEvent.click(await screen.findByLabelText(/^잘 모르겠어요/)); }
+    fireEvent.click(screen.getByRole('button', { name: '저장하고 안내 보기' }));
+    await waitFor(() => expect(fetcher.mock.calls.some(([p, init]) => p === '/api/v1/households' && init?.method === 'POST')).toBe(true));
+    expect(fetcher.mock.calls.some(([, init]) => init?.method === 'PATCH' || init?.method === 'DELETE')).toBe(false);
+  });
+  it('새로 등록 확인에서 취소하면 아무것도 보내지 않는다', async () => {
+    const home = makeMockHome('ventilate_ok');
+    const fetcher = vi.fn((path: string, init?: RequestInit) => Promise.resolve(init?.method === 'POST' ? response(home.household, 201) : path.endsWith('/meta') ? response({ ...mockMeta, demo_scenarios_enabled: false }) : response(home)));
+    vi.stubGlobal('fetch', fetcher);
+    render(<MemoryRouter initialEntries={['/settings']}><App/></MemoryRouter>);
+    fireEvent.click(await screen.findByRole('button', { name: '새로 등록하기' }));
+    fireEvent.click(screen.getByRole('button', { name: '취소' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(fetcher.mock.calls.every(([, init]) => !init?.method || init.method === 'GET')).toBe(true);
+  });
+});
+
+describe('D2 담당자 오늘 현황', () => {
+  const zero = { done: 0, difficult: 0, later: 0 };
+  const summary = {
+    mode: 'demo', household_count: 9, recommendation_count: 30, action_count: 40, action_by_response: { done: 30, difficult: 6, later: 4 }, difficult_count: 6, comfort_count: 3, comfort_by_feeling: { hot: 1, ok: 1, cold: 1 },
+    today: { start: '2026-10-25T15:00:00Z', household_count: 2, households_by_dong: [{ label: '행궁동', count: 1 }, { label: '지동', count: 1 }], recommendation_count: 2, action_count: 1, action_by_response: { ...zero, difficult: 1 }, difficult_count: 1, difficult_by_reason: { window_hard: 0, no_device: 0, device_broken: 0, cost_concern: 1, heating_unavailable: 0, other: 0 }, comfort_count: 1, comfort_by_feeling: { hot: 0, ok: 0, cold: 1 } },
+    generated_at: '2026-10-26T10:20:00Z',
+  };
+  const rows = [
+    { household: 'H-02', dong_label: '행궁동', action_code: 'VENTILATE', response: 'difficult', reason: 'cost_concern', feeling: null, occurred_at: '2026-10-26T10:18:00Z' },
+    { household: 'H-03', dong_label: '지동', action_code: 'CHECK_COMFORT', response: null, reason: null, feeling: 'cold', occurred_at: '2026-10-26T10:10:00Z' },
+  ];
+  it('숫자는 오늘 값, 누적은 Caption, 표는 서버 행, 필터는 서버에 요청한다', async () => {
+    const fetcher = vi.fn((path: string) => Promise.resolve(
+      path.endsWith('/meta') ? response(mockMeta)
+      : path.includes('/admin/summary') ? response(summary)
+      : path.includes('only_difficult=true') ? response({ mode: 'demo', period_start: summary.today.start, items: rows.slice(0, 1) })
+      : response({ mode: 'demo', period_start: summary.today.start, items: rows })));
+    vi.stubGlobal('fetch', fetcher);
+    render(<MemoryRouter initialEntries={['/admin']}><App/></MemoryRouter>);
+    expect(await screen.findByRole('heading', { name: '오늘 현황' })).toBeInTheDocument();
+    expect(screen.getByText('오늘 응답')).toBeInTheDocument();
+    expect(screen.getByText('누적 40건')).toBeInTheDocument();
+    expect(screen.getByText('요금 걱정 1')).toBeInTheDocument();
+    expect(screen.getByText('오후 7:20 기준, 행궁동과 지동', { exact: false })).toBeInTheDocument();
+    const table = await screen.findByRole('table');
+    expect(within(table).getAllByRole('row')).toHaveLength(3);
+    expect(within(table).getByText('창문 열기')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '하기 어려워요만' }));
+    await waitFor(() => expect(within(screen.getByRole('table')).getAllByRole('row')).toHaveLength(2));
+    expect(fetcher.mock.calls.some(([p]) => String(p).includes('/admin/recent-records?limit=20&only_difficult=true'))).toBe(true);
+  });
+});
+
+// [v3] 온도 비교 글자는 양 끝 정렬 + 줄바꿈(좁으면 세로)으로 겹치지 않는다. 300px 폭 1° 차이에서도 점이 겹치지 않는지 본다.
+describe('F5 좁은 폭 온도 비교', () => {
+  it('300px 폭, 1° 차이에서 두 점 사이가 점 크기 이상', () => {
+    const x = (v: number) => ((v - 10) / 20) * 300;
+    const [a, b] = separateDots(x(21), x(20), 300);
+    expect(a - b).toBeGreaterThanOrEqual(14);
+    expect(Math.min(a, b)).toBeGreaterThanOrEqual(7); expect(Math.max(a, b)).toBeLessThanOrEqual(293);
+  });
+});

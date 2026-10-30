@@ -13,7 +13,9 @@ from app.db.models import (
     RecommendationRow,
 )
 from app.domain.api import ErrorResponse, HistoryItem, HistoryResponse
+from app.domain.enums import RecommendationStatus
 from app.routers.deps import current_household, fail, get_db, signer, utc
+from app.routers.home import has_response
 
 DB_DEP = Depends(get_db)
 HOUSEHOLD_DEP = Depends(current_household)
@@ -38,6 +40,7 @@ def get_history(
             boundary = (datetime.fromisoformat(payload["time"]), payload["id"], payload["type"])
         except (BadSignature, ValueError, KeyError, TypeError):
             fail(422, "기록 페이지 위치가 올바르지 않습니다.")
+    now = request.app.state.now()
     items = []
     for model, kind, timefield, fields in (
         (
@@ -58,6 +61,12 @@ def get_history(
         query = select(model).where(
             model.household_id == household.id, model.mode == household.mode
         )
+        if model is RecommendationRow:
+            # QA X4: only answered ones, or ones that expired unanswered; never superseded.
+            query = query.where(
+                RecommendationRow.status != RecommendationStatus.SUPERSEDED,
+                or_(RecommendationRow.valid_until <= now, has_response(RecommendationRow.id)),
+            )
         if boundary:
             time, row_id, row_kind = boundary
             query = query.where(

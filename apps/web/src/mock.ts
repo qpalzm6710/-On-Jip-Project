@@ -1,53 +1,118 @@
-// Development-only, in-memory UI fixtures. Not a rule engine or a live fallback.
+// Development-only, in-memory UI fixtures for the demo flow. Not a rule engine or a live fallback.
+// 값은 전부 mode=demo, source=demo이며 화면 확인용이다. 운영 빌드에는 포함되지 않는다(api.ts 참고).
 import { ApiError } from './api';
-import type { ActionIn, ActionOut, AdminSummary, ComfortIn, ComfortOut, DemoScenario, DemoScenarioInfo, EnvKey, EnvValueOut, HistoryItem, HomeResponse, HouseholdIn, HouseholdOut, IndoorIn, MetaOut, RecommendationOut } from './contracts';
+import type { ActionCode, ActionIn, ActionOut, AdminCodeIssued, AdminCodeList, AdminRecentRecords, AdminSummary, ComfortIn, ComfortOut, DemoScenario, DemoScenarioInfo, EnvKey, EnvValueOut, HistoryItem, HomeResponse, HouseholdIn, HouseholdOut, IndoorIn, IndoorOut, MetaOut, RegionOut } from './contracts';
+
 const stamp = () => new Date().toISOString();
 const scenarioItems: DemoScenarioInfo[] = [
-  { id: 'ventilate_ok', label: '모의 · 환기 가능', description: '화면 확인용 환기 안내입니다.' },
-  { id: 'rain_block', label: '모의 · 비로 환기 보류', description: '화면 확인용 비 상황입니다.' },
-  { id: 'dust_block', label: '모의 · 미세먼지로 환기 보류', description: '화면 확인용 미세먼지 상황입니다.' },
-  { id: 'heat_alert', label: '모의 · 폭염 주의', description: '실제 기상특보가 아닙니다.' },
-  { id: 'cold_alert', label: '모의 · 한파 주의', description: '실제 기상특보가 아닙니다.' },
-  { id: 'no_indoor', label: '모의 · 실내 정보 없음', description: '실내 온도를 표시하지 않는 화면입니다.' },
+  { id: 'ventilate_ok', label: '환기 가능', description: '시연용 환기 상황이에요.' },
+  { id: 'rain_block', label: '비', description: '시연용 비 상황이에요.' },
+  { id: 'dust_block', label: '비·미세먼지', description: '시연용 미세먼지 상황이에요.' },
+  { id: 'heat_alert', label: '폭염 주의', description: '실제 기상특보가 아니에요.' },
+  { id: 'cold_alert', label: '한파 주의', description: '실제 기상특보가 아니에요.' },
+  { id: 'no_indoor', label: '실내 정보 없음', description: '집 안 온도를 표시하지 않는 상황이에요.' },
 ];
-const mockRegion = { dong_code: 'mock-region', sido: '모의 경기도', sigungu: '모의 시', eupmyeondong: '모의 동', label: '모의 경기도 모의 시 모의 동' };
+const regions: RegionOut[] = [
+  { dong_code: '4111515000', sido: '경기도', sigungu: '수원시 팔달구', eupmyeondong: '행궁동', label: '수원시 팔달구 행궁동' },
+  { dong_code: '4111564000', sido: '경기도', sigungu: '수원시 팔달구', eupmyeondong: '지동', label: '수원시 팔달구 지동' },
+];
 export const mockMeta: MetaOut = { mode: 'demo', rule_version: 'mock-ui-v0', region_context_status: '자료 미확보', demo_scenarios_enabled: true };
-export function makeMockHome(): HomeResponse {
-  const at = stamp();
-  const values = Object.fromEntries((['temp_c', 'humidity_pct', 'pty', 'wind_ms', 'pm10', 'pm25', 'pm10_grade', 'pm25_grade'] as EnvKey[]).map(key => [key, { key, value: null, unit: ({ temp_c: '℃', humidity_pct: '%', wind_ms: 'm/s', pm10: '㎍/㎥', pm25: '㎍/㎥', pty: '코드', pm10_grade: '등급', pm25_grade: '등급' })[key], source: '모의 자료', observed_at: null, fetched_at: at, quality: 'missing', mode: 'demo' } satisfies EnvValueOut]));
-  return { mode: 'demo', household: { id: 'mock-household', mode: 'demo', dong_code: null, region: null, has_cooling: 'unknown', heating_type: 'unknown', housing_type: 'unknown', created_at: at, updated_at: at }, status_sentence: '모의 화면입니다. 지금 느낌을 알려 주세요.', data_status: 'insufficient', recommendation: { recommendation_id: 'mock-recommendation-1', mode: 'demo', action_code: 'CHECK_COMFORT', title: '지금 몸으로 느끼는 상태를 알려 주세요', message: '모의 자료이며 실내 정보가 없습니다.', reason_codes: ['INDOOR_STATE_UNKNOWN'], alternatives: [], withheld: [], data_status: 'insufficient', rule_version: 'mock-ui-v0', snapshot_id: 'mock-snapshot-1', created_at: at, valid_until: new Date(Date.now() + 3600000).toISOString(), control_allowed: false }, outdoor: { values, station: null, grid: null, errors: [] }, indoor: null, region_context: { status: '자료 미확보', display_text: '지역 열환경 자료 준비 중' }, notices: [{ code: 'DEMO_DATA', message: '모의 화면 · 시연 데이터입니다.' }, { code: 'DEV_RULES', message: '개발용 규칙' }], rule_version: 'mock-ui-v0', my_responses: { action: null, action_reason: null, comfort: null }, demo_scenario: 'no_indoor', generated_at: at };
+
+const units: Record<EnvKey, string> = { temp_c: '℃', humidity_pct: '%', wind_ms: 'm/s', pm10: '㎍/㎥', pm25: '㎍/㎥', pty: '코드', pm10_grade: '등급', pm25_grade: '등급' };
+type Values = Partial<Record<EnvKey, number | null>>;
+function env(values: Values, at: string) {
+  return Object.fromEntries((Object.keys(units) as EnvKey[]).map(key => {
+    const value = values[key] ?? null;
+    return [key, { key, value, unit: units[key], source: 'demo', observed_at: value === null ? null : at, fetched_at: at, quality: value === null ? 'missing' : 'valid', mode: 'demo' } satisfies EnvValueOut];
+  }));
 }
-const home = makeMockHome(); let householdExists = false; let admin = false; let sequence = 1;
+const fixtures: Record<DemoScenario, { values: Values; indoor: number | null; action: ActionCode; reasons: string[]; withheld: ActionCode[] }> = {
+  ventilate_ok: { values: { temp_c: 18, humidity_pct: 62, pty: 0, wind_ms: 2.1, pm10_grade: 2, pm25_grade: 2 }, indoor: 21, action: 'VENTILATE', reasons: ['OUTDOOR_COOLER'], withheld: [] },
+  rain_block: { values: { temp_c: 17, humidity_pct: 88, pty: 1, wind_ms: 3.0, pm10_grade: 2, pm25_grade: 2 }, indoor: 21, action: 'CLOSE_WINDOW', reasons: ['PRECIPITATION'], withheld: ['VENTILATE'] },
+  dust_block: { values: { temp_c: 17, humidity_pct: 55, pty: 0, wind_ms: 1.8, pm10_grade: 3, pm25_grade: 3 }, indoor: 21, action: 'CLOSE_WINDOW', reasons: ['AIR_QUALITY_BAD'], withheld: ['VENTILATE'] },
+  heat_alert: { values: { temp_c: 34, humidity_pct: 60, pty: 0, wind_ms: 1.2, pm10_grade: 2, pm25_grade: 2 }, indoor: null, action: 'USE_COOLING', reasons: ['DEMO_HEAT_ALERT', 'INDOOR_STATE_UNKNOWN'], withheld: ['VENTILATE'] },
+  cold_alert: { values: { temp_c: -9, humidity_pct: 40, pty: 0, wind_ms: 3.4, pm10_grade: 2, pm25_grade: 2 }, indoor: null, action: 'USE_HEATING', reasons: ['DEMO_COLD_ALERT', 'INDOOR_STATE_UNKNOWN'], withheld: ['VENTILATE'] },
+  no_indoor: { values: { temp_c: 18, humidity_pct: 60, pty: 0, wind_ms: 1.5 }, indoor: null, action: 'CHECK_COMFORT', reasons: ['REQUIRED_DATA_MISSING', 'INDOOR_STATE_UNKNOWN'], withheld: ['VENTILATE'] },
+};
+
+export function makeMockHome(scenario: DemoScenario = 'no_indoor'): HomeResponse {
+  const at = stamp();
+  const f = fixtures[scenario];
+  const household: HouseholdOut = { id: 'mock-household', mode: 'demo', dong_code: null, region: null, has_cooling: 'unknown', heating_type: 'unknown', housing_type: 'unknown', created_at: at, updated_at: at };
+  const indoor: IndoorOut | null = f.indoor === null ? null : { observation_id: null, temperature_c: f.indoor, source: 'demo', observed_at: at, entered_at: at, quality: 'valid' };
+  return {
+    mode: 'demo', household, status_sentence: '', data_status: 'ok',
+    recommendation: { recommendation_id: 'mock-recommendation-1', mode: 'demo', action_code: f.action, outcome: f.action === 'CHECK_COMFORT' ? 'hold' : 'advice', secondary_action: null, title: '', message: '시연용 안내입니다.', reason_codes: f.reasons, alternatives: [], withheld: f.withheld, data_status: 'ok', rule_version: 'mock-ui-v0', snapshot_id: 'mock-snapshot-1', created_at: at, valid_until: new Date(Date.now() + 3600000).toISOString(), control_allowed: false },
+    outdoor: { values: env(f.values, at), station: null, grid: null, errors: [] },
+    indoor, region_context: { status: '자료 미확보', display_text: '지역 열환경 자료 준비 중' },
+    notices: [{ code: 'DEMO_DATA', message: '시연 데이터입니다' }, { code: 'DEV_RULES', message: '개발용 규칙입니다. 검토된 건강 보호 기준이 아닙니다.' }],
+    rule_version: 'mock-ui-v0', my_responses: { action: null, action_reason: null, comfort: null }, demo_scenario: scenario, generated_at: at,
+  };
+}
+
+let home = makeMockHome('ventilate_ok'); let householdExists = false; let admin = false; let sequence = 1;
 const events: HistoryItem[] = [];
+// 모의 참여 코드: HJK247 = 등록된 가구, NEW234 = 등록 전. 다섯 번 틀리면 잠금
+const MOCK_CODES = { registered: 'HJK247', fresh: 'NEW234' };
+let wrongCodes = 0; let codeIssued = 0;
 const stored = new Map<string, ActionOut | ComfortOut>();
-function recommendation() { sequence++; home.recommendation = { ...home.recommendation, recommendation_id: `mock-recommendation-${sequence}`, snapshot_id: `mock-snapshot-${sequence}`, created_at: stamp(), valid_until: new Date(Date.now() + 3600000).toISOString() }; home.my_responses = { action: null, action_reason: null, comfort: null }; events.unshift({ type: 'recommendation', id: home.recommendation.recommendation_id, recommendation_id: home.recommendation.recommendation_id, occurred_at: stamp(), title: home.recommendation.title, action_code: home.recommendation.action_code }); }
-const scenarios = () => ({ current: home.demo_scenario, items: scenarioItems });
+function applyScenario(scenario: DemoScenario) {
+  const next = makeMockHome(scenario);
+  home = { ...next, household: home.household, indoor: fixtures[scenario].indoor === null ? null : next.indoor };
+}
+function recommendation() {
+  sequence++;
+  home.recommendation = { ...home.recommendation, recommendation_id: `mock-recommendation-${sequence}`, snapshot_id: `mock-snapshot-${sequence}`, created_at: stamp(), valid_until: new Date(Date.now() + 3600000).toISOString() };
+  home.my_responses = { action: null, action_reason: null, comfort: null };
+  events.unshift({ type: 'recommendation', id: home.recommendation.recommendation_id, recommendation_id: home.recommendation.recommendation_id, occurred_at: stamp(), title: home.recommendation.title, action_code: home.recommendation.action_code });
+}
+const scenarios = () => ({ current: home.demo_scenario ?? null, items: scenarioItems });
+const setHousehold = (body: HouseholdIn) => { const region = regions.find(r => r.dong_code === body.dong_code) ?? null; home.household = { ...home.household, ...body, dong_code: region?.dong_code ?? null, region, updated_at: stamp() } as HouseholdOut; };
+
 export async function mockRequest(path: string, method: string, body?: unknown): Promise<unknown> {
   // This additional guard also prevents accidental direct use in a production context.
   if (!import.meta.env.DEV) throw new Error('개발 모의 자료는 운영에서 사용할 수 없습니다.');
   await new Promise(resolve => setTimeout(resolve, 250));
   const url = new URL(path, 'http://mock.invalid'); const route = url.pathname;
   if (route.endsWith('/meta')) return structuredClone(mockMeta);
-  if (route.endsWith('/regions')) return { items: mockRegion.label.includes(url.searchParams.get('q') ?? '') ? [mockRegion] : [] };
+  if (route.endsWith('/regions')) { const q = url.searchParams.get('q') ?? ''; return { items: regions.filter(r => r.label.includes(q)) }; }
+  if (route.endsWith('/session') && !route.includes('/admin/')) {
+    const code = String((body as { code: string }).code).toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (wrongCodes >= 5) throw new ApiError(429, 'RATE_LIMITED', '잠시 후 다시 시도해 주세요.');
+    if (code === MOCK_CODES.registered) { wrongCodes = 0; if (!householdExists) { householdExists = true; recommendation(); } return undefined; }
+    if (code === MOCK_CODES.fresh) { wrongCodes = 0; householdExists = false; return undefined; }
+    wrongCodes++; throw new ApiError(401, 'AUTH_REQUIRED', '코드를 찾지 못했어요. 안내문의 코드를 다시 확인해 주세요.');
+  }
+  if (route.endsWith('/admin/codes')) {
+    if (!admin) throw new ApiError(401, 'AUTH_REQUIRED', '비밀번호를 입력해 주세요.');
+    if (method === 'POST') { codeIssued++; return { code: `MCK${'ABCDEFGHJK'[codeIssued % 10]}XY`, code_id: `mock-code-${codeIssued}`, household: (body as { household?: string | null }).household ?? null, issued_at: stamp(), sessions_ended: (body as { household?: string | null }).household ? 1 : 0 } satisfies AdminCodeIssued; }
+    return { mode: 'demo', items: householdExists ? [{ code_id: 'mock-code-0', household: 'H-01', dong_label: home.household.region?.eupmyeondong ?? null, status: 'active', issued_at: stamp(), last_used_at: stamp() }] : [] } satisfies AdminCodeList;
+  }
   if (route.endsWith('/admin/session')) { if (!(body as { password: string }).password) throw new ApiError(401, 'AUTH_REQUIRED', '모의 비밀번호를 입력해 주세요.'); admin = true; return undefined; }
-  if (route.endsWith('/admin/summary')) {
+  if (route.endsWith('/admin/summary') || route.endsWith('/admin/recent-records')) {
     if (!admin) throw new ApiError(401, 'AUTH_REQUIRED', '비밀번호를 입력해 주세요.');
     const actionRows = events.filter(e => e.type === 'action'); const comfortRows = events.filter(e => e.type === 'comfort');
-    return { mode: 'demo', household_count: householdExists ? 1 : 0, recommendation_count: events.filter(e => e.type === 'recommendation').length, action_count: actionRows.length, action_by_response: { done: actionRows.filter(e => e.response === 'done').length, difficult: actionRows.filter(e => e.response === 'difficult').length, later: actionRows.filter(e => e.response === 'later').length }, difficult_count: actionRows.filter(e => e.response === 'difficult').length, comfort_count: comfortRows.length, comfort_by_feeling: { hot: comfortRows.filter(e => e.feeling === 'hot').length, ok: comfortRows.filter(e => e.feeling === 'ok').length, cold: comfortRows.filter(e => e.feeling === 'cold').length }, generated_at: stamp() } satisfies AdminSummary;
+    const by = (r: string) => actionRows.filter(e => e.response === r).length;
+    const feel = (f: string) => comfortRows.filter(e => e.feeling === f).length;
+    const reasons = { window_hard: 0, no_device: 0, device_broken: 0, cost_concern: 0, heating_unavailable: 0, other: 0 };
+    for (const e of actionRows) if (e.response === 'difficult' && e.reason) reasons[e.reason]++;
+    const counts = { recommendation_count: events.filter(e => e.type === 'recommendation').length, action_count: actionRows.length, action_by_response: { done: by('done'), difficult: by('difficult'), later: by('later') }, difficult_count: by('difficult'), comfort_count: comfortRows.length, comfort_by_feeling: { hot: feel('hot'), ok: feel('ok'), cold: feel('cold') } };
+    const start = new Date(new Date().setHours(0, 0, 0, 0)).toISOString();
+    if (route.endsWith('/admin/recent-records')) {
+      const last = actionRows[0];
+      const only = url.searchParams.get('only_difficult') === 'true';
+      const items = householdExists && (!only || last?.response === 'difficult') ? [{ household: 'H-01', dong_label: home.household.region?.eupmyeondong ?? null, action_code: home.recommendation.action_code, response: last?.response ?? null, reason: last?.reason ?? null, feeling: comfortRows[0]?.feeling ?? null, occurred_at: stamp() }] : [];
+      return { mode: 'demo', period_start: start, items } satisfies AdminRecentRecords;
+    }
+    const n = householdExists ? 1 : 0;
+    return { mode: 'demo', household_count: n, ...counts, today: { start, household_count: n, households_by_dong: n ? [{ label: home.household.region?.eupmyeondong ?? '동네 모름', count: 1 }] : [], difficult_by_reason: reasons, ...counts }, generated_at: stamp() } satisfies AdminSummary;
   }
-  if (route.endsWith('/households') && method === 'POST') { householdExists = true; home.household = { ...home.household, ...(body as HouseholdIn), region: (body as HouseholdIn).dong_code ? mockRegion : null } as HouseholdOut; recommendation(); return structuredClone(home.household); }
-  if (!householdExists) throw new ApiError(401, 'AUTH_REQUIRED', '처음 시작하기로 모의 가구를 만들어 주세요.');
-  if (route.endsWith('/households/current')) { if (method === 'PATCH') { home.household = { ...home.household, ...(body as HouseholdIn), region: (body as HouseholdIn).dong_code ? mockRegion : null, updated_at: stamp() } as HouseholdOut; recommendation(); } return structuredClone(home.household); }
+  if (route.endsWith('/households') && method === 'POST') { householdExists = true; setHousehold(body as HouseholdIn); recommendation(); return structuredClone(home.household); }
+  if (!householdExists) throw new ApiError(401, 'AUTH_REQUIRED', '참여 코드(모의 HJK247)를 넣거나 코드 없이 시연 보기로 모의 가구를 만들어 주세요.');
+  if (route.endsWith('/households/current')) { if (method === 'PATCH') { setHousehold(body as HouseholdIn); recommendation(); } return structuredClone(home.household); }
   if (route.endsWith('/home')) return structuredClone(home);
   if (route.endsWith('/demo/scenarios')) return scenarios();
-  if (route.endsWith('/demo/scenario') && method === 'PUT') {
-    const scenario = (body as { scenario: DemoScenario }).scenario;
-    home.demo_scenario = scenario;
-    const content: Record<DemoScenario, [RecommendationOut['action_code'], string]> = { ventilate_ok: ['VENTILATE', '모의 안내: 창문을 열어 환기해 보세요'], rain_block: ['CLOSE_WINDOW', '모의 안내: 비가 오니 창문을 닫아 주세요'], dust_block: ['CLOSE_WINDOW', '모의 안내: 미세먼지가 있으니 창문을 닫아 주세요'], heat_alert: ['USE_COOLING', '모의 안내: 냉방을 살펴봐 주세요'], cold_alert: ['USE_HEATING', '모의 안내: 난방을 살펴봐 주세요'], no_indoor: ['CHECK_COMFORT', '지금 몸으로 느끼는 상태를 알려 주세요'] };
-    home.recommendation.action_code = content[scenario][0]; home.recommendation.title = content[scenario][1]; home.recommendation.message = `모의 시나리오: ${scenarioItems.find(s => s.id === scenario)?.description}`;
-    home.indoor = scenario === 'no_indoor' ? null : { observation_id: null, temperature_c: 25, source: 'demo', observed_at: stamp(), entered_at: stamp(), quality: 'valid' };
-    recommendation(); return scenarios();
-  }
+  if (route.endsWith('/demo/scenario') && method === 'PUT') { applyScenario((body as { scenario: DemoScenario }).scenario); recommendation(); return scenarios(); }
   if (route.endsWith('/indoor-observations') && method === 'POST') { home.indoor = { observation_id: `mock-indoor-${events.length}`, temperature_c: (body as IndoorIn).temperature_c, source: 'manual', observed_at: stamp(), entered_at: stamp(), quality: 'valid' }; events.unshift({ type: 'indoor', id: home.indoor.observation_id!, occurred_at: stamp(), temperature_c: home.indoor.temperature_c }); recommendation(); return structuredClone(home.indoor); }
   if (route.endsWith('/actions') && method === 'POST') {
     const input = body as ActionIn; const existing = stored.get(input.idempotency_key); if (existing) return { ...existing, duplicate: true };

@@ -20,6 +20,7 @@ from app.domain.enums import AIR_KEYS, WEATHER_KEYS, Mode
 from app.domain.env import AirResult, EnvValue, WeatherResult
 from app.main import create_app
 from app.settings import Settings, SettingsError
+from conftest import enter_code
 from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 
@@ -86,6 +87,8 @@ def harness(tmp_path, monkeypatch):
 
 
 def register(client, dong="4111156000"):
+    if client.app.state.settings.app_mode == "live":
+        enter_code(client)
     result = client.post("/api/v1/households", json={"dong_code": dong})
     assert result.status_code == 201, result.text
     return result.json()
@@ -158,10 +161,16 @@ def test_idempotency_ownership_history_summary(harness):
     body = {"feeling": "hot", "recommendation_id": rid, "idempotency_key": "comfort-key-1"}
     assert client.post("/api/v1/comfort-feedback", json=body).status_code == 201
     assert client.post("/api/v1/comfort-feedback", json=body).json()["duplicate"] is True
+    # Rules v0.1 (QA X1): 더워요 re-evaluates; the answered recommendation stays as it was.
     refreshed = home(client)
-    assert refreshed["recommendation"]["recommendation_id"] == rid
-    assert refreshed["my_responses"]["action"] == "difficult"
+    assert refreshed["recommendation"]["recommendation_id"] != rid
+    assert refreshed["recommendation"]["action_code"] == "USE_COOLING"
+    assert refreshed["my_responses"]["action"] is None
     assert refreshed["my_responses"]["comfort"] == "hot"
+    assert (
+        home(client)["recommendation"]["recommendation_id"]
+        == (refreshed["recommendation"]["recommendation_id"])
+    )
     counts = summary(client, password)
     assert counts["action_count"] == counts["difficult_count"] == counts["comfort_count"] == 1
     assert counts["action_by_response"] == {"done": 0, "later": 0, "difficult": 1}
@@ -245,6 +254,7 @@ def test_mode_isolation_and_admin(harness):
 def test_session_tampering_expiry_cookie_flags(harness):
     make, now, password = harness
     client, app = make(COOKIE_SECURE=False)
+    enter_code(client)
     response = client.post("/api/v1/households", json={})
     cookie = response.headers["set-cookie"].lower()
     assert "httponly" in cookie and "samesite=lax" in cookie

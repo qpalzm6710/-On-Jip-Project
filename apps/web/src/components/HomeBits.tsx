@@ -1,0 +1,47 @@
+// 03 홈·04 상세가 함께 쓰는 조각: 저장 상태, 서버 공지 원문, 연결 상태, 유효 시간 지남.
+import type { HomeResponse } from '../contracts';
+import { ko } from '../copy/ko';
+import type { HomeShared } from '../pages/HomePage';
+import type { KindStatus } from '../useResponses';
+import { Button, DataStatus } from './basics';
+
+export function SaveStatus({ status, savedText, onRetry }: { status: KindStatus; savedText: string | null; onRetry: () => void }) {
+  // 같은 live 영역을 유지하고, 보일 내용이 없으면 sr-only로 두어 간격을 만들지 않는다.
+  const visible = status.busy || !!savedText || !!status.error;
+  return <div className={visible ? 'save-status type-caption' : 'sr-only'} aria-live="polite">
+    {status.busy && <span className="text-sub">{ko.common.saving}</span>}
+    {!status.busy && savedText && <span className="text-sub">{savedText}</span>}
+    {!status.busy && status.error && <span role="alert" className="status-error">{ko.common.saveFailed}</span>}
+    {!status.busy && status.error && <Button variant="secondary" onClick={onRetry}>{ko.common.retry}</Button>}
+  </div>;
+}
+
+/** 서버 공지 원문. live에서는 특보 미연결·개발용 규칙 문구가 빠져도 보완한다(AGENTS 7항). */
+export function ServerNotices({ home }: { home: HomeResponse }) {
+  const msgs = home.notices.map(n => n.message);
+  const alerts = '폭염·한파 특보 정보는 아직 연결되지 않았습니다';
+  if (home.mode === 'live' && !msgs.some(m => m.includes(alerts))) msgs.push(alerts);
+  if (!msgs.some(m => m.includes('개발용 규칙'))) msgs.push('개발용 규칙');
+  return <div className="notices">
+    <h2 className="sr-only">{ko.home.noticesTitle}</h2>
+    {msgs.map((m, i) => <p key={i} className="type-caption text-sub">{m}</p>)}
+    <p className="type-caption text-sub">{ko.home.ruleVersion(home.rule_version)}</p>
+  </div>;
+}
+
+/** 오프라인·새로 고침 실패 알림 (03·04 공통) */
+export function ConnectionStatus({ v }: { v: HomeShared }) {
+  if (!v.online) return <DataStatus kind="offline" title={ko.common.offlineTitle} text={ko.common.offlineText}/>;
+  if (v.refreshError) return <DataStatus kind="stale" title={ko.common.serverError} text={v.refreshError}><Button variant="secondary" disabled={v.refreshing} onClick={() => void v.refresh()}>{ko.common.retry}</Button></DataStatus>;
+  return null;
+}
+
+/** 유효 시간이 지났으면 알리고 새 안내를 불러온다 */
+export function ExpiredStatus({ v }: { v: HomeShared }) {
+  if (!v.expired) return null;
+  return <div className="stack">
+    <p className="type-caption text-sub" role="status">{ko.home.expired}</p>
+    <Button variant="secondary" disabled={v.refreshing || !v.online} onClick={() => void v.refresh()}>{ko.home.reload}</Button>
+  </div>;
+}
+

@@ -1,5 +1,5 @@
 // Generated from docs/openapi_p0.json. Run npm run types.
-export type ActionCode = "VENTILATE" | "CLOSE_WINDOW" | "USE_COOLING" | "USE_HEATING" | "CHECK_COMFORT" | "KEEP_SETTING";
+export type ActionCode = "VENTILATE" | "CLOSE_WINDOW" | "USE_COOLING" | "USE_HEATING" | "CHECK_COMFORT" | "KEEP_SETTING" | "HOLD_DATA_MISSING";
 
 export type ActionIn = {
   response: ActionResponse;
@@ -18,8 +18,69 @@ export type ActionOut = {
 
 export type ActionResponse = "done" | "difficult" | "later";
 
+export type AdminCodeIn = {
+  household?: string | null;
+  replaces?: string | null;
+};
+
+export type AdminCodeIssued = {
+  code: string;
+  code_id: string;
+  household: string | null;
+  issued_at: string;
+  sessions_ended?: number;
+};
+
+export type AdminCodeList = {
+  mode: Mode;
+  items: Array<AdminCodeRow>;
+};
+
+export type AdminCodeRow = {
+  code_id: string | null;
+  household: string | null;
+  dong_label: string | null;
+  status: CodeStatus;
+  issued_at: string | null;
+  last_used_at: string | null;
+};
+
+export type AdminCount = {
+  label: string;
+  count: number;
+};
+
 export type AdminLoginIn = {
   password: string;
+};
+
+export type AdminPeriodStats = {
+  start: string;
+  household_count: number;
+  households_by_dong: Array<AdminCount>;
+  recommendation_count: number;
+  action_count: number;
+  action_by_response: Record<string, number>;
+  difficult_count: number;
+  difficult_by_reason: Record<string, number>;
+  comfort_count: number;
+  comfort_by_feeling: Record<string, number>;
+};
+
+export type AdminRecentRecords = {
+  mode: Mode;
+  period_start: string;
+  items: Array<AdminRecord>;
+};
+
+export type AdminRecord = {
+  household: string;
+  dong_label: string | null;
+  action_code: ActionCode | null;
+  response: ActionResponse | null;
+  reason: DifficultReason | null;
+  feeling: ComfortFeeling | null;
+  occurred_at: string;
 };
 
 export type AdminSummary = {
@@ -31,8 +92,11 @@ export type AdminSummary = {
   difficult_count: number;
   comfort_count: number;
   comfort_by_feeling: Record<string, number>;
+  today: AdminPeriodStats;
   generated_at: string;
 };
+
+export type CodeStatus = "unused" | "active" | "none";
 
 export type ComfortFeeling = "hot" | "ok" | "cold";
 
@@ -69,7 +133,7 @@ export type DemoScenarioSelect = {
   scenario: DemoScenario;
 };
 
-export type DifficultReason = "no_device" | "cost_concern" | "window_hard";
+export type DifficultReason = "no_device" | "cost_concern" | "window_hard" | "device_broken" | "heating_unavailable" | "other";
 
 export type EnvKey = "temp_c" | "humidity_pct" | "pty" | "wind_ms" | "pm10" | "pm25" | "pm10_grade" | "pm25_grade";
 
@@ -90,7 +154,7 @@ export type ErrorBody = {
   message: string;
 };
 
-export type ErrorCode = "AUTH_REQUIRED" | "FORBIDDEN" | "NOT_FOUND" | "VALIDATION_ERROR" | "DATA_STALE" | "PROVIDER_UNAVAILABLE" | "CONFLICT";
+export type ErrorCode = "AUTH_REQUIRED" | "FORBIDDEN" | "NOT_FOUND" | "VALIDATION_ERROR" | "DATA_STALE" | "PROVIDER_UNAVAILABLE" | "CONFLICT" | "RATE_LIMITED";
 
 export type ErrorResponse = {
   error: ErrorBody;
@@ -212,11 +276,17 @@ export type Notice = {
 
 export type NoticeCode = "ALERTS_NOT_CONNECTED" | "DEV_RULES" | "DEMO_DATA" | "REGION_UNKNOWN" | "REGION_CONTEXT_PENDING" | "REGION_CONTEXT_UNCONFIRMED" | "PROVIDER_KEY_PENDING";
 
+export type Outcome = "advice" | "hold" | "no_match";
+
 export type OutdoorOut = {
   values: Record<string, EnvValueOut>;
   station: StationOut | null;
   grid: Record<string, number> | null;
   errors: Array<ProviderErrorOut>;
+};
+
+export type ParticipationCodeIn = {
+  code: string;
 };
 
 export type ProviderErrorOut = {
@@ -227,7 +297,7 @@ export type ProviderErrorOut = {
   occurred_at: string;
 };
 
-export type ProviderErrorType = "not_configured" | "key_inactive" | "access_denied" | "quota_exceeded" | "bad_request" | "no_data" | "upstream_unavailable" | "parse_error" | "unknown";
+export type ProviderErrorType = "not_configured" | "key_inactive" | "access_denied" | "quota_exceeded" | "bad_request" | "no_data" | "station_not_found" | "upstream_unavailable" | "parse_error" | "unknown";
 
 export type Quality = "valid" | "stale" | "missing" | "suspect" | "imputed";
 
@@ -235,6 +305,8 @@ export type RecommendationOut = {
   recommendation_id: string;
   mode: Mode;
   action_code: ActionCode;
+  outcome: Outcome;
+  secondary_action?: ActionCode | null;
   title: string;
   message: string;
   reason_codes: Array<string>;

@@ -1,13 +1,32 @@
+# Secrets and local environment (real keys live only in .env / Vercel)
 .env
 .env.*
 !.env.example
+.vercel/
+
+# Local databases
+*.db
+*.db-journal
+*.db-*
+
+# printed participation code notices (scripts/issue_codes.py) - contain live codes
+notices/
+
+# Python
 .venv/
 __pycache__/
 *.pyc
 .pytest_cache/
 .ruff_cache/
-*.db
-*.db-journal
+
+# Web
 node_modules/
+.npm-cache/
 apps/web/dist/
+vercel-empty/
+
+# Agent and tool workspaces
+.agents/
+.claude/
 .codex-logs/
+skills-lock.json

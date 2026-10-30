@@ -1,103 +1,114 @@
-# 온집(On-Jip) P0
+# 온집 (On-Jip)
 
-가구 등록 → 현재 안내 → 실행 응답 → 체감 응답 → 기록 → 담당자 요약을 DB까지 연결한 P0 시연 MVP입니다.
-외기 정보는 기상청 초단기실황·에어코리아 실시간 측정값을 서버에서만 조회합니다.
-기준 문서: `docs/On-Jip_전체프로젝트_설계서_v1.3.md` 19절. 현재 상태는 `docs/STATUS.md`, 결정 기록은 `docs/DECISIONS.md`.
+**고령층과 에너지 취약 가구를 위한 기후 적응형 환기·냉난방 안내 서비스 — P0 시연 MVP**
 
-> 규칙 v0(`config/rules_v0.yaml`)은 **개발용 임시 규칙**이며 검토된 건강 보호 정책이 아닙니다.
-> 폭염·한파 특보는 연결되어 있지 않습니다.
+온집은 실시간 기상·대기질 자료와 거주자의 체감 응답을 결합해 "지금 창문을 열어도 되는지, 냉난방을 켤 때인지"를
+쉬운 말로 안내합니다. P0는 가구 등록부터 안내, 실행·체감 응답, 기록, 담당자 요약까지를 실제 DB와 실제 공공 API로 연결한
+시연용 MVP입니다.
 
-## 준비물
+> **주의.** 안내 규칙 v0(`config/rules_v0.yaml`)은 **개발용 임시 규칙**이며 검토된 건강 보호 기준이 아닙니다.
+> 폭염·한파 특보는 아직 연결되어 있지 않습니다. 정식 로그인·동의 관리(P3) 전에는 실제 주민에게 공개하지 않습니다.
 
-- Python 3.12, [uv](https://docs.astral.sh/uv/)
-- Node.js 20 이상, npm
+## 주요 기능
 
-## 설치
+- **가구 등록**: 행정동 검색(경기도 읍면동 602곳), 냉난방 기기와 주거 정보 4단계 입력
+- **지금 안내**: 환기 / 창문 닫기 / 냉방 / 난방 / 설정 유지 / 체감 확인 / 자료 부족 보류
+- **근거 표시**: 기온·습도·강수·풍속(기상청), PM10·PM2.5(에어코리아), 측정소와 관측 시각, 오래된 자료(stale)와 자료 없음(missing) 구분
+- **응답 기록**: "했어요 / 하기 어려워요(사유)"와 "더워요 / 추워요 / 괜찮아요" 체감 응답, 중복 클릭 방지
+- **내 기록 / 담당자 요약**: 가구별 기록, 담당자용 오늘 집계와 참여 코드 발급
+- **두 가지 모드**: `demo`(시연 시나리오 6종, 외부 키 불필요) / `live`(실제 공공 API, 참여 코드 필요)
 
-```bash
-uv sync                      # 백엔드 의존성 (uv.lock 고정)
-cd apps/web && npm ci && npm run build && cd ../..   # 프론트엔드 빌드 → apps/web/dist
+## 상태
+
+| 항목 | 상태 |
+| --- | --- |
+| 기상청 초단기실황 | 실제 연동됨 |
+| 에어코리아 대기오염·측정소 | 실제 연동됨 (행정동 → 근접 측정소 매핑) |
+| 경기기후플랫폼 | 사용법 확인 완료, 연동 전 ([확인 내용](docs/vendor/경기기후플랫폼_OpenAPI_확인내용.txt)) |
+| 폭염·한파 특보 | 미연결 |
+| 배포 | Vercel `onjip-demo`(공개 시연) / `onjip-live`(팀 접근 비밀번호 + 참여 코드) |
+
+자세한 체크리스트는 [docs/STATUS.md](docs/STATUS.md), 설계 판단은 [docs/DECISIONS.md](docs/DECISIONS.md)에 있습니다.
+
+## 기술 구성
+
+```text
+apps/web/            React + TypeScript + Vite 화면 (/start /setup /home /history /settings /admin)
+services/api/app/    FastAPI 백엔드
+  domain/            API·환경값·추천 계약(Pydantic)
+  providers/         기상청·에어코리아·경기기후 어댑터, DB 공유 캐시와 일일 호출 한도
+  rules/             규칙 v0 엔진 (기준값은 config/rules_v0.yaml에만 있음)
+  routers/           가구·홈·기록·담당자·참여 코드·접근 제한·demo 시나리오
+migrations/          Alembic 마이그레이션 (SQLite / PostgreSQL)
+config/              rules_v0.yaml
+data/reference/      기상청 격자 자료, 경기도 행정동 격자·좌표 CSV
+data/fixtures/       키 없이 시험할 응답 예시 (키 값 없음)
+api/index.py         Vercel 진입점 (FastAPI 앱을 가져오기만 함)
+scripts/             마이그레이션, 참여 코드 인쇄, 연동·배포 점검 도구
+docs/                설계서, 결정 기록, 상태, API 계약, 디자인·QA 기록, 공공 API 기술문서
 ```
 
-Windows PowerShell에서 `npm` 실행 정책 오류가 나면 `npm.cmd`를 쓰세요.
+모든 환경값은 `value, unit, source, observed_at, fetched_at, quality, mode`를 가지고, 추천은 생성 당시의
+환경 스냅샷 ID를 참조합니다. 내부 시각은 UTC, 화면 표시는 Asia/Seoul입니다.
 
-## 환경변수
+## 빠른 시작
 
-`.env.example`을 `.env`로 복사해 값을 채웁니다. `.env`는 git에 올라가지 않습니다. 키는 서버에서만 읽고 브라우저로 보내지 않습니다.
-
-| 변수 | 필수 | 설명 |
-| --- | --- | --- |
-| `APP_MODE` | 예 | `demo` 또는 `live`. 비었거나 다른 값이면 서버가 시작되지 않습니다. |
-| `SESSION_SECRET` | 예 | 가구·담당자 쿠키 서명용 임의의 긴 문자열 |
-| `ADMIN_DEMO_PASSWORD` | 담당자 화면 사용 시 | 담당자 요약 비밀번호 (없으면 로그인 불가) |
-| `KMA_SERVICE_KEY` | live | 공공데이터포털 기상청 단기예보 조회서비스 **일반 인증키(Decoding)** |
-| `AIRKOREA_SERVICE_KEY` | live | 에어코리아 대기오염정보 + 측정소정보 **Decoding** 키 (두 서비스 모두 활용신청) |
-| `GGCLIMATE_API_KEY` | 선택 | 경기기후플랫폼 (P0에서는 미사용 — STATUS 참고) |
-| `DATABASE_URL` | 선택 | 기본 `sqlite:///./onjip.db` |
-| `COOKIE_SECURE` | 선택 | HTTPS로 배포할 때 `true` |
-
-## 실행
+준비물: Python 3.12와 [uv](https://docs.astral.sh/uv/), Node.js 22 이상.
 
 ```bash
+uv sync
+cd apps/web && npm ci && npm run build && cd ../..
+cp .env.example .env        # 값 채우기 (아래 표)
+uv run python scripts/migrate.py
 uv run uvicorn --app-dir services/api --factory app.main:create_app --host 127.0.0.1 --port 8000
 ```
 
-브라우저에서 http://127.0.0.1:8000/start 를 엽니다. DB 스키마는 시작할 때 Alembic으로 자동 적용됩니다.
+브라우저에서 http://127.0.0.1:8000/start 를 엽니다. Windows PowerShell에서 `npm` 실행 정책 오류가 나면 `npm.cmd`를 쓰세요.
+키 없이 보려면 `.env`에 `APP_MODE=demo`를 두고 "코드 없이 시연 보기"로 시작합니다.
 
-### demo / live 전환
+### 환경변수
 
-모드는 **서버 설정으로만** 정합니다. 화면이나 요청으로 바꿀 수 없습니다. `.env`의 `APP_MODE`를 바꾸고 재시작하거나,
-두 인스턴스를 서로 다른 포트로 띄웁니다(셸 환경변수가 `.env`보다 우선).
+`.env`는 git에 올라가지 않습니다. 키는 서버에서만 읽고 브라우저·응답·로그로 내보내지 않습니다.
+배포용 전체 목록은 [docs/deploy/env.md](docs/deploy/env.md)에 있습니다.
 
-```bash
-APP_MODE=live uv run uvicorn --app-dir services/api --factory app.main:create_app --port 8000
-APP_MODE=demo uv run uvicorn --app-dir services/api --factory app.main:create_app --port 8001
-```
-
-PowerShell: `$env:APP_MODE="demo"; uv run uvicorn ...`
-
-- **demo**: 화면에 '시연 데이터'가 표시되고 시나리오 6종(환기 가능 / 비로 보류 / 미세먼지로 보류 / 폭염 주의 / 한파 주의 /
-  실내 정보 없음)을 고를 수 있습니다. 시나리오 API(`/api/v1/demo/*`)는 demo에서만 존재합니다.
-- **live**: 실제 기상청·에어코리아 값을 표시합니다. 특보 미연결·개발용 규칙 안내가 항상 보입니다.
-  같은 DB를 써도 기록과 담당자 집계는 모드별로 분리됩니다.
-
-### 실제 연동 점검 (키가 있을 때)
-
-```bash
-uv run python scripts/live_smoke.py --dong 4111156000
-```
-
-기상청·에어코리아를 한 번씩 호출해 값·관측 시각·측정소명·오류 유형을 출력하고, 같은 동을 다시 조회해 캐시 적중(추가 호출 0회)을
-확인합니다. 키 값은 출력하지 않습니다. 한글이 깨지면 `PYTHONIOENCODING=utf-8`을 붙이세요.
-
-## 3분 시연 (설계서 19.12)
-
-1. live 인스턴스(:8000)에서 가구 등록(행정동 검색) → 홈에서 실제 기온·습도·강수·풍속, PM10·PM2.5, 측정소명과 관측 시각 확인.
-2. demo 인스턴스(:8001)로 이동해 가구 등록 → 시나리오 선택기에서 환기 가능 → 비 / 미세먼지 → 폭염 주의 순서로 안내 변화 확인.
-3. '하기 어려워요'(사유 선택)와 '더워요' 입력 → 새로고침해도 선택 유지.
-4. demo 인스턴스의 `/admin`에서 비밀번호 입력 → 가구 수·응답 수·하기 어려워요 건수 확인(demo 기록만 집계).
-5. 실제 연동된 것 / 개발용 임시 규칙 / 이후 주차 기능을 `docs/STATUS.md` 기준으로 설명.
+| 변수 | 필수 | 설명 |
+| --- | --- | --- |
+| `APP_MODE` | 예 | `demo` 또는 `live`. 없거나 잘못되면 서버가 시작되지 않고, 요청으로 바꿀 수 없습니다. |
+| `SESSION_SECRET` | 예 | 쿠키 서명용 임의의 긴 문자열 |
+| `ADMIN_DEMO_PASSWORD` | 담당자 화면 | 담당자 로그인 비밀번호 |
+| `KMA_SERVICE_KEY` | live | 공공데이터포털 기상청 단기예보 조회서비스 일반 인증키(Decoding) |
+| `AIRKOREA_SERVICE_KEY` | live | 에어코리아 대기오염정보 + 측정소정보 인증키(Decoding) |
+| `GGCLIMATE_API_KEY` | 선택 | 경기기후플랫폼 Open API 키 (아직 미사용) |
+| `DATABASE_URL` | 선택 | 기본 `sqlite:///./onjip.db`. PostgreSQL 주소도 받습니다. |
+| `LIVE_ACCESS_PASSWORD` | 배포한 live | 팀 접근 비밀번호 화면 |
 
 ## 테스트
 
+외부 네트워크는 호출하지 않습니다(respx 모킹). 실제 `.env`도 쓰지 않습니다.
+
 ```bash
-uv run pytest            # 백엔드 단위·통합 (실제 네트워크·실제 .env 사용 안 함)
-uv run ruff check services tests scripts
+uv run pytest
+uv run ruff check services tests scripts api
 cd apps/web && npm test -- --run && npm run lint && npm run build
 ```
 
-## 구조
+내부 API 계약은 [docs/openapi_p0.json](docs/openapi_p0.json)입니다(`uv run python scripts/export_openapi.py`로 재생성).
 
-```text
-apps/web/                 React + TypeScript + Vite 화면 (/start /setup /home /history /admin)
-services/api/app/         FastAPI: settings, db, domain(계약), providers(kma·airkorea·fixtures·cache),
-                          context(스냅샷), rules(규칙 v0), routers
-migrations/               Alembic
-config/rules_v0.yaml      개발용 규칙 기준값
-data/reference/           기상청 격자 엑셀(원본), gyeonggi_dong_grid.csv(경기도 읍면동 602개)
-data/fixtures/            키 없이 시험할 응답 예시(키 값 없음)
-docs/                     설계서, DECISIONS, STATUS, openapi_p0.json
-scripts/                  build_dong_grid.py, export_openapi.py, live_smoke.py
-```
+## 배포와 운영
 
-내부 API 계약은 `docs/openapi_p0.json`입니다(`uv run python scripts/export_openapi.py`로 재생성).
+Vercel에 demo·live 두 프로젝트로 배포합니다. 코드는 한 벌이고 Vercel 전용 파일은 `vercel.json`, `api/index.py`,
+`.vercelignore`뿐이라 `Procfile`로 일반 서버에서도 실행됩니다.
+재배포·마이그레이션·롤백, 참여 코드 발급과 안내문 인쇄, 연동 점검은 [docs/deploy/operations.md](docs/deploy/operations.md)를 보세요.
+
+## 문서
+
+| 문서 | 내용 |
+| --- | --- |
+| [설계서 v1.3](docs/On-Jip_전체프로젝트_설계서_v1.3.md) | 전체 프로젝트 설계 (P0 범위는 19절) |
+| [STATUS](docs/STATUS.md) | P0 완료 체크리스트와 근거 |
+| [DECISIONS](docs/DECISIONS.md) | 구현 중 내린 결정 D-001~ |
+| [docs/deploy/](docs/deploy) | 배포 환경변수, 운영 절차, Railway 이전 |
+| [docs/design/](docs/design) | Figma 기준 화면, 구현 비교, 화면 캡처 |
+| [docs/qa/](docs/qa) | QA 결과와 재점검 목록 |
+| [docs/vendor/](docs/vendor) | 기상청·에어코리아 기술문서, 경기기후플랫폼 확인 내용 |
+| [AGENTS.md](AGENTS.md) | 개발 에이전트 공통 규칙 (보안·데이터 품질 원칙) |

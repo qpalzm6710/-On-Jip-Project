@@ -9,7 +9,7 @@ import csv
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import BaseModel
+from pydantic import BaseModel, field_validator
 
 CSV_COLUMNS = ["dong_code", "sido", "sigungu", "eupmyeondong", "nx", "ny", "lon", "lat"]
 
@@ -21,8 +21,13 @@ class Region(BaseModel):
     eupmyeondong: str
     nx: int
     ny: int
-    lon: float
-    lat: float
+    lon: float | None = None  # WGS84; None -> AirKorea name search fallback (QA E2)
+    lat: float | None = None
+
+    @field_validator("lon", "lat", mode="before")
+    @classmethod
+    def _blank_is_none(cls, value):
+        return None if value in ("", None) else value
 
     @property
     def label(self) -> str:

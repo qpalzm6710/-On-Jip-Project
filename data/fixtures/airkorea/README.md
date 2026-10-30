@@ -57,27 +57,11 @@ TODO / external waiting:
 
 58 unit tests passed; ruff check and format checks passed on the four owned
 Python files. No actual AirKorea network requests were made (respx mocks only).
-The default .venv/Scripts/python.exe could not spawn its base interpreter
-(permission denied). The alternate Python 3.12.13 runtime was installed only
-under the writable temporary directory, using the existing .venv packages.
-No project dependency/lockfile/venv configuration was changed.
+Run the tests from the repository root:
 
-Executed test command (PowerShell, repository root):
-
-```powershell
-$env:PYTHONPATH = 'C:/Users/bigch/Desktop/on-zip/.venv/Lib/site-packages'
-$env:PYTHONDONTWRITEBYTECODE = '1'
-& 'C:/Users/Public/Documents/ESTsoft/CreatorTemp/wp3-python/cpython-3.12.13-windows-x86_64-none/python.exe' -m pytest tests/unit/test_airkorea.py tests/unit/test_cache.py -q -p no:cacheprovider --basetemp=C:/Users/Public/Documents/ESTsoft/CreatorTemp/wp3-pytest-run3 --tb=short
-```
-
-For another run choose a fresh WP3 basetemp path, since pytest removes an
-existing basetemp directory. The ordinary command works once the environment's
-base interpreter is available:
-
-```powershell
-.venv/Scripts/python.exe -m pytest tests/unit/test_airkorea.py tests/unit/test_cache.py -q
-.venv/Scripts/ruff.exe check --no-cache services/api/app/providers/airkorea.py services/api/app/providers/cache.py tests/unit/test_airkorea.py tests/unit/test_cache.py
-.venv/Scripts/ruff.exe format --check --no-cache services/api/app/providers/airkorea.py services/api/app/providers/cache.py tests/unit/test_airkorea.py tests/unit/test_cache.py
+```bash
+uv run pytest tests/unit/test_airkorea.py tests/unit/test_cache.py -q
+uv run ruff check services/api/app/providers/airkorea.py tests/unit/test_airkorea.py
 ```
 
 Status: implementation and fixture verification complete; live integration

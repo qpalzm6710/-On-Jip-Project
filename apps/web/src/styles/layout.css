@@ -1,0 +1,34 @@
+/* Figma v3 화면에서 반복되는 치수와 움직임. Onjip Theme v3에 없는 값만 여기에 둔다(tokens.css는 Figma 변수와 1:1). */
+:root {
+  --v3-gutter: 24px;            /* 화면 좌우 여백 (04 상세는 16) */
+  --v3-gutter-hero: 16px;
+  --v3-touch: 56px;             /* 주 버튼·입력칸 */
+  --v3-touch-row: 54px;         /* 응답 버튼·알약·시트 줄 */
+  --v3-touch-icon: 44px;        /* 아이콘 버튼 */
+  --v3-touch-icon-sm: 40px;     /* 알약 안 연필 버튼 */
+  --v3-icon: 24px;
+  --v3-icon-md: 22px;
+  --v3-icon-sm: 20px;
+  --v3-icon-xs: 16px;
+  --v3-dot: 5px;                /* 하단 메뉴·탭 점 */
+  --v3-line: 1px;
+  --v3-line-input: 1.5px;
+  --v3-card-w: 262px;
+  --v3-card-h: 316px;
+  --v3-card-gap: 14px;
+  --v3-hero-h: 380px;
+  --v3-frost-radius: 18px;
+  --v3-nav-h: 80px;
+  --v3-content-max: 480px;      /* 주민 화면 최대 폭 */
+  --v3-admin-max: 1280px;
+  --v3-frost: rgb(20 26 51 / 0.55);          /* 3절 6항 */
+  --v3-frost-solid: rgb(20 26 51 / 0.85);    /* 흐림 미지원·투명도 줄이기 */
+  --v3-glass: rgb(255 255 255 / 0.22);       /* 그림 위 아이콘 버튼·알약 */
+  --v3-glass-start: rgb(255 255 255 / 0.14); /* 시작 화면 알약 */
+  --v3-scrim: color-mix(in srgb, var(--v3-brand-sky-bottom) 45%, transparent);
+  --v3-nav-shadow: 0 -4px 20px rgb(13 20 51 / 0.08);
+  --v3-select-shadow: 0 6px 16px rgb(0 0 0 / 0.18);
+  --v3-light: rgb(255 210 122 / 0.9);        /* 창문 불빛 */
+  --motion: 180ms;              /* 카드 넘김·칩·시트·탭만 150~220ms */
+  --ease-out: cubic-bezier(0.2, 0.7, 0.3, 1);
+}

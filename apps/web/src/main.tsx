@@ -1,5 +1,12 @@
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import { App } from './App';
-import './styles.css';
+// Noto Sans KR 400·500·700만 번들에 포함한다(외부 글꼴 CDN 없음).
+import '@fontsource/noto-sans-kr/400.css';
+import '@fontsource/noto-sans-kr/500.css';
+import '@fontsource/noto-sans-kr/700.css';
+import './styles/tokens.css';
+import './styles/layout.css';
+import './styles/typography.css';
+import './styles/app.css';
 createRoot(document.getElementById('root')!).render(<BrowserRouter><App/></BrowserRouter>);

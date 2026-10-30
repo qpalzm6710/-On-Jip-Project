@@ -130,7 +130,9 @@ def test_quality_blocks_ventilation(snapshot, indoor, rules, key, quality):
         value=None if quality == Quality.MISSING else snapshot.values[key].value,
     )
     result = evaluate(snapshot, indoor, rules, NOW)
-    assert result.action_code == A.KEEP_SETTING
+    # QA X1: missing/stale required data is a hold, never KEEP_SETTING.
+    assert result.action_code == A.HOLD_DATA_MISSING
+    assert result.outcome == "hold"
     assert A.VENTILATE in result.withheld
     expected = (
         ReasonCode.REQUIRED_DATA_STALE
@@ -138,6 +140,9 @@ def test_quality_blocks_ventilation(snapshot, indoor, rules, key, quality):
         else ReasonCode.REQUIRED_DATA_MISSING
     )
     assert expected in result.reason_codes
+    group = "AIR" if key in (K.PM10_GRADE, K.PM25_GRADE) else "WEATHER"
+    kind = "STALE" if quality == Quality.STALE else "MISSING"
+    assert ReasonCode(f"{group}_DATA_{kind}") in result.reason_codes
 
 
 @pytest.mark.parametrize("quality", [Quality.STALE, Quality.SUSPECT, Quality.IMPUTED])
@@ -166,7 +171,7 @@ def test_keep_and_unknown_region(snapshot, indoor, rules):
     change(snapshot, K.TEMP_C, value=0)
     snapshot.dong_code = None
     result = evaluate(snapshot, indoor, rules, NOW)
-    assert result.action_code == A.KEEP_SETTING
+    assert result.action_code == A.HOLD_DATA_MISSING
     assert ReasonCode.REGION_UNKNOWN in result.reason_codes
     assert A.VENTILATE in result.withheld
 

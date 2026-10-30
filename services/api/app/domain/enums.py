@@ -42,6 +42,36 @@ class ActionCode(StrEnum):
     USE_HEATING = "USE_HEATING"
     CHECK_COMFORT = "CHECK_COMFORT"
     KEEP_SETTING = "KEEP_SETTING"
+    HOLD_DATA_MISSING = "HOLD_DATA_MISSING"  # QA X1: required data missing/stale -> held
+
+
+ADVICE_ACTIONS = (
+    ActionCode.VENTILATE,
+    ActionCode.CLOSE_WINDOW,
+    ActionCode.USE_COOLING,
+    ActionCode.USE_HEATING,
+)
+
+
+class Outcome(StrEnum):
+    """QA X1: the three kinds of rule result."""
+
+    ADVICE = "advice"  # 권고 있음 (응답 버튼 표시)
+    HOLD = "hold"  # 필요한 자료가 없어 보류
+    NO_MATCH = "no_match"  # 조건에 맞는 권고 없음
+
+
+class CodeStatus(StrEnum):
+    """Admin view of a participation code slot."""
+
+    UNUSED = "unused"  # issued, nobody has registered with it yet
+    ACTIVE = "active"  # linked to a household
+    NONE = "none"  # household without a working code (e.g. registered before codes)
+
+
+class RecommendationStatus(StrEnum):
+    ACTIVE = "active"
+    SUPERSEDED = "superseded"  # QA X4: replaced before valid_until without any response
 
 
 class ReasonCode(StrEnum):
@@ -57,6 +87,16 @@ class ReasonCode(StrEnum):
     REQUIRED_DATA_STALE = "REQUIRED_DATA_STALE"
     REGION_UNKNOWN = "REGION_UNKNOWN"
     NO_CONDITION_MATCHED = "NO_CONDITION_MATCHED"
+    # QA X1: which data caused a hold
+    WEATHER_DATA_MISSING = "WEATHER_DATA_MISSING"
+    WEATHER_DATA_STALE = "WEATHER_DATA_STALE"
+    AIR_DATA_MISSING = "AIR_DATA_MISSING"
+    AIR_DATA_STALE = "AIR_DATA_STALE"
+    # QA X1: rules v0.1 (comfort_based_hvac) — follows the resident's answer, no health threshold
+    COMFORT_HOT = "COMFORT_HOT"
+    COMFORT_COLD = "COMFORT_COLD"
+    COOLING_UNAVAILABLE = "COOLING_UNAVAILABLE"  # has_cooling is no/unknown
+    HEATING_UNCONFIRMED = "HEATING_UNCONFIRMED"  # heating_type is unknown
 
 
 class DataStatus(StrEnum):
@@ -74,9 +114,12 @@ class ActionResponse(StrEnum):
 class DifficultReason(StrEnum):
     """Optional (design 19.6)."""
 
-    NO_DEVICE = "no_device"
+    NO_DEVICE = "no_device"  # 냉방기가 없어요
     COST_CONCERN = "cost_concern"
-    WINDOW_HARD = "window_hard"
+    WINDOW_HARD = "window_hard"  # 창문을 열기(닫기) 어려워요
+    DEVICE_BROKEN = "device_broken"  # 냉방기가 고장 났어요 (QA X6)
+    HEATING_UNAVAILABLE = "heating_unavailable"  # 난방이 안 돼요 (QA X6)
+    OTHER = "other"  # 다른 이유가 있어요 (QA X6)
 
 
 class ComfortFeeling(StrEnum):
@@ -118,6 +161,7 @@ class ProviderErrorType(StrEnum):
     QUOTA_EXCEEDED = "quota_exceeded"  # e.g. LIMITED_NUMBER_OF_SERVICE_REQUESTS_EXCEEDS_ERROR
     BAD_REQUEST = "bad_request"  # invalid/missing params -> code bug, not 외부 대기
     NO_DATA = "no_data"  # NODATA_ERROR / empty items
+    STATION_NOT_FOUND = "station_not_found"  # QA E2: no nearby station for this dong
     UPSTREAM_UNAVAILABLE = "upstream_unavailable"  # timeouts, 5xx, DB/HTTP errors upstream
     PARSE_ERROR = "parse_error"  # unexpected body -> code bug, not 외부 대기
     UNKNOWN = "unknown"

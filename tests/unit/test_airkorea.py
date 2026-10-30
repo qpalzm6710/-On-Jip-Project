@@ -2,7 +2,7 @@ import asyncio
 import json
 import logging
 import secrets
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from urllib.parse import quote
 
@@ -10,11 +10,12 @@ import httpx
 import pytest
 import respx
 from app.db.models import Base, DongStationMapping
+from app.db.session import create_database
 from app.domain.enums import AIR_KEYS, EnvKey, Mode, ProviderErrorType, Quality
 from app.domain.regions import Region
-from app.providers.airkorea import AIR_OPERATION, AirKoreaProvider
+from app.providers.airkorea import AIR_OPERATION, AirKoreaProvider, to_tm
 from pydantic import SecretStr
-from sqlalchemy import create_engine, select
+from sqlalchemy import select
 from sqlalchemy.orm import sessionmaker
 
 FIXTURES = Path(__file__).resolve().parents[2] / "data/fixtures/airkorea"
@@ -27,8 +28,7 @@ REGION = Region(
     eupmyeondong="파장동",
     nx=60,
     ny=121,
-    lon=127,
-    lat=37,
+    # No coordinates: these tests exercise the getTMStdrCrdnt name fallback (QA E2).
 )
 
 
@@ -53,8 +53,8 @@ def tm_row(**changes):
 
 
 @pytest.fixture
-def db(tmp_path):
-    engine = create_engine(f"sqlite:///{(tmp_path / 'air.db').as_posix()}")
+def db(tmp_path, test_database_url):
+    engine, _ = create_database(test_database_url(f"sqlite:///{(tmp_path / 'air.db').as_posix()}"))
     Base.metadata.create_all(engine)
     yield sessionmaker(engine)
     engine.dispose()
@@ -161,8 +161,8 @@ async def test_mapping_disambiguation_persistence_and_normal_values(provider, db
             assert again.error is None
         finally:
             await other.aclose()
-        assert (tm.call_count, nearby.call_count, detail.call_count, air.call_count) == (1, 1, 1, 2)
-        assert len(provider.records) == 5
+        assert (tm.call_count, nearby.call_count, detail.call_count, air.call_count) == (1, 1, 1, 1)
+        assert len(provider.records) == 4
     with db() as session:
         row = session.scalar(select(DongStationMapping))
         assert row.tm_x == 200089.126044 and row.tm_y == 453946.42329
@@ -170,18 +170,18 @@ async def test_mapping_disambiguation_persistence_and_normal_values(provider, db
 
 
 @pytest.mark.parametrize(
-    "rows, message",
+    "rows, message, kind",
     [
-        ([], "not found"),
-        ([tm_row(sggName="다른시")], "not found"),
-        ([tm_row(), tm_row()], "ambiguous"),
+        ([], "not found", ProviderErrorType.STATION_NOT_FOUND),
+        ([tm_row(sggName="다른시")], "not found", ProviderErrorType.STATION_NOT_FOUND),
+        ([tm_row(), tm_row()], "ambiguous", ProviderErrorType.NO_DATA),
     ],
 )
-async def test_no_arbitrary_mapping(provider, rows, message):
+async def test_no_arbitrary_mapping(provider, rows, message, kind):
     with respx.mock(assert_all_called=False) as mock:
         tm, nearby, detail = mapping_routes(mock, rows)
         result = await provider.get_current(REGION, NOW)
-        assert_missing(result, ProviderErrorType.NO_DATA)
+        assert_missing(result, kind)
         assert message in result.error.result_msg
         assert tm.call_count == 1 and not nearby.called and not detail.called
 
@@ -273,7 +273,7 @@ async def test_flags_and_partial_values(provider, db):
 async def test_station_cache_ttl_concurrency_and_failed_refresh(provider, db):
     seed(db)
     ticks = [0]
-    provider._cache._clock = lambda: ticks[0]
+    provider._cache._clock = lambda: NOW + timedelta(seconds=ticks[0])
     with respx.mock() as mock:
 
         async def delayed(request):
@@ -296,8 +296,8 @@ async def test_station_cache_ttl_concurrency_and_failed_refresh(provider, db):
         route.mock(side_effect=None, return_value=httpx.Response(503, text="down"))
         failed = await provider.get_current(REGION, NOW)
         assert_missing(failed, ProviderErrorType.UPSTREAM_UNAVAILABLE)
-        assert route.call_count == len(provider.records) == 5
-        assert all(not r.success for r in provider.records[-3:])
+        assert route.call_count == len(provider.records) == 4
+        assert all(not r.success for r in provider.records[-2:])
 
 
 async def test_same_station_other_dong_preserves_own_distance(provider, db):
@@ -326,10 +326,10 @@ async def test_same_station_other_dong_preserves_own_distance(provider, db):
         ("11", "bad_request", 1),
         ("12", "bad_request", 1),
         ("03", "no_data", 1),
-        ("01", "upstream_unavailable", 3),
-        ("02", "upstream_unavailable", 3),
-        ("04", "upstream_unavailable", 3),
-        ("05", "upstream_unavailable", 3),
+        ("01", "upstream_unavailable", 2),
+        ("02", "upstream_unavailable", 2),
+        ("04", "upstream_unavailable", 2),
+        ("05", "upstream_unavailable", 2),
         ("34", "parse_error", 1),
         ("99", "parse_error", 1),
     ],
@@ -380,7 +380,7 @@ async def test_timeout_is_retried_without_leaking_exception(provider, db, caplog
         )
         result = await provider.get_current(REGION, NOW)
     assert_missing(result, ProviderErrorType.UPSTREAM_UNAVAILABLE)
-    assert route.call_count == len(provider.records) == 3
+    assert route.call_count == len(provider.records) == 2
     assert provider._key.get_secret_value() not in caplog.text + result.model_dump_json()
 
 
@@ -436,7 +436,10 @@ async def test_unconfirmed_or_unsupported_capabilities_fail_closed(provider, db,
         _, _, detail = mapping_routes(mock)
         detail.mock(return_value=httpx.Response(200, json=response(items)))
         result = await provider.get_current(REGION, NOW)
-        assert_missing(result, ProviderErrorType.NO_DATA)
+        # A confirmed PM10-only station is skipped -> no station with both PM items (QA E2).
+        only_pm10 = items == [{"stationName": "종로구", "item": "PM10"}]
+        kind = ProviderErrorType.STATION_NOT_FOUND if only_pm10 else ProviderErrorType.NO_DATA
+        assert_missing(result, kind)
         assert len(mock.calls) == len(provider.records) == 3
     with db() as session:
         assert session.get(DongStationMapping, REGION.dong_code) is None
@@ -508,3 +511,84 @@ async def test_nontransient_request_error_not_retried(provider, db):
         result = await provider.get_current(REGION, NOW)
     assert_missing(result, ProviderErrorType.PARSE_ERROR)
     assert route.call_count == len(provider.records) == 1
+
+
+# ---------- QA E2: lon/lat -> EPSG:5181 TM, nearest station ----------
+
+HAENGGUNG = Region(
+    dong_code="4111574000",
+    sido="경기도",
+    sigungu="수원시팔달구",
+    eupmyeondong="행궁동",
+    nx=61,
+    ny=121,
+    lon=127.014752777777,
+    lat=37.2812527777777,
+)
+
+
+def test_to_tm_central_belt_reference_points():
+    """EPSG:5181 = TM 중부원점 (lon0 127, lat0 38, x0 200000, y0 500000)."""
+    assert to_tm(127.0, 38.0) == (200000.0, 500000.0)
+    x, y = to_tm(HAENGGUNG.lon, HAENGGUNG.lat)
+    # Guide example values are ~2e5 / 4e5 for Gyeonggi; 행궁동 is ~1.3 km east, ~80 km south.
+    assert 200000 < x < 203000 and 419000 < y < 421000
+
+
+async def test_coordinates_skip_name_search_and_store_mapping(provider, db):
+    with respx.mock(assert_all_called=False) as mock:
+        tm, nearby, detail = mapping_routes(mock)
+        air_route(mock)
+        result = await provider.get_current(HAENGGUNG, NOW)
+        assert result.error is None
+        assert not tm.called  # 행궁동 returns nothing from getTMStdrCrdnt in live
+        x, y = to_tm(HAENGGUNG.lon, HAENGGUNG.lat)
+        params = nearby.calls[0].request.url.params
+        assert (float(params["tmX"]), float(params["tmY"])) == (x, y)
+        assert "ver" not in params
+        assert result.station.coord_system.startswith("EPSG:5181")
+        again = await provider.get_current(HAENGGUNG, NOW)
+        assert again.station == result.station
+        assert nearby.call_count == detail.call_count == 1  # mapping resolved once
+    with db() as session:
+        row = session.get(DongStationMapping, HAENGGUNG.dong_code)
+        assert row.station_name == "종로구" and row.distance_km == 1.0
+        assert row.coord_system.startswith("EPSG:5181") and row.tm_x == x
+        assert row.resolved_at is not None
+
+
+async def test_nearest_station_is_chosen(provider):
+    with respx.mock(assert_all_called=False) as mock:
+        _, nearby, detail = mapping_routes(mock)
+        nearby.mock(
+            return_value=httpx.Response(
+                200,
+                json=response(
+                    [
+                        {"stationName": "먼곳", "addr": "a", "tm": "4.4"},
+                        {"stationName": "종로구", "addr": "b", "tm": "0.8"},
+                    ]
+                ),
+            )
+        )
+        air_route(mock)
+        result = await provider.get_current(HAENGGUNG, NOW)
+        assert result.station.station_name == "종로구"
+        assert result.station.distance_km == 0.8
+
+
+async def test_no_nearby_station_is_station_not_found(provider):
+    with respx.mock(assert_all_called=False) as mock:
+        _, nearby, _ = mapping_routes(mock)
+        nearby.mock(return_value=httpx.Response(200, json=response([])))
+        result = await provider.get_current(HAENGGUNG, NOW)
+        assert_missing(result, ProviderErrorType.STATION_NOT_FOUND)
+
+
+async def test_station_without_values_is_no_data(provider):
+    with respx.mock(assert_all_called=False) as mock:
+        mapping_routes(mock)
+        air_route(mock, response([]))
+        result = await provider.get_current(HAENGGUNG, NOW)
+        assert_missing(result, ProviderErrorType.NO_DATA)
+        assert result.station.station_name == "종로구"

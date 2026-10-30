@@ -1,0 +1,31 @@
+# Upload filter for `vercel deploy` (D-020). Without this file the CLI would upload .env.
+# Secrets and local state
+.env
+.vercel/*
+!.vercel/project.json
+.env.*
+*.db
+*.db-*
+notices/
+.codex-logs/
+# Tools, caches, agent folders
+.git/
+.venv/
+.pytest_cache/
+.ruff_cache/
+**/__pycache__/
+**/node_modules/
+**/.npm-cache/
+.agents/
+.claude/
+skills-lock.json
+# Not needed to build or run
+tests/
+docs/
+data/raw/
+apps/web/dist/
+apps/web/e2e/
+scripts/
+data/fixtures/
+*.xlsx
+*.xls

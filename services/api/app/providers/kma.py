@@ -11,19 +11,19 @@ import logging
 import math
 import time
 import xml.etree.ElementTree as ET
-from collections import OrderedDict
 from contextvars import ContextVar
 from datetime import UTC, datetime, timedelta, timezone
-from weakref import WeakValueDictionary
 
 import httpx
 from pydantic import SecretStr
+from sqlalchemy.exc import SQLAlchemyError
 
 from app.domain.enums import WEATHER_KEYS, EnvKey, Mode, ProviderErrorType, Quality
 from app.domain.env import EnvValue, GridRef, ProviderError, WeatherResult
 from app.domain.regions import Region
 
 from .base import CallRecorder, ProviderCallRecord, null_recorder
+from .cache import CacheBusy, DailyLimitExceeded, DatabaseCache
 
 KST = timezone(timedelta(hours=9))
 SOURCE = "kma.getUltraSrtNcst"
@@ -90,7 +90,11 @@ class KmaWeatherProvider:
         *,
         mode: Mode = Mode.LIVE,
         available_after_min: int = 10,
-        timeout_s: float = 10.0,
+        timeout_s: float = 5.0,
+        max_retries: int = 1,
+        request_timeout_s: float = 20.0,
+        daily_call_limit: int = 0,
+        session_factory=None,
         recorder: CallRecorder = null_recorder,
         base_url: str | None = None,
     ) -> None:
@@ -101,11 +105,12 @@ class KmaWeatherProvider:
         self._delay = available_after_min
         self._recorder = recorder
         self._url = (base_url or BASE_URL).rstrip("/") + "/getUltraSrtNcst"
+        self._http_timeout_s = timeout_s
         self._client = httpx.AsyncClient(timeout=timeout_s, follow_redirects=False)
-        self._cache: OrderedDict[tuple[int, int, str, str], WeatherResult] = OrderedDict()
-        self._locks: WeakValueDictionary[tuple[int, int, str, str], asyncio.Lock] = (
-            WeakValueDictionary()
-        )
+        self._cache = DatabaseCache(session_factory, "kma", mode, WeatherResult)
+        self._max_retries = max_retries
+        self._request_timeout_s = request_timeout_s
+        self._daily_call_limit = daily_call_limit or None
         if service_key and "%" in service_key.get_secret_value():
             logging.getLogger(__name__).warning("KMA key appears encoded; supply a Decoding key")
 
@@ -234,6 +239,17 @@ class KmaWeatherProvider:
             return self._failure(result, ProviderErrorType.PARSE_ERROR, status=status)
 
     async def get_current(self, region: Region, now: datetime) -> WeatherResult:
+        try:
+            async with asyncio.timeout(self._request_timeout_s):
+                return await self._get_current(region, now)
+        except DailyLimitExceeded:
+            kind = ProviderErrorType.QUOTA_EXCEEDED
+        except (TimeoutError, CacheBusy, SQLAlchemyError):
+            kind = ProviderErrorType.UPSTREAM_UNAVAILABLE
+        date, hour = _base_time(now, self._delay)
+        return self._failure(self._empty(region, f"{date} {hour}", datetime.now(UTC)), kind)
+
+    async def _get_current(self, region: Region, now: datetime) -> WeatherResult:
         date, hour = _base_time(now, self._delay)
         base = f"{date} {hour}"
         key = (region.nx, region.ny, date, hour)
@@ -241,65 +257,65 @@ class KmaWeatherProvider:
             return self._failure(
                 self._empty(region, base, datetime.now(UTC)), ProviderErrorType.NOT_CONFIGURED
             )
-        lock = self._locks.setdefault(key, asyncio.Lock())
-        async with lock:
-            if key in self._cache:
-                self._cache.move_to_end(key)
-                return self._cache[key].model_copy(deep=True, update={"cache_hit": True})
-            # Initial call plus at most two retries; failures are never cached.
-            for attempt in range(3):
-                started = time.monotonic()
-                called = datetime.now(UTC)
-                status = None
-                token = _private_call.set(True)
-                try:
-                    response = await self._client.get(
-                        self._url,
-                        params={
-                            "serviceKey": self._key.get_secret_value(),
-                            "pageNo": 1,
-                            "numOfRows": 1000,
-                            "dataType": "JSON",
-                            "base_date": date,
-                            "base_time": hour,
-                            "nx": region.nx,
-                            "ny": region.ny,
-                        },
+        async with self._cache.lock(key) as owner:
+            cached = self._cache.get(key)
+            if cached is not None:
+                return cached.model_copy(deep=True, update={"cache_hit": True})
+            for attempt in range(self._max_retries + 1):
+                async with self._cache.call_slot(self._daily_call_limit):
+                    started = time.monotonic()
+                    called = datetime.now(UTC)
+                    status = None
+                    token = _private_call.set(True)
+                    try:
+                        async with asyncio.timeout(self._http_timeout_s):
+                            response = await self._client.get(
+                                self._url,
+                                params={
+                                    "serviceKey": self._key.get_secret_value(),
+                                    "pageNo": 1,
+                                    "numOfRows": 1000,
+                                    "dataType": "JSON",
+                                    "base_date": date,
+                                    "base_time": hour,
+                                    "nx": region.nx,
+                                    "ny": region.ny,
+                                },
+                            )
+                        fetched = datetime.now(UTC)
+                        status = response.status_code
+                        result = self._parse(response, self._empty(region, base, fetched))
+                    except (httpx.RequestError, TimeoutError):
+                        result = self._failure(
+                            self._empty(region, base, datetime.now(UTC)),
+                            ProviderErrorType.UPSTREAM_UNAVAILABLE,
+                        )
+                    finally:
+                        _private_call.reset(token)
+                    self._cache.record(
+                        ProviderCallRecord(
+                            provider="kma",
+                            operation="getUltraSrtNcst",
+                            cache_key=f"{region.nx},{region.ny},{base}",
+                            mode=self._mode,
+                            called_at=called,
+                            success=result.error is None,
+                            http_status=status,
+                            error_type=result.error.error_type if result.error else None,
+                            result_code=result.error.result_code if result.error else "00",
+                            duration_ms=int((time.monotonic() - started) * 1000),
+                        ),
+                        self._recorder,
                     )
-                    fetched = datetime.now(UTC)
-                    status = response.status_code
-                    result = self._parse(response, self._empty(region, base, fetched))
-                except httpx.RequestError:
-                    result = self._failure(
-                        self._empty(region, base, datetime.now(UTC)),
-                        ProviderErrorType.UPSTREAM_UNAVAILABLE,
-                    )
-                finally:
-                    _private_call.reset(token)
-                self._recorder(
-                    ProviderCallRecord(
-                        provider="kma",
-                        operation="getUltraSrtNcst",
-                        cache_key=f"{region.nx},{region.ny},{base}",
-                        mode=self._mode,
-                        called_at=called,
-                        success=result.error is None,
-                        http_status=status,
-                        error_type=result.error.error_type if result.error else None,
-                        result_code=result.error.result_code if result.error else "00",
-                        duration_ms=int((time.monotonic() - started) * 1000),
-                    )
-                )
                 if result.error is None:
-                    self._cache[key] = result.model_copy(deep=True)
-                    if len(self._cache) > 2048:
-                        self._cache.popitem(last=False)
+                    self._cache.set(key, result, owner)
                     return result
                 if result.error.error_type != ProviderErrorType.UPSTREAM_UNAVAILABLE:
                     break
-                if attempt < 2:
+                if attempt < self._max_retries:
                     await asyncio.sleep(0.1 * (attempt + 1))
             return result
 
     async def aclose(self) -> None:
         await self._client.aclose()
+        self._cache.close()

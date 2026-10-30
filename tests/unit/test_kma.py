@@ -166,10 +166,10 @@ def assert_failure(result, kind):
         ("11", "bad_request", 1),
         ("12", "bad_request", 1),
         ("03", "no_data", 1),
-        ("01", "upstream_unavailable", 3),
-        ("02", "upstream_unavailable", 3),
-        ("04", "upstream_unavailable", 3),
-        ("05", "upstream_unavailable", 3),
+        ("01", "upstream_unavailable", 2),
+        ("02", "upstream_unavailable", 2),
+        ("04", "upstream_unavailable", 2),
+        ("05", "upstream_unavailable", 2),
         ("33", "access_denied", 1),
         ("99", "unknown", 1),
     ],
@@ -209,11 +209,11 @@ async def test_retry_record_and_no_failure_cache(fake_key, respx_mock, failure):
         route.mock(side_effect=httpx.ReadTimeout("untrusted exception"))
     try:
         assert_failure(await provider.get_current(REGION, NOW), "upstream_unavailable")
-        assert route.call_count == len(records) == 3
+        assert route.call_count == len(records) == 2
         assert all(not r.success and r.error_type == "upstream_unavailable" for r in records)
         assert all(r.cache_key == "55,127,20210628 0600" for r in records)
         await provider.get_current(REGION, NOW)
-        assert route.call_count == len(records) == 6
+        assert route.call_count == len(records) == 4
     finally:
         await provider.aclose()
 

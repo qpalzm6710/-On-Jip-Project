@@ -1,0 +1,14 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "buildCommand": "cd apps/web && npm ci && npm run build && mkdir -p ../../vercel-empty && cp public/robots.txt ../../vercel-empty/",
+  "outputDirectory": "vercel-empty",
+  "regions": ["icn1"],
+  "functions": {
+    "api/index.py": {
+      "includeFiles": "{apps/web/dist/**,services/api/**,config/**,data/reference/gyeonggi_dong_grid.csv,migrations/**,alembic.ini}",
+      "excludeFiles": "{tests/**,docs/**,data/raw/**,**/*.xlsx,**/*.xls,apps/web/node_modules/**,node_modules/**,.venv/**,**/*.db,**/*.db-*,.env,.env.*,notices/**,.git/**,.agents/**}"
+    }
+  },
+  "rewrites": [{"source": "/(.*)", "destination": "/api/index"}]
+}

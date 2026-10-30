@@ -1,0 +1,16 @@
+/* Figma 텍스트 스타일 v3/* 8개. 크기는 rem(루트 16px 기준)으로 옮겨 큰 글꼴 설정을 따른다.
+   글꼴은 @fontsource/noto-sans-kr 400·500·700을 번들에 포함한다(main.tsx). 외부 글꼴 CDN은 쓰지 않는다. */
+:root {
+  --v3-font: 'Noto Sans KR', system-ui, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+}
+.type-display { font: 700 2.25rem/1.2 var(--v3-font); letter-spacing: -0.02em; }
+.type-title { font: 700 1.75rem/1.3 var(--v3-font); letter-spacing: -0.015em; }
+.type-heading { font: 700 1.25rem/1.35 var(--v3-font); letter-spacing: -0.01em; }
+.type-subhead { font: 500 1.0625rem/1.4 var(--v3-font); letter-spacing: -0.005em; }
+.type-body { font: 400 1rem/1.55 var(--v3-font); letter-spacing: -0.003em; }
+.type-body-medium { font: 500 1rem/1.55 var(--v3-font); letter-spacing: -0.003em; }
+.type-caption { font: 400 0.875rem/1.45 var(--v3-font); letter-spacing: -0.002em; }
+.type-button { font: 500 1.0625rem/1.3 var(--v3-font); letter-spacing: -0.003em; }
+/* 담당자 화면 전용(v3 Figma에 없음): Caption 굵기 500, 통계 숫자는 Title 크기 */
+.type-label { font: 500 0.875rem/1.45 var(--v3-font); letter-spacing: -0.002em; }
+.type-stat { font: 700 1.75rem/1.3 var(--v3-font); letter-spacing: -0.015em; font-variant-numeric: tabular-nums; }

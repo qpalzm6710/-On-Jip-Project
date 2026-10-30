@@ -1,11 +1,9 @@
-from datetime import timedelta
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, Query, Request, Response, status
 from sqlalchemy.orm import Session
 
 from app.db.models import Household
-from app.db.models import Session as SessionRow
 from app.domain.api import (
     ErrorResponse,
     HouseholdIn,
@@ -13,7 +11,9 @@ from app.domain.api import (
     HouseholdPatch,
     RegionSearchResponse,
 )
-from app.routers.deps import current_household, fail, get_db, signer, utc
+from app.domain.enums import Mode
+from app.routers.deps import PENDING_CODE_COOKIE, current_household, fail, get_db, open_session, utc
+from app.routers.participation import pending_code
 
 DB_DEP = Depends(get_db)
 HOUSEHOLD_DEP = Depends(current_household)
@@ -55,11 +55,14 @@ def search_regions(request: Request, q: str = Query(min_length=1, max_length=40)
     "/households",
     response_model=HouseholdOut,
     status_code=status.HTTP_201_CREATED,
-    responses={422: {"model": ErrorResponse}},
+    responses={401: {"model": ErrorResponse}, 422: {"model": ErrorResponse}},
 )
 def create_household(body: HouseholdIn, request: Request, response: Response, db: Session = DB_DEP):
     validate_dong(body.dong_code, request)
     settings = request.app.state.settings
+    code = pending_code(request, db)
+    if code is None and settings.app_mode == Mode.LIVE:
+        fail(401, "참여 코드를 먼저 입력해 주세요.")
     now = request.app.state.now()
     household = Household(
         id=str(uuid4()),
@@ -70,23 +73,10 @@ def create_household(body: HouseholdIn, request: Request, response: Response, db
     )
     db.add(household)
     db.flush()
-    session = SessionRow(
-        id=uuid4().hex,
-        household_id=household.id,
-        mode=settings.app_mode,
-        created_at=now,
-        expires_at=now + timedelta(seconds=settings.session_ttl_s),
-    )
-    db.add(session)
-    db.commit()
-    response.set_cookie(
-        "onjip_session",
-        signer(request, "household").dumps(session.id),
-        httponly=True,
-        samesite="lax",
-        secure=settings.cookie_secure,
-        max_age=settings.session_ttl_s,
-    )
+    if code is not None:
+        code.household_id = household.id  # one code = one household from now on
+        response.delete_cookie(PENDING_CODE_COOKIE)
+    open_session(db, request, response, household.id, code_id=code.id if code else None)
     return household_out(household, request)
 
 

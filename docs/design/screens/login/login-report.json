@@ -1,0 +1,107 @@
+{
+  "states": [
+    "default",
+    "typing",
+    "filled",
+    "error-help",
+    "locked",
+    "live"
+  ],
+  "layout": [
+    {
+      "width": 360,
+      "zoom": 1,
+      "hScroll": false,
+      "oneRow": true,
+      "cellsInside": true,
+      "skylineAboveSheet": true,
+      "clipped": 0,
+      "glyphOverflow": 0
+    },
+    {
+      "width": 390,
+      "zoom": 1,
+      "hScroll": false,
+      "oneRow": true,
+      "cellsInside": true,
+      "skylineAboveSheet": true,
+      "clipped": 0,
+      "glyphOverflow": 0
+    },
+    {
+      "width": 768,
+      "zoom": 1,
+      "hScroll": false,
+      "oneRow": true,
+      "cellsInside": true,
+      "skylineAboveSheet": true,
+      "clipped": 0,
+      "glyphOverflow": 0
+    },
+    {
+      "width": 1280,
+      "zoom": 1,
+      "hScroll": false,
+      "oneRow": true,
+      "cellsInside": true,
+      "skylineAboveSheet": true,
+      "clipped": 0,
+      "glyphOverflow": 0
+    },
+    {
+      "width": 360,
+      "zoom": 2,
+      "hScroll": false,
+      "oneRow": true,
+      "cellsInside": true,
+      "skylineAboveSheet": true,
+      "clipped": 0,
+      "glyphOverflow": 0
+    },
+    {
+      "width": 320,
+      "zoom": 2,
+      "hScroll": false,
+      "oneRow": true,
+      "cellsInside": true,
+      "skylineAboveSheet": true,
+      "clipped": 0,
+      "glyphOverflow": 0
+    },
+    {
+      "width": 360,
+      "rootFont": 20,
+      "hScroll": false,
+      "oneRow": true,
+      "cellsInside": true,
+      "skylineAboveSheet": true,
+      "clipped": 0,
+      "glyphOverflow": 0
+    }
+  ],
+  "targets": [],
+  "axe": [
+    {
+      "name": "start-demo",
+      "violations": []
+    },
+    {
+      "name": "start-live-error",
+      "violations": []
+    },
+    {
+      "name": "admin-codes",
+      "violations": []
+    }
+  ],
+  "keyboard": {
+    "order": [
+      "참여 코드 6자리",
+      "코드를 잃어버렸어요",
+      "본문으로 바로 가기개발 중 · 특보 미연결, 임시 안내 기준온집덥거나 추운 날,지금 할 일을 알려 드려요참여 코드를 입력해 주세요담당자에게 받은 안내문에 있는 6자리 코드예요.영문과 숫자 6자리 · 대소문자 구분 없음들어가기코드를 잃어버렸어요담당 기관에 다시 받을 수 있어요.안내문 뒷면의 담당 기관에 문의해 주세요. 코드를 다시 받으면 지금까지의 기록이 그대로 이어져요.이름이나 연락처는 받지 않아요 · 이 기기에서는 다음부터 바로 열려요",
+      "본문으로 바로 가기"
+    ],
+    "focusRing": "rgb(28, 28, 30)",
+    "reachedSetup": true
+  }
+}

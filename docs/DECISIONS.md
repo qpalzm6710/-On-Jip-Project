@@ -83,3 +83,135 @@
 - demo 합성 관측·실내값의 시각은 현재 시각의 정시로 둔다. 같은 시간대 새로고침에서 입력이 같아 추천이 재사용되고
   (응답 상태 유지) demo 실내값이 stale로 바뀌지 않게 하기 위함. 폭염 시연 외기 34℃/실내 31℃, 한파 −8℃/15℃.
 - live에서 행정동 미선택 가구는 지역 선택 요청 안내(REGION_UNKNOWN)만 표시한다.
+
+## D-012 규칙 결과 3분류와 규칙 v0.1 (QA X1, 2026-10-26)
+- 엔진 결과에 `outcome`(advice / hold / no_match)을 둔다. 응답 버튼(했어요·하기 어려워요·나중에)은 `advice`일 때만.
+- 필요한 바깥 자료(기온·강수·풍속·PM10/PM2.5 등급)가 missing·stale이거나 동네 모름이면 새 행동
+  `HOLD_DATA_MISSING`(hold). 어떤 자료인지 `WEATHER_DATA_MISSING|STALE`, `AIR_DATA_MISSING|STALE`, `REGION_UNKNOWN`
+  으로 남긴다. 이전에는 같은 상황이 `KEEP_SETTING`("바꿀 것이 없어요")으로 나갔다(X1 원인).
+- 집 안 온도를 모르는데 더워요·추워요가 있으면 hold("집 안 온도를 몰라…"), 체감도 없으면 기존 `CHECK_COMFORT`.
+- 최근 체감(`comfort_recent_min`=180분 안의 마지막 응답)이 더워요·추워요이면 `KEEP_SETTING`을 쓰지 않는다. 맞는
+  규칙이 없으면 `CHECK_COMFORT` + `NO_CONDITION_MATCHED` + `COMFORT_HOT|COLD`(no_match, "따로 권할 행동이 없어요").
+- 규칙 v0.1(`comfort_based_hvac`, 개발용, 기본 켬, **켤지 여부 팀 결정**): 더워요+냉방기 있음 → `USE_COOLING`,
+  추워요+난방 방식 확인 → `USE_HEATING`. 냉방기 없음·모름 / 난방 방식 모름은 같은 행동 코드에 `COOLING_UNAVAILABLE` /
+  `HEATING_UNCONFIRMED`를 붙이고, 켜라는 대신 '하기 어려워요'로 이유를 남기도록 안내한다(응답 버튼이 필요해서 행동
+  코드를 유지). 주택 정보에 '난방 없음' 선택지가 없어 '난방 방식 모름'을 그 경우로 본다.
+- 우선순위: demo 특보 플래그 → 확인된 비·먼지·바람(`CLOSE_WINDOW`, v0.1 냉난방은 `secondary_action`으로 함께) →
+  추워요 난방(환기보다 먼저) → 환기 → 더워요 냉방 → hold → no_match. 더워요이면서 환기 조건이면 환기를 권한다.
+- 온도 숫자로 건강 기준을 정하지 않는다. 사용자의 답이 조건이다. rule_version `rules-v0.1-dev-2026-10-26`.
+- 새 체감이 들어오면 다시 판단하되, 결과(행동·outcome·보조 행동·이유)가 같으면 기존 추천을 재사용한다. 새 추천의
+  `my_responses.comfort`는 근거가 된 체감을 보여 준다(`recommendations.comfort_json`).
+- 같은 시각 틱에 추천 두 개가 생기면 "최신"이 무작위 id 순서로 갈리던 문제를 막기 위해 새 추천의 `created_at`을
+  이전 추천보다 1µs 늦게 둔다.
+
+## D-013 에어코리아 근접 측정소 좌표계 (QA E2)
+- 기술문서(측정소정보 v1.2): `getNearbyMsrstnList`는 ver 없이 "TM좌표(중부원점)". 원점 위도 38°·경도 127°,
+  가산값 200000/500000. → **EPSG:5181**(Korea 2000 / Central Belt, GRS80)로 정한다.
+- 실측 확인(2026-10-26): 측정소 3곳의 WGS84 좌표를 변환해 조회하면 자기 측정소까지 거리 EPSG:5181 0.3/0.3/0.3 km,
+  EPSG:2097(Bessel) 0.5/0.2/0.5 km, EPSG:5186(가산 600000)은 연천으로 엇나감. 5181이 가장 일관.
+- 행정동 위경도(`gyeonggi_dong_grid.csv`의 lon/lat)를 pyproj로 변환해 바로 근접 조회. `getTMStdrCrdnt` 이름 검색은
+  위경도가 없는 지역의 보조 수단으로만 남김(행궁동은 이름 검색 결과가 비어 "TM region not found"였다).
+- 근접 후보 중 거리순으로 PM10·PM2.5를 모두 재는 첫 측정소. 결과(측정소·거리·좌표계·TM 좌표·조회 시각)를
+  `dong_station_mappings`에 저장하고 다시 조회하지 않는다.
+- 오류 유형 `station_not_found` 추가(측정소 없음). 측정값 없음은 `no_data`, 키·호출 실패는 기존 유형.
+  화면은 세 원인을 다른 문구로, 키 미활성은 로그·STATUS에서만 구분.
+- 실제 매핑 점검 `scripts/map_stations.py`(행궁동 + 무작위 20곳): 21/21 성공(STATUS 참고).
+
+## D-014 담당자 현황: 오늘 집계와 최근 기록 (QA D2)
+- 통계는 Asia/Seoul 자정부터(고정 +09:00, Windows tzdata 없음). 참여 가구 = 오늘 추천(superseded 제외)이나 응답이
+  있는 가구. 누적은 Caption "누적 n건"으로만. 응답 = 오늘 실행 응답, 하기 어려워요 사유별 수 포함.
+- `GET /api/v1/admin/recent-records?limit=20[&only_difficult=true]`: 오늘 활동한 가구마다 마지막(superseded 아닌)
+  추천 한 줄. 가구 ID는 같은 mode 안 등록 순서의 가명 `H-01`…(실제 id·세션·주소 없음). 필터는 서버에서.
+
+## D-015 superseded 추천 (QA X4)
+- 유효기간 안의 추천이 응답(실행·체감) 없이 새 추천으로 바뀌면 `status=superseded`. 지우지 않는다.
+- 내 기록: 응답이 있는 추천, 또는 응답 없이 유효기간이 끝난 추천만. 담당자 안내 수는 superseded 제외.
+- 마이그레이션 `0002`: recommendations에 outcome·secondary_action·status·comfort_json. 기존 행 outcome은 행동 코드로 채움.
+
+## D-016 계약 추가 (QA X5·X6·X2)
+- demo `/demo/scenarios`의 `current`는 아직 고르지 않았으면 홈 기본값 `ventilate_ok`(DB 값은 null 유지).
+- `DifficultReason`에 `device_broken`(냉방기 고장), `heating_unavailable`(난방이 안 돼요), `other` 추가. '다른 이유'는
+  이제 `other`로 저장(이전 null). 시트는 행동별 사유만 보인다.
+- 새로 등록은 기존 `POST /households`(새 가구 + 새 세션 쿠키). 이전 가구 행은 지우지 않는다.
+
+## D-017 개발 DB 분리와 초기화 (QA 7)
+- 재시험은 live(:8000) `onjip_live.db`, demo(:8001) `onjip_demo.db`로 파일을 나눠 띄운다(README).
+- `scripts/reset_dev_db.py`: `APP_ENV=development`일 때만, SQLite 파일만, mode별 삭제, 확인 질문(`--yes`로 생략).
+  측정소 매핑 캐시는 `--include-mappings`일 때만 지운다.
+
+## D-018 참여 코드 로그인 (live 필수, 2026-10-26)
+- 기준: Aside "온집 참여 코드 로그인 디자인 v1". live는 참여 코드가 있어야 쓸 수 있다. demo는 코드도 받고 "코드 없이 시연 보기"도 둔다.
+- 코드: 영문 대문자·숫자 6자리, 헷갈리는 글자(0/O, 1/I/L) 없음(31자). 입력은 소문자·공백·하이픈을 정리한다.
+  DB에는 `HMAC-SHA256(SESSION_SECRET, "{mode}:{code}")`만 저장(`participation_codes`). 코드는 발급 응답에서 한 번만
+  보이고(`Cache-Control: no-store`) 목록·로그에는 나오지 않는다. **SESSION_SECRET을 바꾸면 모든 코드가 무효가 된다.**
+- `POST /api/v1/session {code}`: 맞으면 204(본문 없음). 등록된 가구면 가구 세션 쿠키, 등록 전이면 1시간짜리 서명 쿠키
+  `onjip_code`(`CODE_PENDING_TTL_S`)를 주고, 이어지는 `POST /households`가 그 코드에 가구를 묶는다(코드 1개 = 가구 1곳).
+  틀리면 401. 여러 번 틀리면 429 `RATE_LIMITED`(잠금 방식은 D-019에서 바꿈).
+  잠금 횟수는 서버 메모리에만 있어 재시작하면 풀리고, 프록시 뒤에서는 모든 사용자가 같은 IP로 보인다(배포 전 결정 필요).
+- live에서 `POST /households`는 등록 전 코드가 없으면 401. live 세션은 `sessions.code_id`가 있어야 유효하다.
+  코드 도입 전에 만든 live 가구는 담당자 화면에서 "코드 발급"을 해야 다시 들어갈 수 있다.
+- 담당자: `GET /api/v1/admin/codes`(가명 H-NN·행정동·상태 unused/active/none·발급/마지막 사용 시각),
+  `POST /api/v1/admin/codes {household?|replaces?}`. 다시 발급하면 이전 코드는 바로 막고 기록은 유지한다.
+  **이미 로그인한 기기의 세션은 끊지 않는다**(코드가 유출된 경우에도 유지됨 — 팀 결정 후보).
+- live '우리 집'의 "새로 등록하기"는 숨긴다(QA X2의 중복 가구 문제가 코드로 해결됨). demo에서는 그대로.
+- 세션이 만료되면 "이용 정보가 만료되었어요" 문구 대신 이 시트로 돌아온다. 같은 코드로 다시 들어가면 기록이 이어진다.
+- 마이그레이션 `0003`: `participation_codes` 테이블, `sessions.code_id`.
+
+## D-019 참여 코드 잠금·다시 발급·일괄 발급 (D-018 보완, 2026-10-26)
+- **잠금은 DB에, 기기와 IP 두 기준으로.** 틀린 코드는 `login_failures`(마이그레이션 0004)에 한 줄씩 남긴다.
+  서버를 다시 시작해도, 서버리스 인스턴스가 여러 개여도 잠금이 유지된다. 키는 기기 id·IP의 HMAC(SESSION_SECRET)이고 원래 값은 저장하지 않는다.
+  - 기기: 서명된 쿠키 `onjip_device`(무작위 id, 1년). 5분 안에 5번 틀리면 그 기기만 마지막 실패부터 5분 잠금(`LOGIN_MAX_FAILURES`).
+  - IP: 5분 안에 30번(`LOGIN_IP_MAX_FAILURES`). 같은 건물 Wi-Fi·프록시 뒤 이웃은 한 사람이 틀려도 막히지 않고,
+    쿠키를 지우며 계속 시도하는 경우는 IP 기준에서 막힌다. 맞는 코드는 그 기기 기록만 지운다.
+  - IP는 `FORWARDED_HOPS`(기본 0 = 접속 주소)로 정한다. 프록시 수만큼 X-Forwarded-For의 오른쪽에서 읽어, 클라이언트가 헤더를 꾸며도 무시된다.
+    Vercel·Railway처럼 프록시 한 단계 뒤면 1. 플랫폼 환경변수로 분기하지 않는다.
+  - 한계: 동시에 들어온 틀린 시도는 기록 전에 각각 통과할 수 있어 몇 번 더 시도될 수 있다(코드 31^6가지라 영향 없음).
+    여러 IP에 걸친 분산 시도는 막지 않는다. 오래된 기록(10분 초과)은 새 실패 때 지운다.
+- **다시 발급하면 그 가구의 기기를 모두 로그아웃한다.** 코드를 잃어버렸다는 건 다른 사람 손에 있을 수 있다는 뜻이라서다.
+  기록은 그대로이고, 새 코드로 들어오면 이어진다. 응답 `AdminCodeIssued.sessions_ended`(끊은 기기 수)를 담당자 화면에 보여 준다.
+  확인 문구도 "이 가구에 로그인한 기기는 모두 로그아웃돼요"로 바꿨다.
+- **일괄 발급:** `scripts/issue_codes.py --count N [--url 주소]`가 서버와 같은 환경변수(APP_MODE, DATABASE_URL, SESSION_SECRET)로
+  등록 전 코드 N개를 만들고 A4 안내문(한 장 4개, 점선 자르기 칸) HTML을 `notices/`(git 제외)에 쓴다. 코드는 화면·로그에 찍지 않고
+  안내문 파일에만 있다. 파일을 다 쓴 뒤에만 DB에 반영한다. 인쇄 후 파일은 지운다. 한 번에 최대 500개.
+
+## D-020 Vercel 배포 구조 (demo·live 두 프로젝트, 나중에 Railway로 이전, 2026-10-26)
+- **코드 한 벌.** Vercel 전용 파일은 `vercel.json`과 `api/index.py`(기존 `create_app()`을 가져오기만 함) 둘뿐이다. 둘을 지워도 로컬 실행·테스트가 그대로 돈다.
+  일반 서버는 `Procfile`(uvicorn)로 띄운다. 코드에서 플랫폼 환경변수(`VERCEL` 등)로 분기하지 않는다.
+- **화면도 FastAPI가 준다(요청서의 `public/` 방식에서 바꿈).** `public/`에 둔 정적 파일은 Vercel CDN이 바로 주므로 live의 팀 접근 확인을 거치지 않는다.
+  그래서 CDN 출력은 비우고(`outputDirectory: vercel-empty`) 모든 경로를 함수로 보내며, 함수에 `apps/web/dist`를 포함해 FastAPI가 제공한다(`SERVE_STATIC`).
+  Railway로 옮길 때와 같은 방식이다. 대가: 정적 파일도 함수 호출이 된다(사용자 수가 적어 감수).
+- **live 팀 접근 확인:** `LIVE_ACCESS_PASSWORD`가 있으면 모든 화면과 API 앞에 비밀번호 화면(`/access`, 서버가 주는 최소 HTML)을 둔다.
+  맞으면 SESSION_SECRET으로 서명한 쿠키(기본 8시간, 비밀번호를 바꾸면 무효). 틀린 시도는 D-019와 같은 DB 잠금. 담당자 비밀번호·참여 코드와 별개다.
+  Hobby 요금제라 Vercel 자체 비밀번호 보호는 쓸 수 없어 앱 수준 제한만 둔다.
+- **검색 차단:** `X-Robots-Tag: noindex, nofollow`, `/robots.txt` Disallow, index.html meta 세 곳. **보안 헤더:** nosniff, Referrer-Policy, frame 차단,
+  CSP(React 동적 스타일 때문에 style-src만 'unsafe-inline', 인라인 스크립트는 금지).
+- **프록시 IP:** uvicorn의 proxy header 자동 해석은 끄고 `FORWARDED_HOPS`(D-019)로만 해석한다. Vercel·Railway 모두 1.
+- **함수 지역:** `icn1`(서울).
+
+## D-021 Postgres 전환과 배포 전 마이그레이션 (2026-10-26)
+- `DATABASE_URL` 하나로 SQLite(로컬 기본값)와 Postgres를 받는다. `postgres://`·`postgresql://`는 psycopg 3 드라이버 주소로 정규화한다.
+  **새 의존성 `psycopg[binary]`** (배포 요청에 따른 추가).
+- 서버리스 연결: 작은 풀(기본 1+1), `pool_pre_ping`, 연결·풀 대기 제한시간, prepared statement 비활성(PgBouncer/Neon pooler 호환). Neon은 `-pooler` 주소를 쓴다.
+- **서버 시작 시 자동 마이그레이션을 없앴다.** 배포 전에 `scripts/migrate.py`를 실행한다(콜드 스타트마다 DDL이 경합하지 않게).
+  스키마가 head가 아니면 DB를 쓰는 요청이 503 "DB 마이그레이션이 필요합니다"로 끝난다. 앱 생성 자체는 DB 연결 없이 성공한다.
+- 시험: 기본은 SQLite. `TEST_DATABASE_URL`이 있으면 Postgres의 무작위 schema로 격리해 돈다. Postgres 16에서 전체 317 통과, 빈 DB base→0005, 재실행 무변경.
+- DB 주소는 설정 출력·SQL 오류(hide_parameters)·로그에서 가린다(`postgres://` 형태 포함).
+
+## D-022 외부 API 캐시·호출 한도를 DB로 (2026-10-26)
+- 서버리스는 인스턴스마다 메모리가 따로라 캐시를 `provider_cache`(마이그레이션 0005)로 옮겼다. provider·mode별, TTL 1시간, 기상청 키에는 격자·기준시각 포함.
+  캐시에서 읽어도 원래 `observed_at`·`fetched_at`을 유지하고, 실패·만료 값은 쓰지 않는다(만료 캐시를 최신처럼 주지 않음).
+- 같은 키 동시 요청은 짧은 DB lease(30초)로 합친다. 기다리는 요청은 2초 뒤 missing으로 끝난다. 한계: lease를 잡은 함수가 강제 종료되면 그 키가 최대 30초 잠기고,
+  DB가 lease보다 오래 멈추면 중복 호출이 날 수 있다(exactly-once 보장 아님). 한 요청의 전체 제한시간(최대 25초)은 lease보다 짧다.
+- **에어코리아 하루 호출 한도:** 측정소 탐색·페이지·재시도까지 모두 합쳐 KST 하루 400회(`AIRKOREA_DAILY_CALL_LIMIT`)를 넘으면 새 호출을 멈추고 캐시만 쓴다.
+  캐시가 없으면 missing → "미세먼지 정보를 불러오지 못했어요". 호출 **전에** 로그를 예약해 중간에 끊긴 호출도 센다. 기상청도 같은 방식의 선택적 한도가 있다.
+- 외부 호출은 `HTTP_TIMEOUT_S`(5초)와 재시도 상한(1회)으로 함수 제한 안에서 끝낸다. 시간 안에 못 끝내면 missing이고 demo 값으로 대체하지 않는다.
+- 행정동→측정소 매핑은 기존 `dong_station_mappings` 테이블을 그대로 재사용한다.
+
+## D-023 업로드 필터와 경기기후플랫폼 확인 (2026-10-30)
+- **`.vercelignore`(Vercel 관련 세 번째 파일):** Vercel CLI는 `.gitignore`를 따르지 않아 이 파일이 없으면 `.env`를 올린다.
+  비밀·로컬 상태(`.env*`, `.vercel/*` 중 `project.json` 제외, DB, `notices/`), 도구 폴더, 테스트·문서를 뺀다.
+- **복사본 배포:** 저장소의 권한이 깨진 `.pytest_cache` 때문에 CLI가 EPERM으로 멈춰, `.vercelignore`를 지킨 깨끗한 복사본에서 배포했다.
+  폴더를 지우면 저장소에서 바로 배포할 수 있다(docs/deploy/operations.md).
+- **경기기후플랫폼:** 키 확보, 사용법은 `docs/vendor/경기기후플랫폼_OpenAPI_확인내용.txt`(공식 기술문서 없음, 실응답으로 확인).
+  더위 강도 등급(`rst_thrcf_evl_41`)은 시군별 10단계 상대 등급이고 건물 단위 고해상도라 한 지점 값은 행정동을 대표하지 않는다.
+  연동 범위(동 단위 요약 / 무더위쉼터)는 미결정. 그때까지 `NullRegionProvider`를 유지한다.

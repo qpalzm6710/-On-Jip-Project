@@ -1,0 +1,48 @@
+// /settings "우리 집" (Figma에 없음, v3 언어로 새로 만듦). 줄을 누르면 그 설정 단계로 간다.
+// demo에서는 시연 상황 바꾸기, 맨 아래 새로 등록하기([QA X2] 확인 시트, 기존 가구 기록은 지우지 않음). live는 참여 코드로만 가구를 만든다.
+import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { api, messageOf } from '../api';
+import { BottomNav } from '../components/BottomNav';
+import { Button, DataStatus, ListRow, ModePill } from '../components/basics';
+import { NewRegistrationSheet } from '../components/DifficultySheet';
+import { ScenarioSelect } from '../components/ScenarioSelect';
+import type { HouseholdOut, MetaOut } from '../contracts';
+import { ko } from '../copy/ko';
+import { regionLabel } from '../format';
+
+export function SettingsPage({ meta, onError }: { meta: MetaOut; onError: (e: unknown) => void }) {
+  const navigate = useNavigate();
+  const [household, setHousehold] = useState<HouseholdOut>();
+  const [error, setError] = useState('');
+  const [confirmNew, setConfirmNew] = useState(false);
+  async function load() {
+    setError('');
+    try { setHousehold(await api<HouseholdOut>('/api/v1/households/current')); }
+    catch (e) { onError(e); setError(messageOf(e)); }
+  }
+  useEffect(() => { void load(); }, []); // 처음 한 번
+  const h = household;
+  return <div className="v3-page has-nav">
+    <ModePill mode={h?.mode ?? meta.mode}/>
+    <main id="main" tabIndex={-1} className="page-main">
+      <div className="page-title">
+        <p className="type-caption text-sub">{ko.settings.lead}</p>
+        <h1 className="type-title">{ko.settings.title}</h1>
+      </div>
+      {!h && !error && <p role="status" className="type-body text-sub">{ko.common.loading}</p>}
+      {error && <DataStatus title={ko.common.serverError} text={error}><Button variant="secondary" onClick={() => void load()}>{ko.common.retry}</Button></DataStatus>}
+      {h && <ul className="list">
+        <li><ListRow label={ko.settings.dong} value={h.region ? regionLabel(h.region) : ko.setup.unknown} to="/setup?edit=1&step=1"/></li>
+        <li><ListRow label={ko.settings.cooling} value={ko.options.has_cooling[h.has_cooling]} to="/setup?edit=1&step=2"/></li>
+        <li><ListRow label={ko.settings.heating} value={ko.options.heating_type[h.heating_type]} to="/setup?edit=1&step=3"/></li>
+        <li><ListRow label={ko.settings.housing} value={ko.options.housing_type[h.housing_type]} to="/setup?edit=1&step=4"/></li>
+        {meta.mode === 'demo' && meta.demo_scenarios_enabled && <li><ScenarioSelect variant="row" meta={meta} current={null} onChanged={async () => {}} onError={onError}/></li>}
+        {/* live는 참여 코드 1개 = 가구 1곳이라 이 기기에서 새 가구를 만들지 않는다 */}
+        {meta.mode === 'demo' && <li><ListRow label={ko.settings.newRegistration} onClick={() => setConfirmNew(true)} aria-haspopup="dialog"/></li>}
+      </ul>}
+    </main>
+    {confirmNew && <NewRegistrationSheet onClose={() => setConfirmNew(false)} onConfirm={() => navigate('/setup?new=1')}/>}
+    <BottomNav current="settings"/>
+  </div>;
+}
