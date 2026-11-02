@@ -69,7 +69,7 @@ def ctx(feeling=None, cooling=YesNoUnknown.YES, heating=HeatingType.INDIVIDUAL_G
 
 
 def test_hot_with_cooling_and_pm_missing_gives_cooling(rules):
-    r = evaluate(snapshot(pm_missing=True), indoor(30), rules, NOW, comfort=ctx(F.HOT))
+    r = evaluate(snapshot(pm_missing=True), indoor(27), rules, NOW, comfort=ctx(F.HOT))
     assert r.action_code == A.USE_COOLING
     assert r.outcome == Outcome.ADVICE
     assert R.COMFORT_HOT in r.reason_codes
@@ -85,7 +85,7 @@ def test_cold_with_individual_heating_gives_heating(rules):
 
 
 def test_pm_missing_without_comfort_is_hold(rules):
-    r = evaluate(snapshot(pm_missing=True), indoor(30), rules, NOW, comfort=ctx())
+    r = evaluate(snapshot(pm_missing=True), indoor(27), rules, NOW, comfort=ctx())
     assert r.action_code == A.HOLD_DATA_MISSING
     assert r.outcome == Outcome.HOLD
     assert R.AIR_DATA_MISSING in r.reason_codes
@@ -95,7 +95,7 @@ def test_pm_missing_without_comfort_is_hold(rules):
 
 def test_v01_off_hot_is_hold_not_keep(rules):
     off = rules.model_copy(update={"comfort_based_hvac": False})
-    r = evaluate(snapshot(pm_missing=True), indoor(30), off, NOW, comfort=ctx(F.HOT))
+    r = evaluate(snapshot(pm_missing=True), indoor(27), off, NOW, comfort=ctx(F.HOT))
     assert r.action_code == A.HOLD_DATA_MISSING
     assert r.action_code != A.KEEP_SETTING
     assert R.COMFORT_HOT in r.reason_codes
@@ -122,7 +122,7 @@ def test_keep_setting_only_for_ok_or_no_answer(rules, feeling):
 
 def test_no_cooling_device_guides_to_difficult(rules):
     c = ctx(F.HOT, cooling=YesNoUnknown.NO)
-    r = evaluate(snapshot(pm_missing=True), indoor(30), rules, NOW, comfort=c)
+    r = evaluate(snapshot(pm_missing=True), indoor(27), rules, NOW, comfort=c)
     assert r.action_code == A.USE_COOLING
     assert R.COOLING_UNAVAILABLE in r.reason_codes
     assert "하기 어려워요" in r.message
@@ -138,7 +138,7 @@ def test_unknown_heating_guides_to_difficult(rules):
 
 
 def test_rain_keeps_close_window_and_adds_cooling(rules):
-    r = evaluate(snapshot(pty=1), indoor(30), rules, NOW, comfort=ctx(F.HOT))
+    r = evaluate(snapshot(pty=1), indoor(27), rules, NOW, comfort=ctx(F.HOT))
     assert r.action_code == A.CLOSE_WINDOW
     assert r.secondary_action == A.USE_COOLING
     assert R.PRECIPITATION in r.reason_codes and R.COMFORT_HOT in r.reason_codes
@@ -146,14 +146,14 @@ def test_rain_keeps_close_window_and_adds_cooling(rules):
 
 
 def test_cold_suppresses_ventilation(rules):
-    """Outside 17° and inside 24° would ventilate; 추워요 asks for heating instead."""
-    assert evaluate(snapshot(), indoor(24), rules, NOW, comfort=ctx()).action_code == A.VENTILATE
-    r = evaluate(snapshot(), indoor(24), rules, NOW, comfort=ctx(F.COLD))
+    """Outside 17° and inside 27° ventilates; 추워요 asks for heating instead."""
+    assert evaluate(snapshot(), indoor(27), rules, NOW, comfort=ctx()).action_code == A.VENTILATE
+    r = evaluate(snapshot(), indoor(27), rules, NOW, comfort=ctx(F.COLD))
     assert r.action_code == A.USE_HEATING
 
 
 def test_hot_and_ventilation_possible_ventilates(rules):
-    r = evaluate(snapshot(), indoor(24), rules, NOW, comfort=ctx(F.HOT))
+    r = evaluate(snapshot(), indoor(27), rules, NOW, comfort=ctx(F.HOT))
     assert r.action_code == A.VENTILATE
 
 

@@ -8,7 +8,7 @@ export const ko = {
 
   // ModePill: "라벨 · 문구". 시연 상황을 고른 화면은 라벨 자리에 시연 상황 이름이 들어간다.
   notice: {
-    live: { label: '개발 중', text: '특보 미연결, 임시 안내 기준' },
+    live: { label: '시범 운영', text: '폭염 4단계 기준 · 특보 미연결' },
     demo: { label: '시연 데이터', text: '실제 날씨가 아니에요' },
     scenario: (name: string) => `시연 상황: ${name}`,
   },
@@ -147,10 +147,12 @@ export const ko = {
   },
 
   actionTitle: {
-    VENTILATE: '창문을 열어 환기해 보세요',
+    VENTILATE: '창문을 열어 환기해 보세요', // [1단계] 환기 골든타임
+    BLOCK_HEAT: '창문을 닫고 햇빛을 가려 주세요', // [2단계] 열기 유입 차단
     CLOSE_WINDOW: '창문을 닫아 두세요',
     USE_HEATING: '난방을 켜 주세요',
-    USE_COOLING: '냉방을 켜 주세요', // [Figma 외]
+    USE_COOLING: '냉방을 켜 주세요', // [3·4단계] 필수 냉방
+    GO_SHELTER: '시원한 곳으로 잠시 피해 주세요', // [4단계] 무더위쉼터 연계
     CHECK_COMFORT: '집 안은 지금 어떤가요?',
     KEEP_SETTING: '지금은 특별히 바꿀 것이 없어요',
     HOLD_DATA_MISSING: '필요한 자료가 없어 환기 안내를 쉬고 있어요', // [Figma 외][QA X1]
@@ -269,7 +271,13 @@ export const ko = {
 
   evidence: {
     temp_c: '바깥 기온', humidity_pct: '습도', pty: '강수', wind_ms: '바람', pm10_grade: '미세먼지', pm25_grade: '초미세먼지',
-    indoor: '집 안 온도', regionContext: '동네 열환경', regionPending: '준비 중',
+    indoor: '집 안 온도', regionContext: '우리 동네 더위 강도', regionPending: '준비 중',
+    // [v3 새 문구] D-025: 등급 방향이 미확인이라 참고용임을 반드시 함께 보여 준다.
+    regionUnconfirmed: '기준 확인 중',
+    regionSamples: (n: number, nodata: number) => nodata > 0
+      ? `주변 ${n + nodata}곳 중 ${n}곳 중앙값 (자료 없음 ${nodata}곳)`
+      : `주변 ${n}곳 중앙값`,
+    regionOutdoorOnly: '실외 더위 강도예요. 집 안 온도와는 달라요.',
     indoorUnknown: '모름', // [Figma 외]
     observed: (source: string, t: string | null) => t ? `${source}, ${t} 관측` : `${source}, 관측 시각 없음`,
     measured: (source: string, t: string | null) => t ? `${source}, ${t} 측정` : `${source}, 측정 시각 없음`,
@@ -281,6 +289,17 @@ export const ko = {
     sources: { kma: '기상청 초단기실황', airkorea: '에어코리아', demo: '시연 데이터' } as Record<string, string>,
     ptyCodes: { 0: '없음', 1: '비', 2: '비와 눈', 3: '눈', 4: '소나기', 5: '빗방울', 6: '빗방울과 눈날림', 7: '눈날림' } as Record<number, string>, // 기상청 활용가이드 261019 PTY 표
     grade: { 1: '좋음', 2: '보통', 3: '나쁨', 4: '매우 나쁨' } as Record<number, string>, // [QA X7] 표시용 띄어쓰기
+  },
+
+  // [v3 새 문구] [4단계] 무더위쉼터 연계 (D-024·D-025). 팀 검토 대상
+  shelters: {
+    title: '가까운 무더위쉼터',
+    lead: '냉방을 켜기 어려우시면 잠시 이곳으로 피해 보세요.',
+    distance: (km: number) => `${km.toFixed(1)}km`,
+    aircon: (n: number) => `에어컨 ${n}대`,
+    night: '야간 개방',
+    holiday: '휴일 개방',
+    callLabel: (name: string) => `${name}에 전화하기`,
   },
 
   dataStatus: {
@@ -313,6 +332,23 @@ export const ko = {
     toHome: '홈으로', // [v3 새 문구]
     more: '이전 기록 더 보기', // [Figma 외]
     statsLabel: '오늘 요약', // [v3 새 문구]
+    // [v3 새 문구] 체감형 '안심·절약 기록' 리포트 (D-026). 팀 검토 대상
+    report: {
+      title: (days: number) => `최근 ${days}일 우리 집 기록`,
+      note: '남겨 주신 응답으로 계산한 예상값이에요.',
+      savedTitle: '창문 환기로 아낀 시간',
+      savedCount: (n: number) => `환기 ${n}번 실천`,
+      savedWon: (won: number) => `약 ${won.toLocaleString('ko-KR')}원 아낀 것으로 보여요`,
+      savedWonPending: '요금 환산 기준 확인 중',
+      protectedTitle: '더위를 피한 건강 보호 시간',
+      protectedCount: (n: number) => `냉방·쉼터 안내 ${n}번 실천`,
+      comfortTitle: '집 안이 딱 좋았던 비율',
+      comfortRate: (pct: number) => `${pct}%`,
+      comfortNone: '아직 체감을 남기지 않으셨어요',
+      hotToOk: (n: number) => `더워요 → 딱 좋아요 ${n}번`,
+      hours: (h: number, m: number) => h === 0 ? `${m}분` : m === 0 ? `${h}시간` : `${h}시간 ${m}분`,
+      empty: '아직 계산할 기록이 없어요.',
+    },
     stats: { recommendations: '오늘 안내', done: '했어요', difficult: '어려워요' },
     filterLabel: '기록 거르기', // [v3 새 문구]
     filters: { all: '전체', responses: '응답', comfort: '체감' },
@@ -321,7 +357,7 @@ export const ko = {
     comfortTitle: (f: string) => `체감: ${f}`,
     reason: (r: string) => `이유: ${r}`,
     recTitle: {
-      VENTILATE: '창문 열기 안내', CLOSE_WINDOW: '창문 닫기 안내', USE_HEATING: '난방 안내', USE_COOLING: '냉방 안내', CHECK_COMFORT: '집 안 상태 확인', KEEP_SETTING: '지금 상태 유지 안내',
+      VENTILATE: '창문 열기 안내', BLOCK_HEAT: '열기 차단 안내', CLOSE_WINDOW: '창문 닫기 안내', USE_HEATING: '난방 안내', USE_COOLING: '냉방 안내', GO_SHELTER: '무더위쉼터 안내', CHECK_COMFORT: '집 안 상태 확인', KEEP_SETTING: '지금 상태 유지 안내',
       HOLD_DATA_MISSING: '안내 보류', // [Figma 외][QA X1]
     } satisfies Record<ActionCode, string>,
     comfortOnly: '집 안 상태 확인',
@@ -377,7 +413,7 @@ export const ko = {
     } satisfies Record<DifficultReason, string>,
     noReasonYet: '사유를 남긴 응답이 없어요', // [Figma 외]
     lastAction: {
-      VENTILATE: '창문 열기', CLOSE_WINDOW: '창문 닫기', USE_COOLING: '냉방', USE_HEATING: '난방', CHECK_COMFORT: '집 안 상태 확인',
+      VENTILATE: '창문 열기', BLOCK_HEAT: '열기 차단', CLOSE_WINDOW: '창문 닫기', USE_COOLING: '냉방', GO_SHELTER: '무더위쉼터', USE_HEATING: '난방', CHECK_COMFORT: '집 안 상태 확인',
       KEEP_SETTING: '상태 유지', HOLD_DATA_MISSING: '안내 보류',
     } satisfies Record<ActionCode, string>,
     tableTitle: '최근 기록',

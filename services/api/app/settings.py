@@ -64,6 +64,9 @@ class Settings(BaseSettings):
     rules_path: Path = Field(
         default=REPO_ROOT / "config" / "rules_v0.yaml", validation_alias="RULES_PATH"
     )
+    report_path: Path = Field(
+        default=REPO_ROOT / "config" / "report_v1.yaml", validation_alias="REPORT_PATH"
+    )
     region_csv_path: Path = Field(
         default=REPO_ROOT / "data" / "reference" / "gyeonggi_dong_grid.csv",
         validation_alias="REGION_CSV_PATH",
@@ -86,6 +89,26 @@ class Settings(BaseSettings):
     )
     # Zero disables the optional KMA cap; AirKorea zero stops all new calls.
     kma_daily_call_limit: int = Field(default=0, validation_alias="KMA_DAILY_CALL_LIMIT", ge=0)
+    # 경기기후플랫폼 (D-025). 더위 등급 래스터는 건물 단위 해상도라 한 점이 행정동을 대표하지
+    # 못한다. 대표점 주변 grid x grid 격자를 샘플링해 중앙값으로 요약한다.
+    # 래스터는 LiDAR 분석 산출물이라 시간에 따라 변하지 않으므로 캐시를 길게 둔다.
+    # 호출 한도는 [미확인]이다. 0은 상한 없음이며 시범 동 운영 중 상한이 필요하면 올려 잡는다.
+    ggclimate_enabled: bool = Field(default=True, validation_alias="GGCLIMATE_ENABLED")
+    ggclimate_sample_grid: int = Field(
+        default=5, validation_alias="GGCLIMATE_SAMPLE_GRID", ge=1, le=9
+    )
+    ggclimate_sample_delta_deg: float = Field(
+        default=0.006, validation_alias="GGCLIMATE_SAMPLE_DELTA_DEG", gt=0, le=0.05
+    )
+    ggclimate_shelter_radius_deg: float = Field(
+        default=0.02, validation_alias="GGCLIMATE_SHELTER_RADIUS_DEG", gt=0, le=0.1
+    )
+    ggclimate_cache_ttl_s: int = Field(
+        default=86400, validation_alias="GGCLIMATE_CACHE_TTL_S", gt=0
+    )
+    ggclimate_daily_call_limit: int = Field(
+        default=0, validation_alias="GGCLIMATE_DAILY_CALL_LIMIT", ge=0
+    )
     session_ttl_s: int = Field(default=2592000, validation_alias="SESSION_TTL_S", gt=0)
     admin_session_ttl_s: int = Field(default=1800, validation_alias="ADMIN_SESSION_TTL_S", gt=0)
     # Participation codes: wrong tries per device before a lock, a looser cap per client IP

@@ -18,7 +18,8 @@ from app.db.session import create_database
 from app.domain.enums import Mode
 from app.domain.regions import RegionRegistry
 from app.participation import LoginLimiter
-from app.providers.ggclimate import NullRegionProvider
+from app.providers.ggclimate import GgClimateRegionProvider, NullRegionProvider
+from app.report import load_report_config
 from app.routers import (
     access,
     actions,
@@ -110,6 +111,33 @@ def error_response(status_code, message):
     )
 
 
+def _region_provider(settings, session_factory, recorder):
+    """경기기후플랫폼 provider. 키가 없거나 꺼져 있으면 Null로 둔다 (D-025).
+
+    live 전용이다. demo는 외부 키 없이 돌아야 하므로 지역 열환경도 붙이지 않는다.
+    """
+    if (
+        not settings.ggclimate_enabled
+        or settings.app_mode is not Mode.LIVE
+        or settings.ggclimate_api_key is None
+        or not settings.ggclimate_api_key.get_secret_value().strip()
+    ):
+        return NullRegionProvider()
+    return GgClimateRegionProvider(
+        settings.ggclimate_api_key,
+        mode=Mode.LIVE,
+        grid=settings.ggclimate_sample_grid,
+        delta_deg=settings.ggclimate_sample_delta_deg,
+        shelter_radius_deg=settings.ggclimate_shelter_radius_deg,
+        timeout_s=settings.http_timeout_s,
+        request_timeout_s=settings.provider_request_timeout_s,
+        cache_ttl_s=settings.ggclimate_cache_ttl_s,
+        daily_call_limit=settings.ggclimate_daily_call_limit,
+        session_factory=session_factory,
+        recorder=recorder,
+    )
+
+
 def create_app(settings: Settings | None = None, *, deps_overrides=None) -> FastAPI:
     settings = settings or load_settings()
     if settings.session_secret is None or not settings.session_secret.get_secret_value():
@@ -120,13 +148,18 @@ def create_app(settings: Settings | None = None, *, deps_overrides=None) -> Fast
         settings.database_url, settings=settings, require_schema=True
     )
     rules = rule_engine.load_rules(settings.rules_path)
+    report_config = load_report_config(settings.report_path)
 
     @asynccontextmanager
     async def lifespan(app):
         try:
             yield
         finally:
-            for provider in (app.state.weather_provider, app.state.air_provider):
+            for provider in (
+                app.state.weather_provider,
+                app.state.air_provider,
+                app.state.region_provider,
+            ):
                 if provider is not None and hasattr(provider, "aclose"):
                     await provider.aclose()
             engine.dispose()
@@ -139,13 +172,16 @@ def create_app(settings: Settings | None = None, *, deps_overrides=None) -> Fast
     state.session_factory = session_factory
     state.now = overrides.get("clock", overrides.get("now", lambda: datetime.now(UTC)))
     state.rules = rules
+    state.report_config = report_config
     state.login_limiter = LoginLimiter(settings)
     state.registry = RegionRegistry.from_csv(settings.region_csv_path)
-    state.region_provider = overrides.get("region_provider", NullRegionProvider())
     state.weather_provider = overrides.get("weather_provider")
     state.air_provider = overrides.get("air_provider")
     state.redact_data = redact_data
     recorder = DatabaseCallRecorder(session_factory, redact_data)
+    state.region_provider = overrides.get("region_provider") or _region_provider(
+        settings, session_factory, recorder
+    )
 
     def live_providers():
         if state.weather_provider is None:

@@ -6,7 +6,8 @@ import { BottomNav } from '../components/BottomNav';
 import { Button, DataStatus, ModePill } from '../components/basics';
 import { ChipGroup } from '../components/Chip';
 import { HistoryList, toEntries } from '../components/HistoryList';
-import type { HistoryItem, HistoryResponse, MetaOut } from '../contracts';
+import { ReportCard } from '../components/ReportCard';
+import type { HistoryItem, HistoryResponse, MetaOut, ReportOut } from '../contracts';
 import { ko } from '../copy/ko';
 import { daysAgo } from '../format';
 
@@ -24,6 +25,7 @@ export function todayCounts(items: HistoryItem[], now = new Date()) {
 
 export function HistoryPage({ meta, onError }: { meta: MetaOut; onError: (e: unknown) => void }) {
   const [data, setData] = useState<HistoryResponse>();
+  const [report, setReport] = useState<ReportOut>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [filter, setFilter] = useState<Filter>('all');
@@ -36,6 +38,8 @@ export function HistoryPage({ meta, onError }: { meta: MetaOut; onError: (e: unk
     finally { setBusy(false); }
   }
   useEffect(() => { void load(); }, []); // 처음 한 번
+  // 리포트는 기록과 따로 불러온다. 실패해도 기록 목록은 그대로 보여 준다 (D-026).
+  useEffect(() => { api<ReportOut>('/api/v1/report').then(setReport).catch(() => setReport(undefined)); }, []);
   const entries = data ? toEntries(data.items) : [];
   const shown = filter === 'all' ? entries
     : filter === 'comfort' ? entries.filter(e => e.kind === 'comfort' || (e.kind === 'recommendation' && !!e.feeling))
@@ -53,6 +57,7 @@ export function HistoryPage({ meta, onError }: { meta: MetaOut; onError: (e: unk
         <p className="type-body text-body">{ko.history.empty}</p>
         <Link className="btn btn--primary" to="/home">{ko.history.toHome}</Link>
       </div>}
+      {report && <ReportCard report={report}/>}
       {counts && entries.length > 0 && <>
         <dl className="summary" aria-label={ko.history.statsLabel}>
           {(['recommendations', 'done', 'difficult'] as const).map(k => <div key={k} className="summary__cell">

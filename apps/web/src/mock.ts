@@ -45,7 +45,7 @@ export function makeMockHome(scenario: DemoScenario = 'no_indoor'): HomeResponse
     recommendation: { recommendation_id: 'mock-recommendation-1', mode: 'demo', action_code: f.action, outcome: f.action === 'CHECK_COMFORT' ? 'hold' : 'advice', secondary_action: null, title: '', message: '시연용 안내입니다.', reason_codes: f.reasons, alternatives: [], withheld: f.withheld, data_status: 'ok', rule_version: 'mock-ui-v0', snapshot_id: 'mock-snapshot-1', created_at: at, valid_until: new Date(Date.now() + 3600000).toISOString(), control_allowed: false },
     outdoor: { values: env(f.values, at), station: null, grid: null, errors: [] },
     indoor, region_context: { status: '자료 미확보', display_text: '지역 열환경 자료 준비 중' },
-    notices: [{ code: 'DEMO_DATA', message: '시연 데이터입니다' }, { code: 'DEV_RULES', message: '개발용 규칙입니다. 검토된 건강 보호 기준이 아닙니다.' }],
+    notices: [{ code: 'DEMO_DATA', message: '시연 데이터입니다' }, { code: 'HEAT_RULES_V1', message: '하절기 폭염 대응 4단계 기준으로 안내해요. 시범 운영 중이에요.' }],
     rule_version: 'mock-ui-v0', my_responses: { action: null, action_reason: null, comfort: null }, demo_scenario: scenario, generated_at: at,
   };
 }

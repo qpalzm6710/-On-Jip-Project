@@ -166,8 +166,8 @@ class RecommendationOut(BaseModel):
 
 
 class NoticeCode(StrEnum):
-    ALERTS_NOT_CONNECTED = "ALERTS_NOT_CONNECTED"  # 특보 미연결 안내
-    DEV_RULES = "DEV_RULES"  # "개발용 규칙"
+    ALERTS_NOT_CONNECTED = "ALERTS_NOT_CONNECTED"  # 기상청 특보 미연결 안내
+    HEAT_RULES_V1 = "HEAT_RULES_V1"  # 하절기 4단계 확정 기준 안내 (D-024)
     DEMO_DATA = "DEMO_DATA"  # "시연 데이터"
     REGION_UNKNOWN = "REGION_UNKNOWN"  # 행정동 미선택 → 외기 자료 없음
     REGION_CONTEXT_PENDING = "REGION_CONTEXT_PENDING"  # "지역 열환경 자료 준비 중"
@@ -181,6 +181,12 @@ class Notice(BaseModel):
 
 
 class RegionContextOut(BaseModel):
+    """경기기후플랫폼 더위 강도 등급 (D-025). 실외 더위 강도이며 실내 상태가 아니다.
+
+    등급은 시군 안에서 매긴 상대 등급이고 방향이 미확인이라, direction이 "unconfirmed"면
+    화면은 '기준 확인 중(참고용)' 배지를 함께 보여야 한다.
+    """
+
     status: str  # "완료" | "다운로드 파일로 대체" | "외부 승인 대기" | "자료 미확보"
     indicator: str | None = None
     value: float | None = None
@@ -189,6 +195,54 @@ class RegionContextOut(BaseModel):
     direction: str | None = None
     source: str | None = None
     display_text: str  # e.g. "지역 열환경 자료 준비 중"
+    # 다중 지점 샘플링 요약 근거 (한 점은 행정동을 대표하지 못한다)
+    sample_count: int = 0
+    nodata_count: int = 0
+    summary_method: str | None = None
+    value_min: float | None = None
+    value_max: float | None = None
+
+
+class ShelterOut(BaseModel):
+    """[4단계] 냉방 가동이 어려운 가구에 안내할 무더위쉼터 (경기기후플랫폼 swtr_rstar)."""
+
+    name: str
+    road_address: str | None = None
+    lotno_address: str | None = None
+    facility_type: str | None = None
+    aircon_count: int | None = None
+    capacity: int | None = None
+    night_open: bool | None = None
+    holiday_open: bool | None = None
+    manager_name: str | None = None
+    manager_tel: str | None = None
+    distance_km: float | None = None
+    data_base_date: str | None = None
+
+
+class ReportOut(BaseModel):
+    """체감형 '안심·절약 기록' 리포트 (D-026). 확정본 0.7절의 세 가지 체감 지표.
+
+    모든 수치는 거주자의 자기보고('했어요')에 기반한 추정이다. 실제 냉방 가동 여부나 실내
+    온도 변화를 측정하지 않는다. 요금 환산 근거가 확정되기 전에는 saved_won 이 None 이고
+    화면은 금액 대신 '요금 환산 기준 확인 중'을 보여 준다.
+    """
+
+    report_version: str
+    period_days: int
+    # [1] 비용 체감
+    ventilation_done_count: int = 0
+    saved_cooling_minutes: int = 0
+    saved_won: int | None = None
+    tariff_confirmed: bool = False
+    # [2] 건강 체감
+    protected_minutes: int = 0
+    protective_done_count: int = 0
+    # [3] 쾌적 체감
+    comfort_total: int = 0
+    comfort_ok_count: int = 0
+    comfort_ok_rate: float | None = None  # 응답이 없으면 None (0%로 단정하지 않는다)
+    hot_to_ok_count: int = 0
 
 
 class MyResponses(BaseModel):
@@ -206,6 +260,7 @@ class HomeResponse(BaseModel):
     outdoor: OutdoorOut
     indoor: IndoorOut | None
     region_context: RegionContextOut
+    shelters: list[ShelterOut] = []
     notices: list[Notice]
     rule_version: str
     my_responses: MyResponses  # this household's answers to the current recommendation

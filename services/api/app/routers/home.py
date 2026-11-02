@@ -24,8 +24,9 @@ from app.domain.api import (
     OutdoorOut,
     RecommendationOut,
     RegionContextOut,
+    ShelterOut,
 )
-from app.domain.enums import DemoScenario, Mode, RecommendationStatus
+from app.domain.enums import ActionCode, DemoScenario, Mode, RecommendationStatus
 from app.domain.env import IndoorReading
 from app.domain.recommendation import ComfortContext
 from app.routers.deps import current_household, get_db, utc
@@ -253,13 +254,16 @@ async def get_home(request: Request, household: Household = HOUSEHOLD_DEP, db: S
     action = latest(db, ActionEvent, household, ActionEvent.created_at, recommendation.id)
     comfort = latest(db, ComfortFeedback, household, ComfortFeedback.created_at, recommendation.id)
     notices = [
-        Notice(code="DEV_RULES", message="개발용 규칙입니다. 검토된 건강 보호 기준이 아닙니다.")
+        Notice(
+            code="HEAT_RULES_V1",
+            message="하절기 폭염 대응 4단계 기준으로 안내해요. 시범 운영 중이에요.",
+        )
     ]
     if mode == Mode.LIVE:
         notices.append(
             Notice(
                 code="ALERTS_NOT_CONNECTED",
-                message="폭염·한파 특보 정보는 아직 연결되지 않았습니다",
+                message="기상청 폭염·한파 특보는 아직 연결되지 않았어요",
             )
         )
     else:
@@ -271,15 +275,39 @@ async def get_home(request: Request, household: Household = HOUSEHOLD_DEP, db: S
             )
         )
     region_status = state.region_provider.status()
-    context = await state.region_provider.get_context(household.dong_code) if region else None
+    context = await state.region_provider.get_context(region) if region else None
     context_fields = {}
     if context:
         context_fields = {
             k: getattr(context, k)
-            for k in ("indicator", "value", "unit", "base_year", "direction", "source")
+            for k in (
+                "indicator",
+                "value",
+                "unit",
+                "base_year",
+                "direction",
+                "source",
+                "sample_count",
+                "nodata_count",
+                "summary_method",
+                "value_min",
+                "value_max",
+            )
         }
     if region_status != "완료":
         notices.append(Notice(code="REGION_CONTEXT_PENDING", message="지역 열환경 자료 준비 중"))
+    elif context is not None and context.direction == "unconfirmed":
+        # D-025: 등급 방향(10이 가장 더운지)은 경기연구원 확인 전이다. 참고용임을 명시한다.
+        notices.append(
+            Notice(
+                code="REGION_CONTEXT_UNCONFIRMED",
+                message="더위 강도 등급 기준 확인 중이에요. 참고용으로만 봐 주세요.",
+            )
+        )
+    # [4단계] 냉방 가동이 어려운 가구에만 인근 무더위쉼터를 붙인다 (D-024·D-025).
+    shelters = []
+    if region is not None and recommendation.action_code == ActionCode.GO_SHELTER:
+        shelters = await state.region_provider.get_shelters(region)
     if any(
         error.error_type in {"not_configured", "key_inactive", "access_denied"}
         for error in snapshot.errors
@@ -307,9 +335,10 @@ async def get_home(request: Request, household: Household = HOUSEHOLD_DEP, db: S
         indoor=indoor_out,
         region_context=RegionContextOut(
             status=region_status,
-            display_text="지역 열환경 자료 준비 중" if not context else "지역 열환경 자료",
+            display_text="지역 열환경 자료 준비 중" if not context else "우리 동네 더위 강도",
             **context_fields,
         ),
+        shelters=[ShelterOut(**s.model_dump(exclude={"lat", "lon"})) for s in shelters],
         notices=notices,
         rule_version=state.rules.rule_version,
         my_responses=MyResponses(

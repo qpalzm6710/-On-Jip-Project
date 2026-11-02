@@ -1,4 +1,15 @@
-"""Pure, quality-first development rules (design 19.5, rules v0.1 = QA X1)."""
+"""하절기 폭염 대응 4단계 행동 판단 엔진 (rules v1.0, DECISIONS D-024).
+
+확정본(2026-10-29)의 4단계 기준:
+  [1단계] 창문 환기 골든타임  실내 ≥ 26℃ & 외기 ≤ 실내 − 1.5℃ & 습도 < 70% & 비·먼지 없음
+  [2단계] 열기 유입 사전 차단  바깥이 집 안보다 더워짐 → 창문 닫고 커튼
+  [3단계] 필수 냉방 가동      자연 환기 불가 & 실내 ≥ 28℃ (주의 임계선)
+  [4단계] 폭염 안전 가드레일  실내 ≥ 30℃ (위험 임계선) → 절감보다 생명 보호 최우선
+
+우선순위는 생명 보호 > 환기 차단 사유 > 자연 환기 > 필수 냉방 > 열기 차단 순이다.
+[4단계]만은 외기 자료가 없어도 판단한다(실내 온도만으로 위험이 성립하므로). 나머지 단계는
+확인된 관측만으로 조건을 성립시킨다. 기준값은 config/rules_v0.yaml에만 둔다 (AGENTS.md 6).
+"""
 
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -29,10 +40,27 @@ def load_rules(path: Path) -> RulesConfig:
     return RulesConfig.model_validate(yaml.safe_load(path.read_text(encoding="utf-8")))
 
 
-def comfort_hvac(comfort: ComfortContext | None, rules: RulesConfig):
-    """Rules v0.1: follow the resident's answer. Returns (action, reasons, title, message).
+def _fresh(snapshot: EnvironmentSnapshot, key: K, rules: RulesConfig, now: datetime):
+    """Return the observed value only when it is valid, fresh and from this mode, else None."""
+    value = snapshot.values.get(key)
+    if value is None:
+        return None
+    if value.source.startswith("kma"):
+        value = apply_staleness(value, now, rules.stale_after_min.kma)
+    elif value.source.startswith("airkorea"):
+        value = apply_staleness(value, now, rules.stale_after_min.airkorea)
+    if value.quality != Quality.VALID or value.mode != snapshot.mode:
+        return None
+    if snapshot.mode == Mode.LIVE and value.source == "demo":
+        return None
+    return value.value
 
-    No temperature threshold is involved; the answer itself is the trigger.
+
+def comfort_hvac(comfort: ComfortContext | None, rules: RulesConfig):
+    """Secondary rule: follow the resident's answer. Returns (action, reasons, title, message).
+
+    No temperature threshold is involved; the answer itself is the trigger. Used when none of
+    the four temperature stages matched.
     """
     if not rules.comfort_based_hvac or comfort is None:
         return None
@@ -77,7 +105,7 @@ def evaluate(
     demo_flags: DemoFlags | None = None,
     comfort: ComfortContext | None = None,
 ) -> RecommendationDraft:
-    """Only valid observations confirm conditions, including hazards.
+    """Only valid observations confirm conditions, except the [4단계] life-safety guardrail.
 
     Outcomes (QA X1): advice / hold (required data missing or stale) / no_match.
     A recent 더워요·추워요 answer never yields KEEP_SETTING.
@@ -119,6 +147,7 @@ def evaluate(
     feeling = comfort.feeling if comfort else None
     feeling_reason = FEELING_REASONS.get(feeling)
     hvac = comfort_hvac(comfort, rules)
+    indoor_c = indoor.temperature_c if indoor_ok else None
 
     def draft(action, outcome, title, message, extra=(), alternatives=(), secondary=None):
         return RecommendationDraft(
@@ -127,7 +156,7 @@ def evaluate(
             outcome=outcome,
             secondary_action=secondary,
             title=title,
-            message=f"{message} 개발용 규칙에 따른 안내입니다.",
+            message=message,
             reason_codes=list(dict.fromkeys([*extra, *reasons])),
             alternatives=list(alternatives),
             withheld=withheld,
@@ -153,6 +182,38 @@ def evaluate(
             "시연용 한파 주의 상황입니다. 사용할 수 있는 난방기기를 확인해 주세요.",
             (R.DEMO_COLD_ALERT,),
         )
+
+    # ── [4단계] 폭염 안전 가드레일 ───────────────────────────────────────────
+    # 위험 임계선은 실내 온도만으로 성립하므로 외기 자료가 없어도 판단한다.
+    # 절감보다 생명 보호를 먼저 안내하기 위해 다른 모든 단계보다 앞선다.
+    if indoor_c is not None and indoor_c >= rules.heat_guardrail_indoor_c:
+        if A.VENTILATE not in withheld:
+            withheld.append(A.VENTILATE)
+        cooling_unavailable = comfort is not None and comfort.has_cooling != YesNoUnknown.YES
+        if cooling_unavailable:
+            return draft(
+                A.GO_SHELTER,
+                O.ADVICE,
+                "시원한 곳으로 잠시 피해 주세요",
+                f"집 안이 {indoor_c:g}℃까지 올랐어요. 참으면 위험한 온도예요. "
+                "냉방기를 쓰기 어려우시면 가까운 무더위쉼터나 시원한 실내로 잠시 피해 주세요. "
+                "가까운 쉼터 안내는 준비 중이에요.",
+                (R.HEAT_RISK_GUARDRAIL, R.COOLING_UNAVAILABLE, R.SHELTER_DATA_PENDING),
+                ("주변에 도움을 요청해 주세요.", "물을 자주 드세요."),
+                secondary=A.USE_COOLING,
+            )
+        return draft(
+            A.USE_COOLING,
+            O.ADVICE,
+            "지금은 꼭 냉방을 켜 주세요",
+            f"집 안이 {indoor_c:g}℃까지 올랐어요. 참으면 위험한 온도예요. "
+            "요금보다 건강이 먼저예요. 지금은 안심하고 냉방을 켜 주세요.",
+            (R.HEAT_RISK_GUARDRAIL,),
+            ("물을 자주 드세요.", "냉방이 어려우시면 '하기 어려워요'로 알려 주세요."),
+            secondary=A.GO_SHELTER,
+        )
+
+    # ── 환기를 막는 확인된 외부 조건 (비·미세먼지·강풍) ─────────────────────
     hazards = []
     if K.PTY in valid and valid[K.PTY] != 0:
         hazards.append(R.PRECIPITATION)
@@ -163,31 +224,112 @@ def evaluate(
         hazards.append(R.AIR_QUALITY_BAD)
     if K.WIND_MS in valid and valid[K.WIND_MS] >= rules.wind_limit_ms:
         hazards.append(R.STRONG_WIND)
+
+    # ── [1단계] 창문 환기 골든타임의 성립 여부 ───────────────────────────────
+    # 습도는 환기 판단에만 필요하다. 확인되지 않으면 환기를 권하지 않을 뿐,
+    # 다른 단계는 그대로 판단한다 (결측을 '좋음'으로 바꾸지 않는다, AGENTS.md 3).
+    humidity = _fresh(snapshot, K.HUMIDITY_PCT, rules, now)
+    can_ventilate = False
+    vent_block = None
+    if outdoor_complete and indoor_ok and not hazards:
+        if indoor_c < rules.ventilate_indoor_min_c:
+            vent_block = R.INDOOR_TOO_COOL_TO_VENT
+        elif humidity is None:
+            vent_block = R.WEATHER_DATA_MISSING
+        elif humidity >= rules.ventilate_humidity_max_pct:
+            vent_block = R.OUTDOOR_HUMID
+        elif valid[K.TEMP_C] <= indoor_c - rules.ventilate_temp_margin_c:
+            can_ventilate = True
+
+    # [3단계] 필수 냉방: 자연 환기로 해결되지 않고 주의 임계선에 도달한 경우.
+    # 환기 가능 여부를 확인하려면 외기 자료가 있어야 한다(D-012: 환기 가능하면 환기 우선).
+    cooling_required = (
+        outdoor_complete
+        and indoor_c is not None
+        and indoor_c >= rules.cooling_required_indoor_c
+        and not can_ventilate
+    )
+
     if hazards:
         if A.VENTILATE not in withheld:
             withheld.append(A.VENTILATE)
-        message = "확인된 비·먼지·바람 조건 때문에 지금은 환기를 권하지 않습니다."
-        # Overlap with v0.1: keep the close-window reason and show the HVAC advice with it.
+        base = "확인된 비·먼지·바람 조건 때문에 지금은 환기를 권하지 않습니다."
+        if cooling_required:
+            return draft(
+                A.CLOSE_WINDOW,
+                O.ADVICE,
+                "창문을 닫고 냉방을 켜 주세요",
+                f"{base} 집 안이 {indoor_c:g}℃라 창문을 열어 식히기 어려워요. "
+                "지금은 참지 말고 냉방을 켜 주세요.",
+                (*hazards, R.COOLING_REQUIRED),
+                ("창문을 닫은 뒤 더운지 알려 주세요.", "최신 바깥 정보를 다시 확인해 주세요."),
+                secondary=A.USE_COOLING,
+            )
+        # 체감 기반 보조 안내가 있으면 창문 닫기와 함께 보여 준다.
         return draft(
             A.CLOSE_WINDOW,
             O.ADVICE,
             "창문을 닫아 주세요",
-            f"{message} {hvac[3]}" if hvac else message,
+            f"{base} {hvac[3]}" if hvac else base,
             (*hazards, *(hvac[1] if hvac else ())),
             ("창문을 닫은 뒤 덥거나 추운지 확인해 주세요.", "최신 바깥 정보를 다시 확인해 주세요."),
             secondary=hvac[0] if hvac else None,
         )
-    # 추워요 (v0.1): opening windows to a cooler outside is not offered; heating comes first.
+
+    # 추워요 (동절기는 Phase 2): 더 시원한 바깥으로 창문을 여는 안내는 하지 않는다.
     if hvac and feeling == ComfortFeeling.COLD:
         return draft(hvac[0], O.ADVICE, hvac[2], hvac[3], hvac[1])
-    if not withheld and valid[K.TEMP_C] <= indoor.temperature_c - rules.ventilate_temp_margin_c:
+
+    # ── [1단계] 창문 환기 골든타임 ───────────────────────────────────────────
+    if can_ventilate:
+        gap = indoor_c - valid[K.TEMP_C]
         return draft(
             A.VENTILATE,
             O.ADVICE,
             "창문을 열어 환기해 보세요",
-            "바깥이 실내보다 서늘하고 비·먼지·바람 조건이 확인되었습니다.",
+            f"바깥이 집 안보다 {gap:.1f}℃ 시원해요. 비·먼지·바람 조건도 괜찮아요. "
+            "창문을 열어 요금 걱정 없이 열기를 식혀 보세요.",
             (R.OUTDOOR_COOLER,),
         )
+
+    # ── [3단계] 필수 냉방 가동 (주의 임계선) ────────────────────────────────
+    if cooling_required:
+        cooling_unavailable = comfort is not None and comfort.has_cooling != YesNoUnknown.YES
+        extra = (
+            (R.COOLING_REQUIRED, R.COOLING_UNAVAILABLE)
+            if cooling_unavailable
+            else (R.COOLING_REQUIRED,)
+        )
+        return draft(
+            A.USE_COOLING,
+            O.ADVICE,
+            "지금은 냉방을 켜 주세요",
+            f"집 안이 {indoor_c:g}℃인데 바깥이 더 시원하지 않아 창문을 열어도 식지 않아요. "
+            "지금은 참지 말고 냉방을 켜 주세요.",
+            extra,
+            ("냉방이 어려우시면 '하기 어려워요'로 알려 주세요.",),
+        )
+
+    # ── [2단계] 열기 유입 사전 차단 ─────────────────────────────────────────
+    if (
+        outdoor_complete
+        and indoor_c is not None
+        and indoor_c >= rules.ventilate_indoor_min_c
+        and valid[K.TEMP_C] >= indoor_c + rules.heat_ingress_margin_c
+    ):
+        if A.VENTILATE not in withheld:
+            withheld.append(A.VENTILATE)
+        gap = valid[K.TEMP_C] - indoor_c
+        return draft(
+            A.BLOCK_HEAT,
+            O.ADVICE,
+            "창문을 닫고 햇빛을 가려 주세요",
+            f"바깥이 집 안보다 {gap:.1f}℃ 더워요. 창문을 열면 열기가 들어와요. "
+            "창문을 닫고 커튼을 쳐서 열기를 막아 주세요.",
+            (R.HEAT_INGRESS,),
+            ("집 안이 더워지면 알려 주세요.",),
+        )
+
     if hvac:
         return draft(hvac[0], O.ADVICE, hvac[2], hvac[3], hvac[1])
     feeling_extra = (feeling_reason,) if feeling_reason else ()
@@ -221,14 +363,15 @@ def evaluate(
             A.CHECK_COMFORT,
             O.NO_MATCH,
             "지금 규칙으로는 따로 권할 행동이 없어요",
-            "체감을 남겨 주셨지만 개발용 규칙에 맞는 안내가 없습니다. "
+            "체감을 남겨 주셨지만 지금 기준에 맞는 안내가 없습니다. "
             "냉난방이나 환기는 직접 판단해 주세요.",
             (R.NO_CONDITION_MATCHED, feeling_reason),
         )
+    extra = (R.NO_CONDITION_MATCHED, vent_block) if vent_block else (R.NO_CONDITION_MATCHED,)
     return draft(
         A.KEEP_SETTING,
         O.NO_MATCH,
         "지금은 특별히 바꿀 것이 없어요",
-        "지금은 환기를 권할 조건이 확인되지 않았습니다.",
-        (R.NO_CONDITION_MATCHED,),
+        "지금은 환기나 냉방을 권할 조건이 확인되지 않았습니다.",
+        extra,
     )

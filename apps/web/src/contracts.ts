@@ -1,5 +1,5 @@
 // Generated from docs/openapi_p0.json. Run npm run types.
-export type ActionCode = "VENTILATE" | "CLOSE_WINDOW" | "USE_COOLING" | "USE_HEATING" | "CHECK_COMFORT" | "KEEP_SETTING" | "HOLD_DATA_MISSING";
+export type ActionCode = "VENTILATE" | "BLOCK_HEAT" | "CLOSE_WINDOW" | "USE_COOLING" | "GO_SHELTER" | "USE_HEATING" | "CHECK_COMFORT" | "KEEP_SETTING" | "HOLD_DATA_MISSING";
 
 export type ActionIn = {
   response: ActionResponse;
@@ -196,6 +196,7 @@ export type HomeResponse = {
   outdoor: OutdoorOut;
   indoor: IndoorOut | null;
   region_context: RegionContextOut;
+  shelters?: Array<ShelterOut>;
   notices: Array<Notice>;
   rule_version: string;
   my_responses: MyResponses;
@@ -274,7 +275,7 @@ export type Notice = {
   message: string;
 };
 
-export type NoticeCode = "ALERTS_NOT_CONNECTED" | "DEV_RULES" | "DEMO_DATA" | "REGION_UNKNOWN" | "REGION_CONTEXT_PENDING" | "REGION_CONTEXT_UNCONFIRMED" | "PROVIDER_KEY_PENDING";
+export type NoticeCode = "ALERTS_NOT_CONNECTED" | "HEAT_RULES_V1" | "DEMO_DATA" | "REGION_UNKNOWN" | "REGION_CONTEXT_PENDING" | "REGION_CONTEXT_UNCONFIRMED" | "PROVIDER_KEY_PENDING";
 
 export type Outcome = "advice" | "hold" | "no_match";
 
@@ -321,6 +322,21 @@ export type RecommendationOut = {
   control_allowed?: boolean;
 };
 
+export type ReportOut = {
+  report_version: string;
+  period_days: number;
+  ventilation_done_count: number;
+  saved_cooling_minutes: number;
+  saved_won?: number | null;
+  tariff_confirmed: boolean;
+  protected_minutes: number;
+  protective_done_count: number;
+  comfort_total: number;
+  comfort_ok_count: number;
+  comfort_ok_rate?: number | null;
+  hot_to_ok_count: number;
+};
+
 export type RegionContextOut = {
   status: string;
   indicator?: string | null;
@@ -330,6 +346,26 @@ export type RegionContextOut = {
   direction?: string | null;
   source?: string | null;
   display_text: string;
+  sample_count?: number;
+  nodata_count?: number;
+  summary_method?: string | null;
+  value_min?: number | null;
+  value_max?: number | null;
+};
+
+export type ShelterOut = {
+  name: string;
+  road_address?: string | null;
+  lotno_address?: string | null;
+  facility_type?: string | null;
+  aircon_count?: number | null;
+  capacity?: number | null;
+  night_open?: boolean | null;
+  holiday_open?: boolean | null;
+  manager_name?: string | null;
+  manager_tel?: string | null;
+  distance_km?: number | null;
+  data_base_date?: string | null;
 };
 
 export type RegionOut = {

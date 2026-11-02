@@ -1,4 +1,8 @@
-"""Typed view of config/rules_v0.yaml. WP4 implements/extends; field names below are contract."""
+"""Typed view of config/rules_v0.yaml. Field names below are contract.
+
+v1.0 (DECISIONS D-024): the four-stage summer heat decision rules confirmed on 2026-10-29
+replace the development-only placeholders. Thresholds live in the YAML only (AGENTS.md 6).
+"""
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -13,11 +17,35 @@ class RulesConfig(BaseModel):
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
 
     rule_version: str = Field(min_length=1)
+    # [1단계] 창문 환기 골든타임
+    ventilate_indoor_min_c: float
     ventilate_temp_margin_c: float = Field(gt=0)
+    ventilate_humidity_max_pct: float = Field(gt=0, le=100)
+    # [2단계] 열기 유입 사전 차단
+    heat_ingress_margin_c: float = Field(gt=0)
+    # [3단계] 필수 냉방 가동 (주의 임계선)
+    cooling_required_indoor_c: float
+    # [4단계] 폭염 안전 가드레일 (위험 임계선)
+    heat_guardrail_indoor_c: float
+    # 확정본이 함께 제시한 체감온도 참고값. 실내 습도 미측정이라 판단에 쓰지 않는다.
+    heat_guardrail_apparent_c: float
     wind_limit_ms: float = Field(gt=0)
     air_grade_block_at: int = Field(gt=0)
     stale_after_min: StaleAfterMin
     recommendation_valid_min: int = Field(gt=0)
-    # rules v0.1 (QA X1): follow the resident's 더워요/추워요 answer. Off = v0 behaviour.
+    # Secondary rule: follow the resident's 더워요/추워요 answer when no stage matched.
     comfort_based_hvac: bool = False
     comfort_recent_min: int = Field(default=180, gt=0)
+    # 동절기 난방은 확장 기능(Could / Phase 2). 하절기 MVP에서는 온도 기반 난방 판단을 하지 않는다.
+    heating_is_phase2: bool = True
+
+    def model_post_init(self, _context: object) -> None:
+        if not (
+            self.ventilate_indoor_min_c
+            <= self.cooling_required_indoor_c
+            <= self.heat_guardrail_indoor_c
+        ):
+            raise ValueError(
+                "4단계 임계값은 ventilate_indoor_min_c <= cooling_required_indoor_c "
+                "<= heat_guardrail_indoor_c 순서여야 한다"
+            )

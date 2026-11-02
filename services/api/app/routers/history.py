@@ -12,8 +12,9 @@ from app.db.models import (
     IndoorObservation,
     RecommendationRow,
 )
-from app.domain.api import ErrorResponse, HistoryItem, HistoryResponse
+from app.domain.api import ErrorResponse, HistoryItem, HistoryResponse, ReportOut
 from app.domain.enums import RecommendationStatus
+from app.report import build_report
 from app.routers.deps import current_household, fail, get_db, signer, utc
 from app.routers.home import has_response
 
@@ -100,3 +101,17 @@ def get_history(
             }
         )
     return HistoryResponse(mode=household.mode, items=items[:limit], next_cursor=next_cursor)
+
+
+@router.get("/report", response_model=ReportOut, responses={401: {"model": ErrorResponse}})
+def get_report(
+    request: Request,
+    household: Household = HOUSEHOLD_DEP,
+    db: Session = DB_DEP,
+):
+    """체감형 '안심·절약 기록' 리포트 (D-026).
+
+    가구 자신의 기록만 집계한다(다른 가구 기록은 세션 없이 조회할 수 없다, AGENTS.md 10).
+    """
+    state = request.app.state
+    return build_report(db, household, state.report_config, state.now())

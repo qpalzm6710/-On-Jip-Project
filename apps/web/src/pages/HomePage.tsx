@@ -14,7 +14,7 @@ import { ko } from '../copy/ko';
 import { clock } from '../format';
 import { actionHint, cardReason, categoryOf, evidenceCards, fetchedAt, headline, indoorLine, indoorTemp, sceneOf, secondaryAdvice, type CardCategory } from '../home-model';
 import { useOnline, useResponses } from '../useResponses';
-import { ConnectionStatus, ExpiredStatus, SaveStatus, ServerNotices } from '../components/HomeBits';
+import { ConnectionStatus, ExpiredStatus, SaveStatus, ServerNotices, ShelterList } from '../components/HomeBits';
 import { DetailView } from './HomeDetail';
 
 type ViewName = 'home' | 'now';
@@ -174,6 +174,7 @@ function MainView({ v }: { v: HomeShared }) {
           {v.hint && <p className="type-caption text-sub">{v.hint}</p>}
         </>}
       </section>
+      <ShelterList home={home}/>
       <section className="home__comfort" aria-labelledby={v.comfortId}>
         <h2 id={v.comfortId} className="type-heading">{ko.home.comfortQuestion}</h2>
         {v.comfort}

@@ -36,10 +36,12 @@ AIR_KEYS = (EnvKey.PM10, EnvKey.PM25, EnvKey.PM10_GRADE, EnvKey.PM25_GRADE)
 class ActionCode(StrEnum):
     """Design doc 7.2, subset used in P0."""
 
-    VENTILATE = "VENTILATE"
-    CLOSE_WINDOW = "CLOSE_WINDOW"
-    USE_COOLING = "USE_COOLING"
-    USE_HEATING = "USE_HEATING"
+    VENTILATE = "VENTILATE"  # [1단계] 창문 환기 골든타임
+    BLOCK_HEAT = "BLOCK_HEAT"  # [2단계] 열기 유입 사전 차단 (창문 닫고 커튼)
+    CLOSE_WINDOW = "CLOSE_WINDOW"  # 비·미세먼지·강풍으로 환기 차단
+    USE_COOLING = "USE_COOLING"  # [3·4단계] 필수 냉방 가동
+    GO_SHELTER = "GO_SHELTER"  # [4단계] 냉방 불가 시 무더위쉼터로 이동
+    USE_HEATING = "USE_HEATING"  # 동절기: 확장 기능(Phase 2), 체감 응답으로만 안내
     CHECK_COMFORT = "CHECK_COMFORT"
     KEEP_SETTING = "KEEP_SETTING"
     HOLD_DATA_MISSING = "HOLD_DATA_MISSING"  # QA X1: required data missing/stale -> held
@@ -47,8 +49,10 @@ class ActionCode(StrEnum):
 
 ADVICE_ACTIONS = (
     ActionCode.VENTILATE,
+    ActionCode.BLOCK_HEAT,
     ActionCode.CLOSE_WINDOW,
     ActionCode.USE_COOLING,
+    ActionCode.GO_SHELTER,
     ActionCode.USE_HEATING,
 )
 
@@ -92,7 +96,14 @@ class ReasonCode(StrEnum):
     WEATHER_DATA_STALE = "WEATHER_DATA_STALE"
     AIR_DATA_MISSING = "AIR_DATA_MISSING"
     AIR_DATA_STALE = "AIR_DATA_STALE"
-    # QA X1: rules v0.1 (comfort_based_hvac) — follows the resident's answer, no health threshold
+    # rules v1.0 (D-024): 하절기 4단계 행동 판단 기준
+    INDOOR_TOO_COOL_TO_VENT = "INDOOR_TOO_COOL_TO_VENT"  # 실내가 환기 하한보다 선선함
+    OUTDOOR_HUMID = "OUTDOOR_HUMID"  # 외기 습도가 환기 상한 이상
+    HEAT_INGRESS = "HEAT_INGRESS"  # [2단계] 바깥이 더 더워 열기가 들어옴
+    COOLING_REQUIRED = "COOLING_REQUIRED"  # [3단계] 환기 불가 + 주의 임계선 도달
+    HEAT_RISK_GUARDRAIL = "HEAT_RISK_GUARDRAIL"  # [4단계] 위험 임계선 도달
+    SHELTER_DATA_PENDING = "SHELTER_DATA_PENDING"  # 무더위쉼터 목록은 경기기후플랫폼 연동 후
+    # QA X1: comfort_based_hvac — follows the resident's answer, no temperature threshold
     COMFORT_HOT = "COMFORT_HOT"
     COMFORT_COLD = "COMFORT_COLD"
     COOLING_UNAVAILABLE = "COOLING_UNAVAILABLE"  # has_cooling is no/unknown

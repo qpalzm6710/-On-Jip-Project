@@ -6,9 +6,10 @@ import { ComfortControl } from './components/ComfortControl';
 import { toEntries } from './components/HistoryList';
 import { ScenarioSelect } from './components/ScenarioSelect';
 import { CompareBar, rulerRange, separateDots } from './components/CompareBar';
+import { ReportCard, durationText } from './components/ReportCard';
 import type { EnvValueOut, HomeResponse } from './contracts';
 import { clock, degrees } from './format';
-import { dataStatuses, envRow, evidenceSummary, headline } from './home-model';
+import { dataStatuses, envRow, evidenceGroups, evidenceSummary, headline } from './home-model';
 import { makeMockHome, mockMeta } from './mock';
 import { HomeView } from './pages/HomePage';
 
@@ -59,12 +60,12 @@ describe('홈', () => {
     render(<ScenarioSelect meta={{ ...mockMeta, mode: 'live' }} current={null} onChanged={async () => {}} onError={() => {}}/>);
     expect(screen.queryByLabelText('시연 상황')).not.toBeInTheDocument(); expect(fetcher).not.toHaveBeenCalled();
   });
-  it('live 공지 누락에도 특보 미연결과 개발용 규칙을 표시한다', () => {
+  it('live 공지 누락에도 특보 미연결과 4단계 기준을 표시한다', () => {
     const home = makeMockHome('ventilate_ok'); home.mode = 'live'; home.notices = [];
     renderHome(home, { ...mockMeta, mode: 'live' });
-    expect(screen.getByText('폭염·한파 특보 정보는 아직 연결되지 않았습니다')).toBeInTheDocument();
-    expect(screen.getByText('개발용 규칙')).toBeInTheDocument();
-    expect(screen.getByText('개발 중')).toBeInTheDocument();
+    expect(screen.getByText('기상청 폭염·한파 특보는 아직 연결되지 않았어요')).toBeInTheDocument();
+    expect(screen.getByText('하절기 폭염 대응 4단계 기준')).toBeInTheDocument();
+    expect(screen.getByText('시범 운영')).toBeInTheDocument();
   });
   it('실내 정보가 없으면 집 안 온도를 표시하지 않는다', () => {
     renderHome(makeMockHome('no_indoor'));
@@ -203,5 +204,106 @@ describe('AdminTable', () => {
     expect(screen.getAllByText('–', { selector: 'td' }).length).toBeGreaterThan(0);
     fireEvent.click(screen.getByRole('button', { name: '하기 어려워요만' }));
     expect(screen.getAllByRole('row')).toHaveLength(2);
+  });
+});
+
+// D-025: 경기기후플랫폼 더위 강도 등급과 [4단계] 무더위쉼터 안내
+describe('지역 열환경과 무더위쉼터', () => {
+  const withGrade = (patch = {}) => {
+    const home = makeMockHome('ventilate_ok');
+    home.household.dong_code = '4111574000';
+    home.region_context = {
+      status: '완료', display_text: '우리 동네 더위 강도', indicator: '폭염 시 더위 강도 등급',
+      value: 7, unit: '등급(1~10)', direction: 'unconfirmed', source: 'ggclimate',
+      sample_count: 21, nodata_count: 4, summary_method: 'median', value_min: 3, value_max: 9,
+      ...patch,
+    };
+    return home;
+  };
+
+  it('등급 방향이 미확인이면 기준 확인 중 배지를 함께 보여 준다', () => {
+    const rows = evidenceGroups(withGrade()).flatMap(g => g.rows);
+    const region = rows.find(r => r.key === 'region');
+    expect(region?.value).toBe('7등급(1~10)');
+    expect(region?.flag).toBe('기준 확인 중');
+  });
+
+  it('한 점이 아니라 여러 지점 요약임을 밝히고, 실외 값임을 알린다', () => {
+    const note = evidenceGroups(withGrade()).at(-1)?.source ?? '';
+    expect(note).toContain('주변 25곳 중 21곳 중앙값');
+    expect(note).toContain('자료 없음 4곳');
+    expect(note).toContain('실외 더위 강도');
+  });
+
+  it('자료가 없으면 준비 중으로 두고 등급을 지어내지 않는다', () => {
+    const rows = evidenceGroups(makeMockHome('ventilate_ok')).flatMap(r => r.rows);
+    expect(rows.find(r => r.key === 'region')?.value).toBe('준비 중');
+  });
+
+  it('쉼터 목록이 있으면 이름·거리·에어컨 수·전화를 보여 준다', () => {
+    const home = withGrade();
+    home.recommendation.action_code = 'GO_SHELTER';
+    home.shelters = [{ name: '행궁동 경로당', road_address: '정조로 1', aircon_count: 2, night_open: true, holiday_open: false, manager_tel: '031-000-0000', distance_km: 0.4 }];
+    renderHome(home);
+    expect(screen.getByText('가까운 무더위쉼터')).toBeInTheDocument();
+    expect(screen.getByText(/행궁동 경로당/)).toBeInTheDocument();
+    expect(screen.getByText(/0\.4km/)).toBeInTheDocument();
+    expect(screen.getByText(/에어컨 2대/)).toBeInTheDocument();
+    expect(screen.getByText(/야간 개방/)).toBeInTheDocument();
+    expect(screen.queryByText(/휴일 개방/)).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: '행궁동 경로당에 전화하기' })).toHaveAttribute('href', 'tel:031-000-0000');
+  });
+
+  it('쉼터가 없으면 그 자리를 비워 둔다', () => {
+    renderHome(withGrade());
+    expect(screen.queryByText('가까운 무더위쉼터')).not.toBeInTheDocument();
+  });
+});
+
+// D-026: 체감형 '안심·절약 기록' 리포트
+describe('안심·절약 기록 리포트', () => {
+  const base = {
+    report_version: 'report-test', period_days: 30,
+    ventilation_done_count: 3, saved_cooling_minutes: 180, saved_won: null, tariff_confirmed: false,
+    protected_minutes: 120, protective_done_count: 2,
+    comfort_total: 6, comfort_ok_count: 3, comfort_ok_rate: 0.5, hot_to_ok_count: 2,
+  };
+
+  it('분을 시간으로 읽기 쉽게 바꾼다', () => {
+    expect(durationText(180)).toBe('3시간');
+    expect(durationText(95)).toBe('1시간 35분');
+    expect(durationText(40)).toBe('40분');
+    expect(durationText(0)).toBe('0분');
+  });
+
+  it('요금 환산 근거가 없으면 금액 대신 기준 확인 중을 보여 준다', () => {
+    render(<ReportCard report={base}/>);
+    expect(screen.getByText('요금 환산 기준 확인 중')).toBeInTheDocument();
+    expect(screen.queryByText(/원 아낀/)).not.toBeInTheDocument();
+    expect(screen.getByText('3시간')).toBeInTheDocument();  // 시간은 그대로 보여 준다
+    expect(screen.getByText('환기 3번 실천')).toBeInTheDocument();
+  });
+
+  it('근거가 확정되면 금액을 보여 준다', () => {
+    render(<ReportCard report={{ ...base, saved_won: 12345, tariff_confirmed: true }}/>);
+    expect(screen.getByText('약 12,345원 아낀 것으로 보여요')).toBeInTheDocument();
+  });
+
+  it('건강 보호 시간과 쾌적 전환을 보여 준다', () => {
+    render(<ReportCard report={base}/>);
+    expect(screen.getByText('2시간')).toBeInTheDocument();
+    expect(screen.getByText('50%')).toBeInTheDocument();
+    expect(screen.getByText('더워요 → 딱 좋아요 2번')).toBeInTheDocument();
+  });
+
+  it('체감 응답이 없으면 0%로 단정하지 않는다', () => {
+    render(<ReportCard report={{ ...base, comfort_total: 0, comfort_ok_count: 0, comfort_ok_rate: null, hot_to_ok_count: 0 }}/>);
+    expect(screen.queryByText('0%')).not.toBeInTheDocument();
+    expect(screen.getByText('아직 체감을 남기지 않으셨어요')).toBeInTheDocument();
+  });
+
+  it('기록이 하나도 없으면 빈 상태를 보여 준다', () => {
+    render(<ReportCard report={{ ...base, ventilation_done_count: 0, protective_done_count: 0, comfort_total: 0, comfort_ok_rate: null }}/>);
+    expect(screen.getByText('아직 계산할 기록이 없어요.')).toBeInTheDocument();
   });
 });
