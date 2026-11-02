@@ -24,7 +24,7 @@ describe('공지 알약', () => {
     rerender(<ModePill mode="demo" scenario="한파 주의"/>);
     expect(screen.getByRole('complementary')).toHaveTextContent('시연 상황: 한파 주의 · 실제 날씨가 아니에요');
     rerender(<ModePill mode="live" scenario="한파 주의"/>);
-    expect(screen.getByRole('complementary')).toHaveTextContent('개발 중 · 특보 미연결, 임시 안내 기준');
+    expect(screen.getByRole('complementary')).toHaveTextContent('시범 운영 · 폭염 4단계 기준 · 특보 미연결');
   });
   it('홈에 공지 알약은 하나다', () => {
     renderView(withDong(makeMockHome('ventilate_ok')));

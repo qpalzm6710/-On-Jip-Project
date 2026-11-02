@@ -16,12 +16,12 @@ export function SaveStatus({ status, savedText, onRetry }: { status: KindStatus;
   </div>;
 }
 
-/** 서버 공지 원문. live에서는 특보 미연결·개발용 규칙 문구가 빠져도 보완한다(AGENTS 7항). */
+/** 서버 공지 원문. live에서는 특보 미연결·시범 운영 문구가 빠져도 보완한다(AGENTS 7항). */
 export function ServerNotices({ home }: { home: HomeResponse }) {
   const msgs = home.notices.map(n => n.message);
-  const alerts = '폭염·한파 특보 정보는 아직 연결되지 않았습니다';
+  const alerts = '기상청 폭염·한파 특보는 아직 연결되지 않았어요';
   if (home.mode === 'live' && !msgs.some(m => m.includes(alerts))) msgs.push(alerts);
-  if (!msgs.some(m => m.includes('개발용 규칙'))) msgs.push('개발용 규칙');
+  if (!msgs.some(m => m.includes('4단계 기준'))) msgs.push('하절기 폭염 대응 4단계 기준');
   return <div className="notices">
     <h2 className="sr-only">{ko.home.noticesTitle}</h2>
     {msgs.map((m, i) => <p key={i} className="type-caption text-sub">{m}</p>)}

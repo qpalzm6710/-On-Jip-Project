@@ -190,14 +190,14 @@ def run_live(base, client, secrets):
     )
     no_secrets(first.text, secrets, "home response")
     check(
-        "폭염·한파 특보 정보는 아직 연결되지 않았습니다" in first.text or bundle_has(base, client),
+        "기상청 폭염·한파 특보는 아직 연결되지 않았어요" in first.text or bundle_has(base, client),
         "heat/cold notice text present",
     )
 
 
 def bundle_has(base, client):
     html = client.get(base + "/start").text
-    return "폭염·한파 특보 정보는 아직 연결되지 않았습니다" in bundle_text(base, client, html)
+    return "기상청 폭염·한파 특보는 아직 연결되지 않았어요" in bundle_text(base, client, html)
 
 
 def main() -> int:

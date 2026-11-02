@@ -138,7 +138,8 @@ def test_x1_hot_with_cooling_and_pm_missing_gives_cooling(harness):
     client, app = make()
     app.state.air_provider.air_missing = True
     register(client, has_cooling="yes")
-    indoor(client, 30)
+    # 27℃: [4단계] 위험 임계선(30℃) 아래라 체감 보조 규칙 경로를 본다.
+    indoor(client, 27)
     held = home(client)["recommendation"]
     assert held["action_code"] == "HOLD_DATA_MISSING"
     assert held["outcome"] == "hold"

@@ -885,8 +885,10 @@
         "type": "string",
         "enum": [
           "VENTILATE",
+          "BLOCK_HEAT",
           "CLOSE_WINDOW",
           "USE_COOLING",
+          "GO_SHELTER",
           "USE_HEATING",
           "CHECK_COMFORT",
           "KEEP_SETTING",
@@ -2352,7 +2354,7 @@
         "type": "string",
         "enum": [
           "ALERTS_NOT_CONNECTED",
-          "DEV_RULES",
+          "HEAT_RULES_V1",
           "DEMO_DATA",
           "REGION_UNKNOWN",
           "REGION_CONTEXT_PENDING",

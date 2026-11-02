@@ -59,12 +59,12 @@ describe('홈', () => {
     render(<ScenarioSelect meta={{ ...mockMeta, mode: 'live' }} current={null} onChanged={async () => {}} onError={() => {}}/>);
     expect(screen.queryByLabelText('시연 상황')).not.toBeInTheDocument(); expect(fetcher).not.toHaveBeenCalled();
   });
-  it('live 공지 누락에도 특보 미연결과 개발용 규칙을 표시한다', () => {
+  it('live 공지 누락에도 특보 미연결과 4단계 기준을 표시한다', () => {
     const home = makeMockHome('ventilate_ok'); home.mode = 'live'; home.notices = [];
     renderHome(home, { ...mockMeta, mode: 'live' });
-    expect(screen.getByText('폭염·한파 특보 정보는 아직 연결되지 않았습니다')).toBeInTheDocument();
-    expect(screen.getByText('개발용 규칙')).toBeInTheDocument();
-    expect(screen.getByText('개발 중')).toBeInTheDocument();
+    expect(screen.getByText('기상청 폭염·한파 특보는 아직 연결되지 않았어요')).toBeInTheDocument();
+    expect(screen.getByText('하절기 폭염 대응 4단계 기준')).toBeInTheDocument();
+    expect(screen.getByText('시범 운영')).toBeInTheDocument();
   });
   it('실내 정보가 없으면 집 안 온도를 표시하지 않는다', () => {
     renderHome(makeMockHome('no_indoor'));

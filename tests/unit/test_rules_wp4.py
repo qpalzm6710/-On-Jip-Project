@@ -7,7 +7,15 @@ import pytest
 import yaml
 from app.context.builder import build_snapshot
 from app.domain.enums import ActionCode as A
-from app.domain.enums import DataStatus, DemoScenario, Mode, Quality, ReasonCode
+from app.domain.enums import (
+    DataStatus,
+    DemoScenario,
+    HeatingType,
+    Mode,
+    Quality,
+    ReasonCode,
+    YesNoUnknown,
+)
 from app.domain.enums import EnvKey as K
 from app.domain.env import EnvironmentSnapshot, EnvValue, IndoorReading
 from app.domain.recommendation import DemoFlags
@@ -166,8 +174,17 @@ def test_no_effective_indoor(snapshot, indoor, rules, stale):
 
 
 def test_keep_and_unknown_region(snapshot, indoor, rules):
+    # 실내 28℃ = 주의 임계선. 바깥이 더 시원하지 않으면 [3단계] 필수 냉방이다.
     change(snapshot, K.TEMP_C, value=indoor.temperature_c)
-    assert evaluate(snapshot, indoor, rules, NOW).action_code == A.KEEP_SETTING
+    hot = evaluate(snapshot, indoor, rules, NOW)
+    assert hot.action_code == A.USE_COOLING
+    assert ReasonCode.COOLING_REQUIRED in hot.reason_codes
+    # 환기 하한(26℃) 아래로 내려오면 권할 행동이 없다.
+    indoor.temperature_c = rules.ventilate_indoor_min_c - 1
+    change(snapshot, K.TEMP_C, value=indoor.temperature_c)
+    cool = evaluate(snapshot, indoor, rules, NOW)
+    assert cool.action_code == A.KEEP_SETTING
+    assert ReasonCode.INDOOR_TOO_COOL_TO_VENT in cool.reason_codes
     change(snapshot, K.TEMP_C, value=0)
     snapshot.dong_code = None
     result = evaluate(snapshot, indoor, rules, NOW)
@@ -184,13 +201,59 @@ def test_live_rejects_flags(snapshot, indoor, rules, flags):
         evaluate(snapshot, indoor, rules, NOW, flags)
 
 
-@pytest.mark.parametrize("temp", [-40, 50])
-def test_live_never_infers_alerts(snapshot, indoor, rules, temp):
-    change(snapshot, K.TEMP_C, value=temp)
-    result = evaluate(snapshot, indoor, rules, NOW)
-    assert result.action_code not in (A.USE_COOLING, A.USE_HEATING)
-    assert "폭염" not in result.message and "한파" not in result.message
-    assert "개발용 규칙" in result.message
+def test_live_applies_confirmed_heat_rules(snapshot, indoor, rules):
+    """D-024: live now decides on temperature. 외기가 차면 환기, 더우면 필수 냉방."""
+    change(snapshot, K.TEMP_C, value=-40)
+    cool_outside = evaluate(snapshot, indoor, rules, NOW)
+    assert cool_outside.action_code == A.VENTILATE
+    change(snapshot, K.TEMP_C, value=50)
+    hot_outside = evaluate(snapshot, indoor, rules, NOW)
+    assert hot_outside.action_code == A.USE_COOLING
+    assert ReasonCode.COOLING_REQUIRED in hot_outside.reason_codes
+    # 동절기 한파·난방은 확장 기능(Phase 2). 온도만으로 난방을 권하지 않는다.
+    assert A.USE_HEATING not in (cool_outside.action_code, hot_outside.action_code)
+
+
+def test_four_stage_thresholds(snapshot, indoor, rules):
+    """확정본 4단계 기준이 실제로 단계별로 갈린다 (D-024)."""
+    # [4단계] 위험 임계선: 외기 자료와 무관하게 생명 보호를 먼저 안내한다.
+    indoor.temperature_c = rules.heat_guardrail_indoor_c
+    change(snapshot, K.PTY, value=1)  # 비가 와도 가드레일이 앞선다
+    guardrail = evaluate(snapshot, indoor, rules, NOW)
+    assert guardrail.action_code == A.USE_COOLING
+    assert ReasonCode.HEAT_RISK_GUARDRAIL in guardrail.reason_codes
+    assert A.VENTILATE in guardrail.withheld
+    # [2단계] 열기 유입: 실내는 환기 하한 이상인데 바깥이 더 덥다.
+    change(snapshot, K.PTY, value=0)
+    indoor.temperature_c = rules.ventilate_indoor_min_c
+    change(snapshot, K.TEMP_C, value=indoor.temperature_c + rules.heat_ingress_margin_c)
+    ingress = evaluate(snapshot, indoor, rules, NOW)
+    assert ingress.action_code == A.BLOCK_HEAT
+    assert ReasonCode.HEAT_INGRESS in ingress.reason_codes
+    assert A.VENTILATE in ingress.withheld
+
+
+def test_humidity_blocks_golden_time(snapshot, indoor, rules):
+    """[1단계]는 외기 습도 70% 미만일 때만 성립한다. 습도 결측도 환기를 권하지 않는다."""
+    assert evaluate(snapshot, indoor, rules, NOW).action_code == A.VENTILATE
+    change(snapshot, K.HUMIDITY_PCT, value=rules.ventilate_humidity_max_pct)
+    assert evaluate(snapshot, indoor, rules, NOW).action_code != A.VENTILATE
+    change(snapshot, K.HUMIDITY_PCT, value=None, quality=Quality.MISSING)
+    assert evaluate(snapshot, indoor, rules, NOW).action_code != A.VENTILATE
+
+
+def test_guardrail_without_cooling_offers_shelter(snapshot, indoor, rules):
+    """[4단계] 냉방을 쓰기 어려운 가구는 무더위쉼터로 안내한다."""
+    from app.domain.recommendation import ComfortContext
+
+    indoor.temperature_c = rules.heat_guardrail_indoor_c
+    ctx = ComfortContext(
+        feeling=None, has_cooling=YesNoUnknown.NO, heating_type=HeatingType.UNKNOWN
+    )
+    result = evaluate(snapshot, indoor, rules, NOW, comfort=ctx)
+    assert result.action_code == A.GO_SHELTER
+    assert result.secondary_action == A.USE_COOLING
+    assert ReasonCode.SHELTER_DATA_PENDING in result.reason_codes
 
 
 @pytest.mark.parametrize(

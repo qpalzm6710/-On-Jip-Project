@@ -8,7 +8,7 @@ export const ko = {
 
   // ModePill: "라벨 · 문구". 시연 상황을 고른 화면은 라벨 자리에 시연 상황 이름이 들어간다.
   notice: {
-    live: { label: '개발 중', text: '특보 미연결, 임시 안내 기준' },
+    live: { label: '시범 운영', text: '폭염 4단계 기준 · 특보 미연결' },
     demo: { label: '시연 데이터', text: '실제 날씨가 아니에요' },
     scenario: (name: string) => `시연 상황: ${name}`,
   },
@@ -147,10 +147,12 @@ export const ko = {
   },
 
   actionTitle: {
-    VENTILATE: '창문을 열어 환기해 보세요',
+    VENTILATE: '창문을 열어 환기해 보세요', // [1단계] 환기 골든타임
+    BLOCK_HEAT: '창문을 닫고 햇빛을 가려 주세요', // [2단계] 열기 유입 차단
     CLOSE_WINDOW: '창문을 닫아 두세요',
     USE_HEATING: '난방을 켜 주세요',
-    USE_COOLING: '냉방을 켜 주세요', // [Figma 외]
+    USE_COOLING: '냉방을 켜 주세요', // [3·4단계] 필수 냉방
+    GO_SHELTER: '시원한 곳으로 잠시 피해 주세요', // [4단계] 무더위쉼터 연계
     CHECK_COMFORT: '집 안은 지금 어떤가요?',
     KEEP_SETTING: '지금은 특별히 바꿀 것이 없어요',
     HOLD_DATA_MISSING: '필요한 자료가 없어 환기 안내를 쉬고 있어요', // [Figma 외][QA X1]
@@ -321,7 +323,7 @@ export const ko = {
     comfortTitle: (f: string) => `체감: ${f}`,
     reason: (r: string) => `이유: ${r}`,
     recTitle: {
-      VENTILATE: '창문 열기 안내', CLOSE_WINDOW: '창문 닫기 안내', USE_HEATING: '난방 안내', USE_COOLING: '냉방 안내', CHECK_COMFORT: '집 안 상태 확인', KEEP_SETTING: '지금 상태 유지 안내',
+      VENTILATE: '창문 열기 안내', BLOCK_HEAT: '열기 차단 안내', CLOSE_WINDOW: '창문 닫기 안내', USE_HEATING: '난방 안내', USE_COOLING: '냉방 안내', GO_SHELTER: '무더위쉼터 안내', CHECK_COMFORT: '집 안 상태 확인', KEEP_SETTING: '지금 상태 유지 안내',
       HOLD_DATA_MISSING: '안내 보류', // [Figma 외][QA X1]
     } satisfies Record<ActionCode, string>,
     comfortOnly: '집 안 상태 확인',
@@ -377,7 +379,7 @@ export const ko = {
     } satisfies Record<DifficultReason, string>,
     noReasonYet: '사유를 남긴 응답이 없어요', // [Figma 외]
     lastAction: {
-      VENTILATE: '창문 열기', CLOSE_WINDOW: '창문 닫기', USE_COOLING: '냉방', USE_HEATING: '난방', CHECK_COMFORT: '집 안 상태 확인',
+      VENTILATE: '창문 열기', BLOCK_HEAT: '열기 차단', CLOSE_WINDOW: '창문 닫기', USE_COOLING: '냉방', GO_SHELTER: '무더위쉼터', USE_HEATING: '난방', CHECK_COMFORT: '집 안 상태 확인',
       KEEP_SETTING: '상태 유지', HOLD_DATA_MISSING: '안내 보류',
     } satisfies Record<ActionCode, string>,
     tableTitle: '최근 기록',

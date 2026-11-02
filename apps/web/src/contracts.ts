@@ -1,5 +1,5 @@
 // Generated from docs/openapi_p0.json. Run npm run types.
-export type ActionCode = "VENTILATE" | "CLOSE_WINDOW" | "USE_COOLING" | "USE_HEATING" | "CHECK_COMFORT" | "KEEP_SETTING" | "HOLD_DATA_MISSING";
+export type ActionCode = "VENTILATE" | "BLOCK_HEAT" | "CLOSE_WINDOW" | "USE_COOLING" | "GO_SHELTER" | "USE_HEATING" | "CHECK_COMFORT" | "KEEP_SETTING" | "HOLD_DATA_MISSING";
 
 export type ActionIn = {
   response: ActionResponse;
@@ -274,7 +274,7 @@ export type Notice = {
   message: string;
 };
 
-export type NoticeCode = "ALERTS_NOT_CONNECTED" | "DEV_RULES" | "DEMO_DATA" | "REGION_UNKNOWN" | "REGION_CONTEXT_PENDING" | "REGION_CONTEXT_UNCONFIRMED" | "PROVIDER_KEY_PENDING";
+export type NoticeCode = "ALERTS_NOT_CONNECTED" | "HEAT_RULES_V1" | "DEMO_DATA" | "REGION_UNKNOWN" | "REGION_CONTEXT_PENDING" | "REGION_CONTEXT_UNCONFIRMED" | "PROVIDER_KEY_PENDING";
 
 export type Outcome = "advice" | "hold" | "no_match";
 

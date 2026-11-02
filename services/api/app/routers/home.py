@@ -253,13 +253,16 @@ async def get_home(request: Request, household: Household = HOUSEHOLD_DEP, db: S
     action = latest(db, ActionEvent, household, ActionEvent.created_at, recommendation.id)
     comfort = latest(db, ComfortFeedback, household, ComfortFeedback.created_at, recommendation.id)
     notices = [
-        Notice(code="DEV_RULES", message="개발용 규칙입니다. 검토된 건강 보호 기준이 아닙니다.")
+        Notice(
+            code="HEAT_RULES_V1",
+            message="하절기 폭염 대응 4단계 기준으로 안내해요. 시범 운영 중이에요.",
+        )
     ]
     if mode == Mode.LIVE:
         notices.append(
             Notice(
                 code="ALERTS_NOT_CONNECTED",
-                message="폭염·한파 특보 정보는 아직 연결되지 않았습니다",
+                message="기상청 폭염·한파 특보는 아직 연결되지 않았어요",
             )
         )
     else:

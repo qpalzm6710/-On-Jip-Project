@@ -166,8 +166,8 @@ class RecommendationOut(BaseModel):
 
 
 class NoticeCode(StrEnum):
-    ALERTS_NOT_CONNECTED = "ALERTS_NOT_CONNECTED"  # 특보 미연결 안내
-    DEV_RULES = "DEV_RULES"  # "개발용 규칙"
+    ALERTS_NOT_CONNECTED = "ALERTS_NOT_CONNECTED"  # 기상청 특보 미연결 안내
+    HEAT_RULES_V1 = "HEAT_RULES_V1"  # 하절기 4단계 확정 기준 안내 (D-024)
     DEMO_DATA = "DEMO_DATA"  # "시연 데이터"
     REGION_UNKNOWN = "REGION_UNKNOWN"  # 행정동 미선택 → 외기 자료 없음
     REGION_CONTEXT_PENDING = "REGION_CONTEXT_PENDING"  # "지역 열환경 자료 준비 중"
