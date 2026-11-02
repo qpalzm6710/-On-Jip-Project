@@ -172,6 +172,19 @@ fieldset:disabled .choice { cursor: not-allowed; opacity: 0.6; }
 .home__comfort { display: flex; flex-direction: column; gap: 12px; margin-top: 8px; }
 .home__foot { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
 .notices { display: flex; flex-direction: column; gap: 2px; }
+
+/* 체감형 '안심·절약 기록' 리포트 (D-026). 360px 한 줄, 세로 쌓기 */
+.report { display: flex; flex-direction: column; gap: 8px; margin-top: 4px; }
+.report__list { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.report__item { display: flex; flex-direction: column; gap: 2px; padding: 14px 16px;
+  border: var(--v3-line) solid var(--v3-line-default); border-radius: var(--v3-radius-lg); }
+
+/* [4단계] 무더위쉼터 안내 (D-024·D-025). 360px 한 줄 유지, 44px 이상 터치 영역 */
+.shelters { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.shelters__list { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.shelters__item { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px;
+  border: var(--v3-line) solid var(--v3-line-default); border-radius: var(--v3-radius-lg); }
+.shelters__item > a { display: inline-flex; align-items: center; min-height: var(--v3-touch-row); }
 .section-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: 12px; }
 
 .indoor-pill { display: flex; align-items: center; gap: 10px; min-height: var(--v3-touch-row); padding: 4px 5px 4px 18px; border: var(--v3-line) solid var(--v3-line-default); border-radius: var(--v3-radius-full); color: var(--v3-text-strong); }

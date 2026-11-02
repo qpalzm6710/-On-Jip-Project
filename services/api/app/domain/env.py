@@ -108,6 +108,14 @@ class AirResult(BaseModel):
 
 
 class RegionContext(BaseModel):
+    """Dong-level outdoor heat context (경기기후플랫폼). D-025.
+
+    The raster is building-resolution, so one point never represents a dong (vendor note 4).
+    `value` is a summary over `sample_count` sampled points; `nodata_count` counts points the
+    raster had no grade for. Grade direction is unconfirmed upstream, so `direction` stays
+    "unconfirmed" and the UI must show a '기준 확인 중(참고용)' badge.
+    """
+
     dong_code: str
     indicator: str
     layer_name: str
@@ -117,6 +125,35 @@ class RegionContext(BaseModel):
     direction: str  # "higher_is_better" | "higher_is_worse" | "unconfirmed"
     source: str
     fetched_at: UtcDatetime
+    # D-025 계약 확장: 다중 지점 샘플링 요약 근거
+    sample_count: int = 0  # 등급을 얻은 지점 수
+    nodata_count: int = 0  # 값이 없거나 등급 범위(1~10) 밖인 지점 수
+    summary_method: str | None = None  # 예: "median"
+    value_min: float | None = None
+    value_max: float | None = None
+
+
+class Shelter(BaseModel):
+    """무더위쉼터 (경기기후플랫폼 WFS spggcee:swtr_rstar). D-025.
+
+    Fields are limited to attributes confirmed by real responses (vendor note 3).
+    Unconfirmed attributes are not guessed (AGENTS.md 9).
+    """
+
+    name: str
+    road_address: str | None = None
+    lotno_address: str | None = None
+    facility_type: str | None = None
+    aircon_count: int | None = None
+    capacity: int | None = None
+    night_open: bool | None = None  # nght_opn_yn
+    holiday_open: bool | None = None  # hldy_opn_yn
+    manager_name: str | None = None
+    manager_tel: str | None = None
+    lat: float | None = None
+    lon: float | None = None
+    distance_km: float | None = None
+    data_base_date: str | None = None  # data_crtr_ymd, 예 "20261001"
 
 
 class EnvironmentSnapshot(BaseModel):

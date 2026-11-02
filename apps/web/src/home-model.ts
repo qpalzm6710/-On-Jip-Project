@@ -186,10 +186,16 @@ export function evidenceGroups(home: HomeResponse): Group[] {
     : { key: 'indoor', label: ko.evidence.indoor, value: ko.evidence.indoorUnknown, muted: true };
   const rc = home.region_context;
   const ready = rc.value !== null && rc.value !== undefined;
-  const regionRow: Row = ready ? { key: 'region', label: ko.evidence.regionContext, value: `${rc.value}${rc.unit ?? ''}` } : { key: 'region', label: ko.evidence.regionContext, value: ko.evidence.regionPending, muted: true };
+  // D-025: 등급 방향(10이 가장 더운지)이 미확인이라 '기준 확인 중' 배지를 반드시 함께 보여 준다.
+  const unconfirmed = ready && rc.direction === 'unconfirmed';
+  const regionRow: Row = ready
+    ? { key: 'region', label: ko.evidence.regionContext, value: `${rc.value}${rc.unit ?? ''}`, flag: unconfirmed ? ko.evidence.regionUnconfirmed : undefined }
+    : { key: 'region', label: ko.evidence.regionContext, value: ko.evidence.regionPending, muted: true };
   const notes = [
     i && (i.source === 'demo' ? ko.evidence.indoorDemo : ko.evidence.indoorManual(clock(i.entered_at) ?? ko.evidence.noTime)),
     !ready && ko.evidence.regionPendingNote,
+    ready && (rc.sample_count ?? 0) > 0 && ko.evidence.regionSamples(rc.sample_count ?? 0, rc.nodata_count ?? 0),
+    ready && ko.evidence.regionOutdoorOnly,
   ].filter(Boolean).join(' ');
   groups.push({ rows: [indoorRow, regionRow], source: notes });
   return groups;

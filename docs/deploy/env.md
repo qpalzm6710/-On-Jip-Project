@@ -14,7 +14,13 @@ Root Directory는 저장소 루트이며 프로젝트를 `onjip-demo`, `onjip-li
 | LIVE_ACCESS_PASSWORD | 미설정 | 팀 접근 비밀번호 | 설정 시 모든 화면·자산·API 앞에 팀 접근 확인; 모드와 독립 | |
 | KMA_SERVICE_KEY | 미설정 | 승인 키 | 기상청 서버 호출 | |
 | AIRKOREA_SERVICE_KEY | 미설정 | 승인 키 | 에어코리아 서버 호출 | |
-| GGCLIMATE_API_KEY | 미설정 | 승인 후 설정 | 지역 보조 API, 미승인 필드 추측 금지 | |
+| GGCLIMATE_API_KEY | 미설정 | **설정 필요** | 경기기후플랫폼 더위 등급·무더위쉼터 (D-025). 없으면 '지역 열환경 자료 준비 중' 유지 | |
+| GGCLIMATE_ENABLED | 기본 true | 기본 true | false 로 두면 키가 있어도 붙이지 않는다 | |
+| GGCLIMATE_SAMPLE_GRID | 기본 5 | 기본 5 | 행정동당 5x5=25 지점 샘플링. 줄이면 호출 수가 준다 | |
+| GGCLIMATE_SAMPLE_DELTA_DEG | 기본 0.006 | 기본 0.006 | 대표점 주변 샘플링 반경(도) | |
+| GGCLIMATE_SHELTER_RADIUS_DEG | 기본 0.02 | 기본 0.02 | 무더위쉼터 검색 반경(도) | |
+| GGCLIMATE_CACHE_TTL_S | 기본 86400 | 기본 86400 | 래스터는 정적이라 하루 캐시 | |
+| GGCLIMATE_DAILY_CALL_LIMIT | 기본 0 | 기본 0 | 0=상한 없음. 호출 한도는 [미확인] | |
 | COOKIE_SECURE | true | true | APP_ENV=production이면 기본 true; 로컬 HTTP만 false | |
 | SERVE_STATIC | true | true | 기본 true; dist가 없으면 화면 404, API는 정상 | |
 | FORWARDED_HOPS | 확인된 프록시 단계 수 | 확인된 프록시 단계 수 | 기본 0; D-019, 한 단계면 1 | |
@@ -35,7 +41,8 @@ Root Directory는 저장소 루트이며 프로젝트를 `onjip-demo`, `onjip-li
 | AIRKOREA_DAILY_CALL_LIMIT | 미설정 가능 | 승인 한도에 맞춤 | 기본 400; 0은 신규 호출 중지 | |
 | KMA_DAILY_CALL_LIMIT | 미설정 가능 | 필요 시 | 기본 0은 선택 한도 비활성 | |
 | KMA_NCST_AVAILABLE_AFTER_MIN | 미설정 가능 | 필요 시 | 초단기실황 제공 지연 기본 10분 | |
-| RULES_PATH | 기본 사용 | 기본 사용 | config/rules_v0.yaml | |
+| RULES_PATH | 기본 사용 | 기본 사용 | config/rules_v0.yaml (4단계 임계값) | |
+| REPORT_PATH | 기본 사용 | 기본 사용 | config/report_v1.yaml (안심·절약 기록 기준) | |
 | REGION_CSV_PATH | 기본 사용 | 기본 사용 | data/reference/gyeonggi_dong_grid.csv | |
 | WEB_DIST_PATH | 기본 사용 | 기본 사용 | apps/web/dist | |
 | ONJIP_ENV_FILE | 빈 문자열 권장 | 빈 문자열 권장 | .env 로딩 비활성; 배포에는 .env를 넣지 않음 | |

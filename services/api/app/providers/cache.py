@@ -62,17 +62,30 @@ class DatabaseCache:
                 return None
             return self.model.model_validate(row.payload)
 
+    def _stamps(self, value):
+        """(observed_at, fetched_at) for the cache row.
+
+        Weather/air results carry a dict of EnvValue; region context (D-025) carries its own
+        fetched_at and no observations. Models with neither fall back to now.
+        """
+        values = list(value.values.values()) if hasattr(value, "values") else []
+        if values:
+            observed = [v.observed_at for v in values if v.observed_at is not None]
+            return (min(observed) if observed else None), min(v.fetched_at for v in values)
+        return getattr(value, "observed_at", None), getattr(value, "fetched_at", None) or (
+            self._clock()
+        )
+
     def set(self, key, value, owner):
-        values = list(value.values.values())
-        observed = [v.observed_at for v in values if v.observed_at is not None]
+        observed_at, fetched_at = self._stamps(value)
         with self.sessions() as db:
             db.execute(
                 update(ProviderCache)
                 .where(ProviderCache.key == self._key(key), ProviderCache.lock_owner == owner)
                 .values(
                     payload=value.model_dump(mode="json"),
-                    observed_at=min(observed) if observed else None,
-                    fetched_at=min(v.fetched_at for v in values),
+                    observed_at=observed_at,
+                    fetched_at=fetched_at,
                     expires_at=self._clock() + timedelta(seconds=self.ttl_s),
                 )
             )
