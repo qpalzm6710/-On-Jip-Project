@@ -9,13 +9,22 @@ All numbers below are synthetic scenario data, not rule thresholds.
 """
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 
 from app.context.builder import UNITS
 from app.domain.enums import AIR_KEYS, WEATHER_KEYS, DemoScenario, EnvKey, Mode, Quality
-from app.domain.env import AirResult, EnvValue, GridRef, StationRef, WeatherResult
+from app.domain.env import (
+    AirResult,
+    EnvValue,
+    GridRef,
+    RegionContext,
+    Shelter,
+    StationRef,
+    WeatherResult,
+)
 from app.domain.recommendation import DemoFlags
 from app.domain.regions import Region
+from app.providers.ggclimate import INDICATOR
 
 
 @dataclass(frozen=True)
@@ -31,12 +40,32 @@ def get_scenario(s: DemoScenario) -> ScenarioDef:
     s = DemoScenario(s)
     labels = {
         DemoScenario.VENTILATE_OK: (
-            "환기 가능",
-            "바깥이 서늘하고 비·먼지·바람 조건이 좋은 시연입니다.",
+            "1단계 창문 환기 골든타임",
+            "집 안 28°, 바깥 20°. 창문을 열어 요금 없이 식히는 시연입니다.",
+        ),
+        DemoScenario.BLOCK_HEAT: (
+            "2단계 열기 유입 차단",
+            "집 안 27°, 바깥 31°. 창문을 닫고 햇빛을 가리는 시연입니다.",
+        ),
+        DemoScenario.COOLING_REQUIRED: (
+            "3단계 필수 냉방",
+            "집 안 28.5°, 바깥 31°. 환기로는 식지 않아 냉방을 권하는 시연입니다.",
+        ),
+        DemoScenario.HEAT_GUARDRAIL: (
+            "4단계 폭염 안전 가드레일",
+            "집 안 30.5°. 절감보다 건강을 먼저 안내합니다. "
+            "냉방기를 '있어요'로 등록한 가구에서 냉방 권고가 보입니다.",
+        ),
+        DemoScenario.SHELTER_NEEDED: (
+            "4단계 무더위쉼터 안내",
+            "집 안 31°. 냉방기 보유 여부와 무관하게 쉼터 안내를 보여 주는 시연입니다.",
         ),
         DemoScenario.RAIN_BLOCK: ("비로 환기 보류", "비가 내려 창문을 닫는 시연입니다."),
         DemoScenario.DUST_BLOCK: ("미세먼지로 환기 보류", "대기질이 나빠 창문을 닫는 시연입니다."),
-        DemoScenario.HEAT_ALERT: ("폭염 주의", "시연용 폭염 플래그로 냉방을 우선 안내합니다."),
+        DemoScenario.HEAT_ALERT: (
+            "폭염 특보 (플래그 시연)",
+            "특보를 받았다고 가정한 시연입니다. 4단계 판단 기준을 거치지 않습니다.",
+        ),
         DemoScenario.COLD_ALERT: ("한파 주의", "시연용 한파 플래그로 난방을 우선 안내합니다."),
         DemoScenario.NO_INDOOR: ("실내 정보 없음", "실내 온도 대신 체감을 확인하는 시연입니다."),
     }
@@ -45,7 +74,11 @@ def get_scenario(s: DemoScenario) -> ScenarioDef:
         s,
         label,
         description,
-        DemoFlags(heat_alert=s == DemoScenario.HEAT_ALERT, cold_alert=s == DemoScenario.COLD_ALERT),
+        DemoFlags(
+            heat_alert=s == DemoScenario.HEAT_ALERT,
+            cold_alert=s == DemoScenario.COLD_ALERT,
+            cooling_unavailable=s == DemoScenario.SHELTER_NEEDED,
+        ),
         None if s == DemoScenario.NO_INDOOR else _DEMO_INDOOR_C.get(s, 28.0),
     )
 
@@ -60,8 +93,24 @@ def demo_observed_at(now: datetime) -> datetime:
     return now.replace(minute=0, second=0, microsecond=0)
 
 
-_DEMO_TEMP_C = {DemoScenario.HEAT_ALERT: 34.0, DemoScenario.COLD_ALERT: -8.0}
-_DEMO_INDOOR_C = {DemoScenario.HEAT_ALERT: 31.0, DemoScenario.COLD_ALERT: 15.0}
+# 시연용 합성 값이다. 규칙 임계값이 아니다(임계값은 config/rules_v0.yaml 에만 있다).
+# 각 시나리오가 4단계 중 어디에 걸리는지는 엔진이 정한다. 아래는 그 입력일 뿐이다.
+_DEMO_TEMP_C = {
+    DemoScenario.BLOCK_HEAT: 31.0,
+    DemoScenario.COOLING_REQUIRED: 31.0,
+    DemoScenario.HEAT_GUARDRAIL: 33.0,
+    DemoScenario.SHELTER_NEEDED: 33.0,
+    DemoScenario.HEAT_ALERT: 34.0,
+    DemoScenario.COLD_ALERT: -8.0,
+}
+_DEMO_INDOOR_C = {
+    DemoScenario.BLOCK_HEAT: 27.0,
+    DemoScenario.COOLING_REQUIRED: 28.5,
+    DemoScenario.HEAT_GUARDRAIL: 30.5,
+    DemoScenario.SHELTER_NEEDED: 31.0,
+    DemoScenario.HEAT_ALERT: 31.0,
+    DemoScenario.COLD_ALERT: 15.0,
+}
 
 
 def _values(scenario: DemoScenario, keys: tuple[EnvKey, ...], now: datetime):
@@ -112,3 +161,69 @@ class DemoAirProvider:
                 station_name="시연 측정소", mapping_source="demo", coord_system="demo"
             ),
         )
+
+
+class DemoRegionProvider:
+    """시연용 지역 열환경·무더위쉼터 (D-027).
+
+    demo 모드는 외부 키 없이 돌아야 하므로 경기기후플랫폼을 호출하지 않는다. 대신 화면 구성을
+    그대로 보여 줄 수 있는 합성 값을 준다. 모든 값의 source 는 "demo"이고 화면 상단 알약이
+    '시연 데이터'임을 밝힌다. live 는 이 provider 를 쓰지 않는다(main._region_provider).
+
+    등급 방향은 live 와 똑같이 "unconfirmed" 다. 시연에서도 '기준 확인 중' 배지를 그대로
+    보여 주어, 아직 확인되지 않은 기준을 확정된 것처럼 설명하지 않는다.
+    """
+
+    def __init__(self, status: str = "완료") -> None:
+        self._status = status
+
+    def status(self) -> str:
+        return self._status
+
+    async def get_context(self, region: Region) -> RegionContext | None:
+        return RegionContext(
+            dong_code=region.dong_code,
+            indicator=INDICATOR,
+            layer_name="demo",
+            value=7.0,
+            unit="등급(1~10)",
+            base_year=None,
+            direction="unconfirmed",
+            source="demo",
+            fetched_at=datetime.now(UTC),
+            sample_count=21,
+            nodata_count=4,
+            summary_method="median",
+            value_min=3.0,
+            value_max=9.0,
+        )
+
+    async def get_shelters(self, region: Region, limit: int = 3) -> list[Shelter]:
+        return [
+            Shelter(
+                name="시연 경로당",
+                road_address="경기도 시험시 시험동 시험로 1",
+                facility_type="경로당",
+                aircon_count=2,
+                capacity=30,
+                night_open=True,
+                holiday_open=False,
+                manager_name="시험동 주민센터",
+                manager_tel="031-000-0000",
+                distance_km=0.4,
+                data_base_date="20261001",
+            ),
+            Shelter(
+                name="시연 복지관",
+                road_address="경기도 시험시 시험동 시험로 25",
+                facility_type="사회복지관",
+                aircon_count=5,
+                capacity=120,
+                night_open=False,
+                holiday_open=True,
+                manager_name="시험시 사회복지관",
+                manager_tel="031-000-0001",
+                distance_km=1.1,
+                data_base_date="20261001",
+            ),
+        ][:limit]

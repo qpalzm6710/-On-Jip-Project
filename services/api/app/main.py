@@ -116,9 +116,13 @@ def _region_provider(settings, session_factory, recorder):
 
     live 전용이다. demo는 외부 키 없이 돌아야 하므로 지역 열환경도 붙이지 않는다.
     """
+    if settings.app_mode is not Mode.LIVE:
+        # demo 는 외부 키 없이 돌아야 하므로 합성 값을 준다 (D-027).
+        from app.providers.fixtures import DemoRegionProvider
+
+        return DemoRegionProvider()
     if (
         not settings.ggclimate_enabled
-        or settings.app_mode is not Mode.LIVE
         or settings.ggclimate_api_key is None
         or not settings.ggclimate_api_key.get_secret_value().strip()
     ):

@@ -1562,6 +1562,10 @@
         "type": "string",
         "enum": [
           "ventilate_ok",
+          "block_heat",
+          "cooling_required",
+          "heat_guardrail",
+          "shelter_needed",
           "rain_block",
           "dust_block",
           "heat_alert",
@@ -1569,7 +1573,7 @@
           "no_indoor"
         ],
         "title": "DemoScenario",
-        "description": "Design 19.3 demo scenarios."
+        "description": "Design 19.3 demo scenarios + 4단계 시연 시나리오 (D-027).\n\nblock_heat / cooling_required / heat_guardrail / shelter_needed 는 플래그 없이\n실제 4단계 엔진을 그대로 거친다. heat_alert / cold_alert 는 종전 플래그 경로다."
       },
       "DemoScenarioInfo": {
         "properties": {

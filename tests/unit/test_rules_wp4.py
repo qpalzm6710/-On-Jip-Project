@@ -253,7 +253,9 @@ def test_guardrail_without_cooling_offers_shelter(snapshot, indoor, rules):
     result = evaluate(snapshot, indoor, rules, NOW, comfort=ctx)
     assert result.action_code == A.GO_SHELTER
     assert result.secondary_action == A.USE_COOLING
-    assert ReasonCode.SHELTER_DATA_PENDING in result.reason_codes
+    assert ReasonCode.COOLING_UNAVAILABLE in result.reason_codes
+    # 쉼터 목록 가용 여부는 엔진이 모른다. 응답의 shelters 가 말한다 (D-027).
+    assert not any("SHELTER" in c for c in result.reason_codes)
 
 
 @pytest.mark.parametrize(
@@ -298,6 +300,10 @@ def test_invalid_config(tmp_path):
     "scenario,action",
     [
         (DemoScenario.VENTILATE_OK, A.VENTILATE),
+        (DemoScenario.BLOCK_HEAT, A.BLOCK_HEAT),
+        (DemoScenario.COOLING_REQUIRED, A.USE_COOLING),
+        (DemoScenario.HEAT_GUARDRAIL, A.USE_COOLING),
+        (DemoScenario.SHELTER_NEEDED, A.GO_SHELTER),
         (DemoScenario.RAIN_BLOCK, A.CLOSE_WINDOW),
         (DemoScenario.DUST_BLOCK, A.CLOSE_WINDOW),
         (DemoScenario.HEAT_ALERT, A.USE_COOLING),
@@ -305,7 +311,7 @@ def test_invalid_config(tmp_path):
         (DemoScenario.NO_INDOOR, A.CHECK_COMFORT),
     ],
 )
-async def test_six_scenarios(rules, scenario, action):
+async def test_demo_scenarios_reach_each_stage(rules, scenario, action):
     region = Region(
         dong_code="test",
         sido="경기도",

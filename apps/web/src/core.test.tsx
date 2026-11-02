@@ -307,3 +307,22 @@ describe('안심·절약 기록 리포트', () => {
     expect(screen.getByText('아직 계산할 기록이 없어요.')).toBeInTheDocument();
   });
 });
+
+// D-027: 쉼터 안내가 필요한데 목록이 비면 '준비 중'을 밝힌다 (조용히 숨기지 않는다)
+describe('쉼터 목록이 없을 때', () => {
+  it('GO_SHELTER 인데 목록이 비면 준비 중을 보여 준다', () => {
+    const home = makeMockHome('ventilate_ok');
+    home.household.dong_code = '4111574000';
+    home.recommendation.action_code = 'GO_SHELTER';
+    home.shelters = [];
+    renderHome(home);
+    expect(screen.getByText('가까운 무더위쉼터 안내는 준비 중이에요. 주변에 도움을 요청해 주세요.')).toBeInTheDocument();
+  });
+
+  it('쉼터 안내 상황이 아니면 그 자리를 비워 둔다', () => {
+    const home = makeMockHome('ventilate_ok');
+    home.shelters = [];
+    renderHome(home);
+    expect(screen.queryByText('가까운 무더위쉼터')).not.toBeInTheDocument();
+  });
+});

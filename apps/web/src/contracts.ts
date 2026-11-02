@@ -116,7 +116,7 @@ export type ComfortOut = {
 
 export type DataStatus = "ok" | "partial" | "insufficient";
 
-export type DemoScenario = "ventilate_ok" | "rain_block" | "dust_block" | "heat_alert" | "cold_alert" | "no_indoor";
+export type DemoScenario = "ventilate_ok" | "block_heat" | "cooling_required" | "heat_guardrail" | "shelter_needed" | "rain_block" | "dust_block" | "heat_alert" | "cold_alert" | "no_indoor";
 
 export type DemoScenarioInfo = {
   id: DemoScenario;

@@ -300,6 +300,7 @@ export const ko = {
     night: '야간 개방',
     holiday: '휴일 개방',
     callLabel: (name: string) => `${name}에 전화하기`,
+    pending: '가까운 무더위쉼터 안내는 준비 중이에요. 주변에 도움을 요청해 주세요.',
   },
 
   dataStatus: {

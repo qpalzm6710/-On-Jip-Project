@@ -172,6 +172,12 @@
 - 시험: 백엔드 `uv run pytest` **369 passed**(+50: ggclimate 36, report 14), 프론트엔드 vitest **99 passed**(+11).
 - 마이그레이션 없음. 리포트는 기존 `recommendations`/`action_events`/`comfort_feedback`에서 계산한다.
 
+### 시연 범위 (D-027)
+demo 모드 시나리오가 10종이 되어 **4단계를 모두 시연할 수 있다.** `block_heat`·`cooling_required`·
+`heat_guardrail`·`shelter_needed`는 플래그 없이 실제 엔진을 거친다. demo는 `DemoRegionProvider`로
+합성 더위 등급·무더위쉼터를 주어 외부 키 없이도 완성된 화면을 보여 준다(등급 방향은 live와 같이
+`unconfirmed`라 '기준 확인 중' 배지가 그대로 붙는다).
+
 ### 남은 확인·TODO
 - **경기기후플랫폼 키를 Vercel 환경변수(`GGCLIMATE_API_KEY`)에 등록해야 배포 환경에서 동작한다.**
   등록 후 실제 응답으로 등급·쉼터를 한 번 확인해야 한다(지금은 모킹 검증만).
