@@ -45,9 +45,15 @@ def test_demo_refresh_reuses_recommendation_and_keeps_answer(tmp_path):
 
 def test_demo_scenarios_change_guidance(tmp_path):
     c = make_client(tmp_path)
-    c.post("/api/v1/households", json={"dong_code": "4111156000"})
+    # [4단계]는 냉방기 보유 여부로 갈린다. '있어요' 가구로 등록해 냉방 분기를 본다.
+    c.post("/api/v1/households", json={"dong_code": "4111156000", "has_cooling": "yes"})
     expected = {
-        "ventilate_ok": "VENTILATE",
+        # D-027: 4단계를 플래그 없이 실제 엔진으로 시연한다.
+        "ventilate_ok": "VENTILATE",  # [1단계]
+        "block_heat": "BLOCK_HEAT",  # [2단계]
+        "cooling_required": "USE_COOLING",  # [3단계]
+        "heat_guardrail": "USE_COOLING",  # [4단계]
+        "shelter_needed": "GO_SHELTER",  # [4단계] 냉방 불가
         "rain_block": "CLOSE_WINDOW",
         "dust_block": "CLOSE_WINDOW",
         "heat_alert": "USE_COOLING",
@@ -61,3 +67,27 @@ def test_demo_scenarios_change_guidance(tmp_path):
         assert any(n["code"] == "DEMO_DATA" for n in home["notices"])
         if scenario == "no_indoor":
             assert home["indoor"] is None
+        # D-027: 쉼터 목록은 [4단계] 쉼터 안내일 때만 붙는다.
+        assert bool(home.get("shelters")) is (scenario == "shelter_needed"), scenario
+
+
+def test_demo_shows_region_context_and_shelters(tmp_path):
+    """demo 는 외부 키 없이도 지역 열환경·쉼터 화면을 그대로 보여 준다 (D-027)."""
+    c = make_client(tmp_path)
+    c.post("/api/v1/households", json={"dong_code": "4111156000", "has_cooling": "yes"})
+    assert c.put("/api/v1/demo/scenario", json={"scenario": "shelter_needed"}).status_code == 200
+    home = c.get("/api/v1/home").json()
+
+    context = home["region_context"]
+    assert context["status"] == "완료" and context["value"] is not None
+    # 시연에서도 확인되지 않은 기준을 확정된 것처럼 보여 주지 않는다.
+    assert context["direction"] == "unconfirmed"
+    assert context["sample_count"] > 0 and context["summary_method"] == "median"
+    assert any(n["code"] == "REGION_CONTEXT_UNCONFIRMED" for n in home["notices"])
+
+    shelters = home["shelters"]
+    assert len(shelters) >= 1
+    assert shelters[0]["name"] and shelters[0]["aircon_count"] is not None
+    assert shelters[0]["distance_km"] is not None
+    # 좌표는 화면에 내보내지 않는다.
+    assert "lat" not in shelters[0] and "lon" not in shelters[0]

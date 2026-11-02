@@ -32,7 +32,14 @@ export function ServerNotices({ home }: { home: HomeResponse }) {
 /** [4단계] 냉방 가동이 어려운 가구에 보여 주는 인근 무더위쉼터 (D-024·D-025). */
 export function ShelterList({ home }: { home: HomeResponse }) {
   const shelters = home.shelters ?? [];
-  if (shelters.length === 0) return null;
+  // 쉼터 안내가 필요한 상황인데 목록이 비면 '준비 중'을 밝힌다. 조용히 숨기지 않는다.
+  if (shelters.length === 0) {
+    if (home.recommendation.action_code !== 'GO_SHELTER') return null;
+    return <section className="shelters" aria-labelledby="shelters-title">
+      <h2 id="shelters-title" className="type-heading">{ko.shelters.title}</h2>
+      <p className="type-body text-body">{ko.shelters.pending}</p>
+    </section>;
+  }
   return <section className="shelters" aria-labelledby="shelters-title">
     <h2 id="shelters-title" className="type-heading">{ko.shelters.title}</h2>
     <p className="type-body text-body">{ko.shelters.lead}</p>

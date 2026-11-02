@@ -102,7 +102,6 @@ class ReasonCode(StrEnum):
     HEAT_INGRESS = "HEAT_INGRESS"  # [2단계] 바깥이 더 더워 열기가 들어옴
     COOLING_REQUIRED = "COOLING_REQUIRED"  # [3단계] 환기 불가 + 주의 임계선 도달
     HEAT_RISK_GUARDRAIL = "HEAT_RISK_GUARDRAIL"  # [4단계] 위험 임계선 도달
-    SHELTER_DATA_PENDING = "SHELTER_DATA_PENDING"  # 무더위쉼터 목록은 경기기후플랫폼 연동 후
     # QA X1: comfort_based_hvac — follows the resident's answer, no temperature threshold
     COMFORT_HOT = "COMFORT_HOT"
     COMFORT_COLD = "COMFORT_COLD"
@@ -179,9 +178,17 @@ class ProviderErrorType(StrEnum):
 
 
 class DemoScenario(StrEnum):
-    """Design 19.3 demo scenarios."""
+    """Design 19.3 demo scenarios + 4단계 시연 시나리오 (D-027).
 
-    VENTILATE_OK = "ventilate_ok"
+    block_heat / cooling_required / heat_guardrail / shelter_needed 는 플래그 없이
+    실제 4단계 엔진을 그대로 거친다. heat_alert / cold_alert 는 종전 플래그 경로다.
+    """
+
+    VENTILATE_OK = "ventilate_ok"  # [1단계] 창문 환기 골든타임
+    BLOCK_HEAT = "block_heat"  # [2단계] 열기 유입 사전 차단
+    COOLING_REQUIRED = "cooling_required"  # [3단계] 필수 냉방 가동
+    HEAT_GUARDRAIL = "heat_guardrail"  # [4단계] 폭염 안전 가드레일
+    SHELTER_NEEDED = "shelter_needed"  # [4단계] 냉방 불가 → 무더위쉼터
     RAIN_BLOCK = "rain_block"  # 강수 단독
     DUST_BLOCK = "dust_block"  # 미세먼지 단독
     HEAT_ALERT = "heat_alert"
