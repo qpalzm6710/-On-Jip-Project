@@ -337,9 +337,11 @@ export const ko = {
     report: {
       title: (days: number) => `최근 ${days}일 우리 집 기록`,
       note: '남겨 주신 응답으로 계산한 예상값이에요.',
+      assumption: '평균적인 가구 기준으로 계산했어요. 실제 요금은 집마다 달라요.',
       savedTitle: '창문 환기로 아낀 시간',
       savedCount: (n: number) => `환기 ${n}번 실천`,
       savedWon: (won: number) => `약 ${won.toLocaleString('ko-KR')}원 아낀 것으로 보여요`,
+      savedKwh: (kwh: number) => `전기 ${kwh.toFixed(1)}kWh 절약`,
       savedWonPending: '요금 환산 기준 확인 중',
       protectedTitle: '더위를 피한 건강 보호 시간',
       protectedCount: (n: number) => `냉방·쉼터 안내 ${n}번 실천`,

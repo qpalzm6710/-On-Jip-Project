@@ -233,7 +233,8 @@ class ReportOut(BaseModel):
     # [1] 비용 체감
     ventilation_done_count: int = 0
     saved_cooling_minutes: int = 0
-    saved_won: int | None = None
+    saved_kwh: float | None = None  # 아낀 전력량. 요금 기준 확정 전에는 None
+    saved_won: int | None = None  # 누진 한계비용 기준 절감액 (D-028)
     tariff_confirmed: bool = False
     # [2] 건강 체감
     protected_minutes: int = 0

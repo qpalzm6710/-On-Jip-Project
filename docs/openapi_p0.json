@@ -2866,6 +2866,17 @@
             "title": "Saved Cooling Minutes",
             "default": 0
           },
+          "saved_kwh": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Saved Kwh"
+          },
           "saved_won": {
             "anyOf": [
               {

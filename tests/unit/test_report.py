@@ -138,29 +138,59 @@ def test_cooling_action_is_not_counted_as_saving(db, household, config):
 
 
 def test_tariff_unconfirmed_leaves_won_empty(db, household, config):
-    """기본값은 tariff_confirmed: false 다. 금액을 0으로 단정하지도 않는다."""
+    """근거가 비면 금액을 0으로 단정하지 않고 비운다. 시간은 그대로 보여 준다."""
+    unconfirmed = config.model_copy(
+        update={"tariff_confirmed": False, "cooling_power_w": None, "monthly_baseline_kwh": None}
+    )
+    add_answered(db, household, "VENTILATE")
+    report = build_report(db, household, unconfirmed, NOW)
+    assert report.tariff_confirmed is False
+    assert report.saved_won is None and report.saved_kwh is None
+    assert report.saved_cooling_minutes > 0
+
+
+def test_shipped_config_is_confirmed_and_produces_an_amount(db, household, config):
+    """D-028: 배포 설정은 세 값이 채워져 금액이 나온다."""
+    assert config.tariff_confirmed is True
+    assert config.cooling_power_w and config.monthly_baseline_kwh
+    assert config.contract_type == "low_voltage"
     add_answered(db, household, "VENTILATE")
     report = build_report(db, household, config, NOW)
-    assert config.tariff_confirmed is False
-    assert report.tariff_confirmed is False
-    assert report.saved_won is None
-    assert report.saved_cooling_minutes > 0  # 시간은 그대로 보여 준다
+    assert report.saved_won is not None and report.saved_won > 0
+    assert report.saved_kwh == pytest.approx(config.cooling_power_w / 1000, abs=0.01)
 
 
-def test_tariff_confirmed_computes_won(db, household, config):
+def test_tariff_confirmed_computes_marginal_cost(db, household, config):
+    """누진 한계비용으로 계산한다 (D-028). NOW 는 8월이라 하계 구간이다."""
     confirmed = config.model_copy(
-        update={"tariff_confirmed": True, "cooling_power_kw": 1.0, "tariff_won_per_kwh": 200.0}
+        update={
+            "tariff_confirmed": True,
+            "cooling_power_w": 1000.0,
+            "monthly_baseline_kwh": 320.0,
+        }
     )
     for _ in range(2):
         add_answered(db, household, "VENTILATE")
     report = build_report(db, household, confirmed, NOW)
-    # 2회 x 60분 = 2시간, 1.0kW -> 2kWh x 200원
-    assert report.saved_won == 400 and report.tariff_confirmed is True
+    # 2회 x 60분 = 2시간, 1000W -> 2kWh
+    assert report.saved_kwh == 2.0 and report.tariff_confirmed is True
+    expected = confirmed.kepco.marginal_cost(320.0, 2.0, month=8, contract="low_voltage")
+    assert report.saved_won == expected > 0
+
+
+def test_progressive_step_changes_saving(config):
+    """같은 1kWh라도 가구가 몇 단계에 있느냐에 따라 절감액이 다르다 (누진 구조)."""
+    t = config.kepco
+    step2 = t.marginal_cost(320.0, 1.0, month=8, contract="low_voltage")
+    step3 = t.marginal_cost(500.0, 1.0, month=8, contract="low_voltage")
+    assert step3 > step2 > 0
 
 
 def test_confirmed_tariff_requires_both_numbers(tmp_path):
     data = yaml.safe_load(CONFIG_PATH.read_text(encoding="utf-8"))
-    data["tariff_confirmed"] = True  # 단가·소비전력은 비어 있는 채로
+    data["tariff_confirmed"] = True
+    data["cooling_power_w"] = None  # 소비전력·월 사용량이 비어 있는 채로
+    data["monthly_baseline_kwh"] = None
     path = tmp_path / "report.yaml"
     path.write_text(yaml.safe_dump(data), encoding="utf-8")
     with pytest.raises(ValidationError):
