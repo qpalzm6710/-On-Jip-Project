@@ -44,6 +44,7 @@ export function ReportCard({ report }: { report: ReportOut }) {
         </li>
       </ul>
       <p className="type-caption text-sub">{r.note}</p>
+      {report.saved_won != null && <p className="type-caption text-sub">{r.assumption}</p>}
     </>}
   </section>;
 }
