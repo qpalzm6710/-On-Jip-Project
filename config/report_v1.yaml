@@ -20,23 +20,63 @@ saved_minutes_per_ventilation: 60
 protected_minutes_per_action: 60
 
 # ─────────────────────────────────────────────────────────────────────────────
-# 요금 환산 — 팀 확인 전까지 금액을 보여 주지 않는다.
+# 요금 환산 (D-028) — 한국전력 주택용 누진 요금 기반 한계비용
 #
-# 냉방기 소비전력과 전기요금 단가는 가구·기기·누진 구간에 따라 크게 달라진다. 검증하지 않은
-# 값으로 "○○원 아꼈어요"를 보여 주면 근거 없는 숫자가 된다(AGENTS.md 9, 설계서 2.1절이
-# 인버터 '5%' 주장을 다룬 방식과 같다).
+# 주택용 전기요금은 누진 구조라 단순 "kWh x 단가"로 계산하면 틀린다. 같은 1kWh를 아껴도
+# 하계 저압 2단계 가구는 214.6원, 3단계 가구는 307.3원을 아낀다(1.4배 차이). 그래서
+# 절감액은 한계비용으로 계산한다:
+#     절감액 = 요금(실제 사용량 + 아낀 사용량) - 요금(실제 사용량)
 #
-# 그래서 기본은 tariff_confirmed: false 다. 이 상태에서 화면은 '아낀 시간'과 '실천 횟수'까지만
-# 보여 주고 금액 자리에는 '요금 환산 기준 확인 중'을 띄운다(더위 강도 등급의 '기준 확인 중'
-# 배지와 같은 방식).
+# 계산에 두 가지 가구별 입력이 필요하다. 둘 다 확정되기 전에는 금액을 보여 주지 않는다.
+#   1. cooling_power_w       냉방기 가동 중 실제 평균 소비전력(W). 인버터 가동률 반영값.
+#   2. monthly_baseline_kwh  냉방 제외 월 사용량(kWh). 누진 단계를 정한다.
 #
-# 팀이 근거를 확정하면 아래 두 값을 채우고 tariff_confirmed: true 로 바꾼다. 출처는 반드시
-# DECISIONS.md D-026 에 적는다.
+# tariff_confirmed: false 이면 saved_won 은 0이 아니라 null 이고, 화면은 아낀 시간과
+# 실천 횟수까지만 보여 주며 금액 자리에 '요금 환산 기준 확인 중'을 띄운다.
 # ─────────────────────────────────────────────────────────────────────────────
 tariff_confirmed: false
 
-# 가정하는 냉방기 소비전력(kW). 예: 벽걸이 인버터 에어컨 정격 소비전력.
-cooling_power_kw: null
+# 계약 종류: low_voltage(주택용 저압) | high_voltage(주택용 고압, 주로 아파트 단일계약)
+# 둘을 잘못 고르면 요금 오차가 20% 수준으로 커진다. 시범 동 가구 유형에 맞춘다.
+contract_type: low_voltage
 
-# 가정하는 전기요금 단가(원/kWh). 주택용 저압 누진 구간에 따라 달라진다.
-tariff_won_per_kwh: null
+# 냉방기 가동 중 평균 소비전력(W). 제품 명판의 '소비전력'이며 '냉방능력'이 아니다.
+cooling_power_w: null
+
+# 냉방을 제외한 월 사용량(kWh). 이 값이 누진 단계를 정한다.
+# 가구별로 다르지만 온집은 검침값을 수집하지 않으므로 시범 동 대표값을 쓴다.
+monthly_baseline_kwh: null
+
+kepco:
+  # !! 아래 값은 팀이 한전 공식 요금표로 재확인해야 한다 (D-028).
+  #    기후환경요금 / 연료비조정단가 / 전력기금률은 시점에 따라 바뀐다.
+  source: "팀 제공 명세 (한전 공식 요금표 대조 필요)"
+  effective_from: "2026-11-03"
+
+  climate_won_per_kwh: 9.0      # 기후환경요금
+  fuel_adj_won_per_kwh: 5.0     # 연료비조정요금 (한도 +-5원)
+  vat_rate: 0.1                 # 부가가치세
+  fund_rate: 0.037              # 전력산업기반기금
+
+  # 하계 완화 구간이 적용되는 달
+  summer_months: [7, 8]
+
+  # 하계(7~8월): 300 / 450 kWh 구간
+  summer:
+    steps:
+      - {limit_kwh: 300, low_voltage: 120.0, high_voltage: 105.0}
+      - {limit_kwh: 450, low_voltage: 214.6, high_voltage: 174.0}
+      - {limit_kwh: null, low_voltage: 307.3, high_voltage: 242.3}
+    base_fee_low_voltage: [910, 1600, 7300]
+    # !! 확인 필요: 제공된 명세에는 기본요금이 계약 종류별로 구분되어 있지 않았다.
+    #    주택용 고압 기본요금은 저압과 다르다. 확인 전까지 저압 값을 그대로 둔다.
+    base_fee_high_voltage: [910, 1600, 7300]
+
+  # 그 밖의 달: 200 / 400 kWh 구간
+  other:
+    steps:
+      - {limit_kwh: 200, low_voltage: 120.0, high_voltage: 105.0}
+      - {limit_kwh: 400, low_voltage: 214.6, high_voltage: 174.0}
+      - {limit_kwh: null, low_voltage: 307.3, high_voltage: 242.3}
+    base_fee_low_voltage: [910, 1600, 7300]
+    base_fee_high_voltage: [910, 1600, 7300]  # !! 확인 필요 (위와 같음)

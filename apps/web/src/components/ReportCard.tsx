@@ -25,6 +25,8 @@ export function ReportCard({ report }: { report: ReportOut }) {
           <p className="type-caption text-sub">
             {report.saved_won != null ? r.savedWon(report.saved_won) : r.savedWonPending}
           </p>
+          {report.saved_kwh != null && report.saved_kwh > 0 &&
+            <p className="type-caption text-sub">{r.savedKwh(report.saved_kwh)}</p>}
         </li>
         <li className="report__item">
           <p className="type-caption text-sub">{r.protectedTitle}</p>

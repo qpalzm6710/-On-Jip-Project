@@ -6,6 +6,8 @@
 모든 수치는 거주자의 자기보고('했어요')에 기반한 **추정**이다. 실제 냉방 가동 여부나 실내
 온도 변화를 측정하지 않는다. 요금 환산은 근거가 확정되기 전까지 계산하지 않는다
 (`tariff_confirmed: false` → `saved_won`은 None, 화면은 '요금 환산 기준 확인 중').
+
+요금은 누진 구조라 한계비용으로 계산한다. 자세한 것은 `app.kepco` 와 D-028 을 본다.
 """
 
 from datetime import datetime, timedelta
@@ -19,6 +21,7 @@ from sqlalchemy.orm import Session
 from app.db.models import ActionEvent, ComfortFeedback, Household, RecommendationRow
 from app.domain.api import ReportOut
 from app.domain.enums import ActionCode, ActionResponse, ComfortFeeling
+from app.kepco import ContractType, KepcoTariff
 
 # [1] 비용 체감: 자연 환기로 냉방을 아낀 것으로 보는 권고
 SAVING_ACTIONS = (ActionCode.VENTILATE,)
@@ -34,17 +37,21 @@ class ReportConfig(BaseModel):
     saved_minutes_per_ventilation: int = Field(gt=0)
     protected_minutes_per_action: int = Field(gt=0)
     tariff_confirmed: bool = False
-    cooling_power_kw: float | None = Field(default=None, gt=0)
-    tariff_won_per_kwh: float | None = Field(default=None, gt=0)
+    contract_type: ContractType = "low_voltage"
+    # 냉방기 가동 중 평균 소비전력(W). 명판의 '소비전력'이며 '냉방능력'이 아니다.
+    cooling_power_w: float | None = Field(default=None, gt=0)
+    # 냉방을 제외한 월 사용량(kWh). 누진 단계를 정한다.
+    monthly_baseline_kwh: float | None = Field(default=None, ge=0)
+    kepco: KepcoTariff
 
     @model_validator(mode="after")
     def _tariff_needs_both(self):
         if self.tariff_confirmed and (
-            self.cooling_power_kw is None or self.tariff_won_per_kwh is None
+            self.cooling_power_w is None or self.monthly_baseline_kwh is None
         ):
             raise ValueError(
-                "tariff_confirmed: true 이면 cooling_power_kw 와 "
-                "tariff_won_per_kwh 가 모두 있어야 한다"
+                "tariff_confirmed: true 이면 cooling_power_w 와 "
+                "monthly_baseline_kwh 가 모두 있어야 한다"
             )
         return self
 
@@ -81,10 +88,17 @@ def build_report(
     protective = _done_counts(db, household, since, PROTECTING_ACTIONS)
 
     saved_minutes = ventilation * config.saved_minutes_per_ventilation
+    # 아낀 전력량: E = (P_avg x T) / 1000
+    saved_kwh = (config.cooling_power_w or 0) * (saved_minutes / 60) / 1000
     saved_won = None
     if config.tariff_confirmed:
-        kwh = (saved_minutes / 60) * config.cooling_power_kw
-        saved_won = int(round(kwh * config.tariff_won_per_kwh))
+        # 누진 구조이므로 한계비용으로 계산한다. 기준 달은 집계 끝 시점(KST 표시 기준은 edge).
+        saved_won = config.kepco.marginal_cost(
+            config.monthly_baseline_kwh,
+            saved_kwh,
+            month=now.month,
+            contract=config.contract_type,
+        )
 
     feelings = list(
         db.scalars(
@@ -109,6 +123,7 @@ def build_report(
         period_days=config.period_days,
         ventilation_done_count=ventilation,
         saved_cooling_minutes=saved_minutes,
+        saved_kwh=round(saved_kwh, 2) if config.tariff_confirmed else None,
         saved_won=saved_won,
         tariff_confirmed=config.tariff_confirmed,
         protected_minutes=protective * config.protected_minutes_per_action,

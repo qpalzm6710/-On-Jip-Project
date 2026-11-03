@@ -327,6 +327,7 @@ export type ReportOut = {
   period_days: number;
   ventilation_done_count: number;
   saved_cooling_minutes: number;
+  saved_kwh?: number | null;
   saved_won?: number | null;
   tariff_confirmed: boolean;
   protected_minutes: number;

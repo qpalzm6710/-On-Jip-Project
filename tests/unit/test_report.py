@@ -147,15 +147,30 @@ def test_tariff_unconfirmed_leaves_won_empty(db, household, config):
     assert report.saved_cooling_minutes > 0  # 시간은 그대로 보여 준다
 
 
-def test_tariff_confirmed_computes_won(db, household, config):
+def test_tariff_confirmed_computes_marginal_cost(db, household, config):
+    """누진 한계비용으로 계산한다 (D-028). NOW 는 8월이라 하계 구간이다."""
     confirmed = config.model_copy(
-        update={"tariff_confirmed": True, "cooling_power_kw": 1.0, "tariff_won_per_kwh": 200.0}
+        update={
+            "tariff_confirmed": True,
+            "cooling_power_w": 1000.0,
+            "monthly_baseline_kwh": 320.0,
+        }
     )
     for _ in range(2):
         add_answered(db, household, "VENTILATE")
     report = build_report(db, household, confirmed, NOW)
-    # 2회 x 60분 = 2시간, 1.0kW -> 2kWh x 200원
-    assert report.saved_won == 400 and report.tariff_confirmed is True
+    # 2회 x 60분 = 2시간, 1000W -> 2kWh
+    assert report.saved_kwh == 2.0 and report.tariff_confirmed is True
+    expected = confirmed.kepco.marginal_cost(320.0, 2.0, month=8, contract="low_voltage")
+    assert report.saved_won == expected > 0
+
+
+def test_progressive_step_changes_saving(config):
+    """같은 1kWh라도 가구가 몇 단계에 있느냐에 따라 절감액이 다르다 (누진 구조)."""
+    t = config.kepco
+    step2 = t.marginal_cost(320.0, 1.0, month=8, contract="low_voltage")
+    step3 = t.marginal_cost(500.0, 1.0, month=8, contract="low_voltage")
+    assert step3 > step2 > 0
 
 
 def test_confirmed_tariff_requires_both_numbers(tmp_path):

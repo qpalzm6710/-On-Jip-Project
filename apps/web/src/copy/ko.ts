@@ -340,6 +340,7 @@ export const ko = {
       savedTitle: '창문 환기로 아낀 시간',
       savedCount: (n: number) => `환기 ${n}번 실천`,
       savedWon: (won: number) => `약 ${won.toLocaleString('ko-KR')}원 아낀 것으로 보여요`,
+      savedKwh: (kwh: number) => `전기 ${kwh.toFixed(1)}kWh 절약`,
       savedWonPending: '요금 환산 기준 확인 중',
       protectedTitle: '더위를 피한 건강 보호 시간',
       protectedCount: (n: number) => `냉방·쉼터 안내 ${n}번 실천`,
