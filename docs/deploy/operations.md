@@ -67,14 +67,19 @@ DB 요청을 받는다. 그래서 마이그레이션을 먼저 돌리면 *옛 �
 
    ```bash
    read -rs DB_URL          # 붙여 넣고 Enter (화면에 보이지 않는다)
+   [[ "$DB_URL" == postgres* ]] && echo "주소 확인됨" || echo "주소가 비었거나 형식이 다름 — 멈출 것"
    ONJIP_ENV_FILE="" APP_MODE=live DATABASE_URL="$DB_URL" uv run python scripts/migrate.py
    unset DB_URL
    ```
 
-   PowerShell:
+   **"주소 확인됨"이 나오지 않았으면 실행하지 않는다.** 주소가 비면 스크립트는 오류 없이 저장소의
+   로컬 `onjip.db`(SQLite)에 실행된다. 그 파일이 예전 개발용이면 출력마저 `0005 -> 0010`으로 똑같이 보인다.
+
+   PowerShell (입력이 화면에 보이므로 주변을 확인하고, 끝나면 창을 닫는다):
 
    ```powershell
-   $env:DATABASE_URL = Read-Host -MaskInput "live DB 주소"
+   $env:DATABASE_URL = Read-Host "live DB 주소"
+   if ($env:DATABASE_URL -like "postgres*") { "주소 확인됨" } else { "주소가 비었거나 형식이 다름 — 멈출 것" }
    $env:APP_MODE = "live"; $env:ONJIP_ENV_FILE = ""
    uv run python scripts/migrate.py
    Remove-Item Env:DATABASE_URL
@@ -90,7 +95,7 @@ DB 요청을 받는다. 그래서 마이그레이션을 먼저 돌리면 *옛 �
    | --- | --- |
    | `revision: 0005 -> 0010` | 정상 |
    | `revision: 0010 -> 0010` | 이미 적용됨. 다시 돌려도 안전하다 |
-   | `revision: base -> 0010` | **운영 DB가 아니다.** 빈 DB(대개 주소가 비어 로컬 SQLite 파일)에 실행됐다. 주소를 확인한다 |
+   | `revision: base -> 0010` | **운영 DB가 아니다.** 빈 DB에 실행됐다(주소가 비어 새 로컬 SQLite 파일이 만들어졌거나, 다른 DB). 주소를 확인한다 |
    | `Migration failed. …` | 연결·권한 문제. PostgreSQL은 실패 시 전체가 되돌려지므로 DB는 그대로다. **병합하지 않는다** |
 
 6. **실행 — demo.** 4~5를 demo DB 주소와 `APP_MODE=demo`로 한 번 더 한다.
@@ -102,11 +107,14 @@ DB 요청을 받는다. 그래서 마이그레이션을 먼저 돌리면 *옛 �
 8. **확인.** 두 배포 주소에서 각각:
 
    ```bash
-   curl -s -o /dev/null -w "%{http_code}\n" https://배포-주소/api/v1/meta   # demo 200, live 는 팀 접근 전 401
+   uv run python scripts/smoke_deploy.py https://demo-배포-주소
+   SMOKE_ACCESS_PASSWORD=... SMOKE_ADMIN_PASSWORD=... uv run python scripts/smoke_deploy.py https://live-배포-주소
    ```
 
-   화면에서 홈이 열리고, demo는 '우리 집 → 시연 상황 바꾸기'에 "생활: …" 6종이 보이면 된다.
-   503이 계속 나오면 그 프로젝트의 DB에 마이그레이션이 안 된 것이다(4~5를 그 DB로 다시).
+   `/api/v1/meta`만으로는 확인이 안 된다(DB를 읽지 않아 스키마가 어긋나도 200이다). 스크립트를 쓰기
+   어려우면 화면에서 직접 본다: 시작 → 홈이 열리고, demo는 '우리 집 → 시연 상황 바꾸기'에 "생활: …"
+   6종이 보이면 된다. 홈에서 "DB 마이그레이션이 필요합니다"(503)가 나오면 그 프로젝트의 DB에
+   마이그레이션이 안 된 것이다(4~5를 그 DB 주소로 다시).
 
 **되돌리기.** 새 배포에 문제가 있어 Vercel에서 이전 배포로 되돌리면, 옛 코드는 0010 스키마를 모르므로
 503이 된다. 코드만 되돌릴 수는 없다. 3번의 백업 가지로 DB도 함께 되돌리거나(그 사이의 기록은 잃는다),
