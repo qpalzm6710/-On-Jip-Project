@@ -196,6 +196,13 @@ class DemoScenario(StrEnum):
     HEAT_ALERT = "heat_alert"
     COLD_ALERT = "cold_alert"
     NO_INDOOR = "no_indoor"
+    # 생활 카드 시연 장면 (D-036). 4단계 엔진과 생활 카드 판단을 그대로 거친다.
+    LAUNDRY_OK = "laundry_ok"  # 빨래 널기 좋은 날
+    LAUNDRY_RAIN = "laundry_rain"  # 비 예보가 있는 날
+    TROPICAL_NIGHT = "tropical_night"  # 밤새 식지 않는 밤
+    NIGHT_VENT_LATER = "night_vent_later"  # 곧 시원해지는 밤
+    HUMID_DAY = "humid_day"  # 눅눅한 날 (제습)
+    WINTER_CONDENSATION = "winter_condensation"  # 겨울 결로
 
 
 class LivingCardKind(StrEnum):

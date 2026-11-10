@@ -15,6 +15,13 @@ const scenarioItems: DemoScenarioInfo[] = [
   { id: 'heat_alert', label: '폭염 주의', description: '실제 기상특보가 아니에요.' },
   { id: 'cold_alert', label: '한파 주의', description: '실제 기상특보가 아니에요.' },
   { id: 'no_indoor', label: '실내 정보 없음', description: '집 안 온도를 표시하지 않는 상황이에요.' },
+  // [D-036] 생활 카드 장면. 모의 서버는 생활 카드를 만들지 않는다(실제 서버만 판단한다).
+  { id: 'laundry_ok', label: '생활: 빨래 널기 좋은 날', description: '아침 장면이에요.' },
+  { id: 'laundry_rain', label: '생활: 비 예보가 있는 날', description: '아침 장면이에요.' },
+  { id: 'tropical_night', label: '생활: 밤새 식지 않는 밤', description: '밤 장면이에요.' },
+  { id: 'night_vent_later', label: '생활: 곧 시원해지는 밤', description: '밤 장면이에요.' },
+  { id: 'humid_day', label: '생활: 눅눅한 날', description: '제습을 안내하는 장면이에요.' },
+  { id: 'winter_condensation', label: '생활: 겨울 결로', description: '결로를 안내하는 장면이에요.' },
 ];
 const regions: RegionOut[] = [
   { dong_code: '4111515000', sido: '경기도', sigungu: '수원시 팔달구', eupmyeondong: '행궁동', label: '수원시 팔달구 행궁동' },
@@ -42,6 +49,13 @@ const fixtures: Record<DemoScenario, { values: Values; indoor: number | null; ac
   cooling_required: { values: { temp_c: 31, humidity_pct: 55, pty: 0, wind_ms: 1.0, pm10_grade: 1, pm25_grade: 1 }, indoor: 28.5, action: 'USE_COOLING', reasons: ['COOLING_REQUIRED'], withheld: [] },
   heat_guardrail: { values: { temp_c: 33, humidity_pct: 55, pty: 0, wind_ms: 1.0, pm10_grade: 1, pm25_grade: 1 }, indoor: 30.5, action: 'USE_COOLING', reasons: ['HEAT_RISK_GUARDRAIL'], withheld: ['VENTILATE'] },
   shelter_needed: { values: { temp_c: 33, humidity_pct: 55, pty: 0, wind_ms: 1.0, pm10_grade: 1, pm25_grade: 1 }, indoor: 31, action: 'GO_SHELTER', reasons: ['HEAT_RISK_GUARDRAIL', 'COOLING_UNAVAILABLE'], withheld: ['VENTILATE'] },
+  // D-036: 생활 카드 장면. 4단계로는 할 일이 없는 날들이다(실제 서버 값과 같은 입력).
+  laundry_ok: { values: { temp_c: 23, humidity_pct: 55, pty: 0, wind_ms: 1.0, pm10_grade: 1, pm25_grade: 1 }, indoor: 25, action: 'KEEP_SETTING', reasons: ['NO_CONDITION_MATCHED'], withheld: [] },
+  laundry_rain: { values: { temp_c: 23, humidity_pct: 60, pty: 0, wind_ms: 1.0, pm10_grade: 1, pm25_grade: 1 }, indoor: 25, action: 'KEEP_SETTING', reasons: ['NO_CONDITION_MATCHED'], withheld: [] },
+  tropical_night: { values: { temp_c: 27.5, humidity_pct: 75, pty: 0, wind_ms: 1.0, pm10_grade: 1, pm25_grade: 1 }, indoor: 27, action: 'KEEP_SETTING', reasons: ['NO_CONDITION_MATCHED'], withheld: [] },
+  night_vent_later: { values: { temp_c: 27, humidity_pct: 60, pty: 0, wind_ms: 1.0, pm10_grade: 1, pm25_grade: 1 }, indoor: 27, action: 'KEEP_SETTING', reasons: ['NO_CONDITION_MATCHED'], withheld: [] },
+  humid_day: { values: { temp_c: 25, humidity_pct: 92, pty: 0, wind_ms: 1.0, pm10_grade: 1, pm25_grade: 1 }, indoor: 26.5, action: 'KEEP_SETTING', reasons: ['NO_CONDITION_MATCHED'], withheld: [] },
+  winter_condensation: { values: { temp_c: -5, humidity_pct: 50, pty: 0, wind_ms: 1.0, pm10_grade: 1, pm25_grade: 1 }, indoor: 20, action: 'KEEP_SETTING', reasons: ['NO_CONDITION_MATCHED'], withheld: [] },
 };
 
 export function makeMockHome(scenario: DemoScenario = 'no_indoor'): HomeResponse {

@@ -79,6 +79,7 @@ def effective_indoor(db, household, scenario, now):
             observed_at=demo_observed_at(now),
             entered_at=demo_observed_at(now),
             mode=household.mode,
+            humidity_pct=scenario.indoor_humidity_pct,
         )
     return None
 

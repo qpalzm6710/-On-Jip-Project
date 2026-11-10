@@ -42,11 +42,11 @@ describe('앞으로 6시간 예보', () => {
   it('예보가 연결되지 않았으면 묶음을 만들지 않는다', () => { expect(forecastGroup(makeMockHome('ventilate_ok'))).toBeNull(); });
   it('시각·기온·강수를 한국 시각으로 쓰고 발표 시각을 밝힌다', () => {
     const group = forecastGroup(withForecast({ ...base, hours: [hour(3), hour(4, { temp_c: 28.4, pty: 1 })] }))!;
-    expect(group.rows.map(r => [r.label, r.value])).toEqual([['오후 12시', '27° · 강수 없음'], ['오후 1시', '28.4° · 비']]);
+    expect(group.rows.map(r => [r.label, r.value])).toEqual([['오후 12시 예보', '27° · 습도 60% · 강수 없음'], ['오후 1시 예보', '28.4° · 습도 60% · 비']]);
     expect(group.source).toBe('기상청 초단기예보, 오전 10:30 발표');
   });
   it('빈 값은 0이나 강수 없음으로 바꾸지 않는다', () => {
-    const group = forecastGroup(withForecast({ ...base, hours: [hour(3, { temp_c: null }), hour(4, { temp_c: null, pty: null })] }))!;
+    const group = forecastGroup(withForecast({ ...base, hours: [hour(3, { temp_c: null, humidity_pct: null }), hour(4, { temp_c: null, humidity_pct: null, pty: null })] }))!;
     expect(group.rows.map(r => r.value)).toEqual(['강수 없음', '자료 없음']);
     expect(group.rows[1].muted).toBe(true);
   });

@@ -188,7 +188,7 @@ fieldset:disabled .choice { cursor: not-allowed; opacity: 0.6; }
 /* [D-033] 생활 안내 */
 .living { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; }
 .living__list { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
-.living__item { display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; border-radius: var(--v3-radius-lg); background: var(--v3-bg-muted); }
+.living__item { display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; border: var(--v3-line) solid var(--v3-line-default); border-radius: var(--v3-radius-lg); }
 .living__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .living__trial { flex: none; padding: 2px 8px; border: var(--v3-line) solid var(--v3-line-default); border-radius: var(--v3-radius-full); color: var(--v3-text-body); white-space: nowrap; }
 .living__done { align-self: flex-start; width: auto; min-height: var(--v3-touch-row); margin-top: 4px; }

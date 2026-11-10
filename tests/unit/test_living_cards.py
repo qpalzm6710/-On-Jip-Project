@@ -286,6 +286,18 @@ def test_no_condensation_card_when_air_is_dry_or_outside_is_mild():
     assert LivingCardCode.CONDENSATION_VENT not in cards(WINTER, cold, indoor(WINTER, 20.0))
 
 
+def test_condensation_risk_suppresses_good_laundry_day():
+    # 겨울 아침, 예보는 맑고 건조하다. 그래도 결로 위험이 있으면 실내 건조를 권하지 않는다.
+    snap = snapshot(
+        WINTER, forecast(WINTER, temp_c=-5.0, humidity_pct=50.0), **{EnvKey.TEMP_C: -5.0}
+    )
+    humid_room = cards(WINTER, snap, indoor(WINTER, 20.0, 60.0))
+    assert LivingCardCode.CONDENSATION_VENT in humid_room
+    assert LivingCardCode.LAUNDRY_OK not in humid_room
+    dry_room = cards(WINTER, snap, indoor(WINTER, 20.0, 35.0))
+    assert LivingCardCode.LAUNDRY_OK in dry_room  # 결로 위험이 없으면 그대로 나온다
+
+
 def test_condensation_uses_exhaust_fan_when_window_cannot_open():
     dusty = snapshot(WINTER, None, **{EnvKey.TEMP_C: -5.0, EnvKey.PM10_GRADE: 4.0})
     message = cards(WINTER, dusty, indoor(WINTER, 20.0, 60.0))[
