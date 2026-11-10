@@ -224,6 +224,53 @@ describe('X2 시작·새로 등록', () => {
   });
 });
 
+describe('[D-030] 전기요금 계산 기준', () => {
+  const settingsWith = (household: HomeResponse['household']) => {
+    const fetcher = vi.fn((path: string, init?: RequestInit) => Promise.resolve(
+      path.endsWith('/meta') ? response({ ...mockMeta, demo_scenarios_enabled: false })
+        : init?.method === 'PATCH' ? response({ ...household, ...JSON.parse(String(init.body)) })
+          : response(household)));
+    vi.stubGlobal('fetch', fetcher);
+    render(<MemoryRouter initialEntries={['/settings']}><App/></MemoryRouter>);
+    return fetcher;
+  };
+  const patchBody = (fetcher: ReturnType<typeof settingsWith>) => JSON.parse(String(fetcher.mock.calls.find(([, init]) => init?.method === 'PATCH')![1]!.body));
+
+  it('입력한 값이 없으면 "입력 안 함"으로 보이고, 적은 값만 보낸다(나머지는 null)', async () => {
+    const fetcher = settingsWith(makeMockHome('ventilate_ok').household);
+    fireEvent.click(await screen.findByRole('button', { name: /전기요금 계산 기준.*입력 안 함/ }));
+    const dialog = screen.getByRole('dialog', { name: ko.tariff.sheetTitle });
+    fireEvent.change(within(dialog).getByLabelText(ko.tariff.usageLabel), { target: { value: '320' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: ko.tariff.save }));
+    await waitFor(() => expect(fetcher.mock.calls.some(([, init]) => init?.method === 'PATCH')).toBe(true));
+    // 모르는 값을 0이나 가정값으로 채워 보내지 않는다.
+    expect(patchBody(fetcher)).toEqual({ monthly_usage_kwh: 320, cooling_power_w: null, contract_type: null });
+    expect(await screen.findByRole('button', { name: /전기요금 계산 기준.*월 320kWh/ })).toBeInTheDocument();
+  });
+
+  it('저장된 값으로 채워 열고, 지우면 null로 되돌린다', async () => {
+    const fetcher = settingsWith({ ...makeMockHome('ventilate_ok').household, monthly_usage_kwh: 320, cooling_power_w: 900, contract_type: 'high_voltage' });
+    fireEvent.click(await screen.findByRole('button', { name: /월 320kWh · 에어컨 900W · 주택용 고압/ }));
+    const dialog = screen.getByRole('dialog', { name: ko.tariff.sheetTitle });
+    expect(within(dialog).getByLabelText(ko.tariff.usageLabel)).toHaveValue(320);
+    expect(within(dialog).getByLabelText(ko.tariff.powerLabel)).toHaveValue(900);
+    expect(within(dialog).getByLabelText(/^주택용 고압/)).toBeChecked();
+    fireEvent.change(within(dialog).getByLabelText(ko.tariff.powerLabel), { target: { value: '' } });
+    fireEvent.click(within(dialog).getByLabelText(/^잘 모르겠어요/));
+    fireEvent.click(within(dialog).getByRole('button', { name: ko.tariff.save }));
+    await waitFor(() => expect(fetcher.mock.calls.some(([, init]) => init?.method === 'PATCH')).toBe(true));
+    expect(patchBody(fetcher)).toEqual({ monthly_usage_kwh: 320, cooling_power_w: null, contract_type: null });
+  });
+
+  it('닫으면 아무것도 보내지 않는다', async () => {
+    const fetcher = settingsWith(makeMockHome('ventilate_ok').household);
+    fireEvent.click(await screen.findByRole('button', { name: /전기요금 계산 기준/ }));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: ko.tariff.cancel }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(fetcher.mock.calls.every(([, init]) => !init?.method || init.method === 'GET')).toBe(true);
+  });
+});
+
 describe('D2 담당자 오늘 현황', () => {
   const zero = { done: 0, difficult: 0, later: 0 };
   const summary = {

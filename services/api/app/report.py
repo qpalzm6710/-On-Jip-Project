@@ -88,17 +88,32 @@ def build_report(
     protective = _done_counts(db, household, since, PROTECTING_ACTIONS)
 
     saved_minutes = ventilation * config.saved_minutes_per_ventilation
+    # 가구가 입력한 값이 있으면 그 값을, 없으면 config의 가정값을 쓴다 (D-030).
+    # 같은 2시간 냉방도 월 사용량과 기기에 따라 금액이 8배까지 벌어지므로, 전 가구에 같은
+    # 상수를 쓰면 '가구별로 다른 척하는 단일 숫자'가 된다.
+    power_w = household.cooling_power_w or config.cooling_power_w
+    usage_kwh = (
+        household.monthly_usage_kwh
+        if household.monthly_usage_kwh is not None
+        else config.monthly_baseline_kwh
+    )
+    contract = household.contract_type or config.contract_type
+    known = sum(
+        value is not None for value in (household.cooling_power_w, household.monthly_usage_kwh)
+    )
     # 아낀 전력량: E = (P_avg x T) / 1000
-    saved_kwh = (config.cooling_power_w or 0) * (saved_minutes / 60) / 1000
+    saved_kwh = (power_w or 0) * (saved_minutes / 60) / 1000
     saved_won = None
+    tariff_basis = None
     if config.tariff_confirmed:
         # 누진 구조이므로 한계비용으로 계산한다. 기준 달은 집계 끝 시점(KST 표시 기준은 edge).
         saved_won = config.kepco.marginal_cost(
-            config.monthly_baseline_kwh,
+            usage_kwh,
             saved_kwh,
             month=now.month,
-            contract=config.contract_type,
+            contract=contract,
         )
+        tariff_basis = ("assumed", "partial", "household")[known]
 
     feelings = list(
         db.scalars(
@@ -126,6 +141,7 @@ def build_report(
         saved_kwh=round(saved_kwh, 2) if config.tariff_confirmed else None,
         saved_won=saved_won,
         tariff_confirmed=config.tariff_confirmed,
+        tariff_basis=tariff_basis,
         protected_minutes=protective * config.protected_minutes_per_action,
         protective_done_count=protective,
         comfort_total=len(feelings),

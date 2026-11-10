@@ -209,6 +209,9 @@ export type HouseholdIn = {
   has_cooling?: YesNoUnknown;
   heating_type?: HeatingType;
   housing_type?: HousingType;
+  monthly_usage_kwh?: number | null;
+  cooling_power_w?: number | null;
+  contract_type?: TariffContract | null;
 };
 
 export type HouseholdOut = {
@@ -221,6 +224,9 @@ export type HouseholdOut = {
   housing_type: HousingType;
   created_at: string;
   updated_at: string;
+  monthly_usage_kwh?: number | null;
+  cooling_power_w?: number | null;
+  contract_type?: TariffContract | null;
 };
 
 export type HouseholdPatch = {
@@ -228,7 +234,14 @@ export type HouseholdPatch = {
   has_cooling?: YesNoUnknown | null;
   heating_type?: HeatingType | null;
   housing_type?: HousingType | null;
+  monthly_usage_kwh?: number | null;
+  cooling_power_w?: number | null;
+  contract_type?: TariffContract | null;
 };
+
+export type TariffContract = "low_voltage" | "high_voltage";
+
+export type TariffBasis = "household" | "partial" | "assumed";
 
 export type HousingType = "apartment" | "row_multiplex" | "detached" | "officetel" | "other" | "unknown";
 
@@ -333,6 +346,7 @@ export type ReportOut = {
   saved_kwh?: number | null;
   saved_won?: number | null;
   tariff_confirmed: boolean;
+  tariff_basis?: TariffBasis | null;
   protected_minutes: number;
   protective_done_count: number;
   comfort_total: number;

@@ -76,7 +76,8 @@ function recommendation() {
   events.unshift({ type: 'recommendation', id: home.recommendation.recommendation_id, recommendation_id: home.recommendation.recommendation_id, occurred_at: stamp(), title: home.recommendation.title, action_code: home.recommendation.action_code });
 }
 const scenarios = () => ({ current: home.demo_scenario ?? null, items: scenarioItems });
-const setHousehold = (body: HouseholdIn) => { const region = regions.find(r => r.dong_code === body.dong_code) ?? null; home.household = { ...home.household, ...body, dong_code: region?.dong_code ?? null, region, updated_at: stamp() } as HouseholdOut; };
+// [D-030] dong_code가 없는 PATCH(요금 입력만 고칠 때)는 동네를 건드리지 않는다.
+const setHousehold = (body: HouseholdIn) => { const region = 'dong_code' in body ? regions.find(r => r.dong_code === body.dong_code) ?? null : home.household.region; home.household = { ...home.household, ...body, dong_code: region?.dong_code ?? null, region, updated_at: stamp() } as HouseholdOut; };
 
 export async function mockRequest(path: string, method: string, body?: unknown): Promise<unknown> {
   // This additional guard also prevents accidental direct use in a production context.

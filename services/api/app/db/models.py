@@ -31,6 +31,10 @@ class Household(Base):
     has_cooling: Mapped[str] = mapped_column(String(16))  # YesNoUnknown
     heating_type: Mapped[str] = mapped_column(String(32))  # HeatingType
     housing_type: Mapped[str] = mapped_column(String(32))  # HousingType
+    # D-030 요금 환산의 가구별 입력. 모르면 NULL이고 그때는 config의 가정값을 쓴다.
+    monthly_usage_kwh: Mapped[float | None] = mapped_column(Float)  # 지난달 고지서의 사용량
+    cooling_power_w: Mapped[float | None] = mapped_column(Float)  # 냉방기 명판의 소비전력
+    contract_type: Mapped[str | None] = mapped_column(String(16))  # low_voltage | high_voltage
     demo_scenario: Mapped[str | None] = mapped_column(String(32))  # demo mode only
     demo_scenario_set_at: Mapped[datetime | None]
     created_at: Mapped[datetime]

@@ -9,8 +9,10 @@ export function durationText(minutes: number) {
   return ko.history.report.hours(Math.floor(safe / 60), safe % 60);
 }
 
-export function ReportCard({ report }: { report: ReportOut }) {
+export function ReportCard({ report, onEditTariff }: { report: ReportOut; onEditTariff?: () => void }) {
   const r = ko.history.report;
+  // [D-030] 금액의 근거를 밝힌다. 서버가 근거를 알려 주지 않으면(이전 응답) 가정값으로 본다.
+  const basisNote = report.tariff_basis === 'household' ? r.basisHousehold : report.tariff_basis === 'partial' ? r.basisPartial : r.assumption;
   const nothing = report.ventilation_done_count === 0
     && report.protective_done_count === 0
     && report.comfort_total === 0;
@@ -44,7 +46,9 @@ export function ReportCard({ report }: { report: ReportOut }) {
         </li>
       </ul>
       <p className="type-caption text-sub">{r.note}</p>
-      {report.saved_won != null && <p className="type-caption text-sub">{r.assumption}</p>}
+      {report.saved_won != null && <p className="type-caption text-sub">{basisNote}</p>}
+      {report.saved_won != null && report.tariff_basis !== 'household' && onEditTariff &&
+        <button type="button" className="btn btn--secondary" onClick={onEditTariff}>{r.editTariff}</button>}
     </>}
   </section>;
 }

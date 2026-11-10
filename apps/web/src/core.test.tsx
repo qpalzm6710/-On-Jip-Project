@@ -8,6 +8,7 @@ import { ScenarioSelect } from './components/ScenarioSelect';
 import { CompareBar, rulerRange, separateDots } from './components/CompareBar';
 import { ReportCard, durationText } from './components/ReportCard';
 import type { EnvValueOut, HomeResponse } from './contracts';
+import { ko } from './copy/ko';
 import { clock, degrees } from './format';
 import { dataStatuses, envRow, evidenceGroups, evidenceSummary, headline } from './home-model';
 import { makeMockHome, mockMeta } from './mock';
@@ -287,6 +288,28 @@ describe('안심·절약 기록 리포트', () => {
   it('근거가 확정되면 금액을 보여 준다', () => {
     render(<ReportCard report={{ ...base, saved_won: 12345, tariff_confirmed: true }}/>);
     expect(screen.getByText('약 12,345원 아낀 것으로 보여요')).toBeInTheDocument();
+  });
+
+  it('[D-030] 금액의 근거를 밝히고, 가정값이면 우리 집 값으로 계산하기를 권한다', () => {
+    const edit = vi.fn();
+    const money = { ...base, saved_won: 12345, tariff_confirmed: true };
+    const { rerender } = render(<ReportCard report={{ ...money, tariff_basis: 'assumed' }} onEditTariff={edit}/>);
+    expect(screen.getByText(ko.history.report.assumption)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: ko.history.report.editTariff }));
+    expect(edit).toHaveBeenCalledTimes(1);
+    rerender(<ReportCard report={{ ...money, tariff_basis: 'partial' }} onEditTariff={edit}/>);
+    expect(screen.getByText(ko.history.report.basisPartial)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: ko.history.report.editTariff })).toBeInTheDocument();
+    rerender(<ReportCard report={{ ...money, tariff_basis: 'household' }} onEditTariff={edit}/>);
+    expect(screen.getByText(ko.history.report.basisHousehold)).toBeInTheDocument();
+    expect(screen.queryByText(ko.history.report.assumption)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: ko.history.report.editTariff })).not.toBeInTheDocument();
+  });
+
+  it('[D-030] 금액이 없으면 근거 문구도 계산하기 버튼도 보이지 않는다', () => {
+    render(<ReportCard report={base} onEditTariff={() => {}}/>);
+    expect(screen.queryByText(ko.history.report.assumption)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: ko.history.report.editTariff })).not.toBeInTheDocument();
   });
 
   it('건강 보호 시간과 쾌적 전환을 보여 준다', () => {

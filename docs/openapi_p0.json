@@ -2055,6 +2055,47 @@
           "housing_type": {
             "$ref": "#/components/schemas/HousingType",
             "default": "unknown"
+          },
+          "monthly_usage_kwh": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 3000.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Monthly Usage Kwh"
+          },
+          "cooling_power_w": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 10000.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cooling Power W"
+          },
+          "contract_type": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "low_voltage",
+                  "high_voltage"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contract Type"
           }
         },
         "type": "object",
@@ -2109,6 +2150,43 @@
             "type": "string",
             "format": "date-time",
             "title": "Updated At"
+          },
+          "monthly_usage_kwh": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Monthly Usage Kwh"
+          },
+          "cooling_power_w": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cooling Power W"
+          },
+          "contract_type": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "low_voltage",
+                  "high_voltage"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contract Type"
           }
         },
         "type": "object",
@@ -2167,11 +2245,52 @@
                 "type": "null"
               }
             ]
+          },
+          "monthly_usage_kwh": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 3000.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Monthly Usage Kwh"
+          },
+          "cooling_power_w": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 10000.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cooling Power W"
+          },
+          "contract_type": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "low_voltage",
+                  "high_voltage"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contract Type"
           }
         },
         "type": "object",
         "title": "HouseholdPatch",
-        "description": "PATCH /api/v1/households/current. Omitted fields unchanged; explicit null dong_code=모름."
+        "description": "PATCH /api/v1/households/current. Omitted fields unchanged; explicit null dong_code=모름.\n\nD-030의 세 요금 입력도 explicit null이 '모름으로 되돌리기'다."
       },
       "HousingType": {
         "type": "string",
@@ -2927,6 +3046,22 @@
             "type": "boolean",
             "title": "Tariff Confirmed",
             "default": false
+          },
+          "tariff_basis": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "household",
+                  "partial",
+                  "assumed"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tariff Basis"
           },
           "protected_minutes": {
             "type": "integer",

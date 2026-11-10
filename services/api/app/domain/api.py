@@ -7,6 +7,7 @@ Error responses use {"error": {"code": ErrorCode, "message": str}} with codes fr
 """
 
 from enum import StrEnum
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
 
@@ -68,6 +69,14 @@ class RegionSearchResponse(BaseModel):
 # ---------- households ----------
 
 
+# D-030 요금 환산의 가구별 입력. 범위는 판단 기준값이 아니라 오입력을 거르는 입력 검증이다
+# (예: 원 단위 금액을 kWh 칸에 넣는 실수). 주택용 가구의 현실적인 상한보다 넉넉하게 둔다.
+MonthlyUsageKwh = Annotated[float, Field(gt=0, le=3000)]
+CoolingPowerW = Annotated[float, Field(gt=0, le=10000)]
+TariffContract = Literal["low_voltage", "high_voltage"]
+TariffBasis = Literal["household", "partial", "assumed"]
+
+
 class HouseholdIn(BaseModel):
     """POST /api/v1/households. dong_code=None means 모름. All fields accept 'unknown'."""
 
@@ -75,15 +84,25 @@ class HouseholdIn(BaseModel):
     has_cooling: YesNoUnknown = YesNoUnknown.UNKNOWN
     heating_type: HeatingType = HeatingType.UNKNOWN
     housing_type: HousingType = HousingType.UNKNOWN
+    # D-030 요금 환산의 가구별 입력. 모두 선택이며 null=모름(그때는 가정값으로 계산한다).
+    monthly_usage_kwh: MonthlyUsageKwh | None = None
+    cooling_power_w: CoolingPowerW | None = None
+    contract_type: TariffContract | None = None
 
 
 class HouseholdPatch(BaseModel):
-    """PATCH /api/v1/households/current. Omitted fields unchanged; explicit null dong_code=모름."""
+    """PATCH /api/v1/households/current. Omitted fields unchanged; explicit null dong_code=모름.
+
+    D-030의 세 요금 입력도 explicit null이 '모름으로 되돌리기'다.
+    """
 
     dong_code: str | None = None
     has_cooling: YesNoUnknown | None = None
     heating_type: HeatingType | None = None
     housing_type: HousingType | None = None
+    monthly_usage_kwh: MonthlyUsageKwh | None = None
+    cooling_power_w: CoolingPowerW | None = None
+    contract_type: TariffContract | None = None
 
 
 class HouseholdOut(BaseModel):
@@ -96,6 +115,9 @@ class HouseholdOut(BaseModel):
     housing_type: HousingType
     created_at: UtcDatetime
     updated_at: UtcDatetime
+    monthly_usage_kwh: float | None = None  # D-030, null=모름
+    cooling_power_w: float | None = None
+    contract_type: TariffContract | None = None
 
 
 # ---------- home ----------
@@ -237,6 +259,9 @@ class ReportOut(BaseModel):
     saved_kwh: float | None = None  # 아낀 전력량. 요금 기준 확정 전에는 None
     saved_won: int | None = None  # 누진 한계비용 기준 절감액 (D-028)
     tariff_confirmed: bool = False
+    # 금액이 무엇을 기준으로 계산됐는가 (D-030). 금액이 없으면 None.
+    #   household = 월 사용량·소비전력 모두 가구 입력 / partial = 하나만 / assumed = 둘 다 가정값
+    tariff_basis: TariffBasis | None = None
     # [2] 건강 체감
     protected_minutes: int = 0
     protective_done_count: int = 0

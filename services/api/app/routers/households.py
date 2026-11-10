@@ -38,7 +38,14 @@ def household_out(household, request):
         housing_type=household.housing_type,
         created_at=utc(household.created_at),
         updated_at=utc(household.updated_at),
+        monthly_usage_kwh=household.monthly_usage_kwh,
+        cooling_power_w=household.cooling_power_w,
+        contract_type=household.contract_type,
     )
+
+
+# D-030: 이 값들은 선택 입력이라 null이 '모름으로 되돌리기'다(다른 항목의 모름은 "unknown").
+NULLABLE_FIELDS = ("dong_code", "monthly_usage_kwh", "cooling_power_w", "contract_type")
 
 
 def validate_dong(code, request):
@@ -99,7 +106,7 @@ def patch_current_household(
     values = body.model_dump(mode="json", exclude_unset=True)
     if "dong_code" in values:
         validate_dong(values["dong_code"], request)
-    if any(v is None for k, v in values.items() if k != "dong_code"):
+    if any(v is None for k, v in values.items() if k not in NULLABLE_FIELDS):
         fail(422, "모름은 unknown으로 입력해 주세요.")
     household = db.get(Household, household.id)
     for key, value in values.items():

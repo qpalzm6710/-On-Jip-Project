@@ -268,3 +268,85 @@ def test_other_household_is_excluded(db, household, config):
 
 def test_report_version_is_reported(db, household, config):
     assert build_report(db, household, config, NOW).report_version == config.report_version
+
+
+# ---------- D-030 가구별 요금 입력 ----------
+
+
+def set_inputs(db, household, **values):
+    for key, value in values.items():
+        setattr(household, key, value)
+    db.commit()
+
+
+def test_basis_is_assumed_when_household_gave_nothing(db, household, config):
+    add_answered(db, household, "VENTILATE")
+    report = build_report(db, household, config, NOW)
+    assert report.tariff_basis == "assumed"
+    assert report.saved_won == config.kepco.marginal_cost(
+        config.monthly_baseline_kwh,
+        config.cooling_power_w * config.saved_minutes_per_ventilation / 60 / 1000,
+        month=NOW.month,
+        contract=config.contract_type,
+    )
+
+
+def test_household_inputs_replace_assumed_values(db, household, config):
+    """월 사용량과 소비전력을 입력한 가구는 그 값으로 계산한다(하계 3단계·스탠드형)."""
+    set_inputs(db, household, monthly_usage_kwh=500, cooling_power_w=1200)
+    for _ in range(10):
+        add_answered(db, household, "VENTILATE")
+    report = build_report(db, household, config, NOW)
+    saved_kwh = 1200 * (10 * config.saved_minutes_per_ventilation / 60) / 1000
+    assert report.tariff_basis == "household"
+    assert report.saved_kwh == round(saved_kwh, 2)
+    assert report.saved_won == config.kepco.marginal_cost(
+        500, saved_kwh, month=NOW.month, contract=config.contract_type
+    )
+    # 같은 실천 횟수라도 가정값(1단계·600W)으로 계산한 금액보다 훨씬 크다.
+    set_inputs(db, household, monthly_usage_kwh=None, cooling_power_w=None)
+    assert report.saved_won > 3 * build_report(db, household, config, NOW).saved_won
+
+
+@pytest.mark.parametrize(
+    "inputs", [{"monthly_usage_kwh": 350}, {"cooling_power_w": 900}], ids=["usage", "power"]
+)
+def test_one_input_is_partial_and_the_other_stays_assumed(db, household, config, inputs):
+    set_inputs(db, household, **inputs)
+    add_answered(db, household, "VENTILATE")
+    report = build_report(db, household, config, NOW)
+    power = inputs.get("cooling_power_w", config.cooling_power_w)
+    usage = inputs.get("monthly_usage_kwh", config.monthly_baseline_kwh)
+    assert report.tariff_basis == "partial"
+    assert report.saved_won == config.kepco.marginal_cost(
+        usage,
+        power * config.saved_minutes_per_ventilation / 60 / 1000,
+        month=NOW.month,
+        contract=config.contract_type,
+    )
+
+
+def test_household_contract_type_is_used(db, household, config):
+    set_inputs(db, household, monthly_usage_kwh=500, cooling_power_w=1200)
+    for _ in range(10):
+        add_answered(db, household, "VENTILATE")
+    low = build_report(db, household, config, NOW).saved_won
+    set_inputs(db, household, contract_type="high_voltage")
+    high = build_report(db, household, config, NOW)
+    assert high.saved_won == config.kepco.marginal_cost(
+        500, 12.0, month=NOW.month, contract="high_voltage"
+    )
+    assert high.saved_won < low  # 고압 단가가 더 낮다
+    # 계약 종류만 입력한 것은 '가구 기준'으로 치지 않는다. 금액을 좌우하는 두 값이 기준이다.
+    set_inputs(db, household, monthly_usage_kwh=None, cooling_power_w=None)
+    assert build_report(db, household, config, NOW).tariff_basis == "assumed"
+
+
+def test_household_inputs_do_not_unlock_an_unconfirmed_tariff(db, household, config):
+    """요금표 자체가 확정되지 않았으면 가구가 값을 입력해도 금액을 지어내지 않는다."""
+    unconfirmed = config.model_copy(update={"tariff_confirmed": False})
+    set_inputs(db, household, monthly_usage_kwh=500, cooling_power_w=1200)
+    add_answered(db, household, "VENTILATE")
+    report = build_report(db, household, unconfirmed, NOW)
+    assert report.saved_won is None and report.saved_kwh is None
+    assert report.tariff_basis is None
