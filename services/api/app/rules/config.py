@@ -21,6 +21,8 @@ class RulesConfig(BaseModel):
     ventilate_indoor_min_c: float
     ventilate_temp_margin_c: float = Field(gt=0)
     ventilate_humidity_max_pct: float = Field(gt=0, le=100)
+    # 실내 습도를 아는 가구: 외기 이슬점이 실내 이슬점보다 이 값(℃) 이상 낮아야 환기 (D-029)
+    ventilate_dewpoint_margin_c: float = Field(ge=0)
     # [2단계] 열기 유입 사전 차단
     heat_ingress_margin_c: float = Field(gt=0)
     # [3단계] 필수 냉방 가동 (주의 임계선)

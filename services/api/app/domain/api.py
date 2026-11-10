@@ -143,6 +143,7 @@ class IndoorOut(BaseModel):
     observed_at: UtcDatetime
     entered_at: UtcDatetime
     quality: Quality  # valid | stale
+    humidity_pct: float | None = None  # D-029: 실내 상대습도(%). 입력한 가구만 값이 있다
 
 
 class RecommendationOut(BaseModel):
@@ -274,6 +275,8 @@ class HomeResponse(BaseModel):
 
 class IndoorIn(BaseModel):
     temperature_c: float = Field(ge=-10, le=50)
+    # D-029: 온습도계가 있는 가구만 입력. 0은 관측될 수 없는 값이라 받지 않는다
+    humidity_pct: float | None = Field(default=None, gt=0, le=100)
     observed_at: UtcDatetime | None = None  # default: now
     location: str | None = Field(default=None, max_length=32)
 
@@ -281,6 +284,7 @@ class IndoorIn(BaseModel):
 class IndoorCreated(BaseModel):
     observation_id: str
     temperature_c: float
+    humidity_pct: float | None = None
     source: str
     observed_at: UtcDatetime
     entered_at: UtcDatetime

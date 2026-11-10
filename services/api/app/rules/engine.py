@@ -1,7 +1,8 @@
 """하절기 폭염 대응 4단계 행동 판단 엔진 (rules v1.0, DECISIONS D-024).
 
 확정본(2026-10-29)의 4단계 기준:
-  [1단계] 창문 환기 골든타임  실내 ≥ 26℃ & 외기 ≤ 실내 − 1.5℃ & 습도 < 70% & 비·먼지 없음
+  [1단계] 창문 환기 골든타임  실내 ≥ 26℃ & 외기 ≤ 실내 − 1.5℃ & 습도 조건 & 비·먼지 없음
+              습도 조건은 실내 습도를 알면 이슬점 비교, 모르면 외기 습도 < 70% (D-029)
   [2단계] 열기 유입 사전 차단  바깥이 집 안보다 더워짐 → 창문 닫고 커튼
   [3단계] 필수 냉방 가동      자연 환기 불가 & 실내 ≥ 28℃ (주의 임계선)
   [4단계] 폭염 안전 가드레일  실내 ≥ 30℃ (위험 임계선) → 절감보다 생명 보호 최우선
@@ -24,6 +25,7 @@ from app.domain.enums import Outcome as O
 from app.domain.enums import ReasonCode as R
 from app.domain.env import EnvironmentSnapshot, IndoorReading
 from app.domain.recommendation import ComfortContext, DemoFlags, RecommendationDraft
+from app.psychro import dew_point_c
 
 from .config import RulesConfig
 
@@ -229,14 +231,29 @@ def evaluate(
     # ── [1단계] 창문 환기 골든타임의 성립 여부 ───────────────────────────────
     # 습도는 환기 판단에만 필요하다. 확인되지 않으면 환기를 권하지 않을 뿐,
     # 다른 단계는 그대로 판단한다 (결측을 '좋음'으로 바꾸지 않는다, AGENTS.md 3).
+    #
+    # 습도 조건은 두 갈래다 (D-029). 상대습도는 온도의 함수라 실내·실외를 직접 비교할 수 없으므로,
+    # 실내 습도를 아는 가구는 이슬점(수증기량)으로 비교한다. 실내 습도를 모르는 가구는 비교할
+    # 대상이 없으므로 확정본의 외기 습도 상한을 그대로 쓴다(실내 습도를 추정해 채우지 않는다).
     humidity = _fresh(snapshot, K.HUMIDITY_PCT, rules, now)
+    indoor_rh = indoor.humidity_pct if indoor_ok else None
     can_ventilate = False
     vent_block = None
+    drier_outside = False  # 이슬점 비교로 "바깥 공기가 더 건조함"이 확인됐는가
     if outdoor_complete and indoor_ok and not hazards:
         if indoor_c < rules.ventilate_indoor_min_c:
             vent_block = R.INDOOR_TOO_COOL_TO_VENT
-        elif humidity is None:
+        elif humidity is None or humidity <= 0:
+            # 외기 습도 0 이하는 관측될 수 없는 값이다. 확인되지 않은 것으로 본다.
             vent_block = R.WEATHER_DATA_MISSING
+        elif indoor_rh is not None:
+            outdoor_dew = dew_point_c(valid[K.TEMP_C], humidity)
+            indoor_dew = dew_point_c(indoor_c, indoor_rh)
+            if outdoor_dew > indoor_dew - rules.ventilate_dewpoint_margin_c:
+                vent_block = R.OUTDOOR_HUMID
+            elif valid[K.TEMP_C] <= indoor_c - rules.ventilate_temp_margin_c:
+                can_ventilate = True
+                drier_outside = True
         elif humidity >= rules.ventilate_humidity_max_pct:
             vent_block = R.OUTDOOR_HUMID
         elif valid[K.TEMP_C] <= indoor_c - rules.ventilate_temp_margin_c:
@@ -288,7 +305,9 @@ def evaluate(
             A.VENTILATE,
             O.ADVICE,
             "창문을 열어 환기해 보세요",
-            f"바깥이 집 안보다 {gap:.1f}℃ 시원해요. 비·먼지·바람 조건도 괜찮아요. "
+            f"바깥이 집 안보다 {gap:.1f}℃ 시원해요. "
+            + ("공기도 더 보송해요. " if drier_outside else "")
+            + "비·먼지·바람 조건도 괜찮아요. "
             "창문을 열어 요금 걱정 없이 열기를 식혀 보세요.",
             (R.OUTDOOR_COOLER,),
         )

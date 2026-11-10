@@ -235,6 +235,7 @@ export type HousingType = "apartment" | "row_multiplex" | "detached" | "officete
 export type IndoorCreated = {
   observation_id: string;
   temperature_c: number;
+  humidity_pct?: number | null;
   source: string;
   observed_at: string;
   entered_at: string;
@@ -242,6 +243,7 @@ export type IndoorCreated = {
 
 export type IndoorIn = {
   temperature_c: number;
+  humidity_pct?: number | null;
   observed_at?: string | null;
   location?: string | null;
 };
@@ -253,6 +255,7 @@ export type IndoorOut = {
   observed_at: string;
   entered_at: string;
   quality: Quality;
+  humidity_pct?: number | null;
 };
 
 export type MetaOut = {

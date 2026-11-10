@@ -202,21 +202,30 @@ function IndoorPill({ v }: { v: HomeShared }) {
 /** 고치기는 현재 값으로 채워 열고, 저장하면 새 관측으로 기록한다(기존 값을 덮어쓰지 않음). */
 function IndoorSheet({ home, disabled, refresh, onError, onClose }: { home: HomeResponse; disabled: boolean; refresh: () => Promise<void>; onError: (e: unknown) => void; onClose: () => void }) {
   const current = indoorTemp(home);
+  const currentHumidity = home.indoor?.source === 'manual' ? home.indoor.humidity_pct ?? null : null;
   const [value, setValue] = useState(current === null ? '' : String(current));
+  // [D-029] 습도는 온습도계가 있는 집만 적는다. 비워 두면 보내지 않는다(모르는 값을 0으로 채우지 않음).
+  const [humidity, setHumidity] = useState(currentHumidity === null ? '' : String(currentHumidity));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
   const inputId = useId();
+  const humidityId = useId();
+  const humidityHintId = useId();
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (busy || !value.trim()) return;
     setBusy(true); setError(false);
-    try { await api('/api/v1/indoor-observations', 'POST', { temperature_c: Number(value) }); onClose(); await refresh(); }
+    const body = humidity.trim() ? { temperature_c: Number(value), humidity_pct: Number(humidity) } : { temperature_c: Number(value) };
+    try { await api('/api/v1/indoor-observations', 'POST', body); onClose(); await refresh(); }
     catch (err) { onError(err); setError(true); setBusy(false); }
   }
   return <Sheet title={ko.home.indoorSheetTitle} lead={ko.home.indoorHint} onClose={onClose}>
     <form className="stack" onSubmit={e => void submit(e)}>
       <label htmlFor={inputId} className="type-body-medium">{ko.home.indoorLabel}</label>
       <div className="field"><input id={inputId} type="number" inputMode="decimal" min={-10} max={50} step={0.1} required value={value} onChange={e => setValue(e.target.value)} disabled={busy}/></div>
+      <label htmlFor={humidityId} className="type-body-medium">{ko.home.indoorHumidityLabel}</label>
+      <div className="field"><input id={humidityId} type="number" inputMode="decimal" min={1} max={100} step={1} value={humidity} onChange={e => setHumidity(e.target.value)} disabled={busy} aria-describedby={humidityHintId}/></div>
+      <p id={humidityHintId} className="type-caption">{ko.home.indoorHumidityHint}</p>
       {error && <p role="alert" className="status-error">{ko.common.saveFailed}</p>}
       <SheetActions>
         <Button variant="secondary" className="sheet__close" onClick={onClose}>{ko.home.indoorCancel}</Button>

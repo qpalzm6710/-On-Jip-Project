@@ -133,6 +133,8 @@ export const ko = {
     indoorAdd: '집 안 온도 입력하기', // [QA X3·C7] v3 연필 버튼 이름
     indoorSheetTitle: '집 안 온도', // [v3 새 문구] 입력 시트 제목
     indoorLabel: '온도계로 읽은 집 안 온도(°)', // [Figma 외]
+    indoorHumidityLabel: '습도(%) · 온습도계가 있을 때만', // [D-029] 선택 입력
+    indoorHumidityHint: '습도를 적으면 바깥 공기가 더 보송한지도 함께 따져요. 없으면 비워 두세요.', // [D-029]
     indoorSave: '온도 저장', // [Figma 외]
     indoorCancel: '닫기', // [Figma 외]
     indoorHint: '온도계가 없으면 입력하지 않아도 돼요.', // [Figma 외]

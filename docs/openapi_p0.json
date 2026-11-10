@@ -2195,6 +2195,17 @@
             "type": "number",
             "title": "Temperature C"
           },
+          "humidity_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Humidity Pct"
+          },
           "source": {
             "type": "string",
             "title": "Source"
@@ -2227,6 +2238,19 @@
             "maximum": 50.0,
             "minimum": -10.0,
             "title": "Temperature C"
+          },
+          "humidity_pct": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 100.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Humidity Pct"
           },
           "observed_at": {
             "anyOf": [
@@ -2292,6 +2316,17 @@
           },
           "quality": {
             "$ref": "#/components/schemas/Quality"
+          },
+          "humidity_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Humidity Pct"
           }
         },
         "type": "object",

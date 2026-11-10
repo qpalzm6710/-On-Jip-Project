@@ -95,6 +95,7 @@ class IndoorObservation(Base):
     household_id: Mapped[str] = mapped_column(ForeignKey("households.id"), index=True)
     mode: Mapped[str] = mapped_column(String(8))
     temperature_c: Mapped[float] = mapped_column(Float)
+    humidity_pct: Mapped[float | None] = mapped_column(Float)  # D-029, 모르면 NULL
     source: Mapped[str] = mapped_column(String(16))  # "manual"
     location: Mapped[str | None] = mapped_column(String(32))
     observed_at: Mapped[datetime]

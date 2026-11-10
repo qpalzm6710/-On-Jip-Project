@@ -98,7 +98,9 @@ class ReasonCode(StrEnum):
     AIR_DATA_STALE = "AIR_DATA_STALE"
     # rules v1.0 (D-024): 하절기 4단계 행동 판단 기준
     INDOOR_TOO_COOL_TO_VENT = "INDOOR_TOO_COOL_TO_VENT"  # 실내가 환기 하한보다 선선함
-    OUTDOOR_HUMID = "OUTDOOR_HUMID"  # 외기 습도가 환기 상한 이상
+    OUTDOOR_HUMID = (
+        "OUTDOOR_HUMID"  # 외기 습도가 환기 상한 이상, 또는 외기 이슬점이 실내보다 낮지 않음(D-029)
+    )
     HEAT_INGRESS = "HEAT_INGRESS"  # [2단계] 바깥이 더 더워 열기가 들어옴
     COOLING_REQUIRED = "COOLING_REQUIRED"  # [3단계] 환기 불가 + 주의 임계선 도달
     HEAT_RISK_GUARDRAIL = "HEAT_RISK_GUARDRAIL"  # [4단계] 위험 임계선 도달

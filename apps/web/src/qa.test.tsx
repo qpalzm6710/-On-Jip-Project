@@ -103,6 +103,19 @@ describe('X3·C7 집 안 온도 한 줄', () => {
     await waitFor(() => expect(fetcher).toHaveBeenCalled());
     expect(fetcher.mock.calls[0][0]).toBe('/api/v1/indoor-observations');
     expect(fetcher.mock.calls[0][1].method).toBe('POST');
+    // [D-029] 습도를 비워 두면 보내지 않는다(모르는 값을 0이나 임의 값으로 채우지 않음).
+    expect(JSON.parse(fetcher.mock.calls[0][1].body)).toEqual({ temperature_c: 23 });
+  });
+  it('[D-029] 습도를 적으면 함께 보내고, 고치기는 저장된 습도로 채운다', async () => {
+    const fetcher = vi.fn().mockResolvedValue(response({ observation_id: 'o3' }, 201)); vi.stubGlobal('fetch', fetcher);
+    const h = makeMockHome('ventilate_ok'); h.indoor = { ...h.indoor!, source: 'manual', humidity_pct: 60 };
+    renderHome(h);
+    fireEvent.click(screen.getByRole('button', { name: '집 안 온도 고치기' }));
+    expect(screen.getByLabelText(ko.home.indoorHumidityLabel)).toHaveValue(60);
+    fireEvent.change(screen.getByLabelText(ko.home.indoorHumidityLabel), { target: { value: '55' } });
+    fireEvent.click(screen.getByRole('button', { name: ko.home.indoorSave }));
+    await waitFor(() => expect(fetcher).toHaveBeenCalled());
+    expect(JSON.parse(fetcher.mock.calls[0][1].body)).toEqual({ temperature_c: 21, humidity_pct: 55 });
   });
 });
 

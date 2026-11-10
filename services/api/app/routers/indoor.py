@@ -32,6 +32,7 @@ def create_indoor_observation(
         household_id=household.id,
         mode=household.mode,
         temperature_c=body.temperature_c,
+        humidity_pct=body.humidity_pct,
         location=body.location,
         observed_at=body.observed_at or now,
         entered_at=now,
@@ -42,6 +43,7 @@ def create_indoor_observation(
     return IndoorCreated(
         observation_id=row.id,
         temperature_c=row.temperature_c,
+        humidity_pct=row.humidity_pct,
         source=row.source,
         observed_at=row.observed_at,
         entered_at=row.entered_at,

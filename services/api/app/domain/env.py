@@ -179,3 +179,6 @@ class IndoorReading(BaseModel):
     observed_at: UtcDatetime
     entered_at: UtcDatetime
     mode: Mode
+    # D-029 계약 확장: 실내 상대습도(%). 온습도계가 있는 가구만 입력한다.
+    # 모르면 None이고, 추정해서 채우지 않는다 (AGENTS.md 3).
+    humidity_pct: float | None = None

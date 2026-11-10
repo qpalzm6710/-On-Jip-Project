@@ -61,6 +61,7 @@ def effective_indoor(db, household, scenario, now):
             observed_at=utc(manual.observed_at),
             entered_at=utc(manual.entered_at),
             mode=household.mode,
+            humidity_pct=manual.humidity_pct,
         )
     if scenario is not None and scenario.indoor_temp_c is not None:
         from app.providers.fixtures import demo_observed_at
