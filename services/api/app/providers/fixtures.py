@@ -6,7 +6,8 @@ Contract:
     DemoAirProvider(scenario).get_current(region, now) -> AirResult
     DemoForecastProvider(scenario).get_forecast(region, now) -> ForecastResult (source="demo")
 ScenarioDef has: id, label, description, flags: DemoFlags, indoor_temp_c: float | None,
-indoor_humidity_pct: float | None (D-036: 온습도계가 있는 가구로 시연하는 시나리오만).
+indoor_humidity_pct: float | None (D-036 환기 시연·D-041 생활 카드 장면의 온습도계 가구),
+living_hour_kst: int | None (D-041).
 All numbers below are synthetic scenario data, not rule thresholds.
 """
 
@@ -38,7 +39,11 @@ class ScenarioDef:
     description: str
     flags: DemoFlags
     indoor_temp_c: float | None
+    # D-041: 생활 카드 시연 장면용. 실내 습도와, 생활 카드의 시간대 판단에 쓸 '장면의 시(時)'.
+    # 장면의 시는 빨래(아침)·밤 카드가 시연하는 실제 시각과 무관하게 나오게 할 뿐이고,
+    # 화면에 보이는 시각은 모두 실제 시각 기준이다.
     indoor_humidity_pct: float | None = None
+    living_hour_kst: int | None = None
 
 
 def get_scenario(s: DemoScenario) -> ScenarioDef:
@@ -73,6 +78,32 @@ def get_scenario(s: DemoScenario) -> ScenarioDef:
         ),
         DemoScenario.COLD_ALERT: ("한파 주의", "시연용 한파 플래그로 난방을 우선 안내합니다."),
         DemoScenario.NO_INDOOR: ("실내 정보 없음", "실내 온도 대신 체감을 확인하는 시연입니다."),
+        DemoScenario.LAUNDRY_OK: (
+            "생활: 빨래 널기 좋은 날",
+            "아침 장면. 앞으로 6시간 비 소식이 없고 공기가 눅눅하지 않은 날의 빨래 안내입니다.",
+        ),
+        DemoScenario.LAUNDRY_RAIN: (
+            "생활: 비 예보가 있는 날",
+            "아침 장면. 몇 시간 뒤 비 예보가 있어 빨래를 미루라고 안내합니다.",
+        ),
+        DemoScenario.TROPICAL_NIGHT: (
+            "생활: 밤새 식지 않는 밤",
+            "밤 장면. 예보 기온이 25° 아래로 내려가지 않습니다. "
+            "냉방기를 '있어요'로 등록한 가구에는 설정온도 안내가 보입니다.",
+        ),
+        DemoScenario.NIGHT_VENT_LATER: (
+            "생활: 곧 시원해지는 밤",
+            "밤 장면. 몇 시간 뒤 바깥이 집 안보다 시원해지는 때를 미리 알려 줍니다.",
+        ),
+        DemoScenario.HUMID_DAY: (
+            "생활: 눅눅한 날",
+            "집 안 습도 78%, 바깥도 눅눅한 날. 환기 대신 제습을 안내하고 빨래는 미루라고 합니다.",
+        ),
+        DemoScenario.WINTER_CONDENSATION: (
+            "생활: 겨울 결로",
+            "바깥 -5°, 집 안 20°·습도 60%. 벽과 창에 물이 맺히기 쉬운 상황의 환기 안내입니다. "
+            "난방은 권하지 않습니다.",
+        ),
     }
     label, description = labels[s]
     return ScenarioDef(
@@ -86,6 +117,7 @@ def get_scenario(s: DemoScenario) -> ScenarioDef:
         ),
         None if s == DemoScenario.NO_INDOOR else _DEMO_INDOOR_C.get(s, 28.0),
         _DEMO_INDOOR_RH.get(s),
+        _DEMO_LIVING_HOUR.get(s),
     )
 
 
@@ -108,12 +140,52 @@ _DEMO_TEMP_C = {
     DemoScenario.SHELTER_NEEDED: 33.0,
     DemoScenario.HEAT_ALERT: 34.0,
     DemoScenario.COLD_ALERT: -8.0,
+    DemoScenario.LAUNDRY_OK: 23.0,
+    DemoScenario.LAUNDRY_RAIN: 23.0,
+    DemoScenario.TROPICAL_NIGHT: 27.5,
+    DemoScenario.NIGHT_VENT_LATER: 27.0,
+    DemoScenario.HUMID_DAY: 25.0,
+    DemoScenario.WINTER_CONDENSATION: -5.0,
 }
+_DEMO_HUMIDITY_PCT = {
+    DemoScenario.LAUNDRY_OK: 55.0,
+    DemoScenario.LAUNDRY_RAIN: 60.0,
+    DemoScenario.TROPICAL_NIGHT: 75.0,
+    DemoScenario.NIGHT_VENT_LATER: 60.0,
+    DemoScenario.HUMID_DAY: 92.0,
+}
+# 집 안 습도(온습도계 가구로 시연하는 장면만).
 # D-036: 창문 환기는 집 안 습도(이슬점)를 알아야 권한다. 환기 시연은 온습도계 가구로 보여 준다.
 _DEMO_INDOOR_RH = {
     DemoScenario.VENTILATE_OK: 65.0,
+    DemoScenario.HUMID_DAY: 78.0,
+    DemoScenario.WINTER_CONDENSATION: 60.0,
+}
+# 생활 카드의 시간대 판단에 쓸 '장면의 시(時)'. 아침 9시 / 낮 2시 / 밤 9시.
+_DEMO_LIVING_HOUR = {
+    DemoScenario.LAUNDRY_OK: 9,
+    DemoScenario.LAUNDRY_RAIN: 9,
+    DemoScenario.HUMID_DAY: 14,
+    DemoScenario.WINTER_CONDENSATION: 9,
+    DemoScenario.TROPICAL_NIGHT: 21,
+    DemoScenario.NIGHT_VENT_LATER: 21,
+}
+# 시간에 따라 변하는 시연 예보(앞으로 1~6시간). 없는 항목은 지금 값이 이어진다.
+_DEMO_FORECAST = {
+    DemoScenario.LAUNDRY_RAIN: {
+        "pty": [0.0, 0.0, 1.0, 1.0, 1.0, 0.0],
+        "humidity_pct": [60.0, 70.0, 85.0, 90.0, 90.0, 85.0],
+    },
+    DemoScenario.TROPICAL_NIGHT: {"temp_c": [27.0, 26.5, 26.5, 26.0, 26.0, 25.5]},
+    DemoScenario.NIGHT_VENT_LATER: {"temp_c": [26.5, 26.0, 25.0, 24.5, 24.0, 23.5]},
 }
 _DEMO_INDOOR_C = {
+    DemoScenario.LAUNDRY_OK: 25.0,
+    DemoScenario.LAUNDRY_RAIN: 25.0,
+    DemoScenario.TROPICAL_NIGHT: 27.0,
+    DemoScenario.NIGHT_VENT_LATER: 27.0,
+    DemoScenario.HUMID_DAY: 26.5,
+    DemoScenario.WINTER_CONDENSATION: 20.0,
     DemoScenario.BLOCK_HEAT: 27.0,
     DemoScenario.COOLING_REQUIRED: 28.5,
     DemoScenario.HEAT_GUARDRAIL: 30.5,
@@ -126,7 +198,7 @@ _DEMO_INDOOR_C = {
 def _values(scenario: DemoScenario, keys: tuple[EnvKey, ...], now: datetime):
     data = {
         EnvKey.TEMP_C: _DEMO_TEMP_C.get(scenario, 20.0),
-        EnvKey.HUMIDITY_PCT: 50.0,
+        EnvKey.HUMIDITY_PCT: _DEMO_HUMIDITY_PCT.get(scenario, 50.0),
         EnvKey.PTY: 1.0 if scenario == DemoScenario.RAIN_BLOCK else 0.0,
         EnvKey.WIND_MS: 1.0,
         EnvKey.PM10: 110.0 if scenario == DemoScenario.DUST_BLOCK else 15.0,
@@ -180,7 +252,7 @@ class DemoForecastProvider:
     """시연용 예보 (D-032). 지금의 시연 값이 6시간 동안 그대로 이어진다고 둔 합성 값이다.
 
     실제 예보가 아니다. source 는 "demo"이고 화면 상단 알약이 '시연 데이터'임을 밝힌다.
-    시간에 따라 변하는 시연 예보는 해당 시나리오가 따로 정한다.
+    시간에 따라 변하는 시연 예보는 `_DEMO_FORECAST` 가 장면별로 정한다(D-041).
     """
 
     def __init__(self, scenario: DemoScenario):
@@ -189,14 +261,18 @@ class DemoForecastProvider:
     async def get_forecast(self, region: Region, now: datetime) -> ForecastResult:
         issued = demo_observed_at(now)
         current = {k: v.value for k, v in _values(self.scenario, WEATHER_KEYS, now).items()}
+        flat = {
+            "temp_c": current[EnvKey.TEMP_C],
+            "humidity_pct": current[EnvKey.HUMIDITY_PCT],
+            "pty": current[EnvKey.PTY],
+            "wind_ms": current[EnvKey.WIND_MS],
+        }
+        series = _DEMO_FORECAST.get(self.scenario, {})
         return ForecastResult(
             hours=[
                 ForecastHour(
                     valid_at=issued + timedelta(hours=offset),
-                    temp_c=current[EnvKey.TEMP_C],
-                    humidity_pct=current[EnvKey.HUMIDITY_PCT],
-                    pty=current[EnvKey.PTY],
-                    wind_ms=current[EnvKey.WIND_MS],
+                    **{k: series[k][offset - 1] if k in series else v for k, v in flat.items()},
                 )
                 for offset in range(1, DEMO_FORECAST_HOURS + 1)
             ],

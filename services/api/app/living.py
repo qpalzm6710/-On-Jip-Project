@@ -136,6 +136,21 @@ def _forecast_basis(snapshot) -> str:
     return f"{name} ({_clock(forecast.issued_at)} 발표)" if forecast.issued_at else name
 
 
+# 근거 줄의 문구. 시연 자료를 실제 관측·입력처럼 쓰지 않는다.
+_BASIS = {
+    "AIR": ("에어코리아 미세먼지 등급", "시연 미세먼지 등급"),
+    "INDOOR_T": ("직접 입력한 집 안 온도", "집 안 온도"),
+    "INDOOR_TH": ("직접 입력한 집 안 온도·습도", "집 안 온도·습도"),
+    "OUT_TH": ("기상청 바깥 기온·습도", "시연 바깥 기온·습도"),
+    "OUT_T": ("기상청 바깥 기온", "시연 바깥 기온"),
+}
+
+
+def _basis(snapshot, key: str) -> str:
+    live, demo = _BASIS[key]
+    return demo if snapshot.mode == Mode.DEMO else live
+
+
 def _air_bad(snapshot, rules):
     """True = 나쁨이 확인됨, False = 괜찮음이 확인됨, None = 확인할 수 없음."""
     grades = [_valid(snapshot, k) for k in (EnvKey.PM10_GRADE, EnvKey.PM25_GRADE)]
@@ -184,7 +199,7 @@ def _laundry(snapshot, rules, config, now):
         )
         return LivingCard(
             LivingCardCode.LAUNDRY_HOLD, LivingCardKind.LAUNDRY, hold_title, message,
-            (*basis, "에어코리아 미세먼지 등급"),
+            (*basis, _basis(snapshot, "AIR")),
         )  # fmt: skip
     message = (
         f"앞으로 {len(hours)}시간 동안 비 소식이 없고 공기도 눅눅하지 않아요"
@@ -192,7 +207,7 @@ def _laundry(snapshot, rules, config, now):
     )
     return LivingCard(
         LivingCardCode.LAUNDRY_OK, LivingCardKind.LAUNDRY, "오늘은 빨래 널기 좋은 날이에요",
-        message, (*basis, "에어코리아 미세먼지 등급"),
+        message, (*basis, _basis(snapshot, "AIR")),
     )  # fmt: skip
 
 
@@ -240,16 +255,15 @@ def _night(snapshot, indoor_c, comfort, recommendation, rules, config, now):
         f"예보로는 {_clock(later.valid_at)}쯤 바깥이 {later.temp_c:g}℃까지 내려가요"
         f"(집 안 {indoor_c:g}℃). 그때 창문을 열면 요금 없이 식힐 수 있어요."
         " 미세먼지와 습도는 그때 다시 확인해 드려요.",
-        (*basis, "직접 입력한 집 안 온도"),
+        (*basis, _basis(snapshot, "INDOOR_T")),
     )
 
 
-def _dehumidify(snapshot, indoor_c, indoor_rh, rules, config, now):
+def _dehumidify(snapshot, indoor_c, indoor_rh, rules, config, hour):
     c = config.dehumidify
     if indoor_c is None or indoor_rh is None or indoor_rh < c.indoor_rh_pct:
         return None
-    hour = now.astimezone(KST).hour
-    basis = ("직접 입력한 집 안 온도·습도",)
+    basis = (_basis(snapshot, "INDOOR_TH"),)
     if _in_hours(hour, c.night_from_hour, c.night_until_hour) and indoor_c >= c.night_indoor_min_c:
         return LivingCard(
             LivingCardCode.DEHUMIDIFIER_NOT_AT_NIGHT,
@@ -273,7 +287,7 @@ def _dehumidify(snapshot, indoor_c, indoor_rh, rules, config, now):
         "지금은 환기보다 제습이에요",
         f"집 안 습도가 {indoor_rh:g}%인데 바깥 공기도 눅눅해서, 창문을 열어도 습기가 빠지지"
         " 않아요. 제습기나 에어컨 제습 기능이 있다면 지금 쓰기 좋아요.",
-        (*basis, "기상청 바깥 기온·습도"),
+        (*basis, _basis(snapshot, "OUT_TH")),
     )
 
 
@@ -303,7 +317,7 @@ def _condensation(snapshot, indoor_c, indoor_rh, rules, config):
         LivingCardKind.CONDENSATION,
         "벽과 창에 물이 맺히기 쉬워요",
         lead + how + " 가구를 외벽에서 조금 떼어 두면 곰팡이가 덜 생겨요.",
-        ("직접 입력한 집 안 온도·습도", "기상청 바깥 기온", "외벽 표면온도는 추정값"),
+        (_basis(snapshot, "INDOOR_TH"), _basis(snapshot, "OUT_T"), "외벽 표면온도는 추정값"),
     )
 
 
@@ -345,8 +359,11 @@ def evaluate_cards(
     if config.night.enabled and _in_hours(hour, config.night.from_hour, config.night.until_hour):
         cards.append(_night(snapshot, indoor_c, comfort, recommendation, rules, config, now))
     if config.dehumidify.enabled:
-        cards.append(_dehumidify(snapshot, indoor_c, indoor_rh, rules, config, now))
+        cards.append(_dehumidify(snapshot, indoor_c, indoor_rh, rules, config, hour))
     cards = [card for card in cards if card is not None]
+    # 결로 위험이 있을 때는 '널기 좋은 날'이라고 하지 않는다. 실내 건조는 수증기를 더한다.
+    if any(card.code == LivingCardCode.CONDENSATION_VENT for card in cards):
+        cards = [card for card in cards if card.code != LivingCardCode.LAUNDRY_OK]
     if indoor_ok and indoor.source == "display":
         # D-036: 룸콘·에어컨 표시값은 놓인 자리의 온도라 사람이 있는 곳과 다를 수 있다.
         # 근거 줄에 그렇게 밝힌다.

@@ -182,9 +182,11 @@ export function forecastGroup(home: HomeResponse): Group | null {
   if (!hours.length) return { rows: [{ key: 'forecast', label: ko.evidence.forecast, value: ko.evidence.forecastMissing, muted: true }], source: '' };
   const rows = hours.map(h => {
     const temp = h.temp_c == null ? null : degrees(h.temp_c);
+    const humidity = h.humidity_pct == null ? null : ko.evidence.forecastHumidity(h.humidity_pct);
     const rain = h.pty == null ? null : ko.evidence.forecastPty(ko.evidence.ptyCodes[h.pty] ?? ko.common.suspect);
-    const parts = [temp, rain].filter(Boolean);
-    return { key: `forecast-${h.valid_at}`, label: clockShort(h.valid_at) ?? ko.evidence.noTime, value: parts.length ? parts.join(' · ') : ko.common.missing, muted: !parts.length };
+    const parts = [temp, humidity, rain].filter(Boolean);
+    const at = clockShort(h.valid_at);
+    return { key: `forecast-${h.valid_at}`, label: at ? ko.evidence.forecastLabel(at) : ko.evidence.noTime, value: parts.length ? parts.join(' · ') : ko.common.missing, muted: !parts.length };
   });
   return { rows, source: ko.evidence.forecastSource(f.source === 'demo', clockShort(f.issued_at)) };
 }
