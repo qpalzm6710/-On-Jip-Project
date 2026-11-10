@@ -44,6 +44,7 @@ def household_out(household, request):
         cooling_power_w=household.cooling_power_w,
         contract_type=household.contract_type,
         location_set=household.loc_lat is not None and household.loc_lon is not None,
+        location_available=request.app.state.settings.household_location_enabled,
     )
 
 
@@ -122,7 +123,11 @@ def patch_current_household(
     return household_out(household, request)
 
 
-LOCATION_ERRORS = {401: {"model": ErrorResponse}, 422: {"model": ErrorResponse}}
+LOCATION_ERRORS = {
+    401: {"model": ErrorResponse},
+    404: {"model": ErrorResponse},
+    422: {"model": ErrorResponse},
+}
 
 
 @router.put("/households/current/location", response_model=HouseholdOut, responses=LOCATION_ERRORS)
@@ -137,6 +142,8 @@ def set_location(
     고른 동네와 동떨어진 위치는 받지 않는다. 위치로 동네를 대신 정하지도 않는다(AGENTS.md 8).
     """
     settings = request.app.state.settings
+    if not settings.household_location_enabled:
+        fail(404, "경로를 찾을 수 없습니다.")  # 꺼 둔 배포에서는 위치를 받지 않는다
     region = request.app.state.registry.get(household.dong_code)
     if region is None:
         fail(422, "동네를 먼저 골라 주세요.")
@@ -161,6 +168,7 @@ def set_location(
     responses={401: {"model": ErrorResponse}},
 )
 def clear_location(request: Request, household: Household = HOUSEHOLD_DEP, db: Session = DB_DEP):
+    """위치 지우기. 기능을 꺼 둔 배포에서도 지울 수는 있다(이미 저장된 위치가 남지 않게)."""
     household = db.get(Household, household.id)
     household.loc_lat = household.loc_lon = None
     db.commit()

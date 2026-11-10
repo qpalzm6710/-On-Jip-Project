@@ -122,6 +122,11 @@ class Settings(BaseSettings):
     ggclimate_home_delta_deg: float = Field(
         default=0.0005, validation_alias="GGCLIMATE_HOME_DELTA_DEG", gt=0, le=0.005
     )
+    # 가구 위치 기능 (D-035). **기본은 꺼짐**이다. 위치는 동의 문구·보관 기간을 정한 뒤에 받아야
+    # 하고, 공개 시연(demo)에서 방문자의 실제 위치를 받게 되는 일도 막아야 한다.
+    household_location_enabled: bool = Field(
+        default=False, validation_alias="HOUSEHOLD_LOCATION_ENABLED"
+    )
     # 가구 위치는 이 소수 자리로 반올림해 저장한다(3자리 ≈ 100m). 정확한 좌표는 저장하지 않는다.
     household_location_decimals: int = Field(
         default=3, validation_alias="HOUSEHOLD_LOCATION_DECIMALS", ge=2, le=3

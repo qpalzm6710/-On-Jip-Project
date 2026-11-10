@@ -951,6 +951,11 @@ null 되돌리기, 불가능 값 422, 리포트 반영, 마이그레이션 0007 
 
 가구 위치는 지금까지 온집이 받지 않던 종류의 정보다. 다음과 같이 줄였다.
 
+**기본은 꺼짐이다.** `HOUSEHOLD_LOCATION_ENABLED=true`를 준 배포에서만 위치를 받는다. 꺼져 있으면
+화면에 줄이 없고 `PUT`은 404이며 저장돼 있던 위치도 쓰지 않는다(지우기는 언제나 된다).
+이유는 둘이다: 위치는 동의 문구·보관 기간을 정한 뒤에 받아야 하고, 공개 시연(demo)에서 방문자의
+실제 위치를 받게 되는 일을 막아야 한다. **켜는 것은 팀의 결정이다.**
+
 | 항목 | 처리 |
 | --- | --- |
 | 저장 정밀도 | 서버가 소수 3자리(약 100m)로 **반올림해 저장**한다. 정확한 좌표는 어디에도 저장하지 않는다 |
@@ -990,12 +995,13 @@ AGENTS.md 7항이 이 기능에도 그대로 적용된다.** 주민 공개 전�
 2. `HouseholdLocationIn`, `HouseholdOut.location_set`, `HomeContextOut`, `HomeResponse.home_context`.
 3. `providers/base.py`: `RegionProvider.get_home_context` 추가.
 4. DB: `households.loc_lat`·`loc_lon`(nullable). **마이그레이션 0010.**
-5. 환경변수: `GGCLIMATE_HOME_GRID`, `GGCLIMATE_HOME_DELTA_DEG`, `HOUSEHOLD_LOCATION_DECIMALS`,
-   `HOUSEHOLD_LOCATION_MAX_KM`.
+5. 환경변수: `HOUSEHOLD_LOCATION_ENABLED`(기본 false), `GGCLIMATE_HOME_GRID`,
+   `GGCLIMATE_HOME_DELTA_DEG`, `HOUSEHOLD_LOCATION_DECIMALS`, `HOUSEHOLD_LOCATION_MAX_KM`.
+6. `HouseholdOut.location_available`.
 
 ### 시험
 
 `tests/unit/test_ggclimate_home.py` 5건(9곳 격자, 값 없음 집계, 동 요약과 캐시 분리, 호출 기록에 좌표 없음,
-실패), `tests/integration/test_household_location.py` 7건(반올림 저장·응답에 좌표 없음, 동네 불일치 거절,
-삭제·동네 변경 시 삭제, 홈 표시, 권고 미생성, 담당자 화면, 마이그레이션 0010), 프론트 6건.
-백엔드 585 → **597**, 프론트 133 → **139**.
+실패), `tests/integration/test_household_location.py` 8건(반올림 저장·응답에 좌표 없음, 동네 불일치 거절,
+삭제·동네 변경 시 삭제, 홈 표시, 권고 미생성, 담당자 화면, 기본 꺼짐, 마이그레이션 0010), 프론트 7건.
+백엔드 585 → **598**, 프론트 133 → **140**.

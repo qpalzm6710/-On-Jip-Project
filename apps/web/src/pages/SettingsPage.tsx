@@ -45,7 +45,8 @@ export function SettingsPage({ meta, onError }: { meta: MetaOut; onError: (e: un
         <li><ListRow label={ko.settings.cooling} value={ko.options.has_cooling[h.has_cooling]} to="/setup?edit=1&step=2"/></li>
         <li><ListRow label={ko.settings.heating} value={ko.options.heating_type[h.heating_type]} to="/setup?edit=1&step=3"/></li>
         <li><ListRow label={ko.settings.housing} value={ko.options.housing_type[h.housing_type]} to="/setup?edit=1&step=4"/></li>
-        <li><ListRow label={ko.settings.location} value={ko.location.summary[h.location_set ? 'set' : 'unset']} onClick={() => setLocationOpen(true)} aria-haspopup="dialog"/></li>
+        {/* [D-035] 가구 위치는 켜 둔 배포에서만 보인다(기본 꺼짐) */}
+        {h.location_available && <li><ListRow label={ko.settings.location} value={ko.location.summary[h.location_set ? 'set' : 'unset']} onClick={() => setLocationOpen(true)} aria-haspopup="dialog"/></li>}
         <li><ListRow label={ko.settings.tariff} value={tariffSummary(h)} onClick={() => setTariffOpen(true)} aria-haspopup="dialog"/></li>
         <li><ListRow label={ko.settings.push} value={ko.push.summary[push.status]} onClick={() => setPushOpen(true)} aria-haspopup="dialog"/></li>
         {meta.mode === 'demo' && meta.demo_scenarios_enabled && <li><ScenarioSelect variant="row" meta={meta} current={null} onChanged={async () => {}} onError={onError}/></li>}

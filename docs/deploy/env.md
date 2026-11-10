@@ -21,6 +21,7 @@ Root Directory는 저장소 루트이며 프로젝트를 `onjip-demo`, `onjip-li
 | GGCLIMATE_SHELTER_RADIUS_DEG | 기본 0.02 | 기본 0.02 | 무더위쉼터 검색 반경(도) | |
 | GGCLIMATE_HOME_GRID | 해당 없음 | 기본 3 | 가구 위치 주변 3x3=9 지점 샘플링 (D-035) | |
 | GGCLIMATE_HOME_DELTA_DEG | 해당 없음 | 기본 0.0005 | 가구 위치 주변 샘플링 반경(도, 약 50m) | |
+| HOUSEHOLD_LOCATION_ENABLED | **미설정(꺼짐) 권장** | 팀 결정 후 true | 가구 위치 기능(D-035). 기본 false. 공개 시연에서는 방문자의 실제 위치를 받게 되므로 켜지 않는다 | |
 | HOUSEHOLD_LOCATION_DECIMALS | 기본 3 | 기본 3 | 가구 위치 저장 정밀도. 3자리 ≈ 100m. 더 정밀하게는 둘 수 없다 | |
 | HOUSEHOLD_LOCATION_MAX_KM | 기본 15 | 기본 15 | 고른 동네 대표점에서 이보다 먼 위치는 받지 않음 | |
 | GGCLIMATE_CACHE_TTL_S | 기본 86400 | 기본 86400 | 래스터는 정적이라 하루 캐시 | |

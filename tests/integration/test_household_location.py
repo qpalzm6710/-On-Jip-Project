@@ -11,6 +11,14 @@ NEAR = {"lat": 37.28346219, "lon": 127.01678834}
 URL = "/api/v1/households/current/location"
 
 
+def enabled(harness, mode="demo"):  # noqa: F811
+    """가구 위치를 켠 배포. 기본은 꺼짐이다."""
+    make, _, password = harness
+    client, app = make(mode)
+    app.state.settings.household_location_enabled = True
+    return client, password
+
+
 def stored(client):
     with client.app.state.session_factory() as db:
         row = db.scalar(select(Household))
@@ -18,8 +26,7 @@ def stored(client):
 
 
 def test_location_is_rounded_and_never_returned(harness):  # noqa: F811
-    make, _, _ = harness
-    client, _ = make("demo")
+    client, _ = enabled(harness)
     assert client.put(URL, json=NEAR).status_code == 401  # 세션 없이 불가
     assert register(client)["location_set"] is False
     r = client.put(URL, json=NEAR)
@@ -32,8 +39,7 @@ def test_location_is_rounded_and_never_returned(harness):  # noqa: F811
 
 
 def test_location_needs_a_matching_dong(harness):  # noqa: F811
-    make, _, _ = harness
-    client, _ = make("demo")
+    client, _ = enabled(harness)
     assert client.post("/api/v1/households", json={"dong_code": None}).status_code == 201
     assert client.put(URL, json=NEAR).status_code == 422  # 동네를 모르면 받지 않는다
     assert client.patch("/api/v1/households/current", json={"dong_code": DONG}).status_code == 200
@@ -46,8 +52,7 @@ def test_location_needs_a_matching_dong(harness):  # noqa: F811
 
 
 def test_delete_and_dong_change_clear_the_location(harness):  # noqa: F811
-    make, _, _ = harness
-    client, _ = make("demo")
+    client, _ = enabled(harness)
     register(client)
     client.put(URL, json=NEAR)
     kept = client.patch("/api/v1/households/current", json={"has_cooling": "yes"}).json()
@@ -64,8 +69,7 @@ def test_delete_and_dong_change_clear_the_location(harness):  # noqa: F811
 
 
 def test_home_shows_vicinity_summary_only_when_location_is_set(harness):  # noqa: F811
-    make, _, _ = harness
-    client, _ = make("demo")
+    client, _ = enabled(harness)
     register(client)
     before = home(client)
     assert before["home_context"] is None
@@ -83,16 +87,14 @@ def test_home_shows_vicinity_summary_only_when_location_is_set(harness):  # noqa
 
 
 def test_live_without_platform_key_has_no_vicinity_summary(harness):  # noqa: F811
-    make, _, _ = harness
-    client, _ = make("live")
+    client, _ = enabled(harness, "live")
     register(client)
     assert client.put(URL, json=NEAR).status_code == 200
     assert home(client)["home_context"] is None  # 지어내지 않는다
 
 
 def test_admin_views_do_not_expose_location(harness):  # noqa: F811
-    make, _, password = harness
-    client, _ = make("demo")
+    client, password = enabled(harness)
     register(client)
     client.put(URL, json=NEAR)
     assert client.post("/api/v1/admin/session", json={"password": password}).status_code in (
@@ -103,6 +105,20 @@ def test_admin_views_do_not_expose_location(harness):  # noqa: F811
         r = client.get(path)
         if r.status_code == 200:
             assert "37.283" not in r.text and "127.017" not in r.text and "loc_" not in r.text
+
+
+def test_location_is_off_by_default_but_can_still_be_deleted(harness):  # noqa: F811
+    make, _, _ = harness
+    client, app = make("demo")
+    assert register(client)["location_available"] is False
+    assert client.put(URL, json=NEAR).status_code == 404  # 꺼 둔 배포는 위치를 받지 않는다
+    assert stored(client) == (None, None)
+    app.state.settings.household_location_enabled = True
+    assert client.put(URL, json=NEAR).json()["location_available"] is True
+    app.state.settings.household_location_enabled = False  # 운영 중에 껐다
+    assert home(client)["home_context"] is None  # 저장돼 있어도 쓰지 않는다
+    assert client.delete(URL).json()["location_set"] is False  # 지우는 것은 언제나 된다
+    assert stored(client) == (None, None)
 
 
 def test_migration_0010_adds_nullable_columns(tmp_path, monkeypatch):

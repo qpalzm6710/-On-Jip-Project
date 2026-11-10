@@ -122,6 +122,8 @@ class HouseholdOut(BaseModel):
     contract_type: TariffContract | None = None
     # D-035: 가구 위치를 설정했는가. 좌표 자체는 어떤 응답에도 싣지 않는다.
     location_set: bool = False
+    # 이 배포에서 가구 위치 기능이 켜져 있는가(HOUSEHOLD_LOCATION_ENABLED). 꺼져 있으면 화면에 없다.
+    location_available: bool = False
 
 
 class HouseholdLocationIn(BaseModel):

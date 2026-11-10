@@ -372,7 +372,8 @@ async def get_home(request: Request, household: Household = HOUSEHOLD_DEP, db: S
     # D-035: 가구 위치를 설정한 가구는 집 주변 값을 따로 요약한다. 실패하면 조용히 없다.
     home_context = None
     locate = getattr(state.region_provider, "get_home_context", None)
-    if region and locate and household.loc_lat is not None and household.loc_lon is not None:
+    located = household.loc_lat is not None and household.loc_lon is not None
+    if region and locate and located and state.settings.household_location_enabled:
         found = await locate(region, household.loc_lon, household.loc_lat)
         if found is not None and found.value is not None:
             home_context = HomeContextOut(

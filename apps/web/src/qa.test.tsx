@@ -458,6 +458,19 @@ describe('우리 집 위치', () => {
     expect(fetcher.mock.calls[0][1]?.method).toBe('DELETE');
   });
 
+  it("'우리 집'의 위치 줄은 켜 둔 배포에서만 보인다", async () => {
+    const show = (household: HomeResponse['household']) => {
+      vi.stubGlobal('fetch', vi.fn((path: string) => Promise.resolve(response(path.endsWith('/meta') ? { ...mockMeta, demo_scenarios_enabled: false } : household))));
+      render(<MemoryRouter initialEntries={['/settings']}><App/></MemoryRouter>);
+    };
+    show({ ...base, location_available: false });
+    await screen.findByRole('button', { name: /전기요금 계산 기준/ });
+    expect(screen.queryByRole('button', { name: /우리 집 위치/ })).not.toBeInTheDocument();
+    cleanup();
+    show({ ...base, location_available: true });
+    expect(await screen.findByRole('button', { name: /우리 집 위치.*설정 안 함/ })).toBeInTheDocument();
+  });
+
   it('판단 근거에 집 주변 값을 동 요약과 나란히, 같은 배지로 보여 준다', () => {
     const home = makeMockHome('ventilate_ok');
     expect(evidenceGroups(home).at(-1)!.rows.map(r => r.key)).toEqual(['indoor', 'region']);

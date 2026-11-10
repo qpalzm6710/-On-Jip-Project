@@ -278,6 +278,7 @@ export type HouseholdOut = {
   cooling_power_w?: number | null;
   contract_type?: TariffContract | null;
   location_set?: boolean;
+  location_available?: boolean;
 };
 
 export type HouseholdLocationIn = {
