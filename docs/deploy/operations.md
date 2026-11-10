@@ -49,7 +49,7 @@ DB 요청을 받는다. 그래서 마이그레이션을 먼저 돌리면 *옛 �
 
    ```bash
    git fetch origin
-   git checkout feature/dewpoint-vent-gate
+   git checkout feature/demo-scenes
    git pull
    uv sync
    ls migrations/versions | grep -c "^00"   # 10 이 나와야 한다 (0001~0010)
@@ -100,7 +100,8 @@ DB 요청을 받는다. 그래서 마이그레이션을 먼저 돌리면 *옛 �
 
 6. **실행 — demo.** 4~5를 demo DB 주소와 `APP_MODE=demo`로 한 번 더 한다.
 
-7. **바로 병합·배포.** `feature/dewpoint-vent-gate` → `main` PR 하나를 병합한다(병합 커밋 방식).
+7. **바로 병합·배포.** 통합 PR(`feature/demo-scenes` → `main`) 하나를 병합한다. 방식은
+   **Create a merge commit**(squash는 쓰지 않는다 — 쌓아 둔 PR들의 기록이 사라진다).
    Vercel이 GitHub에 연결돼 있으면 병합이 곧 배포다. CLI로 배포해 왔다면 `main`을 받아
    두 프로젝트에 각각 `npx vercel deploy --prod`.
 
