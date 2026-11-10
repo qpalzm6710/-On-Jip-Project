@@ -36,6 +36,82 @@ APP_ENV=development uv run python scripts/reset_dev_db.py --db sqlite:///./onjip
 - PostgreSQL 테스트: 전용 테스트 DB를 `TEST_DATABASE_URL`로 주고 `uv run pytest -q`. 테스트마다 무작위 스키마를 만들고
   끝나면 그 스키마만 지웁니다(CREATE SCHEMA 권한 필요). 운영 DB를 테스트 대상으로 쓰지 마세요.
 
+### 마이그레이션 0006~0010 적용 절차 (2026-11-10 묶음 배포)
+
+D-029~D-036을 한 번에 배포할 때의 순서다. 지금 배포된 코드의 스키마는 `0005`이고 새 코드는 `0010`이다.
+
+**먼저 알아 둘 것 — 잠깐의 503은 피할 수 없다.** 서버는 "DB의 스키마 버전 = 코드의 스키마 버전"일 때만
+DB 요청을 받는다. 그래서 마이그레이션을 먼저 돌리면 *옛 코드*가, 코드를 먼저 올리면 *새 코드*가
+둘이 맞춰질 때까지 503 `DB 마이그레이션이 필요합니다.`를 낸다. 마이그레이션 직후 바로 병합·배포해서
+이 구간을 몇 분으로 줄인다. PR을 여러 번에 나눠 병합하면 그때마다 버전이 어긋나므로 **한 번에 병합한다.**
+
+1. **코드 받기.** 마이그레이션 파일은 브랜치에만 있다. `main`에서 실행하면 0005까지만 있어 아무 일도 안 한다.
+
+   ```bash
+   git fetch origin
+   git checkout feature/dewpoint-vent-gate
+   git pull
+   uv sync
+   ls migrations/versions | grep -c "^00"   # 10 이 나와야 한다 (0001~0010)
+   ```
+
+2. **DB 주소 준비.** live와 demo는 서로 다른 Neon DB다. 각 Neon 프로젝트의 Connection Details에서
+   **Connection pooling을 끈**(호스트에 `-pooler`가 없는) 주소를 복사한다. `sslmode=require`는 그대로 둔다.
+   Vercel 환경변수의 `DATABASE_URL`은 보통 pooler 주소이므로 호스트의 `-pooler`만 지운 것과 같다.
+
+3. **백업.** Neon 콘솔 → Branches → Create branch 로 지금 시점의 가지를 하나 만든다(live, demo 각각).
+   되돌려야 할 때 이 가지로 복구한다.
+
+4. **실행 — live.** 주소를 명령 이력에 남기지 않도록 변수로 받는다. `ONJIP_ENV_FILE=""`은 로컬 `.env`가
+   끼어들지 못하게 한다(없으면 `.env`의 다른 DB에 실행될 수 있다).
+
+   ```bash
+   read -rs DB_URL          # 붙여 넣고 Enter (화면에 보이지 않는다)
+   ONJIP_ENV_FILE="" APP_MODE=live DATABASE_URL="$DB_URL" uv run python scripts/migrate.py
+   unset DB_URL
+   ```
+
+   PowerShell:
+
+   ```powershell
+   $env:DATABASE_URL = Read-Host -MaskInput "live DB 주소"
+   $env:APP_MODE = "live"; $env:ONJIP_ENV_FILE = ""
+   uv run python scripts/migrate.py
+   Remove-Item Env:DATABASE_URL
+   ```
+
+5. **출력 확인.** 아래 한 줄이 나와야 한다.
+
+   ```
+   revision: 0005 -> 0010
+   ```
+
+   | 출력 | 뜻 |
+   | --- | --- |
+   | `revision: 0005 -> 0010` | 정상 |
+   | `revision: 0010 -> 0010` | 이미 적용됨. 다시 돌려도 안전하다 |
+   | `revision: base -> 0010` | **운영 DB가 아니다.** 빈 DB(대개 주소가 비어 로컬 SQLite 파일)에 실행됐다. 주소를 확인한다 |
+   | `Migration failed. …` | 연결·권한 문제. PostgreSQL은 실패 시 전체가 되돌려지므로 DB는 그대로다. **병합하지 않는다** |
+
+6. **실행 — demo.** 4~5를 demo DB 주소와 `APP_MODE=demo`로 한 번 더 한다.
+
+7. **바로 병합·배포.** `feature/dewpoint-vent-gate` → `main` PR 하나를 병합한다(병합 커밋 방식).
+   Vercel이 GitHub에 연결돼 있으면 병합이 곧 배포다. CLI로 배포해 왔다면 `main`을 받아
+   두 프로젝트에 각각 `npx vercel deploy --prod`.
+
+8. **확인.** 두 배포 주소에서 각각:
+
+   ```bash
+   curl -s -o /dev/null -w "%{http_code}\n" https://배포-주소/api/v1/meta   # demo 200, live 는 팀 접근 전 401
+   ```
+
+   화면에서 홈이 열리고, demo는 '우리 집 → 시연 상황 바꾸기'에 "생활: …" 6종이 보이면 된다.
+   503이 계속 나오면 그 프로젝트의 DB에 마이그레이션이 안 된 것이다(4~5를 그 DB로 다시).
+
+**되돌리기.** 새 배포에 문제가 있어 Vercel에서 이전 배포로 되돌리면, 옛 코드는 0010 스키마를 모르므로
+503이 된다. 코드만 되돌릴 수는 없다. 3번의 백업 가지로 DB도 함께 되돌리거나(그 사이의 기록은 잃는다),
+앞으로 고치는 쪽(새 PR)을 택한다.
+
 ## 참여 코드 (live)
 
 - 담당자 화면 `/admin` → "참여 코드" → **새 참여 코드 발급**. 6자리 코드는 발급할 때 한 번만 보입니다.
