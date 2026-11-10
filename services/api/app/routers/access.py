@@ -15,6 +15,7 @@ from app.routers.participation import _device
 
 router = APIRouter(include_in_schema=False)
 ACCESS_COOKIE = "onjip_access"
+TICK_PATH = "/api/v1/internal/tick"
 SECURITY_HEADERS = {
     "X-Robots-Tag": "noindex, nofollow",
     "X-Content-Type-Options": "nosniff",
@@ -149,7 +150,8 @@ def install(app):
     @app.middleware("http")
     async def team_gate(request, call_next):
         path = request.url.path
-        if path not in {"/robots.txt", "/access"} and not allowed(request):
+        # tick은 외부 스케줄러가 쿠키 없이 부른다. 자체 비밀값(X-Tick-Secret)으로 지킨다 (D-031).
+        if path not in {"/robots.txt", "/access", TICK_PATH} and not allowed(request):
             if path == "/api" or path.startswith("/api/"):
                 response = JSONResponse(
                     {"error": {"code": "AUTH_REQUIRED", "message": "팀 접근 확인이 필요합니다."}},

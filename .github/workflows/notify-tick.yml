@@ -1,0 +1,46 @@
+# 알림 tick (DECISIONS D-031). 15분마다 배포된 서버의 /api/v1/internal/tick 을 부른다.
+# Vercel Hobby의 cron은 하루 1회뿐이라 스케줄러를 밖에 둔다.
+#
+# 저장소 Settings → Secrets and variables → Actions 에 아래 Secret을 넣는다. 없는 쪽은 건너뛴다.
+#   ONJIP_LIVE_URL / ONJIP_LIVE_TICK_SECRET   (예: https://<live 배포 주소>, 그 배포의 TICK_SECRET)
+#   ONJIP_DEMO_URL / ONJIP_DEMO_TICK_SECRET
+#
+# 알아 둘 점: GitHub의 예약 실행은 정시를 보장하지 않는다(몇 분~수십 분 늦을 수 있다).
+# 저장소에 60일 동안 활동이 없으면 예약 실행이 꺼진다. 시범 운영 전에 다른 스케줄러를 검토한다.
+name: notify-tick
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: notify-tick
+  cancel-in-progress: false
+
+jobs:
+  tick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [live, demo]
+    steps:
+      - name: Call tick (${{ matrix.target }})
+        env:
+          # 비밀값은 환경변수로만 넘긴다. 명령 문자열에 직접 넣지 않는다.
+          TICK_URL: ${{ matrix.target == 'live' && secrets.ONJIP_LIVE_URL || secrets.ONJIP_DEMO_URL }}
+          TICK_SECRET: ${{ matrix.target == 'live' && secrets.ONJIP_LIVE_TICK_SECRET || secrets.ONJIP_DEMO_TICK_SECRET }}
+        run: |
+          if [ -z "$TICK_URL" ] || [ -z "$TICK_SECRET" ]; then
+            echo "not configured: skipped"
+            exit 0
+          fi
+          code=$(curl -sS -o body.json -w '%{http_code}' --max-time 60 \
+            -X POST -H "X-Tick-Secret: $TICK_SECRET" "${TICK_URL%/}/api/v1/internal/tick")
+          echo "HTTP $code"
+          # 응답은 건수 집계뿐이다(가구·기기 정보 없음).
+          if [ "$code" = "200" ]; then cat body.json; echo; else exit 1; fi

@@ -158,6 +158,43 @@ class ComfortFeedback(Base):
     created_at: Mapped[datetime]
 
 
+class PushSubscription(Base):
+    """A browser's Web Push subscription (D-031). The endpoint is a capability URL: never log it."""
+
+    __tablename__ = "push_subscriptions"
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    household_id: Mapped[str] = mapped_column(ForeignKey("households.id"), index=True)
+    mode: Mapped[str] = mapped_column(String(8), index=True)
+    endpoint: Mapped[str] = mapped_column(String(2048), unique=True)
+    p256dh: Mapped[str] = mapped_column(String(256))
+    auth: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[datetime]
+    # 마지막으로 tick이 이 가구를 살핀 시각. 오래 안 본 가구부터 처리하는 데 쓴다.
+    checked_at: Mapped[datetime | None] = mapped_column(index=True)
+
+
+class NotificationEvent(Base):
+    """알림 기준점의 변화 기록 (D-031). 가구의 가장 최근 행이 '지금 알고 있는 행동'이다.
+
+    kind: sent(일반 알림) | safety(안전 알림) | silent(보내지 않고 기준점만 옮김).
+    """
+
+    __tablename__ = "notification_events"
+    __table_args__ = (
+        Index("ix_notification_events_household_created", "household_id", "created_at"),
+    )
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    household_id: Mapped[str] = mapped_column(ForeignKey("households.id"))
+    mode: Mapped[str] = mapped_column(String(8), index=True)
+    recommendation_id: Mapped[str | None] = mapped_column(ForeignKey("recommendations.id"))
+    action_code: Mapped[str] = mapped_column(String(32))
+    kind: Mapped[str] = mapped_column(String(8))
+    reason: Mapped[str] = mapped_column(String(24))
+    delivered: Mapped[int] = mapped_column(Integer, default=0)  # 전달에 성공한 기기 수
+    notify_version: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[datetime]
+
+
 class RegionContextRow(Base):
     __tablename__ = "region_contexts"
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)

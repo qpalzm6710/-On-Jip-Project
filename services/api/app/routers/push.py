@@ -1,0 +1,302 @@
+"""Web Push: 구독 관리와, 외부 스케줄러가 부르는 알림 tick (DECISIONS D-031).
+
+- 구독 API는 가구 세션이 있어야 한다. 구독 주소(endpoint)는 그 자체가 전송 권한이므로
+  응답·로그에 싣지 않는다.
+- tick은 브라우저가 부르는 API가 아니다. `X-Tick-Secret` 헤더가 `TICK_SECRET`과 같아야 하고,
+  팀 접근 게이트(쿠키)는 거치지 않는다(app.routers.access).
+"""
+
+import hmac
+import logging
+import time
+from collections import Counter
+from datetime import timedelta
+from uuid import uuid4
+
+from fastapi import APIRouter, Depends, Request
+from sqlalchemy import delete, func, select, update
+from sqlalchemy.orm import Session
+from starlette.concurrency import run_in_threadpool
+
+from app import notify
+from app.db.models import Household, NotificationEvent, PushSubscription
+from app.domain.api import (
+    ErrorResponse,
+    PushConfigOut,
+    PushSubscriptionIn,
+    PushSubscriptionOut,
+    PushTestOut,
+    PushUnsubscribeIn,
+)
+from app.domain.enums import Mode
+from app.routers.access import TICK_PATH
+from app.routers.deps import current_household, fail, get_db, utc
+from app.routers.home import has_response, resolve_recommendation
+from app.settings import push_enabled
+
+DB_DEP = Depends(get_db)
+HOUSEHOLD_DEP = Depends(current_household)
+TICK_HEADER = "X-Tick-Secret"
+
+log = logging.getLogger("onjip.push")
+router = APIRouter(prefix="/api/v1", tags=["push"])
+AUTH = {401: {"model": ErrorResponse}}
+UNAVAILABLE = {503: {"model": ErrorResponse}}
+
+
+def _count(db, household):
+    return db.scalar(
+        select(func.count())
+        .select_from(PushSubscription)
+        .where(
+            PushSubscription.household_id == household.id,
+            PushSubscription.mode == household.mode,
+        )
+    )
+
+
+def _require_push(request):
+    if not push_enabled(request.app.state.settings):
+        fail(503, "알림 기능이 아직 준비되지 않았어요.")
+
+
+@router.get("/push/config", response_model=PushConfigOut, responses=AUTH)
+def push_config(request: Request, household: Household = HOUSEHOLD_DEP, db: Session = DB_DEP):
+    settings = request.app.state.settings
+    config = request.app.state.notify_config
+    enabled = push_enabled(settings)
+    return PushConfigOut(
+        enabled=enabled,
+        public_key=settings.vapid_public_key if enabled else None,
+        subscription_count=_count(db, household),
+        daily_cap=config.daily_cap,
+        quiet_start=config.quiet_start.strftime("%H:%M"),
+        quiet_end=config.quiet_end.strftime("%H:%M"),
+    )
+
+
+@router.post(
+    "/push/subscriptions",
+    response_model=PushSubscriptionOut,
+    status_code=201,
+    responses={**AUTH, **UNAVAILABLE, 422: {"model": ErrorResponse}},
+)
+def subscribe(
+    body: PushSubscriptionIn,
+    request: Request,
+    household: Household = HOUSEHOLD_DEP,
+    db: Session = DB_DEP,
+):
+    _require_push(request)
+    state = request.app.state
+    config = state.notify_config
+    if not config.is_allowed_endpoint(body.endpoint):
+        fail(422, "이 브라우저의 알림 주소는 사용할 수 없어요.")
+    row = db.scalar(select(PushSubscription).where(PushSubscription.endpoint == body.endpoint))
+    if row is None:
+        row = PushSubscription(id=str(uuid4()), endpoint=body.endpoint, created_at=state.now())
+        db.add(row)
+    # 같은 브라우저가 다시 등록하면(가구를 새로 만든 경우 포함) 그 브라우저의 구독을 옮긴다.
+    row.household_id = household.id
+    row.mode = household.mode
+    row.p256dh = body.keys.p256dh
+    row.auth = body.keys.auth
+    db.flush()
+    # 기기 수 상한을 넘으면 가장 오래된 구독부터 지운다(쓰지 않는 예전 기기일 가능성이 높다).
+    extra = db.scalars(
+        select(PushSubscription)
+        .where(
+            PushSubscription.household_id == household.id,
+            PushSubscription.mode == household.mode,
+            PushSubscription.id != row.id,
+        )
+        .order_by(PushSubscription.created_at.desc(), PushSubscription.id.desc())
+        .offset(config.max_subscriptions_per_household - 1)
+    ).all()
+    for old in extra:
+        db.delete(old)
+    db.commit()
+    return PushSubscriptionOut(subscribed=True, subscription_count=_count(db, household))
+
+
+@router.post("/push/unsubscribe", response_model=PushSubscriptionOut, responses=AUTH)
+def unsubscribe(
+    body: PushUnsubscribeIn,
+    household: Household = HOUSEHOLD_DEP,
+    db: Session = DB_DEP,
+):
+    # 내 가구의 구독만 지운다. 없는 주소여도 결과는 같다(주소 존재 여부를 알려 주지 않는다).
+    db.execute(
+        delete(PushSubscription).where(
+            PushSubscription.endpoint == body.endpoint,
+            PushSubscription.household_id == household.id,
+            PushSubscription.mode == household.mode,
+        )
+    )
+    db.commit()
+    return PushSubscriptionOut(subscribed=False, subscription_count=_count(db, household))
+
+
+async def _deliver(state, db, household, payload):
+    """가구의 모든 기기로 보낸다. 없어진 구독은 지운다. 성공한 기기 수를 돌려준다."""
+    subscriptions = db.scalars(
+        select(PushSubscription).where(
+            PushSubscription.household_id == household.id,
+            PushSubscription.mode == household.mode,
+        )
+    ).all()
+    delivered = 0
+    for subscription in subscriptions:
+        result = await run_in_threadpool(state.push_sender, subscription, payload)
+        if result.ok:
+            delivered += 1
+        elif result.gone:
+            db.delete(subscription)
+    return delivered
+
+
+@router.post("/push/test", response_model=PushTestOut, responses={**AUTH, **UNAVAILABLE})
+async def send_test(request: Request, household: Household = HOUSEHOLD_DEP, db: Session = DB_DEP):
+    """내 기기로 시험 알림을 보낸다. 권고 내용은 싣지 않는다."""
+    _require_push(request)
+    state = request.app.state
+    payload = notify.build_test_payload(demo=state.settings.app_mode == Mode.DEMO)
+    delivered = await _deliver(state, db, household, payload)
+    db.commit()
+    return PushTestOut(delivered=delivered)
+
+
+def _latest_event(db, household, *kinds):
+    query = select(NotificationEvent).where(
+        NotificationEvent.household_id == household.id,
+        NotificationEvent.mode == household.mode,
+    )
+    if kinds:
+        query = query.where(NotificationEvent.kind.in_(kinds))
+    return db.scalar(
+        query.order_by(NotificationEvent.created_at.desc(), NotificationEvent.id.desc()).limit(1)
+    )
+
+
+async def _check_household(state, db, household, now):
+    """한 가구를 살펴 필요하면 알린다. 결과 사유(집계용 문자열)를 돌려준다."""
+    config = state.notify_config
+    resolved = await resolve_recommendation(state, db, household, now, persist=False)
+    recommendation = resolved.recommendation
+    baseline = _latest_event(db, household)
+    last_safety = _latest_event(db, household, "safety")
+    decision = notify.decide(
+        recommendation=recommendation,
+        baseline_action=baseline.action_code if baseline else None,
+        answered=bool(resolved.persisted and db.scalar(select(has_response(recommendation.id)))),
+        sent_today=db.scalar(
+            select(func.count())
+            .select_from(NotificationEvent)
+            .where(
+                NotificationEvent.household_id == household.id,
+                NotificationEvent.mode == household.mode,
+                NotificationEvent.kind == "sent",
+                NotificationEvent.created_at >= notify.kst_day_start(now),
+            )
+        ),
+        last_safety_sent_at=utc(last_safety.created_at) if last_safety else None,
+        last_safety_action=last_safety.action_code if last_safety else None,
+        now=now,
+        config=config,
+    )
+    delivered = 0
+    recommendation_id = recommendation.id if resolved.persisted else None
+    if decision.send:
+        # 알리는 권고는 가구에 전달된 권고이므로 이때 저장한다(기록·응답의 대상이 된다).
+        if not resolved.persisted:
+            resolved = await resolve_recommendation(state, db, household, now)
+            recommendation = resolved.recommendation
+            recommendation_id = recommendation.id
+        payload = notify.build_payload(recommendation, demo=state.settings.app_mode == Mode.DEMO)
+        delivered = await _deliver(state, db, household, payload)
+        if delivered == 0:
+            # 기준점을 옮기지 않는다. 다음 tick에서 여전히 달라져 있으면 다시 시도한다.
+            return "send_failed"
+    if decision.rebase:
+        created_at = now
+        # 가장 최근 행이 기준점이다. 같은 시각이면 순서가 흔들리므로 1마이크로초 뒤로 둔다.
+        if baseline is not None and utc(baseline.created_at) >= created_at:
+            created_at = utc(baseline.created_at) + timedelta(microseconds=1)
+        db.add(
+            NotificationEvent(
+                id=str(uuid4()),
+                household_id=household.id,
+                mode=household.mode,
+                recommendation_id=recommendation_id,
+                action_code=recommendation.action_code,
+                kind=("safety" if decision.safety else "sent") if decision.send else "silent",
+                reason=decision.reason,
+                delivered=delivered,
+                notify_version=config.notify_version,
+                created_at=created_at,
+            )
+        )
+    return decision.reason
+
+
+async def run_tick(state, now):
+    """알림을 켠 가구를 오래 안 본 순서로 살핀다. 시간 예산을 넘기면 나머지는 다음으로 미룬다."""
+    config = state.notify_config
+    mode = state.settings.app_mode
+    deadline = time.monotonic() + config.tick_budget_s
+    outcomes = Counter()
+    checked = remaining = 0
+    with state.session_factory() as db:
+        oldest = func.min(PushSubscription.checked_at)
+        household_ids = db.scalars(
+            select(PushSubscription.household_id)
+            .where(PushSubscription.mode == mode)
+            .group_by(PushSubscription.household_id)
+            .order_by(oldest.asc().nulls_first(), PushSubscription.household_id)
+        ).all()
+        for household_id in household_ids:
+            if time.monotonic() >= deadline:
+                remaining += 1
+                continue
+            household = db.get(Household, household_id)
+            if household is None or household.mode != mode:
+                continue
+            try:
+                outcome = await _check_household(state, db, household, now)
+                db.execute(
+                    update(PushSubscription)
+                    .where(PushSubscription.household_id == household_id)
+                    .values(checked_at=now)
+                )
+                db.commit()
+            except Exception as exc:  # 한 가구의 실패가 다른 가구의 알림을 막지 않게 한다
+                db.rollback()
+                log.error("tick failed for one household type=%s", type(exc).__name__)
+                outcome = "error"
+            checked += 1
+            outcomes[outcome] += 1
+    sent = outcomes["transition"] + outcomes["safety"]
+    return {
+        "checked": checked,
+        "sent": sent,
+        "remaining": remaining,
+        "outcomes": dict(sorted(outcomes.items())),
+        "notify_version": config.notify_version,
+    }
+
+
+@router.post(TICK_PATH.removeprefix("/api/v1"), include_in_schema=False)
+async def tick(request: Request):
+    state = request.app.state
+    secret = state.settings.tick_secret
+    given = request.headers.get(TICK_HEADER, "")
+    # 비밀값이 없으면 tick은 닫혀 있다. 있는지 없는지를 응답으로 구분해 주지 않는다.
+    if (
+        secret is None
+        or not secret.get_secret_value()
+        or not hmac.compare_digest(given.encode(), secret.get_secret_value().encode())
+    ):
+        fail(404, "경로를 찾을 수 없습니다.")
+    if not push_enabled(state.settings):
+        return {"checked": 0, "sent": 0, "remaining": 0, "outcomes": {}, "push_enabled": False}
+    return await run_tick(state, state.now())

@@ -2,6 +2,13 @@
 // [Figma 외]: Figma에 없는 상태의 문구(v2 때부터). [v3 새 문구]: v3 작업에서 새로 만든 문구 — 팀 검토 대상.
 import type { ActionCode, ActionResponse, CodeStatus, ComfortFeeling, DifficultReason, HeatingType, HousingType, YesNoUnknown } from '../contracts';
 
+/** "22:30" → "오후 10:30", "07:00" → "오전 7시". 서버 설정값(한국 시간)을 화면 말로 바꾼다. */
+export function hhmm(value: string): string {
+  const [hour, minute] = value.split(':').map(Number);
+  const h = hour % 12 === 0 ? 12 : hour % 12;
+  return `${hour < 12 ? '오전' : '오후'} ${h}${minute ? `:${String(minute).padStart(2, '0')}` : '시'}`;
+}
+
 export const ko = {
   brand: '온집',
   skipLink: '본문으로 바로 가기', // [Figma 외]
@@ -389,6 +396,34 @@ export const ko = {
     scenario: '시연 상황 바꾸기',
     newRegistration: '새로 등록하기',
     tariff: '전기요금 계산 기준', // [D-030]
+    push: '알림', // [D-031]
+  },
+
+  // [D-031] 알림(Web Push). 하루 횟수·밤 시간은 서버 설정값을 받아 채운다.
+  push: {
+    sheetTitle: '알림',
+    lead: (cap: number, quietStart: string, quietEnd: string) => `할 일이 바뀔 때만 알려 드려요. 하루에 많아야 ${cap}번이고, ${hhmm(quietStart)}부터 ${hhmm(quietEnd)}까지는 보내지 않아요.`,
+    safety: '집 안이 위험할 만큼 더울 때는 밤에도 알려 드려요.',
+    // AGENTS.md 7: 특보를 받은 것처럼 안내하지 않는다.
+    notAlert: '기상청 폭염·한파 특보를 전하는 알림은 아니에요.',
+    // '우리 집' 줄의 요약
+    summary: { loading: '확인하고 있어요', unavailable: '준비 중', unsupported: '이 브라우저에서는 쓸 수 없어요', needsInstall: '홈 화면에 추가하면 쓸 수 있어요', denied: '브라우저에서 막혀 있어요', off: '꺼짐', on: '켜짐' },
+    statusLine: { loading: '알림 상태를 확인하고 있어요.', unavailable: '알림 기능을 준비하고 있어요.', unsupported: '이 브라우저에서는 알림을 쓸 수 없어요.', needsInstall: '홈 화면에 추가하면 알림을 받을 수 있어요.', denied: '브라우저에서 알림이 막혀 있어요.', off: '이 기기는 알림이 꺼져 있어요.', on: '이 기기에서 알림을 받고 있어요.' },
+    hint: {
+      unavailable: '준비되면 이 화면에서 켤 수 있어요.',
+      unsupported: '휴대전화의 Chrome이나 삼성 인터넷, 아이폰은 Safari에서 열어 주세요.',
+      needsInstall: 'Safari 아래쪽 공유 버튼에서 "홈 화면에 추가"를 누른 뒤, 홈 화면에 생긴 온집을 열고 이 화면에서 알림을 켜 주세요.',
+      denied: '브라우저 설정에서 이 사이트의 알림을 허용한 뒤 다시 열어 주세요.',
+    },
+    enable: '알림 켜기',
+    disable: '알림 끄기',
+    test: '시험 알림 보내기',
+    working: '처리하고 있어요',
+    enabled: '알림을 켰어요.',
+    disabled: '알림을 껐어요.',
+    testSent: '시험 알림을 보냈어요. 곧 도착해요.',
+    failed: '처리하지 못했어요. 잠시 뒤에 다시 시도해 주세요.',
+    close: '닫기',
   },
 
   // [D-030] 전기요금 계산 기준 입력 시트

@@ -496,6 +496,46 @@ class DemoScenarioSelect(BaseModel):
     scenario: DemoScenario
 
 
+# ---------- web push (D-031) ----------
+
+
+class PushConfigOut(BaseModel):
+    """알림을 켤 수 있는지와, 켤 때 브라우저가 쓰는 공개 키. 비밀 키는 내려가지 않는다."""
+
+    enabled: bool
+    public_key: str | None = None
+    subscription_count: int = 0  # 이 가구에 등록된 기기 수
+    # 화면 안내문이 설정값과 어긋나지 않도록 발송 기준도 함께 준다 (config/notify_v1.yaml).
+    daily_cap: int
+    quiet_start: str  # "HH:MM", 한국 시간
+    quiet_end: str
+
+
+class PushKeys(BaseModel):
+    p256dh: str = Field(min_length=1, max_length=256)
+    auth: str = Field(min_length=1, max_length=64)
+
+
+class PushSubscriptionIn(BaseModel):
+    """브라우저 `PushSubscription.toJSON()` 그대로. 그 밖의 필드는 버린다."""
+
+    endpoint: str = Field(min_length=1, max_length=2048)
+    keys: PushKeys
+
+
+class PushUnsubscribeIn(BaseModel):
+    endpoint: str = Field(min_length=1, max_length=2048)
+
+
+class PushSubscriptionOut(BaseModel):
+    subscribed: bool
+    subscription_count: int
+
+
+class PushTestOut(BaseModel):
+    delivered: int  # 전달에 성공한 기기 수
+
+
 # ---------- meta ----------
 
 

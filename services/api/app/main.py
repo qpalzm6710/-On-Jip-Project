@@ -17,6 +17,7 @@ from app.db.recorder import DatabaseCallRecorder
 from app.db.session import create_database
 from app.domain.enums import Mode
 from app.domain.regions import RegionRegistry
+from app.notify import load_notify_config, send_webpush
 from app.participation import LoginLimiter
 from app.providers.ggclimate import GgClimateRegionProvider, NullRegionProvider
 from app.report import load_report_config
@@ -30,6 +31,7 @@ from app.routers import (
     households,
     indoor,
     participation,
+    push,
 )
 from app.rules import engine as rule_engine
 from app.settings import Settings, SettingsError, load_settings
@@ -63,6 +65,8 @@ def install_log_redaction(settings):
         getattr(settings, "session_secret", None),
         getattr(settings, "admin_demo_password", None),
         getattr(settings, "live_access_password", None),
+        getattr(settings, "vapid_private_key", None),
+        getattr(settings, "tick_secret", None),
     ):
         if field and field.get_secret_value():
             value = field.get_secret_value()
@@ -153,6 +157,7 @@ def create_app(settings: Settings | None = None, *, deps_overrides=None) -> Fast
     )
     rules = rule_engine.load_rules(settings.rules_path)
     report_config = load_report_config(settings.report_path)
+    notify_config = load_notify_config(settings.notify_path)
 
     @asynccontextmanager
     async def lifespan(app):
@@ -177,6 +182,13 @@ def create_app(settings: Settings | None = None, *, deps_overrides=None) -> Fast
     state.now = overrides.get("clock", overrides.get("now", lambda: datetime.now(UTC)))
     state.rules = rules
     state.report_config = report_config
+    state.notify_config = notify_config
+    # 테스트는 push_sender 를 바꿔 끼워 외부 호출 없이 돈다.
+    state.push_sender = overrides.get("push_sender") or (
+        lambda subscription, payload: send_webpush(
+            subscription, payload, settings=settings, config=notify_config
+        )
+    )
     state.login_limiter = LoginLimiter(settings)
     state.registry = RegionRegistry.from_csv(settings.region_csv_path)
     state.weather_provider = overrides.get("weather_provider")
@@ -238,7 +250,17 @@ def create_app(settings: Settings | None = None, *, deps_overrides=None) -> Fast
         response.headers.update(access.SECURITY_HEADERS)
         return response
 
-    for router in (participation, households, home, indoor, actions, feedback, history, admin):
+    for router in (
+        participation,
+        households,
+        home,
+        indoor,
+        actions,
+        feedback,
+        history,
+        admin,
+        push,
+    ):
         app.include_router(router.router)
     if settings.app_mode == Mode.DEMO:
         from app.routers import demo
@@ -282,6 +304,7 @@ def build_contract_app() -> FastAPI:
         feedback,
         history,
         admin,
+        push,
         demo,
     ):
         app.include_router(router.router)

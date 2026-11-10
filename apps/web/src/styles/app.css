@@ -313,6 +313,8 @@ fieldset:disabled .choice { cursor: not-allowed; opacity: 0.6; }
 .data-status__actions { margin-top: 10px; }
 .save-status { display: flex; flex-direction: column; gap: 8px; }
 .status-error { color: var(--v3-text-strong); font-weight: 500; }
+/* [D-031] 알림 시트의 안내 줄 */
+.push-notes { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
 
 /* 07 내 기록 */
 .summary { display: flex; flex-wrap: wrap; gap: 10px; }

@@ -16,6 +16,7 @@ dependencies = [
   "openpyxl",
   "pyproj>=3.8.0",
   "psycopg[binary]>=3.2,<4",
+  "pywebpush>=2.5.0",
 ]
 
 [dependency-groups]

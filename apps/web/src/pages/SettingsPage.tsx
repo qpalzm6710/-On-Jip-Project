@@ -6,6 +6,7 @@ import { api, messageOf } from '../api';
 import { BottomNav } from '../components/BottomNav';
 import { Button, DataStatus, ListRow, ModePill } from '../components/basics';
 import { NewRegistrationSheet } from '../components/DifficultySheet';
+import { PushSheet, usePush } from '../components/PushSheet';
 import { ScenarioSelect } from '../components/ScenarioSelect';
 import { TariffSheet, tariffSummary } from '../components/TariffSheet';
 import type { HouseholdOut, MetaOut } from '../contracts';
@@ -19,6 +20,8 @@ export function SettingsPage({ meta, onError }: { meta: MetaOut; onError: (e: un
   const [confirmNew, setConfirmNew] = useState(false);
   // [D-030] 기록 탭의 '우리 집 값으로 계산하기'에서 오면 시트를 바로 연다.
   const [tariffOpen, setTariffOpen] = useState(useSearchParams()[0].get('tariff') === '1');
+  const push = usePush(); // [D-031]
+  const [pushOpen, setPushOpen] = useState(false);
   async function load() {
     setError('');
     try { setHousehold(await api<HouseholdOut>('/api/v1/households/current')); }
@@ -41,12 +44,14 @@ export function SettingsPage({ meta, onError }: { meta: MetaOut; onError: (e: un
         <li><ListRow label={ko.settings.heating} value={ko.options.heating_type[h.heating_type]} to="/setup?edit=1&step=3"/></li>
         <li><ListRow label={ko.settings.housing} value={ko.options.housing_type[h.housing_type]} to="/setup?edit=1&step=4"/></li>
         <li><ListRow label={ko.settings.tariff} value={tariffSummary(h)} onClick={() => setTariffOpen(true)} aria-haspopup="dialog"/></li>
+        <li><ListRow label={ko.settings.push} value={ko.push.summary[push.status]} onClick={() => setPushOpen(true)} aria-haspopup="dialog"/></li>
         {meta.mode === 'demo' && meta.demo_scenarios_enabled && <li><ScenarioSelect variant="row" meta={meta} current={null} onChanged={async () => {}} onError={onError}/></li>}
         {/* live는 참여 코드 1개 = 가구 1곳이라 이 기기에서 새 가구를 만들지 않는다 */}
         {meta.mode === 'demo' && <li><ListRow label={ko.settings.newRegistration} onClick={() => setConfirmNew(true)} aria-haspopup="dialog"/></li>}
       </ul>}
     </main>
     {tariffOpen && h && <TariffSheet household={h} onSaved={setHousehold} onError={onError} onClose={() => setTariffOpen(false)}/>}
+    {pushOpen && <PushSheet push={push} onClose={() => setPushOpen(false)}/>}
     {confirmNew && <NewRegistrationSheet onClose={() => setConfirmNew(false)} onConfirm={() => navigate('/setup?new=1')}/>}
     <BottomNav current="settings"/>
   </div>;

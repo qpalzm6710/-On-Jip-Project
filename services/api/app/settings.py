@@ -67,6 +67,9 @@ class Settings(BaseSettings):
     report_path: Path = Field(
         default=REPO_ROOT / "config" / "report_v1.yaml", validation_alias="REPORT_PATH"
     )
+    notify_path: Path = Field(
+        default=REPO_ROOT / "config" / "notify_v1.yaml", validation_alias="NOTIFY_PATH"
+    )
     region_csv_path: Path = Field(
         default=REPO_ROOT / "data" / "reference" / "gyeonggi_dong_grid.csv",
         validation_alias="REGION_CSV_PATH",
@@ -109,6 +112,13 @@ class Settings(BaseSettings):
     ggclimate_daily_call_limit: int = Field(
         default=0, validation_alias="GGCLIMATE_DAILY_CALL_LIMIT", ge=0
     )
+    # Web Push (D-031). 세 값이 모두 있어야 알림이 켜진다. 하나라도 없으면 알림 기능은 꺼진 채로
+    # 서버가 정상 동작한다. 공개 키는 브라우저에 내려가는 값이고, 비밀 키는 서버에만 둔다.
+    vapid_public_key: str | None = Field(default=None, validation_alias="VAPID_PUBLIC_KEY")
+    vapid_private_key: SecretStr | None = Field(default=None, validation_alias="VAPID_PRIVATE_KEY")
+    vapid_subject: str | None = Field(default=None, validation_alias="VAPID_SUBJECT")
+    # 외부 스케줄러가 /api/v1/internal/tick 을 부를 때 보내는 비밀값. 없으면 tick은 닫혀 있다.
+    tick_secret: SecretStr | None = Field(default=None, validation_alias="TICK_SECRET")
     session_ttl_s: int = Field(default=2592000, validation_alias="SESSION_TTL_S", gt=0)
     admin_session_ttl_s: int = Field(default=1800, validation_alias="ADMIN_SESSION_TTL_S", gt=0)
     # Participation codes: wrong tries per device before a lock, a looser cap per client IP
@@ -122,6 +132,16 @@ class Settings(BaseSettings):
     # The client IP is the entry this many places from the right; set it to the real hop count,
     # otherwise a client can spoof the header to dodge the IP cap.
     forwarded_hops: int = Field(default=0, validation_alias="FORWARDED_HOPS", ge=0)
+
+
+def push_enabled(settings) -> bool:
+    """알림을 보낼 수 있는 설정인가 (VAPID 세 값이 모두 있어야 한다)."""
+    return bool(
+        settings.vapid_public_key
+        and settings.vapid_subject
+        and settings.vapid_private_key
+        and settings.vapid_private_key.get_secret_value()
+    )
 
 
 class SettingsError(RuntimeError):

@@ -306,6 +306,38 @@ export type ParticipationCodeIn = {
   code: string;
 };
 
+export type PushConfigOut = {
+  enabled: boolean;
+  public_key?: string | null;
+  subscription_count?: number;
+  daily_cap: number;
+  quiet_start: string;
+  quiet_end: string;
+};
+
+export type PushKeys = {
+  p256dh: string;
+  auth: string;
+};
+
+export type PushSubscriptionIn = {
+  endpoint: string;
+  keys: PushKeys;
+};
+
+export type PushSubscriptionOut = {
+  subscribed: boolean;
+  subscription_count: number;
+};
+
+export type PushTestOut = {
+  delivered: number;
+};
+
+export type PushUnsubscribeIn = {
+  endpoint: string;
+};
+
 export type ProviderErrorOut = {
   provider: string;
   error_type: ProviderErrorType;

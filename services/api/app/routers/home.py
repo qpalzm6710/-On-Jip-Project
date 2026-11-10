@@ -1,4 +1,5 @@
 from datetime import timedelta
+from types import SimpleNamespace
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, Request
@@ -142,10 +143,17 @@ def get_meta(request: Request):
     )
 
 
-@router.get("/home", response_model=HomeResponse, responses={401: {"model": ErrorResponse}})
-async def get_home(request: Request, household: Household = HOUSEHOLD_DEP, db: Session = DB_DEP):
-    state = request.app.state
-    now = state.now()
+async def resolve_recommendation(state, db, household, now, *, persist=True):
+    """Build the snapshot and return the household's current recommendation, creating it if needed.
+
+    Shared by GET /home and the notification tick (D-031) so both see the same recommendation.
+    A still-valid recommendation with unchanged inputs is reused, never duplicated.
+
+    persist=False evaluates without writing anything: when no stored recommendation can be
+    reused, `recommendation` is the unsaved draft (it has no `id`) and `persisted` is False.
+    The tick uses this so that a household that never opens the app does not accumulate
+    recommendations it was never shown (they would count as unanswered in 기록·담당자 화면).
+    """
     mode = state.settings.app_mode
     region = state.registry.get(household.dong_code)
     scenario = None
@@ -215,6 +223,8 @@ async def get_home(request: Request, household: Household = HOUSEHOLD_DEP, db: S
             )
     if reuse:
         recommendation = previous
+    elif not persist:
+        recommendation = draft or evaluate()
     else:
         supersede_unanswered(db, previous, now)
         snapshot_id = str(uuid4())
@@ -252,6 +262,26 @@ async def get_home(request: Request, household: Household = HOUSEHOLD_DEP, db: S
             recommendation.created_at = utc(previous.created_at) + timedelta(microseconds=1)
         db.add(recommendation)
         db.commit()
+    return SimpleNamespace(
+        region=region,
+        snapshot=snapshot,
+        values=values,
+        indoor_out=indoor_out,
+        recommendation=recommendation,
+        scenario_id=scenario_id,
+        persisted=reuse or persist,
+    )
+
+
+@router.get("/home", response_model=HomeResponse, responses={401: {"model": ErrorResponse}})
+async def get_home(request: Request, household: Household = HOUSEHOLD_DEP, db: Session = DB_DEP):
+    state = request.app.state
+    now = state.now()
+    mode = state.settings.app_mode
+    resolved = await resolve_recommendation(state, db, household, now)
+    region, snapshot, values = resolved.region, resolved.snapshot, resolved.values
+    indoor_out, recommendation = resolved.indoor_out, resolved.recommendation
+    scenario_id = resolved.scenario_id
     action = latest(db, ActionEvent, household, ActionEvent.created_at, recommendation.id)
     comfort = latest(db, ComfortFeedback, household, ComfortFeedback.created_at, recommendation.id)
     notices = [
