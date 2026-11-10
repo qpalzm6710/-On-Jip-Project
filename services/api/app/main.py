@@ -20,6 +20,7 @@ from app.domain.regions import RegionRegistry
 from app.living import load_living_config
 from app.notify import load_notify_config, send_webpush
 from app.participation import LoginLimiter
+from app.points import load_points_config
 from app.providers.ggclimate import GgClimateRegionProvider, NullRegionProvider
 from app.report import load_report_config
 from app.routers import (
@@ -32,6 +33,7 @@ from app.routers import (
     households,
     indoor,
     participation,
+    points,
     push,
 )
 from app.rules import engine as rule_engine
@@ -160,6 +162,7 @@ def create_app(settings: Settings | None = None, *, deps_overrides=None) -> Fast
     report_config = load_report_config(settings.report_path)
     notify_config = load_notify_config(settings.notify_path)
     living_config = load_living_config(settings.living_path)
+    points_config = load_points_config(settings.points_path)
 
     @asynccontextmanager
     async def lifespan(app):
@@ -187,6 +190,7 @@ def create_app(settings: Settings | None = None, *, deps_overrides=None) -> Fast
     state.report_config = report_config
     state.notify_config = notify_config
     state.living_config = living_config
+    state.points_config = points_config
     # 테스트는 push_sender 를 바꿔 끼워 외부 호출 없이 돈다.
     state.push_sender = overrides.get("push_sender") or (
         lambda subscription, payload: send_webpush(
@@ -291,6 +295,7 @@ def create_app(settings: Settings | None = None, *, deps_overrides=None) -> Fast
         history,
         admin,
         push,
+        points,
     ):
         app.include_router(router.router)
     if settings.app_mode == Mode.DEMO:
@@ -336,6 +341,7 @@ def build_contract_app() -> FastAPI:
         history,
         admin,
         push,
+        points,
         demo,
     ):
         app.include_router(router.router)

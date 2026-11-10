@@ -413,6 +413,26 @@ export const ko = {
     trialNote: '생활 안내의 기준은 아직 현장에서 확인하지 않은 값이에요. 참고용으로 봐 주세요.',
   },
 
+  // [D-034] 뽀송 캐시. 금액이 아니라 행동으로 쌓이는 포인트다. "아낀 만큼"이라고 쓰지 않는다.
+  points: {
+    name: '뽀송 캐시',
+    amount: (p: number) => `${p.toLocaleString('ko-KR')}P`,
+    homeLine: (balance: number, today: number, cap: number) => `뽀송 캐시 ${balance.toLocaleString('ko-KR')}P · 오늘 ${today}/${cap}P`,
+    more: '자세히',
+    today: (today: number, cap: number) => `오늘 ${today}P 쌓였어요 (하루 ${cap}P까지)`,
+    actionHint: (p: number) => `'했어요'를 누르면 ${p}P가 쌓여요.`,
+    earned: (p: number) => `${p}P가 쌓였어요.`,
+    capReached: '오늘 쌓을 수 있는 만큼 다 쌓았어요.',
+    livingDone: (p: number) => `했어요 +${p}P`,
+    livingDoneToday: '오늘 했어요',
+    notes: {
+      selfReport: "직접 누른 '했어요'를 기준으로 쌓여요. 실제로 아낀 전기요금과는 다른 숫자예요.",
+      notRedeemable: '아직 쓸 수 있는 곳이 없어요. 제휴처가 정해지면 알려 드릴게요.',
+      redeemable: '제휴처에서 쓸 수 있어요.',
+      hiddenWhenHot: '집 안이 위험하게 더울 때는 포인트를 보여 드리지 않아요. 그때는 냉방이 먼저예요.',
+    },
+  },
+
   // [D-031] 알림(Web Push). 하루 횟수·밤 시간은 서버 설정값을 받아 채운다.
   push: {
     sheetTitle: '알림',

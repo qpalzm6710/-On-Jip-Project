@@ -49,6 +49,7 @@ Root Directory는 저장소 루트이며 프로젝트를 `onjip-demo`, `onjip-li
 | TICK_SECRET | 무작위 비밀 | 다른 무작위 비밀 | 스케줄러가 `/api/v1/internal/tick`에 보내는 값. 없으면 tick은 닫힘 | |
 | NOTIFY_PATH | 기본 사용 | 기본 사용 | config/notify_v1.yaml (알림 발송 기준) | |
 | LIVING_PATH | 기본 사용 | 기본 사용 | config/living_v1.yaml (생활 카드 기준, 전부 가정값. D-033) | |
+| POINTS_PATH | 기본 사용 | 기본 사용 | config/points_v1.yaml (뽀송 캐시 적립 기준, 설계값. D-034) | |
 | RULES_PATH | 기본 사용 | 기본 사용 | config/rules_v0.yaml (4단계 임계값) | |
 | REPORT_PATH | 기본 사용 | 기본 사용 | config/report_v1.yaml (안심·절약 기록 기준) | |
 | REGION_CSV_PATH | 기본 사용 | 기본 사용 | data/reference/gyeonggi_dong_grid.csv | |

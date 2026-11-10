@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, Request
 from sqlalchemy import exists, or_, select
 from sqlalchemy.orm import Session
 
-from app import living
+from app import living, points
 from app.context import builder
 from app.db.models import (
     ActionEvent,
@@ -26,6 +26,7 @@ from app.domain.api import (
     MyResponses,
     Notice,
     OutdoorOut,
+    PointsSummary,
     RecommendationOut,
     RegionContextOut,
     ShelterOut,
@@ -393,6 +394,9 @@ async def get_home(request: Request, household: Household = HOUSEHOLD_DEP, db: S
         "partial": "일부 외기 자료를 확인할 수 없습니다. 안내 근거를 확인해 주세요.",
         "ok": recommendation.title,
     }[snapshot.data_status]
+    points_config = state.points_config
+    # 위험 안내 중이면 포인트를 응답에 싣지 않는다(화면에 보일 수 없게 한다).
+    points_on = points_config.enabled(mode) and not points_config.hidden(recommendation)
     return HomeResponse(
         mode=mode,
         household=household_out(household, request),
@@ -417,11 +421,28 @@ async def get_home(request: Request, household: Household = HOUSEHOLD_DEP, db: S
         rule_version=state.rules.rule_version,
         living_cards=[
             LivingCardOut(
-                code=c.code, kind=c.kind, title=c.title, message=c.message, basis=list(c.basis)
+                code=c.code,
+                kind=c.kind,
+                title=c.title,
+                message=c.message,
+                basis=list(c.basis),
+                points=points_config.living_points.get(c.code, 0) if points_on else 0,
+                done_today=points.existing(db, household, f"living:{c.code}:{points.kst_date(now)}")
+                is not None,
             )
             for c in living_cards_for(state, resolved, now)
         ],
         living_version=state.living_config.living_version,
+        points=PointsSummary(
+            balance=points.balance(db, household),
+            today_earned=points.today_earned(db, household, now),
+            daily_cap=points_config.daily_cap,
+            action_points=points_config.for_action(recommendation)
+            if points.existing(db, household, f"action:{recommendation.id}") is None
+            else 0,
+        )
+        if points_on
+        else None,
         my_responses=MyResponses(
             action=action.response if action else None,
             action_reason=action.reason if action else None,

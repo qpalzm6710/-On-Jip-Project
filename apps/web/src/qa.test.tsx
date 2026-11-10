@@ -1,9 +1,10 @@
 // QA 2026-10-26 회귀 시험(docs/qa/2026-10-26-aside-final.md의 ID별)
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
 import { App } from './App';
 import { MoreMenu } from './components/AppHeader';
+import { PointsCard } from './components/PointsCard';
 import { reasonChoices } from './components/DifficultySheet';
 import { ScenarioSelect } from './components/ScenarioSelect';
 import { separateDots } from './components/CompareBar';
@@ -334,5 +335,71 @@ describe('생활 안내', () => {
     expect(within(section).getAllByText(ko.living.trial)).toHaveLength(2);
     expect(within(items[1]).queryByText(/^근거:/)).not.toBeInTheDocument();
     expect(within(section).getByText(ko.living.trialNote)).toBeInTheDocument();
+  });
+});
+
+// [D-034] 뽀송 캐시
+describe('뽀송 캐시', () => {
+  const laundry = { code: 'LAUNDRY_OK' as const, kind: 'laundry' as const, title: '오늘은 빨래 널기 좋은 날이에요', message: '지금 널어 두면 잘 말라요.', basis: [], points: 20, done_today: false };
+  const summary = { balance: 120, today_earned: 30, daily_cap: 100, action_points: 30 };
+  function renderHome(patch: Partial<HomeResponse>, refresh = vi.fn(async () => {})) {
+    const home = { ...makeMockHome('ventilate_ok'), ...patch };
+    render(<MemoryRouter><HomeView home={home} meta={{ ...mockMeta, demo_scenarios_enabled: false }} refresh={refresh} onError={() => {}}/></MemoryRouter>);
+    return { home, refresh };
+  }
+  const response = (data: unknown, status = 200) => ({ ok: status < 300, status, json: async () => data }) as Response;
+
+  it('서버가 요약을 주면 잔액과 오늘 적립, 받을 포인트를 보여 준다', () => {
+    renderHome({ points: summary });
+    expect(screen.getByText('뽀송 캐시 120P · 오늘 30/100P')).toBeInTheDocument();
+    expect(screen.getByText("'했어요'를 누르면 30P가 쌓여요.")).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: ko.points.more })).toHaveAttribute('href', '/history');
+  });
+
+  it('서버가 요약을 주지 않으면(위험 안내 중·꺼짐) 포인트를 전혀 그리지 않는다', () => {
+    renderHome({ points: null, living_cards: [{ ...laundry, points: 0 }] });
+    expect(screen.queryByText(/뽀송 캐시/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/P가 쌓여요/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /했어요 \+/ })).not.toBeInTheDocument();
+  });
+
+  it("권고에 '했어요'를 누르면 쌓인 포인트를 알리고 잔액에 더해 보여 준다", async () => {
+    const fetcher = vi.fn(() => Promise.resolve(response({ action_event_id: 'a1', recommendation_id: 'r1', response: 'done', reason: null, created_at: '2026-08-03T00:00:00Z', duplicate: false, points_awarded: 30 }, 201)));
+    vi.stubGlobal('fetch', fetcher);
+    renderHome({ points: summary });
+    fireEvent.click(screen.getAllByRole('button', { name: ko.responses.done })[0]);
+    expect(await screen.findByText('30P가 쌓였어요.')).toBeInTheDocument();
+    expect(screen.getByText('뽀송 캐시 150P · 오늘 60/100P')).toBeInTheDocument();
+    expect(screen.queryByText(/누르면 30P/)).not.toBeInTheDocument();
+  });
+
+  it("생활 카드의 '했어요'는 서버에 보내고 홈을 다시 읽는다", async () => {
+    const fetcher = vi.fn((...[path]: [path: string, init?: RequestInit]) => Promise.resolve(response({ code: 'LAUNDRY_OK', points_awarded: 20, already_done: false, balance: 140, path })));
+    vi.stubGlobal('fetch', fetcher);
+    const { refresh } = renderHome({ points: summary, living_cards: [laundry] });
+    fireEvent.click(screen.getByRole('button', { name: '했어요 +20P' }));
+    expect(await screen.findByText('20P가 쌓였어요.')).toBeInTheDocument();
+    expect(fetcher.mock.calls[0][0]).toBe('/api/v1/living-cards/LAUNDRY_OK/done');
+    expect(fetcher.mock.calls[0][1]?.method).toBe('POST');
+    await waitFor(() => expect(refresh).toHaveBeenCalled());
+  });
+
+  it('오늘 이미 한 카드는 다시 누를 수 없고, 상한에 걸리면 그렇게 알린다', async () => {
+    renderHome({ points: summary, living_cards: [{ ...laundry, done_today: true }] });
+    expect(screen.getByRole('button', { name: ko.points.livingDoneToday })).toBeDisabled();
+    cleanup();
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(response({ code: 'LAUNDRY_OK', points_awarded: 0, already_done: false, balance: 120 }))));
+    renderHome({ points: summary, living_cards: [laundry] });
+    fireEvent.click(screen.getByRole('button', { name: '했어요 +20P' }));
+    expect(await screen.findByText(ko.points.capReached)).toBeInTheDocument();
+  });
+
+  it('기록 탭 카드는 금액이 아니고 아직 쓸 곳이 없다는 것을 밝힌다', () => {
+    render(<PointsCard points={{ enabled: true, points_version: 'v', balance: 1250, today_earned: 50, daily_cap: 100, redeemable: false, recent: [] }}/>);
+    expect(screen.getByText('1,250P')).toBeInTheDocument();
+    expect(screen.getByText('오늘 50P 쌓였어요 (하루 100P까지)')).toBeInTheDocument();
+    expect(screen.getByText(ko.points.notes.selfReport)).toBeInTheDocument();
+    expect(screen.getByText(ko.points.notes.notRedeemable)).toBeInTheDocument();
+    expect(screen.queryByText(/원/)).not.toBeInTheDocument();
   });
 });

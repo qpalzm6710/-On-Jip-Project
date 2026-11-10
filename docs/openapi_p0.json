@@ -1012,6 +1012,99 @@
         }
       }
     },
+    "/api/v1/points": {
+      "get": {
+        "tags": [
+          "points"
+        ],
+        "summary": "Get Points",
+        "operationId": "get_points_api_v1_points_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PointsOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/living-cards/{code}/done": {
+      "post": {
+        "tags": [
+          "points"
+        ],
+        "summary": "Living Card Done",
+        "description": "지금 보이는 생활 카드에 '했어요'. 같은 카드는 하루에 한 번만 적립된다(중복 요청에 안전).",
+        "operationId": "living_card_done_api_v1_living_cards__code__done_post",
+        "parameters": [
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/LivingCardCode"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LivingCardDoneOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/demo/scenarios": {
       "get": {
         "tags": [
@@ -1174,6 +1267,11 @@
           "duplicate": {
             "type": "boolean",
             "title": "Duplicate"
+          },
+          "points_awarded": {
+            "type": "integer",
+            "title": "Points Awarded",
+            "default": 0
           }
         },
         "type": "object",
@@ -2317,6 +2415,16 @@
             ],
             "title": "Living Version"
           },
+          "points": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PointsSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "demo_scenario": {
             "anyOf": [
               {
@@ -2795,6 +2903,33 @@
         "title": "LivingCardCode",
         "description": "생활 카드 (D-033). 기준값은 config/living_v1.yaml 에만 있고 전부 가정값이다."
       },
+      "LivingCardDoneOut": {
+        "properties": {
+          "code": {
+            "$ref": "#/components/schemas/LivingCardCode"
+          },
+          "points_awarded": {
+            "type": "integer",
+            "title": "Points Awarded"
+          },
+          "already_done": {
+            "type": "boolean",
+            "title": "Already Done"
+          },
+          "balance": {
+            "type": "integer",
+            "title": "Balance"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "points_awarded",
+          "already_done",
+          "balance"
+        ],
+        "title": "LivingCardDoneOut"
+      },
       "LivingCardKind": {
         "type": "string",
         "enum": [
@@ -2828,6 +2963,16 @@
             },
             "type": "array",
             "title": "Basis"
+          },
+          "points": {
+            "type": "integer",
+            "title": "Points",
+            "default": 0
+          },
+          "done_today": {
+            "type": "boolean",
+            "title": "Done Today",
+            "default": false
           }
         },
         "type": "object",
@@ -3029,6 +3174,115 @@
         ],
         "title": "ParticipationCodeIn",
         "description": "6 letters/digits. Lower case, spaces and hyphens are accepted and normalised."
+      },
+      "PointEntry": {
+        "properties": {
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "action",
+              "living"
+            ],
+            "title": "Kind"
+          },
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "points": {
+            "type": "integer",
+            "title": "Points"
+          }
+        },
+        "type": "object",
+        "required": [
+          "created_at",
+          "kind",
+          "code",
+          "points"
+        ],
+        "title": "PointEntry"
+      },
+      "PointsOut": {
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          },
+          "points_version": {
+            "type": "string",
+            "title": "Points Version"
+          },
+          "balance": {
+            "type": "integer",
+            "title": "Balance"
+          },
+          "today_earned": {
+            "type": "integer",
+            "title": "Today Earned"
+          },
+          "daily_cap": {
+            "type": "integer",
+            "title": "Daily Cap"
+          },
+          "redeemable": {
+            "type": "boolean",
+            "title": "Redeemable"
+          },
+          "recent": {
+            "items": {
+              "$ref": "#/components/schemas/PointEntry"
+            },
+            "type": "array",
+            "title": "Recent"
+          }
+        },
+        "type": "object",
+        "required": [
+          "enabled",
+          "points_version",
+          "balance",
+          "today_earned",
+          "daily_cap",
+          "redeemable",
+          "recent"
+        ],
+        "title": "PointsOut",
+        "description": "뽀송 캐시 (D-034). 자기보고 기반 적립이며 금액이 아니다. 교환은 아직 없다."
+      },
+      "PointsSummary": {
+        "properties": {
+          "balance": {
+            "type": "integer",
+            "title": "Balance"
+          },
+          "today_earned": {
+            "type": "integer",
+            "title": "Today Earned"
+          },
+          "daily_cap": {
+            "type": "integer",
+            "title": "Daily Cap"
+          },
+          "action_points": {
+            "type": "integer",
+            "title": "Action Points"
+          }
+        },
+        "type": "object",
+        "required": [
+          "balance",
+          "today_earned",
+          "daily_cap",
+          "action_points"
+        ],
+        "title": "PointsSummary",
+        "description": "홈에 보이는 뽀송 캐시 요약 (D-034). 위험 안내 중이면 응답에 아예 싣지 않는다."
       },
       "ProviderErrorOut": {
         "properties": {

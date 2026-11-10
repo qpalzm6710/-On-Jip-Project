@@ -73,6 +73,9 @@ class Settings(BaseSettings):
     living_path: Path = Field(
         default=REPO_ROOT / "config" / "living_v1.yaml", validation_alias="LIVING_PATH"
     )
+    points_path: Path = Field(
+        default=REPO_ROOT / "config" / "points_v1.yaml", validation_alias="POINTS_PATH"
+    )
     region_csv_path: Path = Field(
         default=REPO_ROOT / "data" / "reference" / "gyeonggi_dong_grid.csv",
         validation_alias="REGION_CSV_PATH",

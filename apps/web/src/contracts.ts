@@ -14,6 +14,7 @@ export type ActionOut = {
   reason: DifficultReason | null;
   created_at: string;
   duplicate: boolean;
+  points_awarded?: number;
 };
 
 export type ActionResponse = "done" | "difficult" | "later";
@@ -202,6 +203,7 @@ export type HomeResponse = {
   my_responses: MyResponses;
   living_cards?: Array<LivingCardOut>;
   living_version?: string | null;
+  points?: PointsSummary | null;
   demo_scenario?: DemoScenario | null;
   generated_at: string;
 };
@@ -216,6 +218,39 @@ export type LivingCardOut = {
   title: string;
   message: string;
   basis: Array<string>;
+  points?: number;
+  done_today?: boolean;
+};
+
+export type LivingCardDoneOut = {
+  code: LivingCardCode;
+  points_awarded: number;
+  already_done: boolean;
+  balance: number;
+};
+
+export type PointEntry = {
+  created_at: string;
+  kind: "action" | "living";
+  code: string;
+  points: number;
+};
+
+export type PointsOut = {
+  enabled: boolean;
+  points_version: string;
+  balance: number;
+  today_earned: number;
+  daily_cap: number;
+  redeemable: boolean;
+  recent: Array<PointEntry>;
+};
+
+export type PointsSummary = {
+  balance: number;
+  today_earned: number;
+  daily_cap: number;
+  action_points: number;
 };
 
 export type HouseholdIn = {

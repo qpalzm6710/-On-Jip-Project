@@ -7,7 +7,7 @@ import { BottomNav } from '../components/BottomNav';
 import { Button, DataStatus, Icon, IconButton, IconLink, ModePill } from '../components/basics';
 import { ChipGroup } from '../components/Chip';
 import { ComfortControl } from '../components/ComfortControl';
-import { LivingCards } from '../components/LivingCards';
+import { LivingCards, PointsLine } from '../components/LivingCards';
 import { DifficultySheet, Sheet, SheetActions, type SheetReason } from '../components/DifficultySheet';
 import { SceneCard } from '../components/SceneCard';
 import type { ComfortFeeling, DemoScenarioList, HomeResponse, MetaOut } from '../contracts';
@@ -173,10 +173,14 @@ function MainView({ v }: { v: HomeShared }) {
           </div>
           {v.actionStatus}
           {v.hint && <p className="type-caption text-sub">{v.hint}</p>}
+          {/* [D-034] 포인트 안내. 서버가 요약을 주지 않는 위험 구간에서는 나오지 않는다. */}
+          {res.earned > 0 ? <p role="status" className="type-caption text-sub">{ko.points.earned(res.earned)}</p>
+            : (home.points?.action_points ?? 0) > 0 && !res.saved.action && <p className="type-caption text-sub">{ko.points.actionHint(home.points!.action_points)}</p>}
         </>}
       </section>
       <ShelterList home={home}/>
-      <LivingCards home={home}/>
+      <LivingCards home={home} disabled={!v.online} refresh={v.refresh} onError={v.onError}/>
+      <PointsLine home={home} earned={res.earned}/>
       <section className="home__comfort" aria-labelledby={v.comfortId}>
         <h2 id={v.comfortId} className="type-heading">{ko.home.comfortQuestion}</h2>
         {v.comfort}

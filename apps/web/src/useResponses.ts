@@ -12,6 +12,7 @@ const idle: KindStatus = { busy: false, error: '', saved: null, failed: null };
 export function useResponses(id: string, initial: MyResponses, onAuth: (e: unknown) => void, onComfortSaved?: (f: ComfortFeeling) => void) {
   const [saved, setSaved] = useState<MyResponses>(initial);
   const [status, setStatus] = useState<Record<Kind, KindStatus>>({ action: idle, comfort: idle });
+  const [earned, setEarned] = useState(0); // [D-034] 이 안내의 '했어요'로 이번에 쌓인 포인트
   const lock = useRef(false); // 새 추천이면 호출 쪽에서 key로 다시 만든다
   const patch = (kind: Kind, next: Partial<KindStatus>) => setStatus(s => ({ ...s, [kind]: { ...s[kind], ...next } }));
 
@@ -23,6 +24,7 @@ export function useResponses(id: string, initial: MyResponses, onAuth: (e: unkno
       if (pending.kind === 'action') {
         const r = await api<ActionOut>(`/api/v1/recommendations/${encodeURIComponent(id)}/actions`, 'POST', pending.body);
         setSaved(s => ({ ...s, action: r.response, action_reason: r.reason }));
+        if (r.points_awarded) setEarned(r.points_awarded);
         patch('action', { busy: false, saved: r.response, failed: null });
       } else {
         const r = await api<ComfortOut>('/api/v1/comfort-feedback', 'POST', pending.body);
@@ -37,7 +39,7 @@ export function useResponses(id: string, initial: MyResponses, onAuth: (e: unkno
 
   const busy = status.action.busy || status.comfort.busy;
   return {
-    saved, status, busy, failed: status.action.failed ?? status.comfort.failed,
+    saved, status, busy, earned, failed: status.action.failed ?? status.comfort.failed,
     action: (response: ActionResponse, reason: DifficultReason | null = null) => send({ kind: 'action', body: { response, reason, idempotency_key: response === 'difficult' ? `${id}:action:difficult:${reason ?? 'none'}` : `${id}:action:${response}` } }),
     comfort: (feeling: ComfortFeeling) => send({ kind: 'comfort', body: { feeling, recommendation_id: id, idempotency_key: `${id}:comfort:${feeling}` } }),
     retry: (kind: Kind) => status[kind].failed ? send(status[kind].failed!) : Promise.resolve(false),

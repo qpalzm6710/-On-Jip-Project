@@ -195,6 +195,29 @@ class NotificationEvent(Base):
     created_at: Mapped[datetime]
 
 
+class PointLedger(Base):
+    """뽀송 캐시 원장 (D-034). 덧붙이기만 한다. 같은 일(source_key)로 두 번 적립하지 않는다.
+
+    source_key: "action:<recommendation_id>" | "living:<card code>:<한국 날짜>"
+    """
+
+    __tablename__ = "point_ledger"
+    __table_args__ = (
+        UniqueConstraint("household_id", "source_key"),
+        Index("ix_point_ledger_household_created", "household_id", "created_at"),
+    )
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    household_id: Mapped[str] = mapped_column(ForeignKey("households.id"))
+    mode: Mapped[str] = mapped_column(String(8), index=True)
+    source_key: Mapped[str] = mapped_column(String(120))
+    kind: Mapped[str] = mapped_column(String(8))  # action | living
+    code: Mapped[str] = mapped_column(String(32))  # ActionCode | LivingCardCode
+    points: Mapped[int] = mapped_column(Integer)
+    recommendation_id: Mapped[str | None] = mapped_column(ForeignKey("recommendations.id"))
+    points_version: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[datetime]
+
+
 class RegionContextRow(Base):
     __tablename__ = "region_contexts"
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)

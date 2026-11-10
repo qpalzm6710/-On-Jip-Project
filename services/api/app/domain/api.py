@@ -313,6 +313,18 @@ class LivingCardOut(BaseModel):
     title: str
     message: str
     basis: list[str]  # 무엇을 보고 판단했는지
+    # D-034: '했어요'를 누르면 받을 포인트. 0이면 버튼이 없다(알림성 카드·적립 꺼짐·위험 구간).
+    points: int = 0
+    done_today: bool = False  # 오늘 이미 '했어요'를 눌렀는가
+
+
+class PointsSummary(BaseModel):
+    """홈에 보이는 뽀송 캐시 요약 (D-034). 위험 안내 중이면 응답에 아예 싣지 않는다."""
+
+    balance: int
+    today_earned: int
+    daily_cap: int
+    action_points: int  # 지금 권고에 '했어요'를 누르면 받을 포인트 (0 = 대상 아님)
 
 
 class HomeResponse(BaseModel):
@@ -331,6 +343,8 @@ class HomeResponse(BaseModel):
     # D-033: 생활 카드. 낼 것이 없거나 위험 구간이면 빈 목록.
     living_cards: list[LivingCardOut] = []
     living_version: str | None = None
+    # D-034: 적립이 꺼져 있거나 위험 안내 중이면 null.
+    points: PointsSummary | None = None
     demo_scenario: DemoScenario | None = None  # demo mode only, always null in live
     generated_at: UtcDatetime
 
@@ -371,6 +385,34 @@ class ActionOut(BaseModel):
     reason: DifficultReason | None
     created_at: UtcDatetime
     duplicate: bool  # true if this idempotency_key was already stored (no new row)
+    # D-034: 이 응답으로 이번에 새로 적립된 포인트. 대상이 아니거나 이미 적립했으면 0.
+    points_awarded: int = 0
+
+
+class LivingCardDoneOut(BaseModel):
+    code: LivingCardCode
+    points_awarded: int  # 이번에 새로 적립된 포인트 (이미 했거나 상한이면 0)
+    already_done: bool
+    balance: int
+
+
+class PointEntry(BaseModel):
+    created_at: UtcDatetime
+    kind: Literal["action", "living"]
+    code: str  # ActionCode | LivingCardCode
+    points: int
+
+
+class PointsOut(BaseModel):
+    """뽀송 캐시 (D-034). 자기보고 기반 적립이며 금액이 아니다. 교환은 아직 없다."""
+
+    enabled: bool
+    points_version: str
+    balance: int
+    today_earned: int
+    daily_cap: int
+    redeemable: bool  # 쓸 수 있는 곳이 있는가. 제휴 전이라 항상 false
+    recent: list[PointEntry]  # 최신순
 
 
 class ComfortIn(BaseModel):
