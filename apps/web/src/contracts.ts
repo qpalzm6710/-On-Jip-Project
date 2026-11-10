@@ -197,6 +197,7 @@ export type HomeResponse = {
   outdoor: OutdoorOut;
   indoor: IndoorOut | null;
   region_context: RegionContextOut;
+  home_context?: HomeContextOut | null;
   shelters?: Array<ShelterOut>;
   notices: Array<Notice>;
   rule_version: string;
@@ -276,6 +277,24 @@ export type HouseholdOut = {
   monthly_usage_kwh?: number | null;
   cooling_power_w?: number | null;
   contract_type?: TariffContract | null;
+  location_set?: boolean;
+};
+
+export type HouseholdLocationIn = {
+  lat: number;
+  lon: number;
+};
+
+export type HomeContextOut = {
+  value: number;
+  unit?: string | null;
+  direction: string;
+  source: string;
+  sample_count: number;
+  nodata_count: number;
+  summary_method?: string | null;
+  value_min?: number | null;
+  value_max?: number | null;
 };
 
 export type HouseholdPatch = {

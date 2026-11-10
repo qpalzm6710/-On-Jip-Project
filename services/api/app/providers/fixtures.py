@@ -237,6 +237,15 @@ class DemoRegionProvider:
             value_max=9.0,
         )
 
+    async def get_home_context(
+        self, region: Region, lon: float, lat: float
+    ) -> RegionContext | None:
+        """시연용 '우리 집 주변' 값. 동 요약과 다른 값이 나올 수 있음을 보여 주는 합성 값이다."""
+        context = await self.get_context(region)
+        return context.model_copy(
+            update={"value": 8.0, "sample_count": 8, "nodata_count": 1, "value_min": 6.0}
+        )
+
     async def get_shelters(self, region: Region, limit: int = 3) -> list[Shelter]:
         return [
             Shelter(

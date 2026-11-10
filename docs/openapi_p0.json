@@ -235,6 +235,87 @@
         }
       }
     },
+    "/api/v1/households/current/location": {
+      "put": {
+        "tags": [
+          "households"
+        ],
+        "summary": "Set Location",
+        "description": "가구 위치를 약 100m 단위로 뭉개 저장한다 (D-035). 정확한 좌표는 저장하지 않는다.\n\n고른 동네와 동떨어진 위치는 받지 않는다. 위치로 동네를 대신 정하지도 않는다(AGENTS.md 8).",
+        "operationId": "set_location_api_v1_households_current_location_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HouseholdLocationIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HouseholdOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "households"
+        ],
+        "summary": "Clear Location",
+        "operationId": "clear_location_api_v1_households_current_location_delete",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HouseholdOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/meta": {
       "get": {
         "tags": [
@@ -2340,6 +2421,84 @@
         ],
         "title": "HistoryResponse"
       },
+      "HomeContextOut": {
+        "properties": {
+          "value": {
+            "type": "number",
+            "title": "Value"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          },
+          "direction": {
+            "type": "string",
+            "title": "Direction"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "sample_count": {
+            "type": "integer",
+            "title": "Sample Count"
+          },
+          "nodata_count": {
+            "type": "integer",
+            "title": "Nodata Count"
+          },
+          "summary_method": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary Method"
+          },
+          "value_min": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value Min"
+          },
+          "value_max": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value Max"
+          }
+        },
+        "type": "object",
+        "required": [
+          "value",
+          "direction",
+          "source",
+          "sample_count",
+          "nodata_count"
+        ],
+        "title": "HomeContextOut",
+        "description": "가구 위치 주변의 더위 강도 등급 요약 (D-035).\n\n동 요약(region_context)과 같은 자료·같은 한계다: 실외 값이고, 시군 안의 상대 등급이며,\n방향이 미확인이면 '기준 확인 중' 배지를 함께 보여야 한다. 4단계 판단에 쓰지 않는다."
+      },
       "HomeResponse": {
         "properties": {
           "mode": {
@@ -2373,6 +2532,16 @@
           },
           "region_context": {
             "$ref": "#/components/schemas/RegionContextOut"
+          },
+          "home_context": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HomeContextOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "shelters": {
             "items": {
@@ -2530,6 +2699,29 @@
         "title": "HouseholdIn",
         "description": "POST /api/v1/households. dong_code=None means 모름. All fields accept 'unknown'."
       },
+      "HouseholdLocationIn": {
+        "properties": {
+          "lat": {
+            "type": "number",
+            "maximum": 39.0,
+            "minimum": 33.0,
+            "title": "Lat"
+          },
+          "lon": {
+            "type": "number",
+            "maximum": 132.0,
+            "minimum": 124.0,
+            "title": "Lon"
+          }
+        },
+        "type": "object",
+        "required": [
+          "lat",
+          "lon"
+        ],
+        "title": "HouseholdLocationIn",
+        "description": "가구 위치 (D-035). 서버가 약 100m 단위로 반올림해 저장한다."
+      },
       "HouseholdOut": {
         "properties": {
           "id": {
@@ -2615,6 +2807,11 @@
               }
             ],
             "title": "Contract Type"
+          },
+          "location_set": {
+            "type": "boolean",
+            "title": "Location Set",
+            "default": false
           }
         },
         "type": "object",

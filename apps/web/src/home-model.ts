@@ -209,13 +209,17 @@ export function evidenceGroups(home: HomeResponse): Group[] {
   const regionRow: Row = ready
     ? { key: 'region', label: ko.evidence.regionContext, value: `${rc.value}${rc.unit ?? ''}`, flag: unconfirmed ? ko.evidence.regionUnconfirmed : undefined }
     : { key: 'region', label: ko.evidence.regionContext, value: ko.evidence.regionPending, muted: true };
+  // [D-035] 가구 위치를 설정한 집만. 동 요약과 같은 자료·같은 한계라 '기준 확인 중' 배지도 같다.
+  const hc = home.home_context;
+  const homeRow: Row | null = hc ? { key: 'home-context', label: ko.evidence.homeContext, value: `${hc.value}${hc.unit ?? ''}`, flag: hc.direction === 'unconfirmed' ? ko.evidence.regionUnconfirmed : undefined } : null;
   const notes = [
     i && (i.source === 'demo' ? ko.evidence.indoorDemo : ko.evidence.indoorManual(clock(i.entered_at) ?? ko.evidence.noTime)),
     !ready && ko.evidence.regionPendingNote,
     ready && (rc.sample_count ?? 0) > 0 && ko.evidence.regionSamples(rc.sample_count ?? 0, rc.nodata_count ?? 0),
     ready && ko.evidence.regionOutdoorOnly,
+    hc && ko.evidence.homeSamples(hc.sample_count, hc.nodata_count),
   ].filter(Boolean).join(' ');
-  groups.push({ rows: [indoorRow, regionRow], source: notes });
+  groups.push({ rows: homeRow ? [indoorRow, homeRow, regionRow] : [indoorRow, regionRow], source: notes });
   return groups;
 }
 

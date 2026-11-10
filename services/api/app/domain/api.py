@@ -120,6 +120,15 @@ class HouseholdOut(BaseModel):
     monthly_usage_kwh: float | None = None  # D-030, null=모름
     cooling_power_w: float | None = None
     contract_type: TariffContract | None = None
+    # D-035: 가구 위치를 설정했는가. 좌표 자체는 어떤 응답에도 싣지 않는다.
+    location_set: bool = False
+
+
+class HouseholdLocationIn(BaseModel):
+    """가구 위치 (D-035). 서버가 약 100m 단위로 반올림해 저장한다."""
+
+    lat: float = Field(ge=33, le=39)
+    lon: float = Field(ge=124, le=132)
 
 
 # ---------- home ----------
@@ -302,6 +311,24 @@ class MyResponses(BaseModel):
     comfort: ComfortFeeling | None = None
 
 
+class HomeContextOut(BaseModel):
+    """가구 위치 주변의 더위 강도 등급 요약 (D-035).
+
+    동 요약(region_context)과 같은 자료·같은 한계다: 실외 값이고, 시군 안의 상대 등급이며,
+    방향이 미확인이면 '기준 확인 중' 배지를 함께 보여야 한다. 4단계 판단에 쓰지 않는다.
+    """
+
+    value: float
+    unit: str | None = None
+    direction: str
+    source: str
+    sample_count: int
+    nodata_count: int
+    summary_method: str | None = None
+    value_min: float | None = None
+    value_max: float | None = None
+
+
 class LivingCardOut(BaseModel):
     """생활 카드 (D-033). 4단계 권고와 별개인 참고 안내다.
 
@@ -336,6 +363,8 @@ class HomeResponse(BaseModel):
     outdoor: OutdoorOut
     indoor: IndoorOut | None
     region_context: RegionContextOut
+    # D-035: 가구 위치를 설정했고 자료를 얻었을 때만. 없으면 null.
+    home_context: HomeContextOut | None = None
     shelters: list[ShelterOut] = []
     notices: list[Notice]
     rule_version: str

@@ -28,6 +28,9 @@ class Household(Base):
     id: Mapped[str] = mapped_column(String(40), primary_key=True)
     mode: Mapped[str] = mapped_column(String(8), index=True)
     dong_code: Mapped[str | None] = mapped_column(String(10))  # None = 모름
+    # D-035: 가구 위치(선택). 약 100m 단위로 뭉갠 좌표만 저장한다. None = 설정 안 함.
+    loc_lat: Mapped[float | None] = mapped_column(Float)
+    loc_lon: Mapped[float | None] = mapped_column(Float)
     has_cooling: Mapped[str] = mapped_column(String(16))  # YesNoUnknown
     heating_type: Mapped[str] = mapped_column(String(32))  # HeatingType
     housing_type: Mapped[str] = mapped_column(String(32))  # HousingType

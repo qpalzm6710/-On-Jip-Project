@@ -123,6 +123,11 @@ class NullRegionProvider:
     async def get_context(self, region: Region) -> RegionContext | None:
         return None
 
+    async def get_home_context(
+        self, region: Region, lon: float, lat: float
+    ) -> RegionContext | None:
+        return None
+
     async def get_shelters(self, region: Region, limit: int = 3) -> list[Shelter]:
         return []
 
@@ -145,6 +150,8 @@ class GgClimateRegionProvider:
         grid: int = 5,
         delta_deg: float = 0.006,
         shelter_radius_deg: float = 0.02,
+        home_grid: int = 3,
+        home_delta_deg: float = 0.0005,
         timeout_s: float = 5.0,
         request_timeout_s: float = 20.0,
         concurrency: int = 5,
@@ -154,10 +161,12 @@ class GgClimateRegionProvider:
         recorder: CallRecorder = null_recorder,
         base_url: str | None = None,
     ) -> None:
-        if grid < 1:
+        if grid < 1 or home_grid < 1:
             raise ValueError("grid must be >= 1")
-        if delta_deg <= 0 or shelter_radius_deg <= 0:
+        if delta_deg <= 0 or shelter_radius_deg <= 0 or home_delta_deg <= 0:
             raise ValueError("degree extents must be positive")
+        self._home_grid = home_grid
+        self._home_delta = home_delta_deg
         self._key = api_key
         self._mode = mode
         self._grid = grid
@@ -212,15 +221,49 @@ class GgClimateRegionProvider:
         except (TimeoutError, CacheBusy, DailyLimitExceeded, SQLAlchemyError):
             return None
 
+    async def get_home_context(
+        self, region: Region, lon: float, lat: float
+    ) -> RegionContext | None:
+        """가구 위치 주변의 더위 강도 등급 요약 (D-035).
+
+        lon/lat 은 호출하는 쪽이 이미 뭉갠(반올림한) 좌표다. 같은 칸의 가구는 캐시를 함께 쓴다.
+        호출 기록에는 좌표를 남기지 않는다(가구 위치가 기록에 쌓이지 않게).
+        """
+        if not self._configured:
+            return None
+        try:
+            async with asyncio.timeout(self._request_timeout_s):
+                return await self._summarize(
+                    ("home", round(lon, 5), round(lat, 5), self._home_grid, self._home_delta),
+                    region,
+                    lon,
+                    lat,
+                    self._home_grid,
+                    self._home_delta,
+                    f"home:{region.dong_code}",
+                )
+        except (TimeoutError, CacheBusy, DailyLimitExceeded, SQLAlchemyError):
+            return None
+
     async def _get_context(self, region: Region) -> RegionContext | None:
-        key = (region.dong_code, self._grid, self._delta)
+        return await self._summarize(
+            (region.dong_code, self._grid, self._delta),
+            region,
+            region.lon,
+            region.lat,
+            self._grid,
+            self._delta,
+            None,
+        )
+
+    async def _summarize(self, key, region, lon, lat, grid, delta, log_key):
         async with self._heat_cache.lock(key) as owner:
             cached = self._heat_cache.get(key)
             if cached is not None:
                 return cached
-            points = sample_points(region.lon, region.lat, self._grid, self._delta)
+            points = sample_points(lon, lat, grid, delta)
             results = await asyncio.gather(
-                *(self._grade_at(lon, lat, region.dong_code) for lon, lat in points)
+                *(self._grade_at(x, y, region.dong_code, log_key) for x, y in points)
             )
             grades = [g for g in results if g is not None]
             nodata = len(results) - len(grades)
@@ -245,8 +288,13 @@ class GgClimateRegionProvider:
             self._heat_cache.set(key, context, owner)
             return context
 
-    async def _grade_at(self, lon: float, lat: float, dong_code: str) -> float | None:
-        """한 지점의 GRAY_INDEX. 등급 범위(1~10) 밖이거나 실패하면 None."""
+    async def _grade_at(
+        self, lon: float, lat: float, dong_code: str, log_key: str | None = None
+    ) -> float | None:
+        """한 지점의 GRAY_INDEX. 등급 범위(1~10) 밖이거나 실패하면 None.
+
+        log_key 가 있으면 호출 기록에 좌표 대신 그 값을 남긴다(가구 위치 샘플링, D-035).
+        """
         # vendor note 3: srsname/crs EPSG:4326 일 때 bbox 순서는 ymin,xmin,ymax,xmax (위도 먼저).
         pad = 1e-6
         bbox = f"{lat - pad},{lon - pad},{lat + pad},{lon + pad}"
@@ -265,7 +313,9 @@ class GgClimateRegionProvider:
             "j": 0,
             "info_format": "application/json",
         }
-        payload, _ = await self._call("GetFeatureInfo", f"{dong_code}:{lon:.5f},{lat:.5f}", params)
+        payload, _ = await self._call(
+            "GetFeatureInfo", log_key or f"{dong_code}:{lon:.5f},{lat:.5f}", params
+        )
         if payload is None:
             return None
         try:

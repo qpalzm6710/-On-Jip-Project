@@ -7,11 +7,13 @@ from app.db.models import Household
 from app.domain.api import (
     ErrorResponse,
     HouseholdIn,
+    HouseholdLocationIn,
     HouseholdOut,
     HouseholdPatch,
     RegionSearchResponse,
 )
 from app.domain.enums import Mode
+from app.providers.ggclimate import haversine_km
 from app.routers.deps import PENDING_CODE_COOKIE, current_household, fail, get_db, open_session, utc
 from app.routers.participation import pending_code
 
@@ -41,6 +43,7 @@ def household_out(household, request):
         monthly_usage_kwh=household.monthly_usage_kwh,
         cooling_power_w=household.cooling_power_w,
         contract_type=household.contract_type,
+        location_set=household.loc_lat is not None and household.loc_lon is not None,
     )
 
 
@@ -109,8 +112,56 @@ def patch_current_household(
     if any(v is None for k, v in values.items() if k not in NULLABLE_FIELDS):
         fail(422, "모름은 unknown으로 입력해 주세요.")
     household = db.get(Household, household.id)
+    # D-035: 동네를 바꾸면 예전 동네 기준으로 확인한 위치는 더 이상 맞지 않는다. 지운다.
+    if "dong_code" in values and values["dong_code"] != household.dong_code:
+        household.loc_lat = household.loc_lon = None
     for key, value in values.items():
         setattr(household, key, value)
     household.updated_at = request.app.state.now()
+    db.commit()
+    return household_out(household, request)
+
+
+LOCATION_ERRORS = {401: {"model": ErrorResponse}, 422: {"model": ErrorResponse}}
+
+
+@router.put("/households/current/location", response_model=HouseholdOut, responses=LOCATION_ERRORS)
+def set_location(
+    body: HouseholdLocationIn,
+    request: Request,
+    household: Household = HOUSEHOLD_DEP,
+    db: Session = DB_DEP,
+):
+    """가구 위치를 약 100m 단위로 뭉개 저장한다 (D-035). 정확한 좌표는 저장하지 않는다.
+
+    고른 동네와 동떨어진 위치는 받지 않는다. 위치로 동네를 대신 정하지도 않는다(AGENTS.md 8).
+    """
+    settings = request.app.state.settings
+    region = request.app.state.registry.get(household.dong_code)
+    if region is None:
+        fail(422, "동네를 먼저 골라 주세요.")
+    if region.lon is None or region.lat is None:
+        fail(422, "이 동네는 아직 위치 설정을 지원하지 않아요.")
+    if (
+        haversine_km(region.lon, region.lat, body.lon, body.lat)
+        > settings.household_location_max_km
+    ):
+        fail(422, "고른 동네와 위치가 맞지 않아요. 집에서 다시 시도해 주세요.")
+    digits = settings.household_location_decimals
+    household = db.get(Household, household.id)
+    household.loc_lat, household.loc_lon = round(body.lat, digits), round(body.lon, digits)
+    # 위치는 4단계 판단의 입력이 아니므로 updated_at 을 바꾸지 않는다(권고를 새로 만들지 않게).
+    db.commit()
+    return household_out(household, request)
+
+
+@router.delete(
+    "/households/current/location",
+    response_model=HouseholdOut,
+    responses={401: {"model": ErrorResponse}},
+)
+def clear_location(request: Request, household: Household = HOUSEHOLD_DEP, db: Session = DB_DEP):
+    household = db.get(Household, household.id)
+    household.loc_lat = household.loc_lon = None
     db.commit()
     return household_out(household, request)

@@ -287,6 +287,9 @@ export const ko = {
       ? `주변 ${n + nodata}곳 중 ${n}곳 중앙값 (자료 없음 ${nodata}곳)`
       : `주변 ${n}곳 중앙값`,
     regionOutdoorOnly: '실외 더위 강도예요. 집 안 온도와는 달라요.',
+    // [D-035] 가구 위치 주변
+    homeContext: '우리 집 주변 더위 강도',
+    homeSamples: (n: number, nodata: number) => nodata > 0 ? `집 주변 값은 약 100m 안 ${n + nodata}곳 중 값이 있는 ${n}곳의 가운데 값이에요.` : `집 주변 값은 약 100m 안 ${n}곳의 가운데 값이에요.`,
     indoorUnknown: '모름', // [Figma 외]
     observed: (source: string, t: string | null) => t ? `${source}, ${t} 관측` : `${source}, 관측 시각 없음`,
     measured: (source: string, t: string | null) => t ? `${source}, ${t} 측정` : `${source}, 측정 시각 없음`,
@@ -402,6 +405,33 @@ export const ko = {
     newRegistration: '새로 등록하기',
     tariff: '전기요금 계산 기준', // [D-030]
     push: '알림', // [D-031]
+    location: '우리 집 위치', // [D-035]
+  },
+
+  // [D-035] 우리 집 위치(선택)
+  location: {
+    sheetTitle: '우리 집 위치',
+    lead: '집 주변의 더위 강도를 따로 보여 드리는 데만 써요. 설정하지 않아도 모든 안내는 그대로 받아요.',
+    points: [
+      '위치는 약 100m 단위로 뭉개서 저장해요. 정확한 주소나 좌표는 남기지 않아요.',
+      '뭉갠 위치 주변의 값을 경기기후플랫폼에 물어봐요.',
+      '언제든 지울 수 있어요. 동네를 바꾸면 함께 지워져요.',
+    ],
+    summary: { set: '설정함', unset: '설정 안 함' },
+    statusSet: '위치가 설정돼 있어요.',
+    statusUnset: '위치를 설정하지 않았어요.',
+    hintHome: '집에 있을 때 눌러 주세요. 지금 있는 곳이 집 위치로 저장돼요.',
+    needDong: '동네를 먼저 골라 주세요.',
+    use: '지금 위치로 설정',
+    update: '지금 위치로 다시 설정',
+    clear: '위치 지우기',
+    working: '처리하고 있어요',
+    saved: '위치를 저장했어요.',
+    cleared: '위치를 지웠어요.',
+    denied: '브라우저에서 위치 사용을 허용한 뒤 다시 눌러 주세요.',
+    unavailable: '지금은 위치를 알 수 없어요. 잠시 뒤에 다시 시도해 주세요.',
+    unsupported: '이 브라우저에서는 위치를 쓸 수 없어요.',
+    close: '닫기',
   },
 
   // [D-033] 생활 안내. 제목·본문은 서버가 준다. 여기에는 틀의 문구만 있다.

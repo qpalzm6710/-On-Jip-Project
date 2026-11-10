@@ -64,6 +64,15 @@ class RegionProvider(Protocol):
 
     async def get_context(self, region: Region) -> RegionContext | None: ...
 
+    async def get_home_context(
+        self, region: Region, lon: float, lat: float
+    ) -> RegionContext | None:
+        """가구 위치 주변의 더위 강도 등급 요약 (D-035, 계약 추가 2026-11-10).
+
+        lon/lat 은 이미 뭉갠 좌표다. 구현은 이 좌표를 호출 기록·로그에 남기지 않는다.
+        """
+        ...
+
     async def get_shelters(self, region: Region, limit: int = 3) -> list[Shelter]:
         """[4단계] 냉방 가동이 어려운 가구에 안내할 인근 무더위쉼터. 실패하면 빈 목록."""
         ...

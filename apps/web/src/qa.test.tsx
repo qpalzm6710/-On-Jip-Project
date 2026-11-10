@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
 import { App } from './App';
 import { MoreMenu } from './components/AppHeader';
+import { LocationDenied, LocationSheet, type Locate } from './components/LocationSheet';
 import { PointsCard } from './components/PointsCard';
 import { reasonChoices } from './components/DifficultySheet';
 import { ScenarioSelect } from './components/ScenarioSelect';
@@ -401,5 +402,69 @@ describe('뽀송 캐시', () => {
     expect(screen.getByText(ko.points.notes.selfReport)).toBeInTheDocument();
     expect(screen.getByText(ko.points.notes.notRedeemable)).toBeInTheDocument();
     expect(screen.queryByText(/원/)).not.toBeInTheDocument();
+  });
+});
+
+// [D-035] 우리 집 위치
+describe('우리 집 위치', () => {
+  const base = { ...makeMockHome('ventilate_ok').household, dong_code: '4111574000', location_set: false };
+  const response = (data: unknown, status = 200) => ({ ok: status < 300, status, json: async () => data }) as Response;
+  function open(household: HomeResponse['household'], locate: Locate, reply: (init?: RequestInit) => Response = init => response({ ...household, location_set: init?.method === 'PUT' })) {
+    const fetcher = vi.fn((...[, init]: [path: string, init?: RequestInit]) => Promise.resolve(reply(init)));
+    vi.stubGlobal('fetch', fetcher);
+    const onSaved = vi.fn();
+    render(<LocationSheet household={household} locate={locate} onSaved={onSaved} onError={() => {}} onClose={() => {}}/>);
+    return { fetcher, onSaved };
+  }
+
+  it('무엇을 저장하고 어디에 묻는지 먼저 밝힌다', () => {
+    open(base, vi.fn());
+    for (const line of ko.location.points) expect(screen.getByText(line)).toBeInTheDocument();
+    expect(screen.getByText(ko.location.statusUnset)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: ko.location.clear })).not.toBeInTheDocument();
+  });
+
+  it('누르면 지금 위치를 읽어 서버에 보내고, 화면에는 좌표를 보여 주지 않는다', async () => {
+    const { fetcher, onSaved } = open(base, vi.fn(async () => ({ lat: 37.28346219, lon: 127.01678834 })));
+    fireEvent.click(screen.getByRole('button', { name: ko.location.use }));
+    expect(await screen.findByText(ko.location.saved)).toBeInTheDocument();
+    const [path, init] = fetcher.mock.calls[0];
+    expect([path, init?.method, JSON.parse(String(init?.body))]).toEqual(['/api/v1/households/current/location', 'PUT', { lat: 37.28346219, lon: 127.01678834 }]);
+    expect(onSaved).toHaveBeenCalledWith(expect.objectContaining({ location_set: true }));
+    expect(screen.queryByText(/37\.28|127\.01/)).not.toBeInTheDocument();
+  });
+
+  it('위치 사용을 거절하면 서버에 보내지 않는다', async () => {
+    const { fetcher } = open(base, vi.fn(async () => { throw new LocationDenied(); }));
+    fireEvent.click(screen.getByRole('button', { name: ko.location.use }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(ko.location.denied);
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+
+  it('서버가 거절한 이유(동네와 맞지 않음)를 그대로 보여 준다', async () => {
+    open(base, vi.fn(async () => ({ lat: 37.75, lon: 127.05 })), () => response({ error: { code: 'VALIDATION_ERROR', message: '고른 동네와 위치가 맞지 않아요. 집에서 다시 시도해 주세요.' } }, 422));
+    fireEvent.click(screen.getByRole('button', { name: ko.location.use }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('고른 동네와 위치가 맞지 않아요');
+  });
+
+  it('동네를 모르면 설정할 수 없고, 설정한 집은 지울 수 있다', async () => {
+    open({ ...base, dong_code: null, region: null }, vi.fn());
+    expect(screen.getByRole('button', { name: ko.location.use })).toBeDisabled();
+    expect(screen.getByText(ko.location.needDong)).toBeInTheDocument();
+    cleanup();
+    const { fetcher } = open({ ...base, location_set: true }, vi.fn());
+    fireEvent.click(screen.getByRole('button', { name: ko.location.clear }));
+    expect(await screen.findByText(ko.location.cleared)).toBeInTheDocument();
+    expect(fetcher.mock.calls[0][1]?.method).toBe('DELETE');
+  });
+
+  it('판단 근거에 집 주변 값을 동 요약과 나란히, 같은 배지로 보여 준다', () => {
+    const home = makeMockHome('ventilate_ok');
+    expect(evidenceGroups(home).at(-1)!.rows.map(r => r.key)).toEqual(['indoor', 'region']);
+    home.home_context = { value: 8, unit: '등급(1~10)', direction: 'unconfirmed', source: 'ggclimate', sample_count: 8, nodata_count: 1 };
+    const group = evidenceGroups(home).at(-1)!;
+    expect(group.rows.map(r => r.key)).toEqual(['indoor', 'home-context', 'region']);
+    expect(group.rows[1]).toMatchObject({ label: '우리 집 주변 더위 강도', value: '8등급(1~10)', flag: ko.evidence.regionUnconfirmed });
+    expect(group.source).toContain('약 100m 안 9곳 중 값이 있는 8곳');
   });
 });

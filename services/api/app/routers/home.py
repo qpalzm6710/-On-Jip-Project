@@ -19,6 +19,7 @@ from app.db.models import (
 from app.domain.api import (
     ErrorResponse,
     ForecastOut,
+    HomeContextOut,
     HomeResponse,
     IndoorOut,
     LivingCardOut,
@@ -368,6 +369,27 @@ async def get_home(request: Request, household: Household = HOUSEHOLD_DEP, db: S
                 "value_max",
             )
         }
+    # D-035: 가구 위치를 설정한 가구는 집 주변 값을 따로 요약한다. 실패하면 조용히 없다.
+    home_context = None
+    locate = getattr(state.region_provider, "get_home_context", None)
+    if region and locate and household.loc_lat is not None and household.loc_lon is not None:
+        found = await locate(region, household.loc_lon, household.loc_lat)
+        if found is not None and found.value is not None:
+            home_context = HomeContextOut(
+                **found.model_dump(
+                    include={
+                        "value",
+                        "unit",
+                        "direction",
+                        "source",
+                        "sample_count",
+                        "nodata_count",
+                        "summary_method",
+                        "value_min",
+                        "value_max",
+                    }
+                )
+            )
     if region_status != "완료":
         notices.append(Notice(code="REGION_CONTEXT_PENDING", message="지역 열환경 자료 준비 중"))
     elif context is not None and context.direction == "unconfirmed":
@@ -416,6 +438,7 @@ async def get_home(request: Request, household: Household = HOUSEHOLD_DEP, db: S
             display_text="지역 열환경 자료 준비 중" if not context else "우리 동네 더위 강도",
             **context_fields,
         ),
+        home_context=home_context,
         shelters=[ShelterOut(**s.model_dump(exclude={"lat", "lon"})) for s in shelters],
         notices=notices,
         rule_version=state.rules.rule_version,

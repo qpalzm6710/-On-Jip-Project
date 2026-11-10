@@ -6,6 +6,7 @@ import { api, messageOf } from '../api';
 import { BottomNav } from '../components/BottomNav';
 import { Button, DataStatus, ListRow, ModePill } from '../components/basics';
 import { NewRegistrationSheet } from '../components/DifficultySheet';
+import { LocationSheet } from '../components/LocationSheet';
 import { PushSheet, usePush } from '../components/PushSheet';
 import { ScenarioSelect } from '../components/ScenarioSelect';
 import { TariffSheet, tariffSummary } from '../components/TariffSheet';
@@ -22,6 +23,7 @@ export function SettingsPage({ meta, onError }: { meta: MetaOut; onError: (e: un
   const [tariffOpen, setTariffOpen] = useState(useSearchParams()[0].get('tariff') === '1');
   const push = usePush(); // [D-031]
   const [pushOpen, setPushOpen] = useState(false);
+  const [locationOpen, setLocationOpen] = useState(false); // [D-035]
   async function load() {
     setError('');
     try { setHousehold(await api<HouseholdOut>('/api/v1/households/current')); }
@@ -43,6 +45,7 @@ export function SettingsPage({ meta, onError }: { meta: MetaOut; onError: (e: un
         <li><ListRow label={ko.settings.cooling} value={ko.options.has_cooling[h.has_cooling]} to="/setup?edit=1&step=2"/></li>
         <li><ListRow label={ko.settings.heating} value={ko.options.heating_type[h.heating_type]} to="/setup?edit=1&step=3"/></li>
         <li><ListRow label={ko.settings.housing} value={ko.options.housing_type[h.housing_type]} to="/setup?edit=1&step=4"/></li>
+        <li><ListRow label={ko.settings.location} value={ko.location.summary[h.location_set ? 'set' : 'unset']} onClick={() => setLocationOpen(true)} aria-haspopup="dialog"/></li>
         <li><ListRow label={ko.settings.tariff} value={tariffSummary(h)} onClick={() => setTariffOpen(true)} aria-haspopup="dialog"/></li>
         <li><ListRow label={ko.settings.push} value={ko.push.summary[push.status]} onClick={() => setPushOpen(true)} aria-haspopup="dialog"/></li>
         {meta.mode === 'demo' && meta.demo_scenarios_enabled && <li><ScenarioSelect variant="row" meta={meta} current={null} onChanged={async () => {}} onError={onError}/></li>}
@@ -51,6 +54,7 @@ export function SettingsPage({ meta, onError }: { meta: MetaOut; onError: (e: un
       </ul>}
     </main>
     {tariffOpen && h && <TariffSheet household={h} onSaved={setHousehold} onError={onError} onClose={() => setTariffOpen(false)}/>}
+    {locationOpen && h && <LocationSheet household={h} onSaved={setHousehold} onError={onError} onClose={() => setLocationOpen(false)}/>}
     {pushOpen && <PushSheet push={push} onClose={() => setPushOpen(false)}/>}
     {confirmNew && <NewRegistrationSheet onClose={() => setConfirmNew(false)} onConfirm={() => navigate('/setup?new=1')}/>}
     <BottomNav current="settings"/>

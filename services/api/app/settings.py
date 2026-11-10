@@ -117,6 +117,19 @@ class Settings(BaseSettings):
     ggclimate_shelter_radius_deg: float = Field(
         default=0.02, validation_alias="GGCLIMATE_SHELTER_RADIUS_DEG", gt=0, le=0.1
     )
+    # 가구 위치 주변 샘플링 (D-035). 뭉갠 좌표(아래 decimals) 한 칸을 덮는 3x3=9 지점.
+    ggclimate_home_grid: int = Field(default=3, validation_alias="GGCLIMATE_HOME_GRID", ge=1, le=5)
+    ggclimate_home_delta_deg: float = Field(
+        default=0.0005, validation_alias="GGCLIMATE_HOME_DELTA_DEG", gt=0, le=0.005
+    )
+    # 가구 위치는 이 소수 자리로 반올림해 저장한다(3자리 ≈ 100m). 정확한 좌표는 저장하지 않는다.
+    household_location_decimals: int = Field(
+        default=3, validation_alias="HOUSEHOLD_LOCATION_DECIMALS", ge=2, le=3
+    )
+    # 고른 동네의 대표점에서 이 거리(km)보다 멀면 받지 않는다(동네와 맞지 않는 위치).
+    household_location_max_km: float = Field(
+        default=15.0, validation_alias="HOUSEHOLD_LOCATION_MAX_KM", gt=0, le=50
+    )
     ggclimate_cache_ttl_s: int = Field(
         default=86400, validation_alias="GGCLIMATE_CACHE_TTL_S", gt=0
     )
