@@ -2298,6 +2298,25 @@
           "my_responses": {
             "$ref": "#/components/schemas/MyResponses"
           },
+          "living_cards": {
+            "items": {
+              "$ref": "#/components/schemas/LivingCardOut"
+            },
+            "type": "array",
+            "title": "Living Cards",
+            "default": []
+          },
+          "living_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Living Version"
+          },
           "demo_scenario": {
             "anyOf": [
               {
@@ -2760,6 +2779,67 @@
         ],
         "title": "IndoorOut",
         "description": "Present only when an effective indoor reading exists; otherwise HomeResponse.indoor=null."
+      },
+      "LivingCardCode": {
+        "type": "string",
+        "enum": [
+          "LAUNDRY_OK",
+          "LAUNDRY_HOLD",
+          "NIGHT_SETPOINT",
+          "NIGHT_TROPICAL",
+          "NIGHT_VENT_LATER",
+          "DEHUMIDIFY",
+          "DEHUMIDIFIER_NOT_AT_NIGHT",
+          "CONDENSATION_VENT"
+        ],
+        "title": "LivingCardCode",
+        "description": "생활 카드 (D-033). 기준값은 config/living_v1.yaml 에만 있고 전부 가정값이다."
+      },
+      "LivingCardKind": {
+        "type": "string",
+        "enum": [
+          "laundry",
+          "night",
+          "dehumidify",
+          "condensation"
+        ],
+        "title": "LivingCardKind",
+        "description": "생활 카드의 종류 (D-033). 4단계 권고(ActionCode)와 별개다."
+      },
+      "LivingCardOut": {
+        "properties": {
+          "code": {
+            "$ref": "#/components/schemas/LivingCardCode"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/LivingCardKind"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "basis": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Basis"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "kind",
+          "title",
+          "message",
+          "basis"
+        ],
+        "title": "LivingCardOut",
+        "description": "생활 카드 (D-033). 4단계 권고와 별개인 참고 안내다.\n\n기준이 확정본에 없는 가정값이므로 화면은 카드마다 '시범 기준'을 밝힌다."
       },
       "MetaOut": {
         "properties": {

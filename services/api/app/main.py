@@ -17,6 +17,7 @@ from app.db.recorder import DatabaseCallRecorder
 from app.db.session import create_database
 from app.domain.enums import Mode
 from app.domain.regions import RegionRegistry
+from app.living import load_living_config
 from app.notify import load_notify_config, send_webpush
 from app.participation import LoginLimiter
 from app.providers.ggclimate import GgClimateRegionProvider, NullRegionProvider
@@ -158,6 +159,7 @@ def create_app(settings: Settings | None = None, *, deps_overrides=None) -> Fast
     rules = rule_engine.load_rules(settings.rules_path)
     report_config = load_report_config(settings.report_path)
     notify_config = load_notify_config(settings.notify_path)
+    living_config = load_living_config(settings.living_path)
 
     @asynccontextmanager
     async def lifespan(app):
@@ -184,6 +186,7 @@ def create_app(settings: Settings | None = None, *, deps_overrides=None) -> Fast
     state.rules = rules
     state.report_config = report_config
     state.notify_config = notify_config
+    state.living_config = living_config
     # 테스트는 push_sender 를 바꿔 끼워 외부 호출 없이 돈다.
     state.push_sender = overrides.get("push_sender") or (
         lambda subscription, payload: send_webpush(

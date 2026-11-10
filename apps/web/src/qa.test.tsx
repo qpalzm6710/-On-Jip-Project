@@ -313,3 +313,26 @@ describe('F5 좁은 폭 온도 비교', () => {
     expect(Math.min(a, b)).toBeGreaterThanOrEqual(7); expect(Math.max(a, b)).toBeLessThanOrEqual(293);
   });
 });
+
+// [D-033] 생활 안내
+describe('생활 안내', () => {
+  const card = { code: 'LAUNDRY_OK' as const, kind: 'laundry' as const, title: '오늘은 빨래 널기 좋은 날이에요', message: '앞으로 6시간 동안 비 소식이 없어요.', basis: ['기상청 초단기예보 (오전 8시 발표)', '에어코리아 미세먼지 등급'] };
+  const renderWith = (cards: HomeResponse['living_cards']) => { const home = makeMockHome('ventilate_ok'); home.living_cards = cards; return render(<MemoryRouter><HomeView home={home} meta={{ ...mockMeta, demo_scenarios_enabled: false }} refresh={async () => {}} onError={() => {}}/></MemoryRouter>); };
+
+  it('카드가 없으면 구역 자체를 그리지 않는다', () => {
+    renderWith([]);
+    expect(screen.queryByRole('heading', { name: ko.living.title })).not.toBeInTheDocument();
+  });
+  it('서버 문구를 그대로 쓰고, 근거와 시범 기준임을 함께 보여 준다', () => {
+    renderWith([card, { ...card, code: 'CONDENSATION_VENT', kind: 'condensation', title: '벽과 창에 물이 맺히기 쉬워요', basis: [] }]);
+    const section = screen.getByRole('heading', { name: ko.living.title }).closest('section')!;
+    const items = within(section).getAllByRole('listitem');
+    expect(items).toHaveLength(2);
+    expect(within(items[0]).getByRole('heading', { name: card.title })).toBeInTheDocument();
+    expect(within(items[0]).getByText(card.message)).toBeInTheDocument();
+    expect(within(items[0]).getByText('근거: 기상청 초단기예보 (오전 8시 발표), 에어코리아 미세먼지 등급')).toBeInTheDocument();
+    expect(within(section).getAllByText(ko.living.trial)).toHaveLength(2);
+    expect(within(items[1]).queryByText(/^근거:/)).not.toBeInTheDocument();
+    expect(within(section).getByText(ko.living.trialNote)).toBeInTheDocument();
+  });
+});

@@ -7,6 +7,7 @@ import { BottomNav } from '../components/BottomNav';
 import { Button, DataStatus, Icon, IconButton, IconLink, ModePill } from '../components/basics';
 import { ChipGroup } from '../components/Chip';
 import { ComfortControl } from '../components/ComfortControl';
+import { LivingCards } from '../components/LivingCards';
 import { DifficultySheet, Sheet, SheetActions, type SheetReason } from '../components/DifficultySheet';
 import { SceneCard } from '../components/SceneCard';
 import type { ComfortFeeling, DemoScenarioList, HomeResponse, MetaOut } from '../contracts';
@@ -175,6 +176,7 @@ function MainView({ v }: { v: HomeShared }) {
         </>}
       </section>
       <ShelterList home={home}/>
+      <LivingCards home={home}/>
       <section className="home__comfort" aria-labelledby={v.comfortId}>
         <h2 id={v.comfortId} className="type-heading">{ko.home.comfortQuestion}</h2>
         {v.comfort}

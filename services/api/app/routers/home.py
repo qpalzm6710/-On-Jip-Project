@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, Request
 from sqlalchemy import exists, or_, select
 from sqlalchemy.orm import Session
 
+from app import living
 from app.context import builder
 from app.db.models import (
     ActionEvent,
@@ -20,6 +21,7 @@ from app.domain.api import (
     ForecastOut,
     HomeResponse,
     IndoorOut,
+    LivingCardOut,
     MetaOut,
     MyResponses,
     Notice,
@@ -289,6 +291,27 @@ async def resolve_recommendation(state, db, household, now, *, persist=True):
         recommendation=recommendation,
         scenario_id=scenario_id,
         persisted=reuse or persist,
+        indoor=indoor,
+        comfort=comfort_ctx,
+        scenario=scenario,
+    )
+
+
+def living_cards_for(state, resolved, now):
+    """지금 낼 생활 카드 (D-033). GET /home 과 카드 응답 저장이 같은 판단을 쓴다."""
+    indoor = resolved.indoor
+    return living.evaluate_cards(
+        snapshot=resolved.snapshot,
+        indoor=indoor,
+        indoor_fresh=bool(
+            indoor and builder.indoor_quality(indoor, state.rules, now) == Quality.VALID
+        ),
+        comfort=resolved.comfort,
+        recommendation=resolved.recommendation,
+        rules=state.rules,
+        config=state.living_config,
+        now=now,
+        local_hour=getattr(resolved.scenario, "living_hour_kst", None),
     )
 
 
@@ -392,6 +415,13 @@ async def get_home(request: Request, household: Household = HOUSEHOLD_DEP, db: S
         shelters=[ShelterOut(**s.model_dump(exclude={"lat", "lon"})) for s in shelters],
         notices=notices,
         rule_version=state.rules.rule_version,
+        living_cards=[
+            LivingCardOut(
+                code=c.code, kind=c.kind, title=c.title, message=c.message, basis=list(c.basis)
+            )
+            for c in living_cards_for(state, resolved, now)
+        ],
+        living_version=state.living_config.living_version,
         my_responses=MyResponses(
             action=action.response if action else None,
             action_reason=action.reason if action else None,

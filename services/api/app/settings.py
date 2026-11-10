@@ -70,6 +70,9 @@ class Settings(BaseSettings):
     notify_path: Path = Field(
         default=REPO_ROOT / "config" / "notify_v1.yaml", validation_alias="NOTIFY_PATH"
     )
+    living_path: Path = Field(
+        default=REPO_ROOT / "config" / "living_v1.yaml", validation_alias="LIVING_PATH"
+    )
     region_csv_path: Path = Field(
         default=REPO_ROOT / "data" / "reference" / "gyeonggi_dong_grid.csv",
         validation_alias="REGION_CSV_PATH",

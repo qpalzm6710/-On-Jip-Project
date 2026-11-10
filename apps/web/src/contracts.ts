@@ -200,8 +200,22 @@ export type HomeResponse = {
   notices: Array<Notice>;
   rule_version: string;
   my_responses: MyResponses;
+  living_cards?: Array<LivingCardOut>;
+  living_version?: string | null;
   demo_scenario?: DemoScenario | null;
   generated_at: string;
+};
+
+export type LivingCardCode = "LAUNDRY_OK" | "LAUNDRY_HOLD" | "NIGHT_SETPOINT" | "NIGHT_TROPICAL" | "NIGHT_VENT_LATER" | "DEHUMIDIFY" | "DEHUMIDIFIER_NOT_AT_NIGHT" | "CONDENSATION_VENT";
+
+export type LivingCardKind = "laundry" | "night" | "dehumidify" | "condensation";
+
+export type LivingCardOut = {
+  code: LivingCardCode;
+  kind: LivingCardKind;
+  title: string;
+  message: string;
+  basis: Array<string>;
 };
 
 export type HouseholdIn = {

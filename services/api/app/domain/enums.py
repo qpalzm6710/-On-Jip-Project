@@ -196,3 +196,25 @@ class DemoScenario(StrEnum):
     HEAT_ALERT = "heat_alert"
     COLD_ALERT = "cold_alert"
     NO_INDOOR = "no_indoor"
+
+
+class LivingCardKind(StrEnum):
+    """생활 카드의 종류 (D-033). 4단계 권고(ActionCode)와 별개다."""
+
+    LAUNDRY = "laundry"
+    NIGHT = "night"
+    DEHUMIDIFY = "dehumidify"
+    CONDENSATION = "condensation"
+
+
+class LivingCardCode(StrEnum):
+    """생활 카드 (D-033). 기준값은 config/living_v1.yaml 에만 있고 전부 가정값이다."""
+
+    LAUNDRY_OK = "LAUNDRY_OK"  # 오늘은 널기 좋은 날
+    LAUNDRY_HOLD = "LAUNDRY_HOLD"  # 비·눅눅함·미세먼지로 미루기
+    NIGHT_SETPOINT = "NIGHT_SETPOINT"  # 밤새 식지 않음 + 냉방기 있음 → 설정온도·연속 운전
+    NIGHT_TROPICAL = "NIGHT_TROPICAL"  # 밤새 식지 않음 (냉방기 없음·모름)
+    NIGHT_VENT_LATER = "NIGHT_VENT_LATER"  # 몇 시쯤 바깥이 더 시원해짐
+    DEHUMIDIFY = "DEHUMIDIFY"  # 환기로 습기를 뺄 수 없음
+    DEHUMIDIFIER_NOT_AT_NIGHT = "DEHUMIDIFIER_NOT_AT_NIGHT"  # 여름밤에는 제습기 대신 에어컨 제습
+    CONDENSATION_VENT = "CONDENSATION_VENT"  # 겨울 결로 위험 → 짧은 환기

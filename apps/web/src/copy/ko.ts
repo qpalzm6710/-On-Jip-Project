@@ -404,6 +404,15 @@ export const ko = {
     push: '알림', // [D-031]
   },
 
+  // [D-033] 생활 안내. 제목·본문은 서버가 준다. 여기에는 틀의 문구만 있다.
+  living: {
+    title: '오늘의 생활 안내',
+    kind: { laundry: '빨래', night: '오늘 밤', dehumidify: '습기', condensation: '결로' },
+    trial: '시범 기준',
+    basis: (items: string[]) => `근거: ${items.join(', ')}`,
+    trialNote: '생활 안내의 기준은 아직 현장에서 확인하지 않은 값이에요. 참고용으로 봐 주세요.',
+  },
+
   // [D-031] 알림(Web Push). 하루 횟수·밤 시간은 서버 설정값을 받아 채운다.
   push: {
     sheetTitle: '알림',

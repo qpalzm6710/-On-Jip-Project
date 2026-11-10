@@ -22,6 +22,8 @@ from .enums import (
     EnvKey,
     HeatingType,
     HousingType,
+    LivingCardCode,
+    LivingCardKind,
     Mode,
     Outcome,
     ProviderErrorType,
@@ -300,6 +302,19 @@ class MyResponses(BaseModel):
     comfort: ComfortFeeling | None = None
 
 
+class LivingCardOut(BaseModel):
+    """생활 카드 (D-033). 4단계 권고와 별개인 참고 안내다.
+
+    기준이 확정본에 없는 가정값이므로 화면은 카드마다 '시범 기준'을 밝힌다.
+    """
+
+    code: LivingCardCode
+    kind: LivingCardKind
+    title: str
+    message: str
+    basis: list[str]  # 무엇을 보고 판단했는지
+
+
 class HomeResponse(BaseModel):
     mode: Mode
     household: HouseholdOut
@@ -313,6 +328,9 @@ class HomeResponse(BaseModel):
     notices: list[Notice]
     rule_version: str
     my_responses: MyResponses  # this household's answers to the current recommendation
+    # D-033: 생활 카드. 낼 것이 없거나 위험 구간이면 빈 목록.
+    living_cards: list[LivingCardOut] = []
+    living_version: str | None = None
     demo_scenario: DemoScenario | None = None  # demo mode only, always null in live
     generated_at: UtcDatetime
 
