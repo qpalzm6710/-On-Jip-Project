@@ -295,11 +295,30 @@ export type NoticeCode = "ALERTS_NOT_CONNECTED" | "HEAT_RULES_V1" | "DEMO_DATA" 
 
 export type Outcome = "advice" | "hold" | "no_match";
 
+export type ForecastHourOut = {
+  valid_at: string;
+  temp_c?: number | null;
+  humidity_pct?: number | null;
+  pty?: number | null;
+  wind_ms?: number | null;
+};
+
+export type ForecastOut = {
+  source: string;
+  issued_at: string | null;
+  fetched_at: string;
+  quality: Quality;
+  mode: Mode;
+  hours?: Array<ForecastHourOut>;
+  error_type?: ProviderErrorType | null;
+};
+
 export type OutdoorOut = {
   values: Record<string, EnvValueOut>;
   station: StationOut | null;
   grid: Record<string, number> | null;
   errors: Array<ProviderErrorOut>;
+  forecast?: ForecastOut | null;
 };
 
 export type ParticipationCodeIn = {

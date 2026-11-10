@@ -1964,6 +1964,122 @@
         ],
         "title": "ErrorResponse"
       },
+      "ForecastHourOut": {
+        "properties": {
+          "valid_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Valid At"
+          },
+          "temp_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Temp C"
+          },
+          "humidity_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Humidity Pct"
+          },
+          "pty": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pty"
+          },
+          "wind_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wind Ms"
+          }
+        },
+        "type": "object",
+        "required": [
+          "valid_at"
+        ],
+        "title": "ForecastHourOut"
+      },
+      "ForecastOut": {
+        "properties": {
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "issued_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Issued At"
+          },
+          "fetched_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Fetched At"
+          },
+          "quality": {
+            "$ref": "#/components/schemas/Quality"
+          },
+          "mode": {
+            "$ref": "#/components/schemas/Mode"
+          },
+          "hours": {
+            "items": {
+              "$ref": "#/components/schemas/ForecastHourOut"
+            },
+            "type": "array",
+            "title": "Hours"
+          },
+          "error_type": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProviderErrorType"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "source",
+          "issued_at",
+          "fetched_at",
+          "quality",
+          "mode"
+        ],
+        "title": "ForecastOut",
+        "description": "앞으로 6시간 이내의 예보 (D-032). quality 가 valid 가 아니면 화면에 값을 쓰지 않는다."
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -2798,6 +2914,16 @@
             },
             "type": "array",
             "title": "Errors"
+          },
+          "forecast": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ForecastOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",

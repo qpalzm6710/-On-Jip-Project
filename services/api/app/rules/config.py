@@ -9,6 +9,8 @@ from pydantic import BaseModel, ConfigDict, Field
 
 class StaleAfterMin(BaseModel):
     kma: int = Field(gt=0)
+    # 초단기예보: 발표 시각 기준 (D-032). 이보다 오래된 예보는 쓰지 않는다.
+    kma_forecast: int = Field(gt=0)
     airkorea: int = Field(gt=0)
     indoor_manual: int = Field(gt=0)
 

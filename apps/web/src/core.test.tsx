@@ -10,7 +10,7 @@ import { ReportCard, durationText } from './components/ReportCard';
 import type { EnvValueOut, HomeResponse } from './contracts';
 import { ko } from './copy/ko';
 import { clock, degrees } from './format';
-import { dataStatuses, envRow, evidenceGroups, evidenceSummary, headline } from './home-model';
+import { dataStatuses, envRow, evidenceGroups, evidenceSummary, forecastGroup, headline } from './home-model';
 import { makeMockHome, mockMeta } from './mock';
 import { HomeView } from './pages/HomePage';
 
@@ -32,6 +32,34 @@ describe('데이터 정직성', () => {
   });
   it('근거 요약은 결측을 자료 없음으로 쓴다', () => { expect(evidenceSummary(makeMockHome('no_indoor'))).toBe('바깥 18°, 강수 없음, 미세먼지 자료 없음'); });
   it('행정동 모름이면 바깥 자료를 찾지 않았다고 쓰고 지역을 지어내지 않는다', () => { expect(dataStatuses(makeMockHome('ventilate_ok'))[0].text).toContain('동네를 고르지 않아'); });
+});
+
+// [D-032] 초단기예보
+describe('앞으로 6시간 예보', () => {
+  const hour = (h: number, patch = {}) => ({ valid_at: `2026-08-03T${String(h).padStart(2, '0')}:00:00Z`, temp_c: 27, humidity_pct: 60, pty: 0, wind_ms: 1, ...patch });
+  const withForecast = (forecast: HomeResponse['outdoor']['forecast']) => { const home = makeMockHome('ventilate_ok'); home.outdoor.forecast = forecast; return home; };
+  const base = { source: 'kma.getUltraSrtFcst', issued_at: '2026-08-03T01:30:00Z', fetched_at: '2026-08-03T01:46:00Z', quality: 'valid' as const, mode: 'live' as const };
+  it('예보가 연결되지 않았으면 묶음을 만들지 않는다', () => { expect(forecastGroup(makeMockHome('ventilate_ok'))).toBeNull(); });
+  it('시각·기온·강수를 한국 시각으로 쓰고 발표 시각을 밝힌다', () => {
+    const group = forecastGroup(withForecast({ ...base, hours: [hour(3), hour(4, { temp_c: 28.4, pty: 1 })] }))!;
+    expect(group.rows.map(r => [r.label, r.value])).toEqual([['오후 12시', '27° · 강수 없음'], ['오후 1시', '28.4° · 비']]);
+    expect(group.source).toBe('기상청 초단기예보, 오전 10:30 발표');
+  });
+  it('빈 값은 0이나 강수 없음으로 바꾸지 않는다', () => {
+    const group = forecastGroup(withForecast({ ...base, hours: [hour(3, { temp_c: null }), hour(4, { temp_c: null, pty: null })] }))!;
+    expect(group.rows.map(r => r.value)).toEqual(['강수 없음', '자료 없음']);
+    expect(group.rows[1].muted).toBe(true);
+  });
+  it.each(['missing', 'stale'] as const)('%s 예보는 값을 쓰지 않는다', quality => {
+    const group = forecastGroup(withForecast({ ...base, quality, hours: [hour(3)] }))!;
+    expect(group.rows).toEqual([{ key: 'forecast', label: '앞으로 6시간', value: '예보 자료 없음', muted: true }]);
+  });
+  it('시연 예보는 시연임을 밝히고, 근거 묶음의 끝은 그대로 집 안·동네다', () => {
+    const home = withForecast({ ...base, source: 'demo', mode: 'demo', hours: [hour(3)] });
+    expect(forecastGroup(home)!.source).toBe('시연 예보, 오전 10:30 발표');
+    expect(evidenceGroups(home).at(-1)!.rows[0].key).toBe('indoor');
+    expect(evidenceGroups(home).at(-2)!.rows[0].key).toMatch(/^forecast-/);
+  });
 });
 
 // [v3] ThermalRuler → CompareBar(04 온도 비교). 같은 규칙을 새 컴포넌트에서 시험한다.

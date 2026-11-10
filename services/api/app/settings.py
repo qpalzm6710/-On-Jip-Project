@@ -82,6 +82,11 @@ class Settings(BaseSettings):
     kma_ncst_available_after_min: int = Field(
         default=10, validation_alias="KMA_NCST_AVAILABLE_AFTER_MIN"
     )
+    # KMA 초단기예보 (D-032). 명세: HH30 발표분은 HH45부터 받을 수 있다 → 발표 후 15분.
+    kma_forecast_enabled: bool = Field(default=True, validation_alias="KMA_FORECAST_ENABLED")
+    kma_fcst_available_after_min: int = Field(
+        default=15, validation_alias="KMA_FCST_AVAILABLE_AFTER_MIN", ge=0, lt=60
+    )
     http_timeout_s: float = Field(default=5.0, validation_alias="HTTP_TIMEOUT_S", gt=0, le=5)
     http_max_retries: int = Field(default=1, validation_alias="HTTP_MAX_RETRIES", ge=0, le=1)
     provider_request_timeout_s: float = Field(

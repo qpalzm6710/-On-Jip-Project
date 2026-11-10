@@ -167,6 +167,7 @@ def create_app(settings: Settings | None = None, *, deps_overrides=None) -> Fast
             for provider in (
                 app.state.weather_provider,
                 app.state.air_provider,
+                app.state.forecast_provider,
                 app.state.region_provider,
             ):
                 if provider is not None and hasattr(provider, "aclose"):
@@ -193,6 +194,12 @@ def create_app(settings: Settings | None = None, *, deps_overrides=None) -> Fast
     state.registry = RegionRegistry.from_csv(settings.region_csv_path)
     state.weather_provider = overrides.get("weather_provider")
     state.air_provider = overrides.get("air_provider")
+    state.forecast_provider = overrides.get("forecast_provider")
+    # 실황 provider 를 바꿔 끼운 쪽(테스트 등)은 외부 자료를 스스로 통제하겠다는 뜻이다.
+    # 그때 예보만 실제 기상청으로 나가지 않도록, 예보도 함께 주입했을 때만 쓴다.
+    forecast_follows_injection = (
+        "weather_provider" in overrides and "forecast_provider" not in overrides
+    )
     state.redact_data = redact_data
     recorder = DatabaseCallRecorder(session_factory, redact_data)
     state.region_provider = overrides.get("region_provider") or _region_provider(
@@ -229,7 +236,28 @@ def create_app(settings: Settings | None = None, *, deps_overrides=None) -> Fast
             )
         return state.weather_provider, state.air_provider
 
+    def live_forecast():
+        """초단기예보 provider (D-032). 꺼 두었으면 None 이고 예보 없이 동작한다."""
+        if not settings.kma_forecast_enabled or forecast_follows_injection:
+            return None
+        if state.forecast_provider is None:
+            from app.providers.kma_forecast import KmaForecastProvider
+
+            state.forecast_provider = KmaForecastProvider(
+                settings.kma_service_key,
+                mode=Mode.LIVE,
+                available_after_min=settings.kma_fcst_available_after_min,
+                timeout_s=settings.http_timeout_s,
+                session_factory=session_factory,
+                max_retries=settings.http_max_retries,
+                request_timeout_s=settings.provider_request_timeout_s,
+                daily_call_limit=settings.kma_daily_call_limit,
+                recorder=recorder,
+            )
+        return state.forecast_provider
+
     state.live_providers = live_providers
+    state.live_forecast = live_forecast
     app.dependency_overrides.update({k: v for k, v in overrides.items() if callable(k)})
 
     @app.exception_handler(HTTPException)

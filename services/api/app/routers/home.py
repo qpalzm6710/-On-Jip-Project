@@ -17,6 +17,7 @@ from app.db.models import (
 )
 from app.domain.api import (
     ErrorResponse,
+    ForecastOut,
     HomeResponse,
     IndoorOut,
     MetaOut,
@@ -27,7 +28,7 @@ from app.domain.api import (
     RegionContextOut,
     ShelterOut,
 )
-from app.domain.enums import ActionCode, DemoScenario, Mode, RecommendationStatus
+from app.domain.enums import ActionCode, DemoScenario, Mode, Quality, RecommendationStatus
 from app.domain.env import IndoorReading
 from app.domain.recommendation import ComfortContext
 from app.routers.deps import current_household, get_db, utc
@@ -121,6 +122,22 @@ def observation_signature(values):
     return sorted((key, item.get("observed_at"), item["quality"]) for key, item in values.items())
 
 
+def forecast_out(forecast, now):
+    """화면에 내보낼 예보. 이미 지난 시각은 빼고, 믿을 수 없는 예보는 값을 싣지 않는다."""
+    if forecast is None:
+        return None
+    usable = forecast.quality == Quality.VALID
+    return ForecastOut(
+        source=forecast.source,
+        issued_at=forecast.issued_at,
+        fetched_at=forecast.fetched_at,
+        quality=forecast.quality,
+        mode=forecast.mode,
+        hours=[h.model_dump() for h in forecast.hours if usable and h.valid_at > now],
+        error_type=forecast.error.error_type if forecast.error else None,
+    )
+
+
 def recommendation_out(row):
     fields = {
         name: getattr(row, name)
@@ -165,9 +182,11 @@ async def resolve_recommendation(state, db, household, now, *, persist=True):
         scenario = fixtures.get_scenario(scenario_id)
         weather = state.weather_provider or fixtures.DemoWeatherProvider(scenario_id)
         air = state.air_provider or fixtures.DemoAirProvider(scenario_id)
+        forecast = state.forecast_provider or fixtures.DemoForecastProvider(scenario_id)
     else:
         weather, air = state.live_providers() if region else (None, None)
-    snapshot = await builder.build_snapshot(region, mode, weather, air, state.rules, now)
+        forecast = state.live_forecast() if region else None
+    snapshot = await builder.build_snapshot(region, mode, weather, air, state.rules, now, forecast)
     # Sanitize all provider text before persistence and before returning it to the browser.
     snapshot = type(snapshot).model_validate(state.redact_data(snapshot.model_dump(mode="json")))
     indoor = effective_indoor(db, household, scenario, now)
@@ -362,6 +381,7 @@ async def get_home(request: Request, household: Household = HOUSEHOLD_DEP, db: S
             station=snapshot.station.model_dump() if snapshot.station else None,
             grid=snapshot.grid.model_dump() if snapshot.grid else None,
             errors=[e.model_dump() for e in snapshot.errors],
+            forecast=forecast_out(snapshot.forecast, now),
         ),
         indoor=indoor_out,
         region_context=RegionContextOut(

@@ -9,3 +9,7 @@ The guide mixes API Hub/authKey and portal/serviceKey. Portal endpoint checked a
 https://www.data.go.kr/data/15084084/openapi.do on 2026-10-26.
 TODO: real portal JSON/XML validation, activation status, and guide-unstated physical
 temperature/wind upper bounds. Do not infer deployment key activation from fixtures.
+
+fcst.json — 초단기예보(getUltraSrtFcst) 합성 예시 (D-032). 기술문서 261019 의 응답 항목명
+(baseDate, baseTime, category, fcstDate, fcstTime, fcstValue, nx, ny)으로 만든 것이며
+실제 응답을 받아 적은 것이 아니다. 실제 키로 한 번 호출해 대조해야 한다.

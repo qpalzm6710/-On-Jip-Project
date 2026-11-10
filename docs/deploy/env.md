@@ -41,6 +41,8 @@ Root Directory는 저장소 루트이며 프로젝트를 `onjip-demo`, `onjip-li
 | AIRKOREA_DAILY_CALL_LIMIT | 미설정 가능 | 승인 한도에 맞춤 | 기본 400; 0은 신규 호출 중지 | |
 | KMA_DAILY_CALL_LIMIT | 미설정 가능 | 필요 시 | 기본 0은 선택 한도 비활성 | |
 | KMA_NCST_AVAILABLE_AFTER_MIN | 미설정 가능 | 필요 시 | 초단기실황 제공 지연 기본 10분 | |
+| KMA_FORECAST_ENABLED | 해당 없음(합성 예보) | 기본 true | 초단기예보(D-032). false면 예보 없이 동작. 호출 한도는 실황과 함께 센다 | |
+| KMA_FCST_AVAILABLE_AFTER_MIN | 미설정 가능 | 필요 시 | 초단기예보 제공 지연 기본 15분(HH30 발표분을 HH45부터) | |
 | VAPID_PUBLIC_KEY | demo용 키 | live용 키(다른 값) | Web Push 공개 키(D-031). 브라우저에 내려간다 | |
 | VAPID_PRIVATE_KEY | demo용 키 | live용 키(다른 값) | Web Push 비밀 키. 서버에만 둔다. 바꾸면 기존 구독이 모두 무효 | |
 | VAPID_SUBJECT | mailto:팀 메일 | mailto:팀 메일 | 푸시 서비스가 문제를 알릴 연락처 | |

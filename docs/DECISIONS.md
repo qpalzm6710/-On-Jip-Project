@@ -730,3 +730,62 @@ null 되돌리기, 불가능 값 422, 리포트 반영, 마이그레이션 0007 
 첫 확인·행동 변화·응답한 권고·밤 시간 이월·하루 상한·안전 알림·없어진 구독·시간 예산·시연 표시),
 `apps/web/src/push.test.tsx` 12건.
 백엔드 438 → **505**, 프론트 107 → **119**.
+
+## D-032 기상청 초단기예보 연동 (2026-11-10)
+
+### 무엇이 문제였나
+
+지금까지 온집은 **지금의 관측값**(초단기실황)만 봤다. 그래서 "지금 창문을 여세요"는 말할 수 있어도
+"두 시간 뒤 비가 와요", "오늘 밤은 기온이 안 내려가요"는 말할 수 없었다. 빨래·밤 카드처럼
+앞을 내다봐야 하는 안내의 전제가 예보다.
+
+### 결정
+
+1. 기상청 **초단기예보(`getUltraSrtFcst`)** 를 붙인다. 앞으로 6시간 이내의 시간별 예보다.
+2. 쓰는 항목은 기온(T1H)·습도(REH)·강수형태(PTY)·풍속(WSD)뿐이다. 초단기실황에서 이미 쓰는
+   코드와 같다. 강수량(RN1, 범주 문자열)·강수확률(POP)·하늘상태·낙뢰는 쓰지 않는다.
+3. **4단계 판단에는 쓰지 않는다.** 예보는 `EnvironmentSnapshot.forecast`에 실려 화면의
+   '판단 근거' 탭에 "앞으로 6시간"으로 보이고, 뒤이은 생활 카드(D-033)의 입력이 된다.
+   예보가 없거나 실패해도 `data_status`와 4단계 권고는 그대로다. `rule_version`도 올리지 않았다.
+4. 예보가 새로 나왔다는 이유만으로 권고를 새로 만들지 않는다(권고의 근거가 아니기 때문).
+5. 실패·빈 값·결측 표기(`-`, ±900 이상)·물리적으로 불가능한 값은 **None**이다. 0이나 '강수 없음'
+   으로 바꾸지 않는다(AGENTS.md 3). 발표 후 `stale_after_min.kma_forecast`(120분, **가정값**)를
+   넘긴 예보는 stale이며 화면에 값을 싣지 않는다.
+6. demo는 "지금 시연 값이 6시간 이어진다"는 합성 예보를 쓴다(`source: demo`). 실제 예보가 아니다.
+
+### 근거 문서와 확인 상태 (AGENTS.md 9)
+
+- 근거: `docs/vendor/단기예보조회서비스_API활용가이드_261019.txt` [초단기예보조회] 명세.
+  요청 `base_date`·`base_time`(30분 단위, 매시각 45분 이후 호출)·`nx`·`ny`,
+  응답 `baseDate`·`baseTime`·`category`·`fcstDate`·`fcstTime`·`fcstValue`·`nx`·`ny`.
+- **확인하지 못함: 실제 응답.** 이 환경에는 키가 없어 명세의 필드명만으로 구현했다.
+  `data/fixtures/kma/fcst.json`은 명세로 만든 합성 예시이지 받아 적은 응답이 아니다.
+  실제 응답이 명세와 다르면 `parse_error`로 떨어져 **예보 없이** 동작한다(틀린 값을 쓰지 않는다).
+  키가 있는 환경에서 한 번 호출해 대조해야 한다 — `providers/kma_forecast.py` 머리말에 TODO.
+- 발표 시각 계산: HH30 발표분을 HH45부터 받을 수 있다는 명세에 따라 '발표 후 15분'으로 잡았다
+  (`KMA_FCST_AVAILABLE_AFTER_MIN`, 기본 15). 실제 제공 지연은 확인이 필요하다.
+
+### 호출량
+
+격자(nx, ny)·발표 시각별로 한 번만 부르고 DB 캐시를 공유한다. 격자 하나당 하루 최대 48회가
+더해진다. 하루 호출 한도는 초단기실황과 **함께 센다**(`KMA_DAILY_CALL_LIMIT`).
+급히 꺼야 하면 `KMA_FORECAST_ENABLED=false`.
+
+### 계약 변경 (AGENTS.md "계약 변경 요청")
+
+1. `domain/env.py`: `ForecastHour`, `ForecastResult` 신설, `EnvironmentSnapshot.forecast` 추가.
+2. `providers/base.py`: `ForecastProvider` 프로토콜 신설(`WeatherProvider`는 그대로).
+3. `rules/config.py`: `stale_after_min.kma_forecast` 추가.
+4. `domain/api.py`: `ForecastOut`, `ForecastHourOut`, `OutdoorOut.forecast`. OpenAPI 재생성.
+5. 마이그레이션 없음. 예보는 권고의 근거가 아니어서 `environment_snapshots`에 저장하지 않는다.
+
+### 테스트 안전장치
+
+실황 provider를 바꿔 끼운 앱(테스트)에서는 예보도 함께 주입했을 때만 예보를 쓴다. 그렇지 않으면
+예보만 실제 기상청으로 나가게 된다(구현 중 실제로 기존 테스트 하나가 그렇게 될 뻔했다).
+
+### 시험
+
+`tests/unit/test_kma_forecast.py` 25건(발표 시각 경계, 명세의 요청 파라미터, 캐시, 결측·불가능 값,
+실패 유형, 키 비노출, 스냅샷의 stale/missing/모드 검사), `tests/integration/test_forecast_home.py` 4건,
+프론트 6건. 백엔드 505 → **534**, 프론트 119 → **125**.

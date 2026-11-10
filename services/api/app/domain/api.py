@@ -149,11 +149,33 @@ class ProviderErrorOut(BaseModel):
     occurred_at: UtcDatetime
 
 
+class ForecastHourOut(BaseModel):
+    valid_at: UtcDatetime
+    temp_c: float | None = None
+    humidity_pct: float | None = None
+    pty: float | None = None
+    wind_ms: float | None = None
+
+
+class ForecastOut(BaseModel):
+    """앞으로 6시간 이내의 예보 (D-032). quality 가 valid 가 아니면 화면에 값을 쓰지 않는다."""
+
+    source: str
+    issued_at: UtcDatetime | None  # 발표 시각
+    fetched_at: UtcDatetime
+    quality: Quality
+    mode: Mode
+    hours: list[ForecastHourOut] = Field(default_factory=list)  # 지금 이후의 시각만
+    error_type: ProviderErrorType | None = None
+
+
 class OutdoorOut(BaseModel):
     values: dict[EnvKey, EnvValueOut]  # every key present; missing values have value=null
     station: StationOut | None
     grid: dict[str, int] | None  # {"nx":..,"ny":..}
     errors: list[ProviderErrorOut]
+    # D-032: 초단기예보. 연결되지 않았거나 동네를 모르면 null.
+    forecast: ForecastOut | None = None
 
 
 class IndoorOut(BaseModel):

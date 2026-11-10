@@ -80,6 +80,9 @@ air_grade_block_at: 3
 # 관측 시각 기준 최신성(분). 넘으면 stale
 stale_after_min:
   kma: 90
+  # 초단기예보(D-032): 발표 시각 기준. 예보는 30분마다 새로 나오므로, 한 번 건너뛴 것까지는
+  # 쓰고 그보다 오래되면 쓰지 않는다. 확정본에 없는 값이며 4단계 판단에는 쓰이지 않는다(가정값).
+  kma_forecast: 120
   airkorea: 120
   indoor_manual: 180
 

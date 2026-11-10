@@ -291,6 +291,11 @@ export const ko = {
     observed: (source: string, t: string | null) => t ? `${source}, ${t} 관측` : `${source}, 관측 시각 없음`,
     measured: (source: string, t: string | null) => t ? `${source}, ${t} 측정` : `${source}, 측정 시각 없음`,
     noTime: '관측 시각 없음', // [Figma 외]
+    // [D-032] 앞으로 6시간 예보. 예보는 관측이 아니므로 '발표' 시각을 쓴다.
+    forecast: '앞으로 6시간',
+    forecastMissing: '예보 자료 없음',
+    forecastPty: (name: string) => name === '없음' ? '강수 없음' : name,
+    forecastSource: (demo: boolean, t: string | null) => `${demo ? '시연 예보' : '기상청 초단기예보'}, ${t ? `${t} 발표` : '발표 시각 없음'}`,
     indoorManual: (t: string) => `집 안 온도는 ${t}에 직접 입력.`,
     indoorDemo: '집 안 온도는 시연 데이터예요.', // [Figma 외]
     regionPendingNote: '동네 열환경은 경기기후플랫폼 자료를 확인하고 있어요.',

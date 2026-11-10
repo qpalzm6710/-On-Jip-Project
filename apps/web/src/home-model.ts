@@ -163,6 +163,22 @@ export function evidenceSummary(home: HomeResponse): string {
 }
 
 export type Group = { rows: Row[]; source: string };
+
+/** [D-032] 앞으로 6시간 예보. 연결되지 않았으면 묶음 자체가 없고, 믿을 수 없는 예보는 값을 쓰지 않는다. */
+export const FORECAST_ROWS = 6;
+export function forecastGroup(home: HomeResponse): Group | null {
+  const f = home.outdoor.forecast;
+  if (!f) return null;
+  const hours = f.quality === 'valid' ? (f.hours ?? []).slice(0, FORECAST_ROWS) : [];
+  if (!hours.length) return { rows: [{ key: 'forecast', label: ko.evidence.forecast, value: ko.evidence.forecastMissing, muted: true }], source: '' };
+  const rows = hours.map(h => {
+    const temp = h.temp_c == null ? null : degrees(h.temp_c);
+    const rain = h.pty == null ? null : ko.evidence.forecastPty(ko.evidence.ptyCodes[h.pty] ?? ko.common.suspect);
+    const parts = [temp, rain].filter(Boolean);
+    return { key: `forecast-${h.valid_at}`, label: clockShort(h.valid_at) ?? ko.evidence.noTime, value: parts.length ? parts.join(' · ') : ko.common.missing, muted: !parts.length };
+  });
+  return { rows, source: ko.evidence.forecastSource(f.source === 'demo', clockShort(f.issued_at)) };
+}
 export function evidenceGroups(home: HomeResponse): Group[] {
   const v = home.outdoor.values;
   const groups: Group[] = [];
@@ -180,6 +196,8 @@ export function evidenceGroups(home: HomeResponse): Group[] {
     const cause = airCause(home);
     groups.push({ rows: air.map(k => envRow(k, v[k])), source: cause && !ref?.observed_at ? `${src}, ${cause}` : ko.evidence.measured(src, clockShort(ref?.observed_at)) });
   }
+  const forecast = forecastGroup(home);
+  if (forecast) groups.push(forecast);
   const i = home.indoor;
   const indoorRow: Row = i && i.quality !== 'missing'
     ? { key: 'indoor', label: ko.evidence.indoor, value: degrees(i.temperature_c), flag: i.quality === 'stale' ? ko.common.stale : undefined }
