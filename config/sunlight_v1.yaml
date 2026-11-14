@@ -1,0 +1,46 @@
+# 우리 집 창 일조 계산 기준 (DECISIONS D-038). 수원 장안구 시범.
+#
+# 태양 위치는 천문 공식(NOAA)으로 계산하고, 주변 건물의 높이·도형은
+# data/reference/suwon_jangan_buildings.json.gz (경기기후플랫폼 건물 레이어)에서 읽는다.
+# 구름·나무·간판·발코니는 모른다. 결과는 '맑은 날 건물 그림자만 본 값'이다.
+#
+# ** 아래 숫자는 확정본에 없는 가정값이다. 사진 대조(기획안 p.16 방법)로 고칠 값이다. **
+sunlight_version: "sunlight-v1.0-2026-11-14"
+
+# 일조를 계산해 보여 주는 모드.
+enabled_modes: [demo, live]
+
+# 층 높이(m). 층수만 있고 높이가 비어 있는 건물의 높이 추정(층수 × 이 값)과
+# 우리 집 창 높이 계산에 함께 쓴다. 가정값.
+floor_height_m: 3.0
+
+# 우리 집 바닥에서 창 가운데까지 높이(m). 가정값.
+window_center_m: 1.5
+
+# 반지하 가구의 창 가운데 높이(지면 기준, m). 가정값.
+semi_basement_window_m: 0.3
+
+# 창이 벽에서 얼마나 바깥에 있다고 볼지(m). 자기 건물 벽과 겹치지 않게 하는 여유다.
+window_offset_m: 0.3
+
+# 이 거리(m) 안의 건물만 그림자 후보로 본다.
+search_radius_m: 250
+
+# 계산 간격(분).
+step_min: 10
+
+# 해가 창이 향한 방향에서 이 각도(도) 안에 있을 때만 창으로 해가 든다고 본다.
+# 90이면 벽과 나란한 햇빛까지 넣는다. 비스듬한 빛은 거의 들지 않으므로 그보다 좁힌다.
+facade_half_angle_deg: 80
+
+# 태양 고도가 이 값(도) 미만이면 해가 없다고 본다(지평선 근처 산·대기 효과).
+min_sun_altitude_deg: 3
+
+# 보여 줄 날짜. 동지·하지는 해가 가장 낮고 높은 날이라 한 해의 양 끝을 보여 준다.
+reference_days:
+  - key: winter_solstice
+    label: 동지
+    month_day: "12-21"
+  - key: summer_solstice
+    label: 하지
+    month_day: "06-21"

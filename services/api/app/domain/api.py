@@ -6,6 +6,7 @@ The exported OpenAPI document lives at docs/openapi_p0.json (regenerate with
 Error responses use {"error": {"code": ErrorCode, "message": str}} with codes from design 14.2.
 """
 
+from datetime import date
 from enum import StrEnum
 from typing import Annotated, Literal
 
@@ -22,12 +23,15 @@ from .enums import (
     EnvKey,
     HeatingType,
     HousingType,
+    IndoorMethod,
     LivingCardCode,
     LivingCardKind,
     Mode,
     Outcome,
     ProviderErrorType,
     Quality,
+    Stickiness,
+    WindowDirection,
     YesNoUnknown,
 )
 from .env import UtcDatetime
@@ -77,6 +81,8 @@ MonthlyUsageKwh = Annotated[float, Field(gt=0, le=3000)]
 CoolingPowerW = Annotated[float, Field(gt=0, le=10000)]
 TariffContract = Literal["low_voltage", "high_voltage"]
 TariffBasis = Literal["household", "partial", "assumed"]
+# D-038 일조 계산용 층. 0은 반지하. 상한은 입력 실수를 거르는 값이다.
+Floor = Annotated[int, Field(ge=0, le=80)]
 
 
 class HouseholdIn(BaseModel):
@@ -90,6 +96,11 @@ class HouseholdIn(BaseModel):
     monthly_usage_kwh: MonthlyUsageKwh | None = None
     cooling_power_w: CoolingPowerW | None = None
     contract_type: TariffContract | None = None
+    # D-037·D-038 가입 문항. 모두 선택이며 null=모름.
+    pays_electricity_separately: YesNoUnknown | None = None  # 전기요금을 따로 내나요
+    floor: Floor | None = None  # 0 = 반지하
+    window_direction: WindowDirection | None = None
+    building_id: str | None = Field(default=None, max_length=40)  # 수원 장안구 시범 건물
 
 
 class HouseholdPatch(BaseModel):
@@ -105,6 +116,10 @@ class HouseholdPatch(BaseModel):
     monthly_usage_kwh: MonthlyUsageKwh | None = None
     cooling_power_w: CoolingPowerW | None = None
     contract_type: TariffContract | None = None
+    pays_electricity_separately: YesNoUnknown | None = None
+    floor: Floor | None = None
+    window_direction: WindowDirection | None = None
+    building_id: str | None = Field(default=None, max_length=40)
 
 
 class HouseholdOut(BaseModel):
@@ -120,6 +135,10 @@ class HouseholdOut(BaseModel):
     monthly_usage_kwh: float | None = None  # D-030, null=모름
     cooling_power_w: float | None = None
     contract_type: TariffContract | None = None
+    pays_electricity_separately: YesNoUnknown | None = None  # D-037, null=모름
+    floor: int | None = None  # D-038, 0 = 반지하
+    window_direction: WindowDirection | None = None
+    building_id: str | None = None
 
 
 # ---------- home ----------
@@ -185,11 +204,13 @@ class IndoorOut(BaseModel):
 
     observation_id: str | None
     temperature_c: float
-    source: str  # "manual" | "demo"
+    # "manual"(온습도계) | "display"(룸콘·에어컨 표시, D-036) | "demo"
+    source: str
     observed_at: UtcDatetime
     entered_at: UtcDatetime
     quality: Quality  # valid | stale
     humidity_pct: float | None = None  # D-029: 실내 상대습도(%). 입력한 가구만 값이 있다
+    stickiness: Stickiness | None = None  # D-036: 끈적함 체감. 습도를 대신하지 않는다
 
 
 class RecommendationOut(BaseModel):
@@ -313,18 +334,9 @@ class LivingCardOut(BaseModel):
     title: str
     message: str
     basis: list[str]  # 무엇을 보고 판단했는지
-    # D-034: '했어요'를 누르면 받을 포인트. 0이면 버튼이 없다(알림성 카드·적립 꺼짐·위험 구간).
-    points: int = 0
+    # D-035: '했어요'로 실천을 기록할 수 있는 카드인가 (알림성 카드는 false). 포인트는 없다.
+    respondable: bool = False
     done_today: bool = False  # 오늘 이미 '했어요'를 눌렀는가
-
-
-class PointsSummary(BaseModel):
-    """홈에 보이는 뽀송 캐시 요약 (D-034). 위험 안내 중이면 응답에 아예 싣지 않는다."""
-
-    balance: int
-    today_earned: int
-    daily_cap: int
-    action_points: int  # 지금 권고에 '했어요'를 누르면 받을 포인트 (0 = 대상 아님)
 
 
 class HomeResponse(BaseModel):
@@ -343,8 +355,8 @@ class HomeResponse(BaseModel):
     # D-033: 생활 카드. 낼 것이 없거나 위험 구간이면 빈 목록.
     living_cards: list[LivingCardOut] = []
     living_version: str | None = None
-    # D-034: 적립이 꺼져 있거나 위험 안내 중이면 null.
-    points: PointsSummary | None = None
+    # D-037: 4단계 안전 안내 중에만 붙는 제도 안내(경기 기후보험 청구). 아니면 null.
+    safety_benefit: "BenefitOut | None" = None
     demo_scenario: DemoScenario | None = None  # demo mode only, always null in live
     generated_at: UtcDatetime
 
@@ -356,6 +368,9 @@ class IndoorIn(BaseModel):
     temperature_c: float = Field(ge=-10, le=50)
     # D-029: 온습도계가 있는 가구만 입력. 0은 관측될 수 없는 값이라 받지 않는다
     humidity_pct: float | None = Field(default=None, gt=0, le=100)
+    # D-036: 어디서 읽은 온도인가. 룸콘·에어컨 표시값은 습도 없이 온도만 받는다.
+    method: IndoorMethod = IndoorMethod.THERMOMETER
+    stickiness: Stickiness | None = None  # 끈적함 체감 (선택)
     observed_at: UtcDatetime | None = None  # default: now
     location: str | None = Field(default=None, max_length=32)
 
@@ -364,6 +379,7 @@ class IndoorCreated(BaseModel):
     observation_id: str
     temperature_c: float
     humidity_pct: float | None = None
+    stickiness: Stickiness | None = None
     source: str
     observed_at: UtcDatetime
     entered_at: UtcDatetime
@@ -385,34 +401,13 @@ class ActionOut(BaseModel):
     reason: DifficultReason | None
     created_at: UtcDatetime
     duplicate: bool  # true if this idempotency_key was already stored (no new row)
-    # D-034: 이 응답으로 이번에 새로 적립된 포인트. 대상이 아니거나 이미 적립했으면 0.
-    points_awarded: int = 0
 
 
 class LivingCardDoneOut(BaseModel):
+    """생활 카드 '했어요' 기록 (D-035). 실천률 집계용이며 포인트가 아니다."""
+
     code: LivingCardCode
-    points_awarded: int  # 이번에 새로 적립된 포인트 (이미 했거나 상한이면 0)
-    already_done: bool
-    balance: int
-
-
-class PointEntry(BaseModel):
-    created_at: UtcDatetime
-    kind: Literal["action", "living"]
-    code: str  # ActionCode | LivingCardCode
-    points: int
-
-
-class PointsOut(BaseModel):
-    """뽀송 캐시 (D-034). 자기보고 기반 적립이며 금액이 아니다. 교환은 아직 없다."""
-
-    enabled: bool
-    points_version: str
-    balance: int
-    today_earned: int
-    daily_cap: int
-    redeemable: bool  # 쓸 수 있는 곳이 있는가. 제휴 전이라 항상 false
-    recent: list[PointEntry]  # 최신순
+    already_done: bool  # 오늘 이미 기록돼 있었는가
 
 
 class ComfortIn(BaseModel):
@@ -626,3 +621,90 @@ class MetaOut(BaseModel):
     rule_version: str
     region_context_status: str
     demo_scenarios_enabled: bool
+
+
+# ---------- benefits (D-037) ----------
+
+
+class BenefitLink(BaseModel):
+    label: str
+    url: str
+
+
+class BenefitOut(BaseModel):
+    """경기도민이 이미 받을 수 있는 제도 한 가지. 온집이 지급하는 혜택이 아니다."""
+
+    code: str
+    title: str
+    summary: str
+    details: list[str]
+    contact: str  # 대상 여부는 여기에 물어본다
+    links: list[BenefitLink]
+    show_until: date  # 이 정보를 다시 확인해야 하는 날
+    safety_notice: str | None = None
+
+
+class BenefitsOut(BaseModel):
+    benefits_version: str
+    checked_at: date  # 조사일
+    lead: str
+    # 전기요금을 따로 내는지 답하지 않아 숨긴 항목이 있는가 (설정에서 답하면 보인다)
+    hidden_for_unanswered: bool
+    items: list[BenefitOut]
+
+
+# ---------- sunlight (D-038) ----------
+
+
+class BuildingOut(BaseModel):
+    building_id: str
+    dong: str | None
+    name: str | None
+    floors: int | None
+    height_m: float | None  # 기록된 높이. 기록이 0이면 null
+    approval_year: int | None
+
+
+class BuildingLookupIn(BaseModel):
+    """가입 때 한 번, 지금 위치로 우리 건물 후보를 찾는다. 위치는 저장하지 않는다."""
+
+    lat: float = Field(ge=-90, le=90)
+    lon: float = Field(ge=-180, le=180)
+
+
+class BuildingLookupOut(BaseModel):
+    pilot_area: str  # 건물 자료가 있는 시범 범위
+    items: list[BuildingOut]  # 이 점을 품은 건물 먼저, 그다음 가까운 순
+
+
+class SunIntervalOut(BaseModel):
+    start: UtcDatetime
+    end: UtcDatetime
+
+
+class SunDayOut(BaseModel):
+    key: str
+    label: str  # 동지 / 하지
+    day: date
+    facing_min: int  # 주변 건물이 없다면 창 앞에 해가 있는 시간(분)
+    sunny_min: int  # 주변 건물 그림자를 넣고도 해가 드는 시간(분)
+    uncertain_min: int  # 높이를 모르는 건물 때문에 판단하지 못한 시간(분)
+    estimated: bool  # 층수로 추정한 건물 높이가 결과를 갈랐는가
+    intervals: list[SunIntervalOut]
+
+
+class SunlightOut(BaseModel):
+    """맑은 날 건물 그림자만 본 우리 집 창 일조 (수원 장안구 시범)."""
+
+    status: Literal["ready", "needs_input", "not_available"]
+    # needs_input 일 때 무엇을 더 알려 줘야 하는가: building | floor | window_direction
+    missing: list[str] = []
+    sunlight_version: str | None = None
+    building: BuildingOut | None = None
+    floor: int | None = None
+    window_direction: WindowDirection | None = None
+    days: list[SunDayOut] = []
+
+
+# HomeResponse.safety_benefit refers to BenefitOut, defined below it.
+HomeResponse.model_rebuild()

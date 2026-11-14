@@ -25,6 +25,9 @@ class RulesConfig(BaseModel):
     ventilate_humidity_max_pct: float = Field(gt=0, le=100)
     # 실내 습도를 아는 가구: 외기 이슬점이 실내 이슬점보다 이 값(℃) 이상 낮아야 환기 (D-029)
     ventilate_dewpoint_margin_c: float = Field(ge=0)
+    # D-036: true면 실내 습도를 모르는 가구에는 환기를 권하지 않고 판단을 보류한다
+    # (외기 습도 상한만으로 대신 판단하지 않는다). false면 D-029의 종전 기준을 쓴다.
+    ventilate_requires_indoor_humidity: bool = False
     # [2단계] 열기 유입 사전 차단
     heat_ingress_margin_c: float = Field(gt=0)
     # [3단계] 필수 냉방 가동 (주의 임계선)

@@ -8,6 +8,7 @@ import { Button, DataStatus, ListRow, ModePill } from '../components/basics';
 import { NewRegistrationSheet } from '../components/DifficultySheet';
 import { PushSheet, usePush } from '../components/PushSheet';
 import { ScenarioSelect } from '../components/ScenarioSelect';
+import { SunlightSheet } from '../components/SunlightSheet';
 import { TariffSheet, tariffSummary } from '../components/TariffSheet';
 import type { HouseholdOut, MetaOut } from '../contracts';
 import { ko } from '../copy/ko';
@@ -22,6 +23,7 @@ export function SettingsPage({ meta, onError }: { meta: MetaOut; onError: (e: un
   const [tariffOpen, setTariffOpen] = useState(useSearchParams()[0].get('tariff') === '1');
   const push = usePush(); // [D-031]
   const [pushOpen, setPushOpen] = useState(false);
+  const [sunlightOpen, setSunlightOpen] = useState(false); // [D-038]
   async function load() {
     setError('');
     try { setHousehold(await api<HouseholdOut>('/api/v1/households/current')); }
@@ -43,7 +45,9 @@ export function SettingsPage({ meta, onError }: { meta: MetaOut; onError: (e: un
         <li><ListRow label={ko.settings.cooling} value={ko.options.has_cooling[h.has_cooling]} to="/setup?edit=1&step=2"/></li>
         <li><ListRow label={ko.settings.heating} value={ko.options.heating_type[h.heating_type]} to="/setup?edit=1&step=3"/></li>
         <li><ListRow label={ko.settings.housing} value={ko.options.housing_type[h.housing_type]} to="/setup?edit=1&step=4"/></li>
+        <li><ListRow label={ko.settings.electricity} value={ko.options.pays_electricity_separately[h.pays_electricity_separately ?? 'unknown']} to="/setup?edit=1&step=5"/></li>
         <li><ListRow label={ko.settings.tariff} value={tariffSummary(h)} onClick={() => setTariffOpen(true)} aria-haspopup="dialog"/></li>
+        <li><ListRow label={ko.settings.sunlight} value={ko.sunlight.summary(h.floor ?? null, h.window_direction ? ko.sunlight.directions[h.window_direction] : null)} onClick={() => setSunlightOpen(true)} aria-haspopup="dialog"/></li>
         <li><ListRow label={ko.settings.push} value={ko.push.summary[push.status]} onClick={() => setPushOpen(true)} aria-haspopup="dialog"/></li>
         {meta.mode === 'demo' && meta.demo_scenarios_enabled && <li><ScenarioSelect variant="row" meta={meta} current={null} onChanged={async () => {}} onError={onError}/></li>}
         {/* live는 참여 코드 1개 = 가구 1곳이라 이 기기에서 새 가구를 만들지 않는다 */}
@@ -52,6 +56,7 @@ export function SettingsPage({ meta, onError }: { meta: MetaOut; onError: (e: un
     </main>
     {tariffOpen && h && <TariffSheet household={h} onSaved={setHousehold} onError={onError} onClose={() => setTariffOpen(false)}/>}
     {pushOpen && <PushSheet push={push} onClose={() => setPushOpen(false)}/>}
+    {sunlightOpen && h && <SunlightSheet household={h} onSaved={setHousehold} onError={onError} onClose={() => setSunlightOpen(false)}/>}
     {confirmNew && <NewRegistrationSheet onClose={() => setConfirmNew(false)} onConfirm={() => navigate('/setup?new=1')}/>}
     <BottomNav current="settings"/>
   </div>;

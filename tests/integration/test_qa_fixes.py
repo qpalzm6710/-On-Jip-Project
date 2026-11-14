@@ -117,10 +117,12 @@ def comfort(client, rec_id, feeling):
     assert client.post("/api/v1/comfort-feedback", json=body).status_code in (200, 201)
 
 
-def indoor(client, temp):
-    assert (
-        client.post("/api/v1/indoor-observations", json={"temperature_c": temp}).status_code == 201
-    )
+def indoor(client, temp, humidity=60.0):
+    """온습도계 가구의 입력. D-036부터 창문 환기는 집 안 습도를 알 때만 권한다."""
+    body = {"temperature_c": temp}
+    if humidity is not None:
+        body["humidity_pct"] = humidity
+    assert client.post("/api/v1/indoor-observations", json=body).status_code == 201
 
 
 def answer(client, rec_id, response="done", reason=None):

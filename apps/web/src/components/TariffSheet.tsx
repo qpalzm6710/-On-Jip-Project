@@ -2,7 +2,9 @@
 // 그때는 평균적인 가구 가정값으로 계산한다(모르는 값을 0이나 임의 값으로 채우지 않음).
 import { useId, useState, type FormEvent } from 'react';
 import { api } from '../api';
-import type { HouseholdOut, HouseholdPatch, TariffContract } from '../contracts';
+import type { HouseholdOut, HouseholdPatch } from '../contracts';
+
+type TariffContract = NonNullable<HouseholdOut['contract_type']>;
 import { ko } from '../copy/ko';
 import { Button, ChoiceList, type Choice } from './basics';
 import { Sheet, SheetActions } from './DifficultySheet';

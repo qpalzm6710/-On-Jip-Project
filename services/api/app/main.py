@@ -13,6 +13,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from sqlalchemy.engine import make_url
 from starlette.exceptions import HTTPException
 
+from app.benefits import load_benefits_config
 from app.db.recorder import DatabaseCallRecorder
 from app.db.session import create_database
 from app.domain.enums import Mode
@@ -20,7 +21,6 @@ from app.domain.regions import RegionRegistry
 from app.living import load_living_config
 from app.notify import load_notify_config, send_webpush
 from app.participation import LoginLimiter
-from app.points import load_points_config
 from app.providers.ggclimate import GgClimateRegionProvider, NullRegionProvider
 from app.report import load_report_config
 from app.routers import (
@@ -28,16 +28,18 @@ from app.routers import (
     actions,
     admin,
     feedback,
+    guide,
     history,
     home,
     households,
     indoor,
+    living_cards,
     participation,
-    points,
     push,
 )
 from app.rules import engine as rule_engine
 from app.settings import Settings, SettingsError, load_settings
+from app.sunlight import load_building_index, load_sunlight_config
 
 _SECRET_VALUES = set()
 _QUERY_KEY = re.compile(r"(?i)(servicekey(?:=|%3d))([^&\s\"'<>]+)")
@@ -162,7 +164,11 @@ def create_app(settings: Settings | None = None, *, deps_overrides=None) -> Fast
     report_config = load_report_config(settings.report_path)
     notify_config = load_notify_config(settings.notify_path)
     living_config = load_living_config(settings.living_path)
-    points_config = load_points_config(settings.points_path)
+    benefits_config = load_benefits_config(settings.benefits_path)
+    sunlight_config = load_sunlight_config(settings.sunlight_path)
+    building_index = (
+        load_building_index(settings.buildings_path) if settings.buildings_path else None
+    )
 
     @asynccontextmanager
     async def lifespan(app):
@@ -190,7 +196,9 @@ def create_app(settings: Settings | None = None, *, deps_overrides=None) -> Fast
     state.report_config = report_config
     state.notify_config = notify_config
     state.living_config = living_config
-    state.points_config = points_config
+    state.benefits_config = benefits_config
+    state.sunlight_config = sunlight_config
+    state.building_index = building_index
     # 테스트는 push_sender 를 바꿔 끼워 외부 호출 없이 돈다.
     state.push_sender = overrides.get("push_sender") or (
         lambda subscription, payload: send_webpush(
@@ -295,7 +303,8 @@ def create_app(settings: Settings | None = None, *, deps_overrides=None) -> Fast
         history,
         admin,
         push,
-        points,
+        living_cards,
+        guide,
     ):
         app.include_router(router.router)
     if settings.app_mode == Mode.DEMO:
@@ -341,7 +350,8 @@ def build_contract_app() -> FastAPI:
         history,
         admin,
         push,
-        points,
+        living_cards,
+        guide,
         demo,
     ):
         app.include_router(router.router)

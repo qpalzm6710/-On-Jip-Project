@@ -11,7 +11,7 @@
   - 난방을 권하지 않는다(AGENTS.md 7). 결로 카드는 짧은 환기와 가구 배치만 말한다.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -79,6 +79,8 @@ class LivingConfig(BaseModel):
 
     living_version: str = Field(min_length=1)
     enabled_modes: list[Mode]
+    # D-035: '했어요'로 실천을 기록할 수 있는 카드. 알림성 카드는 넣지 않는다.
+    respondable_cards: list[LivingCardCode]
     laundry: LaundryConfig
     night: NightConfig
     dehumidify: DehumidifyConfig
@@ -96,6 +98,11 @@ class LivingCard:
     title: str
     message: str
     basis: tuple[str, ...]  # 무엇을 보고 판단했는지 (화면의 근거 줄)
+
+
+def kst_date(now: datetime) -> str:
+    """한국 날짜 (YYYY-MM-DD). 생활 카드 '했어요'는 카드별로 이 날짜에 한 번만 남는다."""
+    return now.astimezone(KST).strftime("%Y-%m-%d")
 
 
 def _in_hours(hour: int, start: int, end: int) -> bool:
@@ -339,4 +346,17 @@ def evaluate_cards(
         cards.append(_night(snapshot, indoor_c, comfort, recommendation, rules, config, now))
     if config.dehumidify.enabled:
         cards.append(_dehumidify(snapshot, indoor_c, indoor_rh, rules, config, now))
-    return [card for card in cards if card is not None]
+    cards = [card for card in cards if card is not None]
+    if indoor_ok and indoor.source == "display":
+        # D-036: 룸콘·에어컨 표시값은 놓인 자리의 온도라 사람이 있는 곳과 다를 수 있다.
+        # 근거 줄에 그렇게 밝힌다.
+        cards = [
+            replace(
+                card,
+                basis=tuple(
+                    b.replace("직접 입력한", "룸콘·에어컨 표시를 보고 입력한") for b in card.basis
+                ),
+            )
+            for card in cards
+        ]
+    return cards

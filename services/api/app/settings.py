@@ -73,8 +73,17 @@ class Settings(BaseSettings):
     living_path: Path = Field(
         default=REPO_ROOT / "config" / "living_v1.yaml", validation_alias="LIVING_PATH"
     )
-    points_path: Path = Field(
-        default=REPO_ROOT / "config" / "points_v1.yaml", validation_alias="POINTS_PATH"
+    # D-037 제도 안내, D-038 우리 집 창 일조
+    benefits_path: Path = Field(
+        default=REPO_ROOT / "config" / "benefits_v1.yaml", validation_alias="BENEFITS_PATH"
+    )
+    sunlight_path: Path = Field(
+        default=REPO_ROOT / "config" / "sunlight_v1.yaml", validation_alias="SUNLIGHT_PATH"
+    )
+    # 시범 건물 자료. 빈 값이면 일조 기능이 꺼진다(건물 선택·일조 화면이 '자료 없음'이 된다).
+    buildings_path: Path | None = Field(
+        default=REPO_ROOT / "data" / "reference" / "suwon_jangan_buildings.json.gz",
+        validation_alias="BUILDINGS_PATH",
     )
     region_csv_path: Path = Field(
         default=REPO_ROOT / "data" / "reference" / "gyeonggi_dong_grid.csv",

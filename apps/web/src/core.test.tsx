@@ -206,17 +206,20 @@ describe('세션과 설정', () => {
     render(<MemoryRouter initialEntries={['/admin']}><App/></MemoryRouter>);
     expect(await screen.findByLabelText('비밀번호')).toBeInTheDocument();
   });
-  it('기존 가구를 불러와 4단계를 거쳐 PATCH로 저장한다', async () => {
+  it('기존 가구를 불러와 5단계를 거쳐 PATCH로 저장한다 (5단계: 전기요금 따로 내는지)', async () => {
     const home = makeMockHome('ventilate_ok');
     const fetcher = vi.fn((path: string, init?: RequestInit) => Promise.resolve(path.endsWith('/meta') ? response({ ...mockMeta, mode: 'live' }) : path.endsWith('/home') ? response(home) : response(init && home.household)));
     vi.stubGlobal('fetch', fetcher);
     render(<MemoryRouter initialEntries={['/setup?edit=1']}><App/></MemoryRouter>);
     expect(await screen.findByLabelText(/^잘 모르겠어요/)).toBeChecked();
-    for (let i = 0; i < 3; i++) fireEvent.click(screen.getByRole('button', { name: '다음' }));
+    for (let i = 0; i < 4; i++) fireEvent.click(screen.getByRole('button', { name: '다음' }));
+    expect(screen.getByRole('heading', { name: ko.setup.electricity.title })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '저장하고 안내 보기' })).toBeDisabled();
+    fireEvent.click(screen.getByLabelText(ko.options.pays_electricity_separately.yes));
     fireEvent.click(screen.getByRole('button', { name: '저장하고 안내 보기' }));
     await waitFor(() => expect(fetcher.mock.calls.some(([, init]) => init?.method === 'PATCH')).toBe(true));
     const call = fetcher.mock.calls.find(([, init]) => init?.method === 'PATCH')!;
-    expect(JSON.parse(call[1]!.body as string)).toEqual({ dong_code: null, has_cooling: 'unknown', heating_type: 'unknown', housing_type: 'unknown' });
+    expect(JSON.parse(call[1]!.body as string)).toEqual({ dong_code: null, has_cooling: 'unknown', heating_type: 'unknown', housing_type: 'unknown', pays_electricity_separately: 'yes' });
   });
 });
 

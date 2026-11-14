@@ -110,14 +110,28 @@ def test_outside_more_humid_blocks_even_below_relative_humidity_limit(rules):
     assert snapshot.values[K.HUMIDITY_PCT].value < rules.ventilate_humidity_max_pct
     blocked = evaluate(snapshot, reading(28, 40), rules, NOW)
     assert blocked.action_code != A.VENTILATE
-    # 같은 외기에서 실내 습도를 모르는 가구는 확정본 기준대로 환기를 권한다.
-    assert evaluate(snapshot, reading(28), rules, NOW).action_code == A.VENTILATE
+    # 종전 기준(판단 보류를 끈 설정)에서는 실내 습도를 모르는 가구에 확정본 기준대로 환기를 권했다.
+    legacy = rules.model_copy(update={"ventilate_requires_indoor_humidity": False})
+    assert evaluate(snapshot, reading(28), legacy, NOW).action_code == A.VENTILATE
 
 
 def test_unknown_indoor_humidity_keeps_confirmed_relative_humidity_gate(rules):
-    """실내 습도를 모르면 비교할 대상이 없다. 추정하지 않고 확정본 기준(외기 < 70%)을 쓴다."""
-    assert evaluate(outdoor(rules, 20, 75), reading(27), rules, NOW).action_code != A.VENTILATE
-    assert evaluate(outdoor(rules, 20, 55), reading(27), rules, NOW).action_code == A.VENTILATE
+    """판단 보류를 끈 설정(D-029 종전 기준): 실내 습도를 모르면 확정본 기준(외기 < 70%)을 쓴다."""
+    legacy = rules.model_copy(update={"ventilate_requires_indoor_humidity": False})
+    assert evaluate(outdoor(rules, 20, 75), reading(27), legacy, NOW).action_code != A.VENTILATE
+    assert evaluate(outdoor(rules, 20, 55), reading(27), legacy, NOW).action_code == A.VENTILATE
+
+
+def test_unknown_indoor_humidity_holds_window_decision(rules):
+    """D-036: 집 안 습도를 모르면(룸콘·에어컨 표시 온도만 입력) 바깥이 건조해 보여도
+    환기를 권하지 않고 '습도를 몰라 판단 보류' 사유를 남긴다. 습도를 추정하지 않는다."""
+    assert rules.ventilate_requires_indoor_humidity is True
+    snapshot = outdoor(rules, 20, 55)
+    held = evaluate(snapshot, reading(27), rules, NOW)
+    assert held.action_code != A.VENTILATE
+    assert ReasonCode.INDOOR_HUMIDITY_UNKNOWN in held.reason_codes
+    # 같은 외기에서 온습도계로 습도를 넣으면 이슬점으로 판단한다.
+    assert evaluate(snapshot, reading(27, 60), rules, NOW).action_code == A.VENTILATE
 
 
 def test_dew_point_margin_is_a_boundary(rules):

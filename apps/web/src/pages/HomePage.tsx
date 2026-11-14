@@ -7,15 +7,15 @@ import { BottomNav } from '../components/BottomNav';
 import { Button, DataStatus, Icon, IconButton, IconLink, ModePill } from '../components/basics';
 import { ChipGroup } from '../components/Chip';
 import { ComfortControl } from '../components/ComfortControl';
-import { LivingCards, PointsLine } from '../components/LivingCards';
+import { LivingCards } from '../components/LivingCards';
 import { DifficultySheet, Sheet, SheetActions, type SheetReason } from '../components/DifficultySheet';
 import { SceneCard } from '../components/SceneCard';
-import type { ComfortFeeling, DemoScenarioList, HomeResponse, MetaOut } from '../contracts';
+import type { ComfortFeeling, DemoScenarioList, HomeResponse, IndoorIn, IndoorMethod, MetaOut, Stickiness } from '../contracts';
 import { ko } from '../copy/ko';
 import { clock } from '../format';
-import { actionHint, cardReason, categoryOf, evidenceCards, fetchedAt, headline, indoorLine, indoorTemp, sceneOf, secondaryAdvice, type CardCategory } from '../home-model';
+import { actionHint, cardReason, categoryOf, evidenceCards, fetchedAt, headline, humidityHold, indoorLine, indoorTemp, sceneOf, secondaryAdvice, type CardCategory } from '../home-model';
 import { useOnline, useResponses } from '../useResponses';
-import { ConnectionStatus, ExpiredStatus, SaveStatus, ServerNotices, ShelterList } from '../components/HomeBits';
+import { ConnectionStatus, ExpiredStatus, SafetyBenefit, SaveStatus, ServerNotices, ShelterList } from '../components/HomeBits';
 import { DetailView } from './HomeDetail';
 
 type ViewName = 'home' | 'now';
@@ -165,6 +165,7 @@ function MainView({ v }: { v: HomeShared }) {
         </div>
         <p id={`${nowId}-preview`} className={previewNote ? 'type-caption text-sub' : 'sr-only'} role="status">{previewNote ? ko.home.previewPressed : ''}</p>
         {v.extra && <p className="type-body text-body">{v.extra}</p>}
+        {humidityHold(home) && <p className="type-caption text-sub">{ko.home.humidityHold}</p>}
         <ExpiredStatus v={v}/>
         {v.advice && <>
           <div className="btn-row">
@@ -173,14 +174,11 @@ function MainView({ v }: { v: HomeShared }) {
           </div>
           {v.actionStatus}
           {v.hint && <p className="type-caption text-sub">{v.hint}</p>}
-          {/* [D-034] 포인트 안내. 서버가 요약을 주지 않는 위험 구간에서는 나오지 않는다. */}
-          {res.earned > 0 ? <p role="status" className="type-caption text-sub">{ko.points.earned(res.earned)}</p>
-            : (home.points?.action_points ?? 0) > 0 && !res.saved.action && <p className="type-caption text-sub">{ko.points.actionHint(home.points!.action_points)}</p>}
         </>}
       </section>
       <ShelterList home={home}/>
+      <SafetyBenefit home={home}/>
       <LivingCards home={home} disabled={!v.online} refresh={v.refresh} onError={v.onError}/>
-      <PointsLine home={home} earned={res.earned}/>
       <section className="home__comfort" aria-labelledby={v.comfortId}>
         <h2 id={v.comfortId} className="type-heading">{ko.home.comfortQuestion}</h2>
         {v.comfort}
@@ -210,28 +208,44 @@ function IndoorSheet({ home, disabled, refresh, onError, onClose }: { home: Home
   const current = indoorTemp(home);
   const currentHumidity = home.indoor?.source === 'manual' ? home.indoor.humidity_pct ?? null : null;
   const [value, setValue] = useState(current === null ? '' : String(current));
+  // [D-036] 어디서 읽은 온도인가. 룸콘·에어컨 표시값이면 습도 칸을 보여 주지 않는다.
+  const [method, setMethod] = useState<IndoorMethod>(home.indoor?.source === 'display' ? 'display' : 'thermometer');
   // [D-029] 습도는 온습도계가 있는 집만 적는다. 비워 두면 보내지 않는다(모르는 값을 0으로 채우지 않음).
   const [humidity, setHumidity] = useState(currentHumidity === null ? '' : String(currentHumidity));
+  // [D-036] 끈적함은 선택이다. 습도를 대신하지 않는다.
+  const [sticky, setSticky] = useState<Stickiness | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
   const inputId = useId();
   const humidityId = useId();
   const humidityHintId = useId();
+  const methodId = useId();
+  const stickyId = useId();
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (busy || !value.trim()) return;
     setBusy(true); setError(false);
-    const body = humidity.trim() ? { temperature_c: Number(value), humidity_pct: Number(humidity) } : { temperature_c: Number(value) };
+    const body: IndoorIn = { temperature_c: Number(value), method };
+    if (method === 'thermometer' && humidity.trim()) body.humidity_pct = Number(humidity);
+    if (sticky) body.stickiness = sticky;
     try { await api('/api/v1/indoor-observations', 'POST', body); onClose(); await refresh(); }
     catch (err) { onError(err); setError(true); setBusy(false); }
   }
   return <Sheet title={ko.home.indoorSheetTitle} lead={ko.home.indoorHint} onClose={onClose}>
     <form className="stack" onSubmit={e => void submit(e)}>
+      <p id={methodId} className="type-body-medium">{ko.home.indoorMethodLabel}</p>
+      <ChipGroup labelledBy={methodId} value={method} onSelect={setMethod} disabled={busy}
+        options={(['thermometer', 'display'] as const).map(m => ({ value: m, label: ko.home.indoorMethods[m] }))}/>
       <label htmlFor={inputId} className="type-body-medium">{ko.home.indoorLabel}</label>
       <div className="field"><input id={inputId} type="number" inputMode="decimal" min={-10} max={50} step={0.1} required value={value} onChange={e => setValue(e.target.value)} disabled={busy}/></div>
-      <label htmlFor={humidityId} className="type-body-medium">{ko.home.indoorHumidityLabel}</label>
-      <div className="field"><input id={humidityId} type="number" inputMode="decimal" min={1} max={100} step={1} value={humidity} onChange={e => setHumidity(e.target.value)} disabled={busy} aria-describedby={humidityHintId}/></div>
-      <p id={humidityHintId} className="type-caption">{ko.home.indoorHumidityHint}</p>
+      {method === 'thermometer' ? <>
+        <label htmlFor={humidityId} className="type-body-medium">{ko.home.indoorHumidityLabel}</label>
+        <div className="field"><input id={humidityId} type="number" inputMode="decimal" min={1} max={100} step={1} value={humidity} onChange={e => setHumidity(e.target.value)} disabled={busy} aria-describedby={humidityHintId}/></div>
+        <p id={humidityHintId} className="type-caption">{ko.home.indoorHumidityHint}</p>
+      </> : <p className="type-caption">{ko.home.indoorDisplayHint}</p>}
+      <p id={stickyId} className="type-body-medium">{ko.home.indoorStickyLabel}</p>
+      <ChipGroup labelledBy={stickyId} value={sticky} onSelect={setSticky} selectOnArrow={false} disabled={busy}
+        options={(['dry', 'ok', 'sticky'] as const).map(s => ({ value: s, label: ko.home.indoorSticky[s] }))}/>
       {error && <p role="alert" className="status-error">{ko.common.saveFailed}</p>}
       <SheetActions>
         <Button variant="secondary" className="sheet__close" onClick={onClose}>{ko.home.indoorCancel}</Button>

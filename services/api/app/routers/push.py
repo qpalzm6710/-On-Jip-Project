@@ -31,7 +31,7 @@ from app.domain.api import (
 from app.domain.enums import Mode
 from app.routers.access import TICK_PATH
 from app.routers.deps import current_household, fail, get_db, utc
-from app.routers.home import has_response, resolve_recommendation
+from app.routers.home import has_response, living_cards_for, resolve_recommendation
 from app.settings import push_enabled
 
 DB_DEP = Depends(get_db)
@@ -166,6 +166,10 @@ async def send_test(request: Request, household: Household = HOUSEHOLD_DEP, db: 
     return PushTestOut(delivered=delivered)
 
 
+# 권고 알림의 기준점이 되는 기록 종류. 생활 카드 알림("living")은 빠진다 (D-039).
+RECOMMENDATION_KINDS = ("sent", "safety", "silent")
+
+
 def _latest_event(db, household, *kinds):
     query = select(NotificationEvent).where(
         NotificationEvent.household_id == household.id,
@@ -183,22 +187,24 @@ async def _check_household(state, db, household, now):
     config = state.notify_config
     resolved = await resolve_recommendation(state, db, household, now, persist=False)
     recommendation = resolved.recommendation
-    baseline = _latest_event(db, household)
+    # 생활 카드 알림(kind="living")은 권고의 기준점이 아니다 (D-039).
+    baseline = _latest_event(db, household, *RECOMMENDATION_KINDS)
     last_safety = _latest_event(db, household, "safety")
+    sent_today = db.scalar(
+        select(func.count())
+        .select_from(NotificationEvent)
+        .where(
+            NotificationEvent.household_id == household.id,
+            NotificationEvent.mode == household.mode,
+            NotificationEvent.kind.in_(("sent", "living")),
+            NotificationEvent.created_at >= notify.kst_day_start(now),
+        )
+    )
     decision = notify.decide(
         recommendation=recommendation,
         baseline_action=baseline.action_code if baseline else None,
         answered=bool(resolved.persisted and db.scalar(select(has_response(recommendation.id)))),
-        sent_today=db.scalar(
-            select(func.count())
-            .select_from(NotificationEvent)
-            .where(
-                NotificationEvent.household_id == household.id,
-                NotificationEvent.mode == household.mode,
-                NotificationEvent.kind == "sent",
-                NotificationEvent.created_at >= notify.kst_day_start(now),
-            )
-        ),
+        sent_today=sent_today,
         last_safety_sent_at=utc(last_safety.created_at) if last_safety else None,
         last_safety_action=last_safety.action_code if last_safety else None,
         now=now,
@@ -236,7 +242,55 @@ async def _check_household(state, db, household, now):
                 created_at=created_at,
             )
         )
+    if not decision.send:
+        living_reason = await _check_living(state, db, household, resolved, now, sent_today)
+        if living_reason is not None:
+            return living_reason
     return decision.reason
+
+
+async def _check_living(state, db, household, resolved, now, sent_today):
+    """D-039: 권고 알림을 보내지 않은 tick 에서 생활 카드 하나를 알린다. 알릴 것이 없으면 None."""
+    config = state.notify_config
+    if not config.living_push_cards:
+        return None
+    cards = living_cards_for(state, resolved, now)
+    if not cards:
+        return None
+    pushed_today = set(
+        db.scalars(
+            select(NotificationEvent.action_code).where(
+                NotificationEvent.household_id == household.id,
+                NotificationEvent.mode == household.mode,
+                NotificationEvent.kind == "living",
+                NotificationEvent.created_at >= notify.kst_day_start(now),
+            )
+        ).all()
+    )
+    card, reason = notify.pick_living_card(
+        cards=cards, pushed_today=pushed_today, sent_today=sent_today, now=now, config=config
+    )
+    if card is None:
+        return reason
+    payload = notify.build_living_payload(card, demo=state.settings.app_mode == Mode.DEMO)
+    delivered = await _deliver(state, db, household, payload)
+    if delivered == 0:
+        return "living_send_failed"
+    db.add(
+        NotificationEvent(
+            id=str(uuid4()),
+            household_id=household.id,
+            mode=household.mode,
+            recommendation_id=None,
+            action_code=card.code,
+            kind="living",
+            reason="living",
+            delivered=delivered,
+            notify_version=config.notify_version,
+            created_at=now,
+        )
+    )
+    return "living"
 
 
 async def run_tick(state, now):
@@ -275,7 +329,7 @@ async def run_tick(state, now):
                 outcome = "error"
             checked += 1
             outcomes[outcome] += 1
-    sent = outcomes["transition"] + outcomes["safety"]
+    sent = outcomes["transition"] + outcomes["safety"] + outcomes["living"]
     return {
         "checked": checked,
         "sent": sent,

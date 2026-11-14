@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 
 from app.db.models import Household, IndoorObservation
 from app.domain.api import ErrorResponse, IndoorCreated, IndoorIn
+from app.domain.enums import IndoorMethod
 from app.routers.deps import current_household, get_db
 
 DB_DEP = Depends(get_db)
@@ -33,10 +34,12 @@ def create_indoor_observation(
         mode=household.mode,
         temperature_c=body.temperature_c,
         humidity_pct=body.humidity_pct,
+        stickiness=body.stickiness,
         location=body.location,
         observed_at=body.observed_at or now,
         entered_at=now,
-        source="manual",
+        # D-036: 온습도계 값은 종전대로 "manual", 룸콘·에어컨 표시값은 "display"
+        source="display" if body.method == IndoorMethod.DISPLAY else "manual",
     )
     db.add(row)
     db.commit()
@@ -44,6 +47,7 @@ def create_indoor_observation(
         observation_id=row.id,
         temperature_c=row.temperature_c,
         humidity_pct=row.humidity_pct,
+        stickiness=row.stickiness,
         source=row.source,
         observed_at=row.observed_at,
         entered_at=row.entered_at,

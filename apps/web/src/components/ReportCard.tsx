@@ -22,8 +22,8 @@ export function ReportCard({ report, onEditTariff }: { report: ReportOut; onEdit
       <ul className="report__list">
         <li className="report__item">
           <p className="type-caption text-sub">{r.savedTitle}</p>
-          <p className="type-title">{durationText(report.saved_cooling_minutes)}</p>
-          <p className="type-caption text-sub">{r.savedCount(report.ventilation_done_count)}</p>
+          <p className="type-title">{durationText(report.saved_cooling_minutes ?? 0)}</p>
+          <p className="type-caption text-sub">{r.savedCount(report.ventilation_done_count ?? 0)}</p>
           <p className="type-caption text-sub">
             {report.saved_won != null ? r.savedWon(report.saved_won) : r.savedWonPending}
           </p>
@@ -32,8 +32,8 @@ export function ReportCard({ report, onEditTariff }: { report: ReportOut; onEdit
         </li>
         <li className="report__item">
           <p className="type-caption text-sub">{r.protectedTitle}</p>
-          <p className="type-title">{durationText(report.protected_minutes)}</p>
-          <p className="type-caption text-sub">{r.protectedCount(report.protective_done_count)}</p>
+          <p className="type-title">{durationText(report.protected_minutes ?? 0)}</p>
+          <p className="type-caption text-sub">{r.protectedCount(report.protective_done_count ?? 0)}</p>
         </li>
         <li className="report__item">
           <p className="type-caption text-sub">{r.comfortTitle}</p>
@@ -41,7 +41,7 @@ export function ReportCard({ report, onEditTariff }: { report: ReportOut; onEdit
             {report.comfort_ok_rate != null ? r.comfortRate(Math.round(report.comfort_ok_rate * 100)) : ko.common.unknownDash}
           </p>
           <p className="type-caption text-sub">
-            {report.comfort_total === 0 ? r.comfortNone : r.hotToOk(report.hot_to_ok_count)}
+            {report.comfort_total === 0 ? r.comfortNone : r.hotToOk(report.hot_to_ok_count ?? 0)}
           </p>
         </li>
       </ul>

@@ -5,6 +5,7 @@ import { Button, DataStatus } from './components/basics';
 import type { MetaOut } from './contracts';
 import { ko } from './copy/ko';
 import { AdminPage } from './pages/AdminPage';
+import { BenefitsPage } from './pages/BenefitsPage';
 import { HistoryPage } from './pages/HistoryPage';
 import { HomePage } from './pages/HomePage';
 import { SettingsPage } from './pages/SettingsPage';
@@ -33,6 +34,7 @@ export function App() {
       <Route path="/home/*" element={<HomePage meta={meta} onError={onError}/>}/>
       <Route path="/settings" element={<SettingsPage meta={meta} onError={onError}/>}/>
       <Route path="/history" element={<HistoryPage meta={meta} onError={onError}/>}/>
+      <Route path="/benefits" element={<BenefitsPage meta={meta} onError={onError}/>}/>
       <Route path="/admin" element={<AdminPage meta={meta}/>}/>
       <Route path="*" element={<Navigate to="/start" replace/>}/>
     </Routes>;

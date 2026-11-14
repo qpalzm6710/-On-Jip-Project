@@ -6,9 +6,8 @@ import { BottomNav } from '../components/BottomNav';
 import { Button, DataStatus, ModePill } from '../components/basics';
 import { ChipGroup } from '../components/Chip';
 import { HistoryList, toEntries } from '../components/HistoryList';
-import { PointsCard } from '../components/PointsCard';
 import { ReportCard } from '../components/ReportCard';
-import type { HistoryItem, HistoryResponse, MetaOut, PointsOut, ReportOut } from '../contracts';
+import type { HistoryItem, HistoryResponse, MetaOut, ReportOut } from '../contracts';
 import { ko } from '../copy/ko';
 import { daysAgo } from '../format';
 
@@ -28,7 +27,6 @@ export function HistoryPage({ meta, onError }: { meta: MetaOut; onError: (e: unk
   const navigate = useNavigate();
   const [data, setData] = useState<HistoryResponse>();
   const [report, setReport] = useState<ReportOut>();
-  const [points, setPoints] = useState<PointsOut>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [filter, setFilter] = useState<Filter>('all');
@@ -43,8 +41,6 @@ export function HistoryPage({ meta, onError }: { meta: MetaOut; onError: (e: unk
   useEffect(() => { void load(); }, []); // 처음 한 번
   // 리포트는 기록과 따로 불러온다. 실패해도 기록 목록은 그대로 보여 준다 (D-026).
   useEffect(() => { api<ReportOut>('/api/v1/report').then(setReport).catch(() => setReport(undefined)); }, []);
-  // [D-034] 뽀송 캐시도 따로 불러온다. 실패하면 카드만 빠진다.
-  useEffect(() => { api<PointsOut>('/api/v1/points').then(setPoints).catch(() => setPoints(undefined)); }, []);
   const entries = data ? toEntries(data.items) : [];
   const shown = filter === 'all' ? entries
     : filter === 'comfort' ? entries.filter(e => e.kind === 'comfort' || (e.kind === 'recommendation' && !!e.feeling))
@@ -62,7 +58,6 @@ export function HistoryPage({ meta, onError }: { meta: MetaOut; onError: (e: unk
         <p className="type-body text-body">{ko.history.empty}</p>
         <Link className="btn btn--primary" to="/home">{ko.history.toHome}</Link>
       </div>}
-      {points?.enabled && <PointsCard points={points}/>}
       {report && <ReportCard report={report} onEditTariff={() => navigate('/settings?tariff=1')}/>}
       {counts && entries.length > 0 && <>
         <dl className="summary" aria-label={ko.history.statsLabel}>

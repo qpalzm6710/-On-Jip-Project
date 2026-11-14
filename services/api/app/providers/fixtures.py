@@ -5,7 +5,8 @@ Contract:
     DemoWeatherProvider(scenario).get_current(region, now) -> WeatherResult (source="demo")
     DemoAirProvider(scenario).get_current(region, now) -> AirResult
     DemoForecastProvider(scenario).get_forecast(region, now) -> ForecastResult (source="demo")
-ScenarioDef has: id, label, description, flags: DemoFlags, indoor_temp_c: float | None.
+ScenarioDef has: id, label, description, flags: DemoFlags, indoor_temp_c: float | None,
+indoor_humidity_pct: float | None (D-036: 온습도계가 있는 가구로 시연하는 시나리오만).
 All numbers below are synthetic scenario data, not rule thresholds.
 """
 
@@ -37,6 +38,7 @@ class ScenarioDef:
     description: str
     flags: DemoFlags
     indoor_temp_c: float | None
+    indoor_humidity_pct: float | None = None
 
 
 def get_scenario(s: DemoScenario) -> ScenarioDef:
@@ -83,6 +85,7 @@ def get_scenario(s: DemoScenario) -> ScenarioDef:
             cooling_unavailable=s == DemoScenario.SHELTER_NEEDED,
         ),
         None if s == DemoScenario.NO_INDOOR else _DEMO_INDOOR_C.get(s, 28.0),
+        _DEMO_INDOOR_RH.get(s),
     )
 
 
@@ -105,6 +108,10 @@ _DEMO_TEMP_C = {
     DemoScenario.SHELTER_NEEDED: 33.0,
     DemoScenario.HEAT_ALERT: 34.0,
     DemoScenario.COLD_ALERT: -8.0,
+}
+# D-036: 창문 환기는 집 안 습도(이슬점)를 알아야 권한다. 환기 시연은 온습도계 가구로 보여 준다.
+_DEMO_INDOOR_RH = {
+    DemoScenario.VENTILATE_OK: 65.0,
 }
 _DEMO_INDOOR_C = {
     DemoScenario.BLOCK_HEAT: 27.0,

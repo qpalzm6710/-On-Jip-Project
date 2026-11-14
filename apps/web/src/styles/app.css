@@ -193,9 +193,16 @@ fieldset:disabled .choice { cursor: not-allowed; opacity: 0.6; }
 .living__trial { flex: none; padding: 2px 8px; border: var(--v3-line) solid var(--v3-line-default); border-radius: var(--v3-radius-full); color: var(--v3-text-body); white-space: nowrap; }
 .living__done { align-self: flex-start; width: auto; min-height: var(--v3-touch-row); margin-top: 4px; }
 /* [D-034] 뽀송 캐시 */
-.points-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; margin-top: 8px; padding: 12px 16px; border: var(--v3-line) solid var(--v3-line-default); border-radius: var(--v3-radius-lg); }
-.points-card { display: flex; flex-direction: column; gap: 4px; padding: 16px; border-radius: var(--v3-radius-lg); background: var(--v3-bg-muted); }
-.points-card__notes { display: flex; flex-direction: column; gap: 4px; margin: 6px 0 0; padding: 0; list-style: none; }
+/* [D-037] 안전 안내 중 제도 안내, 제도 안내 화면 */
+.safety-benefit { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; padding: 14px 16px; border: var(--v3-line) solid var(--v3-line-default); border-radius: var(--v3-radius-lg); }
+.safety-benefit > a, .benefits__item > a { display: inline-flex; align-items: center; min-height: var(--v3-touch-row); }
+.benefits__list { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.benefits__item { display: flex; flex-direction: column; gap: 4px; padding: 16px; border-radius: var(--v3-radius-lg); background: var(--v3-bg-muted); }
+.benefits__details { display: flex; flex-direction: column; gap: 2px; margin: 0; padding-left: 18px; }
+/* [D-038] 우리 집 창 일조 */
+.sunlight { display: flex; flex-direction: column; gap: 8px; }
+.sunlight__days { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.sunlight__day { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; border-radius: var(--v3-radius-lg); background: var(--v3-bg-muted); }
 .section-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: 12px; }
 
 .indoor-pill { display: flex; align-items: center; gap: 10px; min-height: var(--v3-touch-row); padding: 4px 5px 4px 18px; border: var(--v3-line) solid var(--v3-line-default); border-radius: var(--v3-radius-full); color: var(--v3-text-strong); }

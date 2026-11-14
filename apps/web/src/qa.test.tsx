@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
 import { App } from './App';
 import { MoreMenu } from './components/AppHeader';
-import { PointsCard } from './components/PointsCard';
+import { SunlightResult, SunlightSheet } from './components/SunlightSheet';
 import { reasonChoices } from './components/DifficultySheet';
 import { ScenarioSelect } from './components/ScenarioSelect';
 import { separateDots } from './components/CompareBar';
@@ -105,7 +105,7 @@ describe('X3·C7 집 안 온도 한 줄', () => {
     expect(fetcher.mock.calls[0][0]).toBe('/api/v1/indoor-observations');
     expect(fetcher.mock.calls[0][1].method).toBe('POST');
     // [D-029] 습도를 비워 두면 보내지 않는다(모르는 값을 0이나 임의 값으로 채우지 않음).
-    expect(JSON.parse(fetcher.mock.calls[0][1].body)).toEqual({ temperature_c: 23 });
+    expect(JSON.parse(fetcher.mock.calls[0][1].body)).toEqual({ temperature_c: 23, method: 'thermometer' });
   });
   it('[D-029] 습도를 적으면 함께 보내고, 고치기는 저장된 습도로 채운다', async () => {
     const fetcher = vi.fn().mockResolvedValue(response({ observation_id: 'o3' }, 201)); vi.stubGlobal('fetch', fetcher);
@@ -116,7 +116,7 @@ describe('X3·C7 집 안 온도 한 줄', () => {
     fireEvent.change(screen.getByLabelText(ko.home.indoorHumidityLabel), { target: { value: '55' } });
     fireEvent.click(screen.getByRole('button', { name: ko.home.indoorSave }));
     await waitFor(() => expect(fetcher).toHaveBeenCalled());
-    expect(JSON.parse(fetcher.mock.calls[0][1].body)).toEqual({ temperature_c: 21, humidity_pct: 55 });
+    expect(JSON.parse(fetcher.mock.calls[0][1].body)).toEqual({ temperature_c: 21, method: 'thermometer', humidity_pct: 55 });
   });
 });
 
@@ -208,7 +208,7 @@ describe('X2 시작·새로 등록', () => {
     expect(within(dialog).getByText(ko.newRegistration.text)).toBeInTheDocument();
     fireEvent.click(within(dialog).getByRole('button', { name: '새로 등록' }));
     fireEvent.click(await screen.findByLabelText(/^잘 모르겠어요/));
-    for (let i = 0; i < 3; i++) { fireEvent.click(screen.getByRole('button', { name: '다음' })); fireEvent.click(await screen.findByLabelText(/^잘 모르겠어요/)); }
+    for (let i = 0; i < 4; i++) { fireEvent.click(screen.getByRole('button', { name: '다음' })); fireEvent.click(await screen.findByLabelText(/^잘 모르겠어요/)); }
     fireEvent.click(screen.getByRole('button', { name: '저장하고 안내 보기' }));
     await waitFor(() => expect(fetcher.mock.calls.some(([p, init]) => p === '/api/v1/households' && init?.method === 'POST')).toBe(true));
     expect(fetcher.mock.calls.some(([, init]) => init?.method === 'PATCH' || init?.method === 'DELETE')).toBe(false);
@@ -338,68 +338,162 @@ describe('생활 안내', () => {
   });
 });
 
-// [D-034] 뽀송 캐시
-describe('뽀송 캐시', () => {
-  const laundry = { code: 'LAUNDRY_OK' as const, kind: 'laundry' as const, title: '오늘은 빨래 널기 좋은 날이에요', message: '지금 널어 두면 잘 말라요.', basis: [], points: 20, done_today: false };
-  const summary = { balance: 120, today_earned: 30, daily_cap: 100, action_points: 30 };
+// [D-035] 생활 카드 '했어요'는 실천 기록일 뿐 포인트가 없다
+describe("생활 카드 '했어요' 기록", () => {
+  const laundry = { code: 'LAUNDRY_OK' as const, kind: 'laundry' as const, title: '오늘은 빨래 널기 좋은 날이에요', message: '지금 널어 두면 잘 말라요.', basis: [], respondable: true, done_today: false };
   function renderHome(patch: Partial<HomeResponse>, refresh = vi.fn(async () => {})) {
     const home = { ...makeMockHome('ventilate_ok'), ...patch };
     render(<MemoryRouter><HomeView home={home} meta={{ ...mockMeta, demo_scenarios_enabled: false }} refresh={refresh} onError={() => {}}/></MemoryRouter>);
     return { home, refresh };
   }
+  const livingSection = () => screen.getByRole('heading', { name: ko.living.title }).closest('section')!;
   const response = (data: unknown, status = 200) => ({ ok: status < 300, status, json: async () => data }) as Response;
 
-  it('서버가 요약을 주면 잔액과 오늘 적립, 받을 포인트를 보여 준다', () => {
-    renderHome({ points: summary });
-    expect(screen.getByText('뽀송 캐시 120P · 오늘 30/100P')).toBeInTheDocument();
-    expect(screen.getByText("'했어요'를 누르면 30P가 쌓여요.")).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: ko.points.more })).toHaveAttribute('href', '/history');
+  it('포인트·캐시 문구를 어디에도 그리지 않는다', () => {
+    renderHome({ living_cards: [laundry] });
+    expect(screen.queryByText(/뽀송 캐시|P가 쌓/)).not.toBeInTheDocument();
   });
 
-  it('서버가 요약을 주지 않으면(위험 안내 중·꺼짐) 포인트를 전혀 그리지 않는다', () => {
-    renderHome({ points: null, living_cards: [{ ...laundry, points: 0 }] });
-    expect(screen.queryByText(/뽀송 캐시/)).not.toBeInTheDocument();
-    expect(screen.queryByText(/P가 쌓여요/)).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /했어요 \+/ })).not.toBeInTheDocument();
-  });
-
-  it("권고에 '했어요'를 누르면 쌓인 포인트를 알리고 잔액에 더해 보여 준다", async () => {
-    const fetcher = vi.fn(() => Promise.resolve(response({ action_event_id: 'a1', recommendation_id: 'r1', response: 'done', reason: null, created_at: '2026-08-03T00:00:00Z', duplicate: false, points_awarded: 30 }, 201)));
-    vi.stubGlobal('fetch', fetcher);
-    renderHome({ points: summary });
-    fireEvent.click(screen.getAllByRole('button', { name: ko.responses.done })[0]);
-    expect(await screen.findByText('30P가 쌓였어요.')).toBeInTheDocument();
-    expect(screen.getByText('뽀송 캐시 150P · 오늘 60/100P')).toBeInTheDocument();
-    expect(screen.queryByText(/누르면 30P/)).not.toBeInTheDocument();
+  it("알림성 카드(respondable=false)에는 '했어요' 버튼이 없다", () => {
+    renderHome({ living_cards: [{ ...laundry, code: 'NIGHT_TROPICAL', kind: 'night', respondable: false }] });
+    expect(within(livingSection()).queryByRole('button', { name: ko.living.done })).not.toBeInTheDocument();
   });
 
   it("생활 카드의 '했어요'는 서버에 보내고 홈을 다시 읽는다", async () => {
-    const fetcher = vi.fn((...[path]: [path: string, init?: RequestInit]) => Promise.resolve(response({ code: 'LAUNDRY_OK', points_awarded: 20, already_done: false, balance: 140, path })));
+    const fetcher = vi.fn(() => Promise.resolve(response({ code: 'LAUNDRY_OK', already_done: false })));
     vi.stubGlobal('fetch', fetcher);
-    const { refresh } = renderHome({ points: summary, living_cards: [laundry] });
-    fireEvent.click(screen.getByRole('button', { name: '했어요 +20P' }));
-    expect(await screen.findByText('20P가 쌓였어요.')).toBeInTheDocument();
-    expect(fetcher.mock.calls[0][0]).toBe('/api/v1/living-cards/LAUNDRY_OK/done');
-    expect(fetcher.mock.calls[0][1]?.method).toBe('POST');
+    const { refresh } = renderHome({ living_cards: [laundry] });
+    fireEvent.click(within(livingSection()).getByRole('button', { name: ko.living.done }));
+    expect(await screen.findByText(ko.living.doneSaved)).toBeInTheDocument();
+    expect((fetcher.mock.calls[0] as unknown[])[0]).toBe('/api/v1/living-cards/LAUNDRY_OK/done');
+    expect(((fetcher.mock.calls[0] as unknown[])[1] as RequestInit).method).toBe('POST');
     await waitFor(() => expect(refresh).toHaveBeenCalled());
   });
 
-  it('오늘 이미 한 카드는 다시 누를 수 없고, 상한에 걸리면 그렇게 알린다', async () => {
-    renderHome({ points: summary, living_cards: [{ ...laundry, done_today: true }] });
-    expect(screen.getByRole('button', { name: ko.points.livingDoneToday })).toBeDisabled();
+  it('오늘 이미 한 카드는 다시 누를 수 없고, 서버가 이미 기록됐다고 하면 그렇게 알린다', async () => {
+    renderHome({ living_cards: [{ ...laundry, done_today: true }] });
+    expect(within(livingSection()).getByRole('button', { name: ko.living.doneToday })).toBeDisabled();
     cleanup();
-    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(response({ code: 'LAUNDRY_OK', points_awarded: 0, already_done: false, balance: 120 }))));
-    renderHome({ points: summary, living_cards: [laundry] });
-    fireEvent.click(screen.getByRole('button', { name: '했어요 +20P' }));
-    expect(await screen.findByText(ko.points.capReached)).toBeInTheDocument();
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(response({ code: 'LAUNDRY_OK', already_done: true }))));
+    renderHome({ living_cards: [laundry] });
+    fireEvent.click(within(livingSection()).getByRole('button', { name: ko.living.done }));
+    expect(await within(livingSection()).findByRole('status')).toHaveTextContent(ko.living.doneToday);
+  });
+});
+
+// [D-036] 집 안 온도 입력: 온습도계 / 룸콘·에어컨 표시 + 끈적함
+describe('집 안 온도 입력 방식', () => {
+  const response = (data: unknown, status = 200) => ({ ok: status < 300, status, json: async () => data }) as Response;
+  function openSheet() {
+    const home = makeMockHome('no_indoor');
+    render(<MemoryRouter><HomeView home={home} meta={{ ...mockMeta, demo_scenarios_enabled: false }} refresh={async () => {}} onError={() => {}}/></MemoryRouter>);
+    fireEvent.click(screen.getByRole('button', { name: ko.home.indoorAdd }));
+    return screen.getByRole('dialog');
+  }
+  const sentBody = (fetcher: ReturnType<typeof vi.fn>) => JSON.parse(String(((fetcher.mock.calls[0] as unknown[])[1] as RequestInit).body));
+
+  it('온습도계는 습도와 끈적함을 함께 보낸다', async () => {
+    const fetcher = vi.fn(() => Promise.resolve(response({}, 201)));
+    vi.stubGlobal('fetch', fetcher);
+    const dialog = openSheet();
+    fireEvent.change(within(dialog).getByLabelText(ko.home.indoorLabel), { target: { value: '27.5' } });
+    fireEvent.change(within(dialog).getByLabelText(ko.home.indoorHumidityLabel), { target: { value: '68' } });
+    fireEvent.click(within(dialog).getByRole('radio', { name: ko.home.indoorSticky.sticky }));
+    fireEvent.click(within(dialog).getByRole('button', { name: ko.home.indoorSave }));
+    await waitFor(() => expect(fetcher).toHaveBeenCalled());
+    expect(sentBody(fetcher)).toEqual({ temperature_c: 27.5, method: 'thermometer', humidity_pct: 68, stickiness: 'sticky' });
   });
 
-  it('기록 탭 카드는 금액이 아니고 아직 쓸 곳이 없다는 것을 밝힌다', () => {
-    render(<PointsCard points={{ enabled: true, points_version: 'v', balance: 1250, today_earned: 50, daily_cap: 100, redeemable: false, recent: [] }}/>);
-    expect(screen.getByText('1,250P')).toBeInTheDocument();
-    expect(screen.getByText('오늘 50P 쌓였어요 (하루 100P까지)')).toBeInTheDocument();
-    expect(screen.getByText(ko.points.notes.selfReport)).toBeInTheDocument();
-    expect(screen.getByText(ko.points.notes.notRedeemable)).toBeInTheDocument();
-    expect(screen.queryByText(/원/)).not.toBeInTheDocument();
+  it('룸콘·에어컨 표시는 습도 칸이 없고 습도를 보내지 않는다', async () => {
+    const fetcher = vi.fn(() => Promise.resolve(response({}, 201)));
+    vi.stubGlobal('fetch', fetcher);
+    const dialog = openSheet();
+    fireEvent.click(within(dialog).getByRole('radio', { name: ko.home.indoorMethods.display }));
+    expect(within(dialog).queryByLabelText(ko.home.indoorHumidityLabel)).not.toBeInTheDocument();
+    expect(within(dialog).getByText(ko.home.indoorDisplayHint)).toBeInTheDocument();
+    fireEvent.change(within(dialog).getByLabelText(ko.home.indoorLabel), { target: { value: '26' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: ko.home.indoorSave }));
+    await waitFor(() => expect(fetcher).toHaveBeenCalled());
+    expect(sentBody(fetcher)).toEqual({ temperature_c: 26, method: 'display' });
+  });
+
+  it('표시값으로 입력한 집 안 온도는 출처를 밝히고, 습도 보류 사유가 있으면 한 줄로 알린다', () => {
+    const home = makeMockHome('ventilate_ok');
+    home.indoor = { ...home.indoor!, source: 'display', entered_at: home.generated_at };
+    home.recommendation = { ...home.recommendation, action_code: 'KEEP_SETTING', reason_codes: ['NO_CONDITION_MATCHED', 'INDOOR_HUMIDITY_UNKNOWN'] };
+    expect(indoorLine(home)).toContain('룸콘·에어컨 표시');
+    renderHome(home);
+    expect(screen.getByText(ko.home.humidityHold)).toBeInTheDocument();
+  });
+});
+
+// [D-037] 안전 안내 중 제도 안내, 제도 안내 화면
+describe('제도 안내', () => {
+  it('4단계 안전 안내에는 경기 기후보험 청구 안내가 붙는다', () => {
+    const home = makeMockHome('heat_guardrail');
+    renderHome(home);
+    const section = screen.getByRole('heading', { name: ko.safetyBenefit.label }).closest('section')!;
+    expect(within(section).getByText(home.safety_benefit!.safety_notice!)).toBeInTheDocument();
+    expect(within(section).getByRole('link', { name: '경기도 기후보험 안내' })).toHaveAttribute('target', '_blank');
+  });
+
+  it('안전 안내가 아니면 붙지 않는다', () => {
+    renderHome(makeMockHome('ventilate_ok'));
+    expect(screen.queryByRole('heading', { name: ko.safetyBenefit.label })).not.toBeInTheDocument();
+  });
+
+  it('제도 안내 화면은 항목과 확인일, 전기요금 질문 안내를 보여 준다', async () => {
+    const data = { benefits_version: 'v', checked_at: '2026-11-11', lead: '온집은 지원 대상인지 판단하지 않아요.', hidden_for_unanswered: true,
+      items: [{ code: 'ENERGY_VOUCHER', title: '에너지바우처', summary: '냉·난방비에 쓸 수 있는 이용권이에요.', details: ['신청은 12월 31일까지예요.'], contact: '사는 곳 행정복지센터', links: [{ label: '안내', url: 'https://example.invalid/a' }], show_until: '2026-12-31' }] };
+    vi.stubGlobal('fetch', vi.fn((path: string) => Promise.resolve(response(path.endsWith('/meta') ? live : data))));
+    render(<MemoryRouter initialEntries={['/benefits']}><App/></MemoryRouter>);
+    expect(await screen.findByRole('heading', { name: '에너지바우처' })).toBeInTheDocument();
+    expect(screen.getByText('신청은 12월 31일까지예요.')).toBeInTheDocument();
+    expect(screen.getByText(ko.benefits.contact('사는 곳 행정복지센터'))).toBeInTheDocument();
+    expect(screen.getByText(ko.benefits.checked('2026-11-11'))).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: ko.benefits.hiddenAction })).toHaveAttribute('href', '/setup?edit=1&step=5');
+    expect(screen.getByRole('link', { name: ko.nav.benefits })).toHaveAttribute('aria-current', 'page');
+  });
+});
+
+// [D-038] 우리 집 창 일조
+describe('우리 집 창 일조', () => {
+  it('계산 결과를 시간·구간·판단 못 한 시간과 함께 보여 준다', () => {
+    render(<SunlightResult days={[
+      { key: 'winter_solstice', label: '동지', day: '2026-12-21', facing_min: 540, sunny_min: 280, uncertain_min: 20, estimated: true,
+        intervals: [{ start: '2026-12-20T23:00:00Z', end: '2026-12-21T03:40:00Z' }] },
+      { key: 'summer_solstice', label: '하지', day: '2027-06-21', facing_min: 330, sunny_min: 0, uncertain_min: 0, estimated: false, intervals: [] },
+    ]}/>);
+    expect(screen.getByText(ko.sunlight.sunny('4시간 40분'))).toBeInTheDocument();
+    expect(screen.getByText('08:00~12:40')).toBeInTheDocument();
+    expect(screen.getByText(ko.sunlight.facing('9시간'))).toBeInTheDocument();
+    expect(screen.getByText(ko.sunlight.uncertain(20))).toBeInTheDocument();
+    expect(screen.getByText(ko.sunlight.estimated)).toBeInTheDocument();
+    expect(screen.getByText(ko.sunlight.none)).toBeInTheDocument();
+    expect(screen.getByText(ko.sunlight.footer)).toBeInTheDocument();
+  });
+  it('위치로 건물 후보를 찾아 고르고, 층·창 방향과 함께 PATCH한다', async () => {
+    const household = makeMockHome('ventilate_ok').household;
+    const building = { building_id: 'TM_BLDG_INFO.1', dong: '정자2동', name: null, floors: 4, height_m: 12, approval_year: 2004 };
+    const fetcher = vi.fn((path: string, init?: RequestInit) => Promise.resolve(response(
+      path.endsWith('/sunlight') ? { status: 'needs_input', missing: ['building', 'floor', 'window_direction'] }
+      : path.endsWith('/buildings/lookup') ? { pilot_area: '수원시 장안구', items: [building] }
+      : { ...household, ...JSON.parse(String(init?.body ?? '{}')) })));
+    vi.stubGlobal('fetch', fetcher);
+    vi.stubGlobal('navigator', { ...navigator, geolocation: { getCurrentPosition: (ok: PositionCallback) => ok({ coords: { latitude: 37.29, longitude: 127.0 } } as GeolocationPosition) } });
+    render(<SunlightSheet household={household} onSaved={() => {}} onError={() => {}} onClose={() => {}}/>);
+    expect(await screen.findByText(ko.sunlight.needs)).toBeInTheDocument();
+    expect(screen.getByText(ko.sunlight.privacy)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: ko.sunlight.findBuilding }));
+    expect(await screen.findByLabelText(new RegExp(ko.sunlight.unnamed))).toBeChecked();
+    fireEvent.change(screen.getByLabelText(ko.sunlight.floorLabel), { target: { value: '3' } });
+    fireEvent.click(screen.getByRole('radio', { name: ko.sunlight.directions.S }));
+    fireEvent.click(screen.getByRole('button', { name: ko.sunlight.save }));
+    await waitFor(() => expect(fetcher.mock.calls.some(([, init]) => init?.method === 'PATCH')).toBe(true));
+    const patch = fetcher.mock.calls.find(([, init]) => init?.method === 'PATCH')!;
+    expect(JSON.parse(String(patch[1]!.body))).toEqual({ floor: 3, window_direction: 'S', building_id: 'TM_BLDG_INFO.1' });
+    const lookup = fetcher.mock.calls.find(([p]) => p === '/api/v1/buildings/lookup')!;
+    expect(lookup[1]!.method).toBe('POST');
+    vi.unstubAllGlobals();
   });
 });

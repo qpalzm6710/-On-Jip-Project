@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, Request
 from sqlalchemy import exists, or_, select
 from sqlalchemy.orm import Session
 
-from app import living, points
+from app import benefits, living
 from app.context import builder
 from app.db.models import (
     ActionEvent,
@@ -14,6 +14,7 @@ from app.db.models import (
     EnvironmentSnapshotRow,
     Household,
     IndoorObservation,
+    LivingCardEvent,
     RecommendationRow,
 )
 from app.domain.api import (
@@ -26,7 +27,6 @@ from app.domain.api import (
     MyResponses,
     Notice,
     OutdoorOut,
-    PointsSummary,
     RecommendationOut,
     RegionContextOut,
     ShelterOut,
@@ -35,6 +35,7 @@ from app.domain.enums import ActionCode, DemoScenario, Mode, Quality, Recommenda
 from app.domain.env import IndoorReading
 from app.domain.recommendation import ComfortContext
 from app.routers.deps import current_household, get_db, utc
+from app.routers.guide import benefit_out
 from app.routers.households import household_out
 from app.rules import engine
 
@@ -67,6 +68,7 @@ def effective_indoor(db, household, scenario, now):
             entered_at=utc(manual.entered_at),
             mode=household.mode,
             humidity_pct=manual.humidity_pct,
+            stickiness=manual.stickiness,
         )
     if scenario is not None and scenario.indoor_temp_c is not None:
         from app.providers.fixtures import demo_observed_at
@@ -78,8 +80,32 @@ def effective_indoor(db, household, scenario, now):
             observed_at=demo_observed_at(now),
             entered_at=demo_observed_at(now),
             mode=household.mode,
+            humidity_pct=scenario.indoor_humidity_pct,
         )
     return None
+
+
+def done_today(db, household, code, now) -> bool:
+    """이 생활 카드에 오늘(한국 날짜) '했어요'를 눌렀는가 (D-035)."""
+    return (
+        db.scalar(
+            select(LivingCardEvent.id).where(
+                LivingCardEvent.household_id == household.id,
+                LivingCardEvent.mode == household.mode,
+                LivingCardEvent.code == code,
+                LivingCardEvent.kst_date == living.kst_date(now),
+            )
+        )
+        is not None
+    )
+
+
+def safety_benefit(state, recommendation, now):
+    """D-037: 4단계 안전 안내가 나가는 동안에만 경기 기후보험 청구 안내를 붙인다."""
+    if not set(recommendation.reason_codes) & living.SAFETY_REASONS:
+        return None
+    item = benefits.safety_item(state.benefits_config, now)
+    return benefit_out(item) if item else None
 
 
 def comfort_context(db, household, rules, now):
@@ -394,9 +420,6 @@ async def get_home(request: Request, household: Household = HOUSEHOLD_DEP, db: S
         "partial": "일부 외기 자료를 확인할 수 없습니다. 안내 근거를 확인해 주세요.",
         "ok": recommendation.title,
     }[snapshot.data_status]
-    points_config = state.points_config
-    # 위험 안내 중이면 포인트를 응답에 싣지 않는다(화면에 보일 수 없게 한다).
-    points_on = points_config.enabled(mode) and not points_config.hidden(recommendation)
     return HomeResponse(
         mode=mode,
         household=household_out(household, request),
@@ -426,23 +449,13 @@ async def get_home(request: Request, household: Household = HOUSEHOLD_DEP, db: S
                 title=c.title,
                 message=c.message,
                 basis=list(c.basis),
-                points=points_config.living_points.get(c.code, 0) if points_on else 0,
-                done_today=points.existing(db, household, f"living:{c.code}:{points.kst_date(now)}")
-                is not None,
+                respondable=c.code in state.living_config.respondable_cards,
+                done_today=done_today(db, household, c.code, now),
             )
             for c in living_cards_for(state, resolved, now)
         ],
         living_version=state.living_config.living_version,
-        points=PointsSummary(
-            balance=points.balance(db, household),
-            today_earned=points.today_earned(db, household, now),
-            daily_cap=points_config.daily_cap,
-            action_points=points_config.for_action(recommendation)
-            if points.existing(db, household, f"action:{recommendation.id}") is None
-            else 0,
-        )
-        if points_on
-        else None,
+        safety_benefit=safety_benefit(state, recommendation, now),
         my_responses=MyResponses(
             action=action.response if action else None,
             action_reason=action.reason if action else None,

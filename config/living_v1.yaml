@@ -12,6 +12,16 @@ living_version: "living-v1.0-2026-11-10"
 # 생활 카드를 내는 모드.
 enabled_modes: [demo, live]
 
+# '했어요'로 실천을 기록할 수 있는 카드 (D-035). 포인트는 없다. 기록은 실천률 집계에만 쓴다.
+# NIGHT_TROPICAL·NIGHT_VENT_LATER 는 지금 할 일이 아니라 알림이므로 뺐다.
+respondable_cards:
+  - LAUNDRY_OK
+  - LAUNDRY_HOLD
+  - NIGHT_SETPOINT
+  - DEHUMIDIFY
+  - DEHUMIDIFIER_NOT_AT_NIGHT
+  - CONDENSATION_VENT
+
 # ── 빨래 ─────────────────────────────────────────────────────────────────────
 laundry:
   enabled: true

@@ -7,6 +7,12 @@
   - 알릴 필요가 없는 행동(자료 부족 보류 등)으로 바뀌었거나, 앱에서 이미 답한 권고면
     보내지 않고 기준점만 조용히 옮긴다.
   - [4단계] 안전 알림은 방해 금지 시간과 하루 상한을 따르지 않는다.
+
+생활 카드 알림 (D-039): 권고 알림을 보내지 않은 tick 에서, 지금 나가고 있는 생활 카드 중
+`living_push_cards` 에 있는 카드를 카드별로 하루 한 번 알린다. 하루 상한·방해 금지 시간을
+권고 알림과 함께 쓴다. 바깥 날씨·예보만으로 정하는 카드(빨래·열대야)는 자동으로 나가고,
+집 안 값이 필요한 카드(결로)는 카드 자체가 온습도계 값이 막 입력됐을 때만 나오므로
+'입력 직후에만' 알림이 된다.
 기준값은 `config/notify_v1.yaml` 에만 둔다. 코드에 숫자를 쓰지 않는다.
 
 이 모듈은 금액·포인트를 알림에 싣지 않는다. 알림 문구는 권고의 제목과 본문 그대로다.
@@ -23,7 +29,7 @@ from zoneinfo import ZoneInfo
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from app.domain.enums import ActionCode, Outcome
+from app.domain.enums import ActionCode, LivingCardCode, Outcome
 
 KST = ZoneInfo("Asia/Seoul")
 log = logging.getLogger("onjip.notify")
@@ -43,6 +49,8 @@ class NotifyConfig(BaseModel):
     max_subscriptions_per_household: int = Field(gt=0)
     tick_budget_s: float = Field(gt=0)
     allowed_push_hosts: list[str] = Field(min_length=1)
+    # D-039: 자동으로 알리는 생활 카드 (카드별 하루 한 번, 상한·방해 금지 시간을 따른다)
+    living_push_cards: list[LivingCardCode] = []
 
     @field_validator("quiet_start", "quiet_end", mode="before")
     @classmethod
@@ -125,6 +133,24 @@ def decide(
     return Decision(True, "transition", rebase=True)
 
 
+def pick_living_card(*, cards, pushed_today, sent_today: int, now: datetime, config):
+    """알릴 생활 카드 하나를 고른다. (카드 또는 None, 집계용 사유)."""
+    candidates = [
+        card
+        for card in cards
+        if card.code in config.living_push_cards and card.code not in pushed_today
+    ]
+    if not candidates:
+        return None, None
+    if config.is_quiet(now):
+        return None, "living_quiet_hours"
+    if sent_today >= config.daily_cap:
+        return None, "living_daily_cap"
+    # 설정에 적은 순서가 우선순위다.
+    candidates.sort(key=lambda card: config.living_push_cards.index(card.code))
+    return candidates[0], "living"
+
+
 DEMO_PREFIX = "[시연] "
 
 
@@ -140,6 +166,19 @@ def build_payload(recommendation, *, demo: bool = False) -> str:
             "url": "/home",
             "tag": "onjip-recommendation",
             "recommendation_id": recommendation.id,
+        },
+        ensure_ascii=False,
+    )
+
+
+def build_living_payload(card, *, demo: bool = False) -> str:
+    """생활 카드 알림. 카드의 제목과 본문 그대로다."""
+    return json.dumps(
+        {
+            "title": (DEMO_PREFIX if demo else "") + card.title,
+            "body": card.message,
+            "url": "/home",
+            "tag": f"onjip-living-{card.code}",
         },
         ensure_ascii=False,
     )

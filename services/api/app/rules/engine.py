@@ -254,6 +254,10 @@ def evaluate(
             elif valid[K.TEMP_C] <= indoor_c - rules.ventilate_temp_margin_c:
                 can_ventilate = True
                 drier_outside = True
+        elif rules.ventilate_requires_indoor_humidity:
+            # D-036: 습도 없는 입력(룸콘·에어컨 표시값)으로는 수증기량을 비교할 수 없다.
+            # 외기 습도만 보고 열라고 하지 않고 판단을 보류한다.
+            vent_block = R.INDOOR_HUMIDITY_UNKNOWN
         elif humidity >= rules.ventilate_humidity_max_pct:
             vent_block = R.OUTDOOR_HUMID
         elif valid[K.TEMP_C] <= indoor_c - rules.ventilate_temp_margin_c:

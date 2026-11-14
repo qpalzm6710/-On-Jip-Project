@@ -35,6 +35,12 @@ class Household(Base):
     monthly_usage_kwh: Mapped[float | None] = mapped_column(Float)  # 지난달 고지서의 사용량
     cooling_power_w: Mapped[float | None] = mapped_column(Float)  # 냉방기 명판의 소비전력
     contract_type: Mapped[str | None] = mapped_column(String(16))  # low_voltage | high_voltage
+    # D-037 제도 안내: 전기요금을 따로 내는가(YesNoUnknown). NULL = 답하지 않음
+    pays_electricity_separately: Mapped[str | None] = mapped_column(String(16))
+    # D-038 일조: 층(0 = 반지하), 큰 창 방향, 수원 장안구 시범 건물 ID. NULL = 모름
+    floor: Mapped[int | None] = mapped_column(Integer)
+    window_direction: Mapped[str | None] = mapped_column(String(2))
+    building_id: Mapped[str | None] = mapped_column(String(40))
     demo_scenario: Mapped[str | None] = mapped_column(String(32))  # demo mode only
     demo_scenario_set_at: Mapped[datetime | None]
     created_at: Mapped[datetime]
@@ -100,7 +106,8 @@ class IndoorObservation(Base):
     mode: Mapped[str] = mapped_column(String(8))
     temperature_c: Mapped[float] = mapped_column(Float)
     humidity_pct: Mapped[float | None] = mapped_column(Float)  # D-029, 모르면 NULL
-    source: Mapped[str] = mapped_column(String(16))  # "manual"
+    stickiness: Mapped[str | None] = mapped_column(String(8))  # D-036 끈적함 체감
+    source: Mapped[str] = mapped_column(String(16))  # "manual"(온습도계) | "display"(D-036)
     location: Mapped[str | None] = mapped_column(String(32))
     observed_at: Mapped[datetime]
     entered_at: Mapped[datetime]
@@ -195,26 +202,23 @@ class NotificationEvent(Base):
     created_at: Mapped[datetime]
 
 
-class PointLedger(Base):
-    """뽀송 캐시 원장 (D-034). 덧붙이기만 한다. 같은 일(source_key)로 두 번 적립하지 않는다.
+class LivingCardEvent(Base):
+    """생활 카드 '했어요' 기록 (D-035). 실천률 집계용이며 포인트가 아니다.
 
-    source_key: "action:<recommendation_id>" | "living:<card code>:<한국 날짜>"
+    같은 카드는 한국 날짜 하루에 한 번만 남는다. 덧붙이기만 한다.
     """
 
-    __tablename__ = "point_ledger"
+    __tablename__ = "living_card_events"
     __table_args__ = (
-        UniqueConstraint("household_id", "source_key"),
-        Index("ix_point_ledger_household_created", "household_id", "created_at"),
+        UniqueConstraint("household_id", "code", "kst_date"),
+        Index("ix_living_card_events_household_created", "household_id", "created_at"),
     )
     id: Mapped[str] = mapped_column(String(40), primary_key=True)
     household_id: Mapped[str] = mapped_column(ForeignKey("households.id"))
     mode: Mapped[str] = mapped_column(String(8), index=True)
-    source_key: Mapped[str] = mapped_column(String(120))
-    kind: Mapped[str] = mapped_column(String(8))  # action | living
-    code: Mapped[str] = mapped_column(String(32))  # ActionCode | LivingCardCode
-    points: Mapped[int] = mapped_column(Integer)
-    recommendation_id: Mapped[str | None] = mapped_column(ForeignKey("recommendations.id"))
-    points_version: Mapped[str] = mapped_column(String(64))
+    code: Mapped[str] = mapped_column(String(32))  # LivingCardCode
+    kst_date: Mapped[str] = mapped_column(String(10))  # YYYY-MM-DD (한국 날짜)
+    living_version: Mapped[str] = mapped_column(String(64))
     created_at: Mapped[datetime]
 
 

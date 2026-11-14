@@ -101,6 +101,8 @@ class ReasonCode(StrEnum):
     OUTDOOR_HUMID = (
         "OUTDOOR_HUMID"  # 외기 습도가 환기 상한 이상, 또는 외기 이슬점이 실내보다 낮지 않음(D-029)
     )
+    # D-036: 집 안 습도를 몰라 이슬점 비교를 할 수 없어 창문 환기 판단을 보류함
+    INDOOR_HUMIDITY_UNKNOWN = "INDOOR_HUMIDITY_UNKNOWN"
     HEAT_INGRESS = "HEAT_INGRESS"  # [2단계] 바깥이 더 더워 열기가 들어옴
     COOLING_REQUIRED = "COOLING_REQUIRED"  # [3단계] 환기 불가 + 주의 임계선 도달
     HEAT_RISK_GUARDRAIL = "HEAT_RISK_GUARDRAIL"  # [4단계] 위험 임계선 도달
@@ -138,6 +140,34 @@ class ComfortFeeling(StrEnum):
     HOT = "hot"  # 더워요
     OK = "ok"  # 딱 좋아요
     COLD = "cold"  # 추워요
+
+
+class IndoorMethod(StrEnum):
+    """집 안 온도를 어디서 읽었나 (D-036)."""
+
+    THERMOMETER = "thermometer"  # 온(습)도계. 저장 source="manual"
+    DISPLAY = "display"  # 난방 룸콘·에어컨 표시 온도. 저장 source="display"
+
+
+class Stickiness(StrEnum):
+    """끈적함 체감 (D-036). 습도를 대신하지 않는다. 기록과 화면 표시에만 쓴다."""
+
+    DRY = "dry"  # 보송해요
+    OK = "ok"  # 보통이에요
+    STICKY = "sticky"  # 끈적해요
+
+
+class WindowDirection(StrEnum):
+    """우리 집 큰 창이 향한 방향 (D-038)."""
+
+    N = "N"
+    NE = "NE"
+    E = "E"
+    SE = "SE"
+    S = "S"
+    SW = "SW"
+    W = "W"
+    NW = "NW"
 
 
 class YesNoUnknown(StrEnum):
