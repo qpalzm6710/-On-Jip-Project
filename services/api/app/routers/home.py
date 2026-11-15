@@ -1,10 +1,12 @@
 from datetime import timedelta
+from types import SimpleNamespace
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, Request
 from sqlalchemy import exists, or_, select
 from sqlalchemy.orm import Session
 
+from app import benefits, living
 from app.context import builder
 from app.db.models import (
     ActionEvent,
@@ -12,12 +14,15 @@ from app.db.models import (
     EnvironmentSnapshotRow,
     Household,
     IndoorObservation,
+    LivingCardEvent,
     RecommendationRow,
 )
 from app.domain.api import (
     ErrorResponse,
+    ForecastOut,
     HomeResponse,
     IndoorOut,
+    LivingCardOut,
     MetaOut,
     MyResponses,
     Notice,
@@ -26,10 +31,11 @@ from app.domain.api import (
     RegionContextOut,
     ShelterOut,
 )
-from app.domain.enums import ActionCode, DemoScenario, Mode, RecommendationStatus
+from app.domain.enums import ActionCode, DemoScenario, Mode, Quality, RecommendationStatus
 from app.domain.env import IndoorReading
 from app.domain.recommendation import ComfortContext
 from app.routers.deps import current_household, get_db, utc
+from app.routers.guide import benefit_out
 from app.routers.households import household_out
 from app.rules import engine
 
@@ -61,6 +67,8 @@ def effective_indoor(db, household, scenario, now):
             observed_at=utc(manual.observed_at),
             entered_at=utc(manual.entered_at),
             mode=household.mode,
+            humidity_pct=manual.humidity_pct,
+            stickiness=manual.stickiness,
         )
     if scenario is not None and scenario.indoor_temp_c is not None:
         from app.providers.fixtures import demo_observed_at
@@ -72,8 +80,32 @@ def effective_indoor(db, household, scenario, now):
             observed_at=demo_observed_at(now),
             entered_at=demo_observed_at(now),
             mode=household.mode,
+            humidity_pct=scenario.indoor_humidity_pct,
         )
     return None
+
+
+def done_today(db, household, code, now) -> bool:
+    """이 생활 카드에 오늘(한국 날짜) '했어요'를 눌렀는가 (D-035)."""
+    return (
+        db.scalar(
+            select(LivingCardEvent.id).where(
+                LivingCardEvent.household_id == household.id,
+                LivingCardEvent.mode == household.mode,
+                LivingCardEvent.code == code,
+                LivingCardEvent.kst_date == living.kst_date(now),
+            )
+        )
+        is not None
+    )
+
+
+def safety_benefit(state, recommendation, now):
+    """D-037: 4단계 안전 안내가 나가는 동안에만 경기 기후보험 청구 안내를 붙인다."""
+    if not set(recommendation.reason_codes) & living.SAFETY_REASONS:
+        return None
+    item = benefits.safety_item(state.benefits_config, now)
+    return benefit_out(item) if item else None
 
 
 def comfort_context(db, household, rules, now):
@@ -119,6 +151,22 @@ def observation_signature(values):
     return sorted((key, item.get("observed_at"), item["quality"]) for key, item in values.items())
 
 
+def forecast_out(forecast, now):
+    """화면에 내보낼 예보. 이미 지난 시각은 빼고, 믿을 수 없는 예보는 값을 싣지 않는다."""
+    if forecast is None:
+        return None
+    usable = forecast.quality == Quality.VALID
+    return ForecastOut(
+        source=forecast.source,
+        issued_at=forecast.issued_at,
+        fetched_at=forecast.fetched_at,
+        quality=forecast.quality,
+        mode=forecast.mode,
+        hours=[h.model_dump() for h in forecast.hours if usable and h.valid_at > now],
+        error_type=forecast.error.error_type if forecast.error else None,
+    )
+
+
 def recommendation_out(row):
     fields = {
         name: getattr(row, name)
@@ -141,10 +189,17 @@ def get_meta(request: Request):
     )
 
 
-@router.get("/home", response_model=HomeResponse, responses={401: {"model": ErrorResponse}})
-async def get_home(request: Request, household: Household = HOUSEHOLD_DEP, db: Session = DB_DEP):
-    state = request.app.state
-    now = state.now()
+async def resolve_recommendation(state, db, household, now, *, persist=True):
+    """Build the snapshot and return the household's current recommendation, creating it if needed.
+
+    Shared by GET /home and the notification tick (D-031) so both see the same recommendation.
+    A still-valid recommendation with unchanged inputs is reused, never duplicated.
+
+    persist=False evaluates without writing anything: when no stored recommendation can be
+    reused, `recommendation` is the unsaved draft (it has no `id`) and `persisted` is False.
+    The tick uses this so that a household that never opens the app does not accumulate
+    recommendations it was never shown (they would count as unanswered in 기록·담당자 화면).
+    """
     mode = state.settings.app_mode
     region = state.registry.get(household.dong_code)
     scenario = None
@@ -156,9 +211,11 @@ async def get_home(request: Request, household: Household = HOUSEHOLD_DEP, db: S
         scenario = fixtures.get_scenario(scenario_id)
         weather = state.weather_provider or fixtures.DemoWeatherProvider(scenario_id)
         air = state.air_provider or fixtures.DemoAirProvider(scenario_id)
+        forecast = state.forecast_provider or fixtures.DemoForecastProvider(scenario_id)
     else:
         weather, air = state.live_providers() if region else (None, None)
-    snapshot = await builder.build_snapshot(region, mode, weather, air, state.rules, now)
+        forecast = state.live_forecast() if region else None
+    snapshot = await builder.build_snapshot(region, mode, weather, air, state.rules, now, forecast)
     # Sanitize all provider text before persistence and before returning it to the browser.
     snapshot = type(snapshot).model_validate(state.redact_data(snapshot.model_dump(mode="json")))
     indoor = effective_indoor(db, household, scenario, now)
@@ -214,6 +271,8 @@ async def get_home(request: Request, household: Household = HOUSEHOLD_DEP, db: S
             )
     if reuse:
         recommendation = previous
+    elif not persist:
+        recommendation = draft or evaluate()
     else:
         supersede_unanswered(db, previous, now)
         snapshot_id = str(uuid4())
@@ -251,6 +310,47 @@ async def get_home(request: Request, household: Household = HOUSEHOLD_DEP, db: S
             recommendation.created_at = utc(previous.created_at) + timedelta(microseconds=1)
         db.add(recommendation)
         db.commit()
+    return SimpleNamespace(
+        region=region,
+        snapshot=snapshot,
+        values=values,
+        indoor_out=indoor_out,
+        recommendation=recommendation,
+        scenario_id=scenario_id,
+        persisted=reuse or persist,
+        indoor=indoor,
+        comfort=comfort_ctx,
+        scenario=scenario,
+    )
+
+
+def living_cards_for(state, resolved, now):
+    """지금 낼 생활 카드 (D-033). GET /home 과 카드 응답 저장이 같은 판단을 쓴다."""
+    indoor = resolved.indoor
+    return living.evaluate_cards(
+        snapshot=resolved.snapshot,
+        indoor=indoor,
+        indoor_fresh=bool(
+            indoor and builder.indoor_quality(indoor, state.rules, now) == Quality.VALID
+        ),
+        comfort=resolved.comfort,
+        recommendation=resolved.recommendation,
+        rules=state.rules,
+        config=state.living_config,
+        now=now,
+        local_hour=getattr(resolved.scenario, "living_hour_kst", None),
+    )
+
+
+@router.get("/home", response_model=HomeResponse, responses={401: {"model": ErrorResponse}})
+async def get_home(request: Request, household: Household = HOUSEHOLD_DEP, db: Session = DB_DEP):
+    state = request.app.state
+    now = state.now()
+    mode = state.settings.app_mode
+    resolved = await resolve_recommendation(state, db, household, now)
+    region, snapshot, values = resolved.region, resolved.snapshot, resolved.values
+    indoor_out, recommendation = resolved.indoor_out, resolved.recommendation
+    scenario_id = resolved.scenario_id
     action = latest(db, ActionEvent, household, ActionEvent.created_at, recommendation.id)
     comfort = latest(db, ComfortFeedback, household, ComfortFeedback.created_at, recommendation.id)
     notices = [
@@ -331,6 +431,7 @@ async def get_home(request: Request, household: Household = HOUSEHOLD_DEP, db: S
             station=snapshot.station.model_dump() if snapshot.station else None,
             grid=snapshot.grid.model_dump() if snapshot.grid else None,
             errors=[e.model_dump() for e in snapshot.errors],
+            forecast=forecast_out(snapshot.forecast, now),
         ),
         indoor=indoor_out,
         region_context=RegionContextOut(
@@ -341,6 +442,20 @@ async def get_home(request: Request, household: Household = HOUSEHOLD_DEP, db: S
         shelters=[ShelterOut(**s.model_dump(exclude={"lat", "lon"})) for s in shelters],
         notices=notices,
         rule_version=state.rules.rule_version,
+        living_cards=[
+            LivingCardOut(
+                code=c.code,
+                kind=c.kind,
+                title=c.title,
+                message=c.message,
+                basis=list(c.basis),
+                respondable=c.code in state.living_config.respondable_cards,
+                done_today=done_today(db, household, c.code, now),
+            )
+            for c in living_cards_for(state, resolved, now)
+        ],
+        living_version=state.living_config.living_version,
+        safety_benefit=safety_benefit(state, recommendation, now),
         my_responses=MyResponses(
             action=action.response if action else None,
             action_reason=action.reason if action else None,

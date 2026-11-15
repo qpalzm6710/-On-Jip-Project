@@ -61,6 +61,19 @@ export function ShelterList({ home }: { home: HomeResponse }) {
   </section>;
 }
 
+/** [D-037] 4단계 안전 안내 중에만 서버가 붙이는 제도 안내(경기 기후보험 청구). */
+export function SafetyBenefit({ home }: { home: HomeResponse }) {
+  const b = home.safety_benefit;
+  if (!b) return null;
+  const link = b.links[0];
+  return <section className="safety-benefit" aria-labelledby="safety-benefit-title">
+    <h2 id="safety-benefit-title" className="type-caption text-sub">{ko.safetyBenefit.label}</h2>
+    <p className="type-body-medium text-body">{b.safety_notice ?? b.summary}</p>
+    <p className="type-caption text-sub">{ko.safetyBenefit.contact(b.contact)}</p>
+    {link && <a className="text-link type-body" href={link.url} target="_blank" rel="noopener noreferrer">{link.label}</a>}
+  </section>;
+}
+
 /** 오프라인·새로 고침 실패 알림 (03·04 공통) */
 export function ConnectionStatus({ v }: { v: HomeShared }) {
   if (!v.online) return <DataStatus kind="offline" title={ko.common.offlineTitle} text={ko.common.offlineText}/>;

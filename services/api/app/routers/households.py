@@ -38,12 +38,42 @@ def household_out(household, request):
         housing_type=household.housing_type,
         created_at=utc(household.created_at),
         updated_at=utc(household.updated_at),
+        monthly_usage_kwh=household.monthly_usage_kwh,
+        cooling_power_w=household.cooling_power_w,
+        contract_type=household.contract_type,
+        pays_electricity_separately=household.pays_electricity_separately,
+        floor=household.floor,
+        window_direction=household.window_direction,
+        building_id=household.building_id,
     )
+
+
+# D-030: 이 값들은 선택 입력이라 null이 '모름으로 되돌리기'다(다른 항목의 모름은 "unknown").
+# D-037·D-038 가입 문항도 같은 규칙이다.
+NULLABLE_FIELDS = (
+    "dong_code",
+    "monthly_usage_kwh",
+    "cooling_power_w",
+    "contract_type",
+    "pays_electricity_separately",
+    "floor",
+    "window_direction",
+    "building_id",
+)
 
 
 def validate_dong(code, request):
     if code is not None and request.app.state.registry.get(code) is None:
         fail(422, "목록에서 행정동을 선택해 주세요.")
+
+
+def validate_building(building_id, request):
+    """D-038: 시범 건물 자료에 있는 건물만 받는다(임의 문자열을 저장하지 않는다)."""
+    if building_id is None:
+        return
+    index = request.app.state.building_index
+    if index is None or index.get(building_id) is None:
+        fail(422, "목록에서 건물을 선택해 주세요.")
 
 
 @router.get("/regions", response_model=RegionSearchResponse)
@@ -59,6 +89,7 @@ def search_regions(request: Request, q: str = Query(min_length=1, max_length=40)
 )
 def create_household(body: HouseholdIn, request: Request, response: Response, db: Session = DB_DEP):
     validate_dong(body.dong_code, request)
+    validate_building(body.building_id, request)
     settings = request.app.state.settings
     code = pending_code(request, db)
     if code is None and settings.app_mode == Mode.LIVE:
@@ -99,7 +130,9 @@ def patch_current_household(
     values = body.model_dump(mode="json", exclude_unset=True)
     if "dong_code" in values:
         validate_dong(values["dong_code"], request)
-    if any(v is None for k, v in values.items() if k != "dong_code"):
+    if "building_id" in values:
+        validate_building(values["building_id"], request)
+    if any(v is None for k, v in values.items() if k not in NULLABLE_FIELDS):
         fail(422, "모름은 unknown으로 입력해 주세요.")
     household = db.get(Household, household.id)
     for key, value in values.items():

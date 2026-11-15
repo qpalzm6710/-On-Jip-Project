@@ -156,6 +156,49 @@ class Shelter(BaseModel):
     data_base_date: str | None = None  # data_crtr_ymd, 예 "20261001"
 
 
+class ForecastHour(BaseModel):
+    """기상청 초단기예보의 한 시각 (D-032). 확인되지 않은 값은 None이다(0으로 채우지 않는다)."""
+
+    valid_at: UtcDatetime  # 예측 시각 (fcstDate + fcstTime)
+    temp_c: float | None = None  # T1H
+    humidity_pct: float | None = None  # REH
+    pty: float | None = None  # PTY 강수형태 코드 (0 = 없음)
+    wind_ms: float | None = None  # WSD
+
+
+class ForecastResult(BaseModel):
+    """앞으로 6시간 이내의 예보 (D-032). 관측이 아니라 예보다.
+
+    AGENTS.md 4의 항목을 예보에 맞춰 싣는다: source, issued_at(관측의 observed_at 에 해당하는
+    발표 시각), fetched_at, quality, mode. 값과 단위는 시각별 필드(℃, %, 코드, m/s)다.
+    실패·빈 응답이면 hours 가 비고 quality 는 missing 이다. 지어낸 값으로 채우지 않는다.
+    """
+
+    hours: list[ForecastHour] = Field(default_factory=list)  # 시각 순
+    source: str  # "kma.getUltraSrtFcst" | "demo"
+    issued_at: UtcDatetime | None  # 발표 시각 (baseDate + baseTime)
+    fetched_at: UtcDatetime
+    quality: Quality  # valid | stale | missing
+    mode: Mode
+    grid: GridRef | None = None
+    base_time_kst: str | None = None
+    error: ProviderError | None = None
+    cache_hit: bool = False
+
+    @classmethod
+    def missing(
+        cls, source: str, mode: Mode, fetched_at: datetime, **extra: object
+    ) -> "ForecastResult":
+        return cls(
+            source=source,
+            issued_at=None,
+            fetched_at=fetched_at,
+            quality=Quality.MISSING,
+            mode=mode,
+            **extra,
+        )
+
+
 class EnvironmentSnapshot(BaseModel):
     """What the rule engine sees. Persisted to environment_snapshots before evaluation."""
 
@@ -168,6 +211,9 @@ class EnvironmentSnapshot(BaseModel):
     station: StationRef | None = None
     errors: list[ProviderError] = Field(default_factory=list)
     data_status: DataStatus
+    # D-032 계약 확장: 초단기예보. 4단계 판단에는 쓰지 않는다(생활 카드·안내용).
+    # 예보가 없거나 실패해도 data_status 는 바뀌지 않는다.
+    forecast: ForecastResult | None = None
 
 
 class IndoorReading(BaseModel):
@@ -175,7 +221,12 @@ class IndoorReading(BaseModel):
 
     observation_id: str | None
     temperature_c: float
-    source: str  # "manual" | "demo"
+    source: str  # "manual"(온습도계) | "display"(룸콘·에어컨 표시, D-036) | "demo"
     observed_at: UtcDatetime
     entered_at: UtcDatetime
     mode: Mode
+    # D-029 계약 확장: 실내 상대습도(%). 온습도계가 있는 가구만 입력한다.
+    # 모르면 None이고, 추정해서 채우지 않는다 (AGENTS.md 3).
+    humidity_pct: float | None = None
+    # D-036: 끈적함 체감 ("dry" | "ok" | "sticky"). 습도를 대신하지 않는다(판단에 쓰지 않는다).
+    stickiness: str | None = None

@@ -1,0 +1,260 @@
+"""알림(Web Push) 발송 판단과 전송 (DECISIONS D-031).
+
+판단 원칙 — 가구마다 '기준점'(이 가구가 지금 알고 있다고 보는 행동)을 둔다:
+  - 지금 권고의 행동이 기준점과 같으면 보내지 않는다.
+  - 다르면 알리고 기준점을 옮긴다. 단 방해 금지 시간·하루 상한에 걸리면 보내지 않고
+    기준점도 그대로 둔다. 그래야 아침이 되었을 때 여전히 달라져 있으면 그때 알린다.
+  - 알릴 필요가 없는 행동(자료 부족 보류 등)으로 바뀌었거나, 앱에서 이미 답한 권고면
+    보내지 않고 기준점만 조용히 옮긴다.
+  - [4단계] 안전 알림은 방해 금지 시간과 하루 상한을 따르지 않는다.
+
+생활 카드 알림 (D-039): 권고 알림을 보내지 않은 tick 에서, 지금 나가고 있는 생활 카드 중
+`living_push_cards` 에 있는 카드를 카드별로 하루 한 번 알린다. 하루 상한·방해 금지 시간을
+권고 알림과 함께 쓴다. 바깥 날씨·예보만으로 정하는 카드(빨래·열대야)는 자동으로 나가고,
+집 안 값이 필요한 카드(결로)는 카드 자체가 온습도계 값이 막 입력됐을 때만 나오므로
+'입력 직후에만' 알림이 된다.
+기준값은 `config/notify_v1.yaml` 에만 둔다. 코드에 숫자를 쓰지 않는다.
+
+이 모듈은 금액·포인트를 알림에 싣지 않는다. 알림 문구는 권고의 제목과 본문 그대로다.
+"""
+
+import json
+import logging
+from dataclasses import dataclass
+from datetime import datetime, time, timedelta
+from pathlib import Path
+from urllib.parse import urlsplit
+from zoneinfo import ZoneInfo
+
+import yaml
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+from app.domain.enums import ActionCode, LivingCardCode, Outcome
+
+KST = ZoneInfo("Asia/Seoul")
+log = logging.getLogger("onjip.notify")
+
+
+class NotifyConfig(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    notify_version: str = Field(min_length=1)
+    notify_actions: list[ActionCode] = Field(min_length=1)
+    daily_cap: int = Field(ge=0)
+    quiet_start: time
+    quiet_end: time
+    safety_reason_codes: list[str]
+    safety_repeat_min: int = Field(gt=0)
+    ttl_s: int = Field(gt=0)
+    max_subscriptions_per_household: int = Field(gt=0)
+    tick_budget_s: float = Field(gt=0)
+    allowed_push_hosts: list[str] = Field(min_length=1)
+    # D-039: 자동으로 알리는 생활 카드 (카드별 하루 한 번, 상한·방해 금지 시간을 따른다)
+    living_push_cards: list[LivingCardCode] = []
+
+    @field_validator("quiet_start", "quiet_end", mode="before")
+    @classmethod
+    def _parse_time(cls, value):
+        return time.fromisoformat(value) if isinstance(value, str) else value
+
+    def is_quiet(self, now: datetime) -> bool:
+        """방해 금지 시간인가. 시작이 끝보다 늦으면 자정을 넘는 구간으로 본다."""
+        local = now.astimezone(KST).time()
+        if self.quiet_start <= self.quiet_end:
+            return self.quiet_start <= local < self.quiet_end
+        return local >= self.quiet_start or local < self.quiet_end
+
+    def is_allowed_endpoint(self, endpoint: str) -> bool:
+        """허용한 푸시 서비스의 https 주소인가 (서버가 임의 주소로 요청하지 않게 한다)."""
+        try:
+            parts = urlsplit(endpoint)
+        except ValueError:
+            return False
+        host = (parts.hostname or "").lower()
+        if parts.scheme != "https" or not host or parts.username or parts.password:
+            return False
+        return any(
+            host.endswith(allowed) if allowed.startswith(".") else host == allowed
+            for allowed in self.allowed_push_hosts
+        )
+
+
+def load_notify_config(path: Path) -> NotifyConfig:
+    return NotifyConfig.model_validate(yaml.safe_load(path.read_text(encoding="utf-8")))
+
+
+def kst_day_start(now: datetime) -> datetime:
+    """한국 시간 기준 오늘 0시(시각은 tz-aware로 돌려준다)."""
+    return now.astimezone(KST).replace(hour=0, minute=0, second=0, microsecond=0)
+
+
+@dataclass(frozen=True)
+class Decision:
+    send: bool
+    reason: str  # 집계용. 보낼 때는 "transition" | "safety"
+    rebase: bool = False  # 기준점을 지금 행동으로 옮길지 (보낼 때는 전송에 성공해야 옮긴다)
+    safety: bool = False
+
+
+def decide(
+    *,
+    recommendation,
+    baseline_action: str | None,
+    answered: bool,
+    sent_today: int,
+    last_safety_sent_at: datetime | None,
+    last_safety_action: str | None,
+    now: datetime,
+    config: NotifyConfig,
+) -> Decision:
+    """이 권고를 지금 알릴지 정한다. 입력은 모두 호출하는 쪽이 DB에서 읽어 넘긴다."""
+    action = recommendation.action_code
+    if baseline_action is None:
+        # 알림을 막 켠 가구다. 방금 앱에서 본 내용을 다시 보내지 않고 기준점만 잡는다.
+        return Decision(False, "first_seen", rebase=True)
+    if action == baseline_action:
+        return Decision(False, "same_action")
+    if recommendation.outcome != Outcome.ADVICE or action not in config.notify_actions:
+        return Decision(False, "not_actionable", rebase=True)
+    if answered:
+        return Decision(False, "answered", rebase=True)  # 이미 앱에서 보고 답한 권고다
+    if any(code in config.safety_reason_codes for code in recommendation.reason_codes):
+        if (
+            last_safety_sent_at is not None
+            and last_safety_action == action
+            and now - last_safety_sent_at < timedelta(minutes=config.safety_repeat_min)
+        ):
+            return Decision(False, "safety_repeat", safety=True)
+        return Decision(True, "safety", rebase=True, safety=True)
+    if config.is_quiet(now):
+        return Decision(False, "quiet_hours")
+    if sent_today >= config.daily_cap:
+        return Decision(False, "daily_cap")
+    return Decision(True, "transition", rebase=True)
+
+
+def pick_living_card(*, cards, pushed_today, sent_today: int, now: datetime, config):
+    """알릴 생활 카드 하나를 고른다. (카드 또는 None, 집계용 사유)."""
+    candidates = [
+        card
+        for card in cards
+        if card.code in config.living_push_cards and card.code not in pushed_today
+    ]
+    if not candidates:
+        return None, None
+    if config.is_quiet(now):
+        return None, "living_quiet_hours"
+    if sent_today >= config.daily_cap:
+        return None, "living_daily_cap"
+    # 설정에 적은 순서가 우선순위다.
+    candidates.sort(key=lambda card: config.living_push_cards.index(card.code))
+    return candidates[0], "living"
+
+
+DEMO_PREFIX = "[시연] "
+
+
+def build_payload(recommendation, *, demo: bool = False) -> str:
+    """기기에 보낼 내용. 권고의 제목과 본문 그대로이며 금액·포인트는 싣지 않는다.
+
+    demo 모드의 알림은 제목에 시연임을 밝힌다(시연 값을 실제 안내로 읽지 않게).
+    """
+    return json.dumps(
+        {
+            "title": (DEMO_PREFIX if demo else "") + recommendation.title,
+            "body": recommendation.message,
+            "url": "/home",
+            "tag": "onjip-recommendation",
+            "recommendation_id": recommendation.id,
+        },
+        ensure_ascii=False,
+    )
+
+
+def build_living_payload(card, *, demo: bool = False) -> str:
+    """생활 카드 알림. 카드의 제목과 본문 그대로다."""
+    return json.dumps(
+        {
+            "title": (DEMO_PREFIX if demo else "") + card.title,
+            "body": card.message,
+            "url": "/home",
+            "tag": f"onjip-living-{card.code}",
+        },
+        ensure_ascii=False,
+    )
+
+
+@dataclass(frozen=True)
+class SendResult:
+    ok: bool
+    gone: bool = False  # 푸시 서비스가 '없는 구독'이라고 답함 → 지워야 한다
+    status: int | None = None
+
+
+def build_test_payload(*, demo: bool = False) -> str:
+    return json.dumps(
+        {
+            "title": (DEMO_PREFIX if demo else "") + "온집 알림이 켜졌어요",
+            "body": "할 일이 바뀔 때만 알려 드릴게요.",
+            "url": "/settings",
+            "tag": "onjip-test",
+        },
+        ensure_ascii=False,
+    )
+
+
+def generate_vapid_keypair() -> tuple[str, str]:
+    """새 VAPID 키 쌍을 (공개 키, 비밀 키)로 돌려준다. 둘 다 base64url 문자열이다.
+
+    공개 키는 브라우저의 `applicationServerKey`로 쓰는 65바이트 비압축 좌표,
+    비밀 키는 32바이트 원시 값이다. 운영 키는 `scripts/generate_vapid_keys.py`로 만든다.
+    """
+    from base64 import urlsafe_b64encode
+
+    from cryptography.hazmat.primitives import serialization
+    from py_vapid import Vapid
+
+    vapid = Vapid()
+    vapid.generate_keys()
+    public = vapid.public_key.public_bytes(
+        serialization.Encoding.X962, serialization.PublicFormat.UncompressedPoint
+    )
+    private = vapid.private_key.private_numbers().private_value.to_bytes(32, "big")
+    return tuple(urlsafe_b64encode(raw).rstrip(b"=").decode() for raw in (public, private))
+
+
+def _push_session():
+    import requests
+
+    session = requests.Session()
+    session.max_redirects = 0  # 허용한 푸시 서비스 밖으로 따라가지 않는다
+    return session
+
+
+def send_webpush(
+    subscription, payload: str, *, settings, config: NotifyConfig, session=None
+) -> SendResult:
+    """푸시 서비스로 한 건 보낸다(동기 호출). 구독 주소나 키는 로그에 남기지 않는다."""
+    from pywebpush import WebPushException, webpush
+
+    try:
+        webpush(
+            subscription_info={
+                "endpoint": subscription.endpoint,
+                "keys": {"p256dh": subscription.p256dh, "auth": subscription.auth},
+            },
+            data=payload,
+            vapid_private_key=settings.vapid_private_key.get_secret_value(),
+            vapid_claims={"sub": settings.vapid_subject},
+            ttl=config.ttl_s,
+            timeout=settings.http_timeout_s,
+            requests_session=session or _push_session(),
+        )
+    except WebPushException as exc:
+        status = getattr(exc.response, "status_code", None)
+        log.warning("web push failed status=%s", status)
+        return SendResult(ok=False, gone=status in (404, 410), status=status)
+    except Exception as exc:  # 네트워크 오류 등. 다음 tick에서 다시 판단한다
+        log.warning("web push error type=%s", type(exc).__name__)
+        return SendResult(ok=False)
+    return SendResult(ok=True)

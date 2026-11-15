@@ -61,6 +61,7 @@ def indoor(temp):
         observed_at=NOW,
         entered_at=NOW,
         mode=Mode.LIVE,
+        humidity_pct=70,  # D-036: 환기 판단에는 집 안 습도가 필요하다 (온습도계 가구)
     )
 
 

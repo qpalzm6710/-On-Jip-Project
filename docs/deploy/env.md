@@ -41,6 +41,17 @@ Root Directory는 저장소 루트이며 프로젝트를 `onjip-demo`, `onjip-li
 | AIRKOREA_DAILY_CALL_LIMIT | 미설정 가능 | 승인 한도에 맞춤 | 기본 400; 0은 신규 호출 중지 | |
 | KMA_DAILY_CALL_LIMIT | 미설정 가능 | 필요 시 | 기본 0은 선택 한도 비활성 | |
 | KMA_NCST_AVAILABLE_AFTER_MIN | 미설정 가능 | 필요 시 | 초단기실황 제공 지연 기본 10분 | |
+| KMA_FORECAST_ENABLED | 해당 없음(합성 예보) | 기본 true | 초단기예보(D-032). false면 예보 없이 동작. 호출 한도는 실황과 함께 센다 | |
+| KMA_FCST_AVAILABLE_AFTER_MIN | 미설정 가능 | 필요 시 | 초단기예보 제공 지연 기본 15분(HH30 발표분을 HH45부터) | |
+| VAPID_PUBLIC_KEY | demo용 키 | live용 키(다른 값) | Web Push 공개 키(D-031). 브라우저에 내려간다 | |
+| VAPID_PRIVATE_KEY | demo용 키 | live용 키(다른 값) | Web Push 비밀 키. 서버에만 둔다. 바꾸면 기존 구독이 모두 무효 | |
+| VAPID_SUBJECT | mailto:팀 메일 | mailto:팀 메일 | 푸시 서비스가 문제를 알릴 연락처 | |
+| TICK_SECRET | 무작위 비밀 | 다른 무작위 비밀 | 스케줄러가 `/api/v1/internal/tick`에 보내는 값. 없으면 tick은 닫힘 | |
+| NOTIFY_PATH | 기본 사용 | 기본 사용 | config/notify_v1.yaml (알림 발송 기준) | |
+| LIVING_PATH | 기본 사용 | 기본 사용 | config/living_v1.yaml (생활 카드 기준, 전부 가정값. D-033) | |
+| BENEFITS_PATH | 기본 사용 | 기본 사용 | config/benefits_v1.yaml (제도 안내, 확인일·출처 포함. D-037) | |
+| SUNLIGHT_PATH | 기본 사용 | 기본 사용 | config/sunlight_v1.yaml (창 일조 계산 기준, 가정값. D-038) | |
+| BUILDINGS_PATH | 기본 사용 | 기본 사용 | data/reference/suwon_jangan_buildings.json.gz (수원 장안구 건물). 빈 값이면 일조 기능 꺼짐 | |
 | RULES_PATH | 기본 사용 | 기본 사용 | config/rules_v0.yaml (4단계 임계값) | |
 | REPORT_PATH | 기본 사용 | 기본 사용 | config/report_v1.yaml (안심·절약 기록 기준) | |
 | REGION_CSV_PATH | 기본 사용 | 기본 사용 | data/reference/gyeonggi_dong_grid.csv | |
@@ -59,3 +70,22 @@ Uvicorn의 추가 주소 해석을 끄고 앱의 명시적인 오른쪽 기준 �
 팀 접근 쿠키는 HttpOnly, SameSite=Lax이며 비밀번호 변경 또는 SESSION_SECRET 변경 시 무효화된다.
 잠금은 D-019와 같은 동시 요청 경쟁 한계를 가진다. 두 프로젝트 모두 robots와 noindex 헤더로
 검색 노출을 요청 차단하지만 이는 인증의 대체 수단이 아니다.
+
+## 알림(Web Push) 켜기 (D-031)
+
+VAPID 세 값이 모두 없으면 알림 기능만 꺼진 채로 정상 동작한다('우리 집'의 알림 줄이 "준비 중").
+
+1. 키 만들기: `uv run python scripts/generate_vapid_keys.py` (demo·live 각각 한 번씩 실행).
+   출력은 환경변수 화면에만 붙여 넣고 파일·채팅에 남기지 않는다.
+2. 각 Vercel 프로젝트에 `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`, `TICK_SECRET` 입력.
+3. 배포 전 마이그레이션 0008 적용(`uv run python scripts/migrate.py`).
+4. GitHub 저장소 Settings → Secrets and variables → Actions 에
+   `ONJIP_LIVE_URL`·`ONJIP_LIVE_TICK_SECRET`, `ONJIP_DEMO_URL`·`ONJIP_DEMO_TICK_SECRET` 입력.
+   URL은 배포 주소(예: `https://…vercel.app`), 비밀값은 2번의 `TICK_SECRET`과 같은 값.
+   넣지 않은 쪽은 워크플로가 건너뛴다.
+5. 확인: Actions 탭에서 `notify-tick`을 수동 실행(Run workflow)해 `HTTP 200`과 건수 응답을 본다.
+   그다음 휴대전화에서 '우리 집 → 알림 → 알림 켜기 → 시험 알림 보내기'.
+   아이폰은 Safari 공유 버튼의 "홈 화면에 추가"로 설치한 뒤 그 아이콘으로 열어야 켤 수 있다.
+
+tick은 팀 접근 비밀번호(LIVE_ACCESS_PASSWORD)가 켜져 있어도 `X-Tick-Secret`만으로 호출된다.
+그 밖의 경로는 종전대로 팀 접근 확인을 거친다.

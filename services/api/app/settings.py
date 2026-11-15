@@ -67,6 +67,24 @@ class Settings(BaseSettings):
     report_path: Path = Field(
         default=REPO_ROOT / "config" / "report_v1.yaml", validation_alias="REPORT_PATH"
     )
+    notify_path: Path = Field(
+        default=REPO_ROOT / "config" / "notify_v1.yaml", validation_alias="NOTIFY_PATH"
+    )
+    living_path: Path = Field(
+        default=REPO_ROOT / "config" / "living_v1.yaml", validation_alias="LIVING_PATH"
+    )
+    # D-037 제도 안내, D-038 우리 집 창 일조
+    benefits_path: Path = Field(
+        default=REPO_ROOT / "config" / "benefits_v1.yaml", validation_alias="BENEFITS_PATH"
+    )
+    sunlight_path: Path = Field(
+        default=REPO_ROOT / "config" / "sunlight_v1.yaml", validation_alias="SUNLIGHT_PATH"
+    )
+    # 시범 건물 자료. 빈 값이면 일조 기능이 꺼진다(건물 선택·일조 화면이 '자료 없음'이 된다).
+    buildings_path: Path | None = Field(
+        default=REPO_ROOT / "data" / "reference" / "suwon_jangan_buildings.json.gz",
+        validation_alias="BUILDINGS_PATH",
+    )
     region_csv_path: Path = Field(
         default=REPO_ROOT / "data" / "reference" / "gyeonggi_dong_grid.csv",
         validation_alias="REGION_CSV_PATH",
@@ -78,6 +96,11 @@ class Settings(BaseSettings):
     # KMA: minutes after the hour before that hour's 초단기실황 is served (see DECISIONS.md).
     kma_ncst_available_after_min: int = Field(
         default=10, validation_alias="KMA_NCST_AVAILABLE_AFTER_MIN"
+    )
+    # KMA 초단기예보 (D-032). 명세: HH30 발표분은 HH45부터 받을 수 있다 → 발표 후 15분.
+    kma_forecast_enabled: bool = Field(default=True, validation_alias="KMA_FORECAST_ENABLED")
+    kma_fcst_available_after_min: int = Field(
+        default=15, validation_alias="KMA_FCST_AVAILABLE_AFTER_MIN", ge=0, lt=60
     )
     http_timeout_s: float = Field(default=5.0, validation_alias="HTTP_TIMEOUT_S", gt=0, le=5)
     http_max_retries: int = Field(default=1, validation_alias="HTTP_MAX_RETRIES", ge=0, le=1)
@@ -109,6 +132,13 @@ class Settings(BaseSettings):
     ggclimate_daily_call_limit: int = Field(
         default=0, validation_alias="GGCLIMATE_DAILY_CALL_LIMIT", ge=0
     )
+    # Web Push (D-031). 세 값이 모두 있어야 알림이 켜진다. 하나라도 없으면 알림 기능은 꺼진 채로
+    # 서버가 정상 동작한다. 공개 키는 브라우저에 내려가는 값이고, 비밀 키는 서버에만 둔다.
+    vapid_public_key: str | None = Field(default=None, validation_alias="VAPID_PUBLIC_KEY")
+    vapid_private_key: SecretStr | None = Field(default=None, validation_alias="VAPID_PRIVATE_KEY")
+    vapid_subject: str | None = Field(default=None, validation_alias="VAPID_SUBJECT")
+    # 외부 스케줄러가 /api/v1/internal/tick 을 부를 때 보내는 비밀값. 없으면 tick은 닫혀 있다.
+    tick_secret: SecretStr | None = Field(default=None, validation_alias="TICK_SECRET")
     session_ttl_s: int = Field(default=2592000, validation_alias="SESSION_TTL_S", gt=0)
     admin_session_ttl_s: int = Field(default=1800, validation_alias="ADMIN_SESSION_TTL_S", gt=0)
     # Participation codes: wrong tries per device before a lock, a looser cap per client IP
@@ -122,6 +152,16 @@ class Settings(BaseSettings):
     # The client IP is the entry this many places from the right; set it to the real hop count,
     # otherwise a client can spoof the header to dodge the IP cap.
     forwarded_hops: int = Field(default=0, validation_alias="FORWARDED_HOPS", ge=0)
+
+
+def push_enabled(settings) -> bool:
+    """알림을 보낼 수 있는 설정인가 (VAPID 세 값이 모두 있어야 한다)."""
+    return bool(
+        settings.vapid_public_key
+        and settings.vapid_subject
+        and settings.vapid_private_key
+        and settings.vapid_private_key.get_secret_value()
+    )
 
 
 class SettingsError(RuntimeError):

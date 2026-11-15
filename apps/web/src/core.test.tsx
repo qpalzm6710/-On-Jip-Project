@@ -8,8 +8,9 @@ import { ScenarioSelect } from './components/ScenarioSelect';
 import { CompareBar, rulerRange, separateDots } from './components/CompareBar';
 import { ReportCard, durationText } from './components/ReportCard';
 import type { EnvValueOut, HomeResponse } from './contracts';
+import { ko } from './copy/ko';
 import { clock, degrees } from './format';
-import { dataStatuses, envRow, evidenceGroups, evidenceSummary, headline } from './home-model';
+import { dataStatuses, envRow, evidenceGroups, evidenceSummary, forecastGroup, headline } from './home-model';
 import { makeMockHome, mockMeta } from './mock';
 import { HomeView } from './pages/HomePage';
 
@@ -31,6 +32,34 @@ describe('데이터 정직성', () => {
   });
   it('근거 요약은 결측을 자료 없음으로 쓴다', () => { expect(evidenceSummary(makeMockHome('no_indoor'))).toBe('바깥 18°, 강수 없음, 미세먼지 자료 없음'); });
   it('행정동 모름이면 바깥 자료를 찾지 않았다고 쓰고 지역을 지어내지 않는다', () => { expect(dataStatuses(makeMockHome('ventilate_ok'))[0].text).toContain('동네를 고르지 않아'); });
+});
+
+// [D-032] 초단기예보
+describe('앞으로 6시간 예보', () => {
+  const hour = (h: number, patch = {}) => ({ valid_at: `2026-08-03T${String(h).padStart(2, '0')}:00:00Z`, temp_c: 27, humidity_pct: 60, pty: 0, wind_ms: 1, ...patch });
+  const withForecast = (forecast: HomeResponse['outdoor']['forecast']) => { const home = makeMockHome('ventilate_ok'); home.outdoor.forecast = forecast; return home; };
+  const base = { source: 'kma.getUltraSrtFcst', issued_at: '2026-08-03T01:30:00Z', fetched_at: '2026-08-03T01:46:00Z', quality: 'valid' as const, mode: 'live' as const };
+  it('예보가 연결되지 않았으면 묶음을 만들지 않는다', () => { expect(forecastGroup(makeMockHome('ventilate_ok'))).toBeNull(); });
+  it('시각·기온·강수를 한국 시각으로 쓰고 발표 시각을 밝힌다', () => {
+    const group = forecastGroup(withForecast({ ...base, hours: [hour(3), hour(4, { temp_c: 28.4, pty: 1 })] }))!;
+    expect(group.rows.map(r => [r.label, r.value])).toEqual([['오후 12시', '27° · 강수 없음'], ['오후 1시', '28.4° · 비']]);
+    expect(group.source).toBe('기상청 초단기예보, 오전 10:30 발표');
+  });
+  it('빈 값은 0이나 강수 없음으로 바꾸지 않는다', () => {
+    const group = forecastGroup(withForecast({ ...base, hours: [hour(3, { temp_c: null }), hour(4, { temp_c: null, pty: null })] }))!;
+    expect(group.rows.map(r => r.value)).toEqual(['강수 없음', '자료 없음']);
+    expect(group.rows[1].muted).toBe(true);
+  });
+  it.each(['missing', 'stale'] as const)('%s 예보는 값을 쓰지 않는다', quality => {
+    const group = forecastGroup(withForecast({ ...base, quality, hours: [hour(3)] }))!;
+    expect(group.rows).toEqual([{ key: 'forecast', label: '앞으로 6시간', value: '예보 자료 없음', muted: true }]);
+  });
+  it('시연 예보는 시연임을 밝히고, 근거 묶음의 끝은 그대로 집 안·동네다', () => {
+    const home = withForecast({ ...base, source: 'demo', mode: 'demo', hours: [hour(3)] });
+    expect(forecastGroup(home)!.source).toBe('시연 예보, 오전 10:30 발표');
+    expect(evidenceGroups(home).at(-1)!.rows[0].key).toBe('indoor');
+    expect(evidenceGroups(home).at(-2)!.rows[0].key).toMatch(/^forecast-/);
+  });
 });
 
 // [v3] ThermalRuler → CompareBar(04 온도 비교). 같은 규칙을 새 컴포넌트에서 시험한다.
@@ -177,17 +206,20 @@ describe('세션과 설정', () => {
     render(<MemoryRouter initialEntries={['/admin']}><App/></MemoryRouter>);
     expect(await screen.findByLabelText('비밀번호')).toBeInTheDocument();
   });
-  it('기존 가구를 불러와 4단계를 거쳐 PATCH로 저장한다', async () => {
+  it('기존 가구를 불러와 5단계를 거쳐 PATCH로 저장한다 (5단계: 전기요금 따로 내는지)', async () => {
     const home = makeMockHome('ventilate_ok');
     const fetcher = vi.fn((path: string, init?: RequestInit) => Promise.resolve(path.endsWith('/meta') ? response({ ...mockMeta, mode: 'live' }) : path.endsWith('/home') ? response(home) : response(init && home.household)));
     vi.stubGlobal('fetch', fetcher);
     render(<MemoryRouter initialEntries={['/setup?edit=1']}><App/></MemoryRouter>);
     expect(await screen.findByLabelText(/^잘 모르겠어요/)).toBeChecked();
-    for (let i = 0; i < 3; i++) fireEvent.click(screen.getByRole('button', { name: '다음' }));
+    for (let i = 0; i < 4; i++) fireEvent.click(screen.getByRole('button', { name: '다음' }));
+    expect(screen.getByRole('heading', { name: ko.setup.electricity.title })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '저장하고 안내 보기' })).toBeDisabled();
+    fireEvent.click(screen.getByLabelText(ko.options.pays_electricity_separately.yes));
     fireEvent.click(screen.getByRole('button', { name: '저장하고 안내 보기' }));
     await waitFor(() => expect(fetcher.mock.calls.some(([, init]) => init?.method === 'PATCH')).toBe(true));
     const call = fetcher.mock.calls.find(([, init]) => init?.method === 'PATCH')!;
-    expect(JSON.parse(call[1]!.body as string)).toEqual({ dong_code: null, has_cooling: 'unknown', heating_type: 'unknown', housing_type: 'unknown' });
+    expect(JSON.parse(call[1]!.body as string)).toEqual({ dong_code: null, has_cooling: 'unknown', heating_type: 'unknown', housing_type: 'unknown', pays_electricity_separately: 'yes' });
   });
 });
 
@@ -287,6 +319,28 @@ describe('안심·절약 기록 리포트', () => {
   it('근거가 확정되면 금액을 보여 준다', () => {
     render(<ReportCard report={{ ...base, saved_won: 12345, tariff_confirmed: true }}/>);
     expect(screen.getByText('약 12,345원 아낀 것으로 보여요')).toBeInTheDocument();
+  });
+
+  it('[D-030] 금액의 근거를 밝히고, 가정값이면 우리 집 값으로 계산하기를 권한다', () => {
+    const edit = vi.fn();
+    const money = { ...base, saved_won: 12345, tariff_confirmed: true };
+    const { rerender } = render(<ReportCard report={{ ...money, tariff_basis: 'assumed' }} onEditTariff={edit}/>);
+    expect(screen.getByText(ko.history.report.assumption)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: ko.history.report.editTariff }));
+    expect(edit).toHaveBeenCalledTimes(1);
+    rerender(<ReportCard report={{ ...money, tariff_basis: 'partial' }} onEditTariff={edit}/>);
+    expect(screen.getByText(ko.history.report.basisPartial)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: ko.history.report.editTariff })).toBeInTheDocument();
+    rerender(<ReportCard report={{ ...money, tariff_basis: 'household' }} onEditTariff={edit}/>);
+    expect(screen.getByText(ko.history.report.basisHousehold)).toBeInTheDocument();
+    expect(screen.queryByText(ko.history.report.assumption)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: ko.history.report.editTariff })).not.toBeInTheDocument();
+  });
+
+  it('[D-030] 금액이 없으면 근거 문구도 계산하기 버튼도 보이지 않는다', () => {
+    render(<ReportCard report={base} onEditTariff={() => {}}/>);
+    expect(screen.queryByText(ko.history.report.assumption)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: ko.history.report.editTariff })).not.toBeInTheDocument();
   });
 
   it('건강 보호 시간과 쾌적 전환을 보여 준다', () => {

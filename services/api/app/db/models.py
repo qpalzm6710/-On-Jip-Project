@@ -31,6 +31,16 @@ class Household(Base):
     has_cooling: Mapped[str] = mapped_column(String(16))  # YesNoUnknown
     heating_type: Mapped[str] = mapped_column(String(32))  # HeatingType
     housing_type: Mapped[str] = mapped_column(String(32))  # HousingType
+    # D-030 요금 환산의 가구별 입력. 모르면 NULL이고 그때는 config의 가정값을 쓴다.
+    monthly_usage_kwh: Mapped[float | None] = mapped_column(Float)  # 지난달 고지서의 사용량
+    cooling_power_w: Mapped[float | None] = mapped_column(Float)  # 냉방기 명판의 소비전력
+    contract_type: Mapped[str | None] = mapped_column(String(16))  # low_voltage | high_voltage
+    # D-037 제도 안내: 전기요금을 따로 내는가(YesNoUnknown). NULL = 답하지 않음
+    pays_electricity_separately: Mapped[str | None] = mapped_column(String(16))
+    # D-038 일조: 층(0 = 반지하), 큰 창 방향, 수원 장안구 시범 건물 ID. NULL = 모름
+    floor: Mapped[int | None] = mapped_column(Integer)
+    window_direction: Mapped[str | None] = mapped_column(String(2))
+    building_id: Mapped[str | None] = mapped_column(String(40))
     demo_scenario: Mapped[str | None] = mapped_column(String(32))  # demo mode only
     demo_scenario_set_at: Mapped[datetime | None]
     created_at: Mapped[datetime]
@@ -95,7 +105,9 @@ class IndoorObservation(Base):
     household_id: Mapped[str] = mapped_column(ForeignKey("households.id"), index=True)
     mode: Mapped[str] = mapped_column(String(8))
     temperature_c: Mapped[float] = mapped_column(Float)
-    source: Mapped[str] = mapped_column(String(16))  # "manual"
+    humidity_pct: Mapped[float | None] = mapped_column(Float)  # D-029, 모르면 NULL
+    stickiness: Mapped[str | None] = mapped_column(String(8))  # D-036 끈적함 체감
+    source: Mapped[str] = mapped_column(String(16))  # "manual"(온습도계) | "display"(D-036)
     location: Mapped[str | None] = mapped_column(String(32))
     observed_at: Mapped[datetime]
     entered_at: Mapped[datetime]
@@ -150,6 +162,63 @@ class ComfortFeedback(Base):
     mode: Mapped[str] = mapped_column(String(8), index=True)
     feeling: Mapped[str] = mapped_column(String(8))  # ComfortFeeling
     idempotency_key: Mapped[str] = mapped_column(String(80))
+    created_at: Mapped[datetime]
+
+
+class PushSubscription(Base):
+    """A browser's Web Push subscription (D-031). The endpoint is a capability URL: never log it."""
+
+    __tablename__ = "push_subscriptions"
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    household_id: Mapped[str] = mapped_column(ForeignKey("households.id"), index=True)
+    mode: Mapped[str] = mapped_column(String(8), index=True)
+    endpoint: Mapped[str] = mapped_column(String(2048), unique=True)
+    p256dh: Mapped[str] = mapped_column(String(256))
+    auth: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[datetime]
+    # 마지막으로 tick이 이 가구를 살핀 시각. 오래 안 본 가구부터 처리하는 데 쓴다.
+    checked_at: Mapped[datetime | None] = mapped_column(index=True)
+
+
+class NotificationEvent(Base):
+    """알림 기준점의 변화 기록 (D-031). 가구의 가장 최근 행이 '지금 알고 있는 행동'이다.
+
+    kind: sent(일반 알림) | safety(안전 알림) | silent(보내지 않고 기준점만 옮김).
+    """
+
+    __tablename__ = "notification_events"
+    __table_args__ = (
+        Index("ix_notification_events_household_created", "household_id", "created_at"),
+    )
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    household_id: Mapped[str] = mapped_column(ForeignKey("households.id"))
+    mode: Mapped[str] = mapped_column(String(8), index=True)
+    recommendation_id: Mapped[str | None] = mapped_column(ForeignKey("recommendations.id"))
+    action_code: Mapped[str] = mapped_column(String(32))
+    kind: Mapped[str] = mapped_column(String(8))
+    reason: Mapped[str] = mapped_column(String(24))
+    delivered: Mapped[int] = mapped_column(Integer, default=0)  # 전달에 성공한 기기 수
+    notify_version: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[datetime]
+
+
+class LivingCardEvent(Base):
+    """생활 카드 '했어요' 기록 (D-035). 실천률 집계용이며 포인트가 아니다.
+
+    같은 카드는 한국 날짜 하루에 한 번만 남는다. 덧붙이기만 한다.
+    """
+
+    __tablename__ = "living_card_events"
+    __table_args__ = (
+        UniqueConstraint("household_id", "code", "kst_date"),
+        Index("ix_living_card_events_household_created", "household_id", "created_at"),
+    )
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    household_id: Mapped[str] = mapped_column(ForeignKey("households.id"))
+    mode: Mapped[str] = mapped_column(String(8), index=True)
+    code: Mapped[str] = mapped_column(String(32))  # LivingCardCode
+    kst_date: Mapped[str] = mapped_column(String(10))  # YYYY-MM-DD (한국 날짜)
+    living_version: Mapped[str] = mapped_column(String(64))
     created_at: Mapped[datetime]
 
 

@@ -98,7 +98,11 @@ class ReasonCode(StrEnum):
     AIR_DATA_STALE = "AIR_DATA_STALE"
     # rules v1.0 (D-024): 하절기 4단계 행동 판단 기준
     INDOOR_TOO_COOL_TO_VENT = "INDOOR_TOO_COOL_TO_VENT"  # 실내가 환기 하한보다 선선함
-    OUTDOOR_HUMID = "OUTDOOR_HUMID"  # 외기 습도가 환기 상한 이상
+    OUTDOOR_HUMID = (
+        "OUTDOOR_HUMID"  # 외기 습도가 환기 상한 이상, 또는 외기 이슬점이 실내보다 낮지 않음(D-029)
+    )
+    # D-036: 집 안 습도를 몰라 이슬점 비교를 할 수 없어 창문 환기 판단을 보류함
+    INDOOR_HUMIDITY_UNKNOWN = "INDOOR_HUMIDITY_UNKNOWN"
     HEAT_INGRESS = "HEAT_INGRESS"  # [2단계] 바깥이 더 더워 열기가 들어옴
     COOLING_REQUIRED = "COOLING_REQUIRED"  # [3단계] 환기 불가 + 주의 임계선 도달
     HEAT_RISK_GUARDRAIL = "HEAT_RISK_GUARDRAIL"  # [4단계] 위험 임계선 도달
@@ -136,6 +140,34 @@ class ComfortFeeling(StrEnum):
     HOT = "hot"  # 더워요
     OK = "ok"  # 딱 좋아요
     COLD = "cold"  # 추워요
+
+
+class IndoorMethod(StrEnum):
+    """집 안 온도를 어디서 읽었나 (D-036)."""
+
+    THERMOMETER = "thermometer"  # 온(습)도계. 저장 source="manual"
+    DISPLAY = "display"  # 난방 룸콘·에어컨 표시 온도. 저장 source="display"
+
+
+class Stickiness(StrEnum):
+    """끈적함 체감 (D-036). 습도를 대신하지 않는다. 기록과 화면 표시에만 쓴다."""
+
+    DRY = "dry"  # 보송해요
+    OK = "ok"  # 보통이에요
+    STICKY = "sticky"  # 끈적해요
+
+
+class WindowDirection(StrEnum):
+    """우리 집 큰 창이 향한 방향 (D-038)."""
+
+    N = "N"
+    NE = "NE"
+    E = "E"
+    SE = "SE"
+    S = "S"
+    SW = "SW"
+    W = "W"
+    NW = "NW"
 
 
 class YesNoUnknown(StrEnum):
@@ -194,3 +226,25 @@ class DemoScenario(StrEnum):
     HEAT_ALERT = "heat_alert"
     COLD_ALERT = "cold_alert"
     NO_INDOOR = "no_indoor"
+
+
+class LivingCardKind(StrEnum):
+    """생활 카드의 종류 (D-033). 4단계 권고(ActionCode)와 별개다."""
+
+    LAUNDRY = "laundry"
+    NIGHT = "night"
+    DEHUMIDIFY = "dehumidify"
+    CONDENSATION = "condensation"
+
+
+class LivingCardCode(StrEnum):
+    """생활 카드 (D-033). 기준값은 config/living_v1.yaml 에만 있고 전부 가정값이다."""
+
+    LAUNDRY_OK = "LAUNDRY_OK"  # 오늘은 널기 좋은 날
+    LAUNDRY_HOLD = "LAUNDRY_HOLD"  # 비·눅눅함·미세먼지로 미루기
+    NIGHT_SETPOINT = "NIGHT_SETPOINT"  # 밤새 식지 않음 + 냉방기 있음 → 설정온도·연속 운전
+    NIGHT_TROPICAL = "NIGHT_TROPICAL"  # 밤새 식지 않음 (냉방기 없음·모름)
+    NIGHT_VENT_LATER = "NIGHT_VENT_LATER"  # 몇 시쯤 바깥이 더 시원해짐
+    DEHUMIDIFY = "DEHUMIDIFY"  # 환기로 습기를 뺄 수 없음
+    DEHUMIDIFIER_NOT_AT_NIGHT = "DEHUMIDIFIER_NOT_AT_NIGHT"  # 여름밤에는 제습기 대신 에어컨 제습
+    CONDENSATION_VENT = "CONDENSATION_VENT"  # 겨울 결로 위험 → 짧은 환기

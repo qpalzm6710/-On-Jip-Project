@@ -827,6 +827,377 @@
         }
       }
     },
+    "/api/v1/push/config": {
+      "get": {
+        "tags": [
+          "push"
+        ],
+        "summary": "Push Config",
+        "operationId": "push_config_api_v1_push_config_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushConfigOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/push/subscriptions": {
+      "post": {
+        "tags": [
+          "push"
+        ],
+        "summary": "Subscribe",
+        "operationId": "subscribe_api_v1_push_subscriptions_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PushSubscriptionIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushSubscriptionOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/push/unsubscribe": {
+      "post": {
+        "tags": [
+          "push"
+        ],
+        "summary": "Unsubscribe",
+        "operationId": "unsubscribe_api_v1_push_unsubscribe_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PushUnsubscribeIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushSubscriptionOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/push/test": {
+      "post": {
+        "tags": [
+          "push"
+        ],
+        "summary": "Send Test",
+        "description": "내 기기로 시험 알림을 보낸다. 권고 내용은 싣지 않는다.",
+        "operationId": "send_test_api_v1_push_test_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushTestOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/living-cards/{code}/done": {
+      "post": {
+        "tags": [
+          "living"
+        ],
+        "summary": "Living Card Done",
+        "description": "지금 보이는 생활 카드에 '했어요'. 같은 카드는 하루에 한 번만 기록된다(중복 요청에 안전).",
+        "operationId": "living_card_done_api_v1_living_cards__code__done_post",
+        "parameters": [
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/LivingCardCode"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LivingCardDoneOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/benefits": {
+      "get": {
+        "tags": [
+          "guide"
+        ],
+        "summary": "Get Benefits",
+        "operationId": "get_benefits_api_v1_benefits_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BenefitsOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/buildings/lookup": {
+      "post": {
+        "tags": [
+          "guide"
+        ],
+        "summary": "Lookup Buildings",
+        "description": "지금 위치로 우리 건물 후보를 찾는다. 위치는 저장하지도 기록하지도 않는다(POST 본문).",
+        "operationId": "lookup_buildings_api_v1_buildings_lookup_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BuildingLookupIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuildingLookupOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/sunlight": {
+      "get": {
+        "tags": [
+          "guide"
+        ],
+        "summary": "Get Sunlight",
+        "operationId": "get_sunlight_api_v1_sunlight_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SunlightOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/demo/scenarios": {
       "get": {
         "tags": [
@@ -1460,6 +1831,240 @@
         "title": "AdminSummary",
         "description": "Top-level counts are cumulative for this mode; `today` is what the 현황 screen shows."
       },
+      "BenefitLink": {
+        "properties": {
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "label",
+          "url"
+        ],
+        "title": "BenefitLink"
+      },
+      "BenefitOut": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "summary": {
+            "type": "string",
+            "title": "Summary"
+          },
+          "details": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Details"
+          },
+          "contact": {
+            "type": "string",
+            "title": "Contact"
+          },
+          "links": {
+            "items": {
+              "$ref": "#/components/schemas/BenefitLink"
+            },
+            "type": "array",
+            "title": "Links"
+          },
+          "show_until": {
+            "type": "string",
+            "format": "date",
+            "title": "Show Until"
+          },
+          "safety_notice": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Safety Notice"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "title",
+          "summary",
+          "details",
+          "contact",
+          "links",
+          "show_until"
+        ],
+        "title": "BenefitOut",
+        "description": "경기도민이 이미 받을 수 있는 제도 한 가지. 온집이 지급하는 혜택이 아니다."
+      },
+      "BenefitsOut": {
+        "properties": {
+          "benefits_version": {
+            "type": "string",
+            "title": "Benefits Version"
+          },
+          "checked_at": {
+            "type": "string",
+            "format": "date",
+            "title": "Checked At"
+          },
+          "lead": {
+            "type": "string",
+            "title": "Lead"
+          },
+          "hidden_for_unanswered": {
+            "type": "boolean",
+            "title": "Hidden For Unanswered"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/BenefitOut"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "benefits_version",
+          "checked_at",
+          "lead",
+          "hidden_for_unanswered",
+          "items"
+        ],
+        "title": "BenefitsOut"
+      },
+      "BuildingLookupIn": {
+        "properties": {
+          "lat": {
+            "type": "number",
+            "maximum": 90.0,
+            "minimum": -90.0,
+            "title": "Lat"
+          },
+          "lon": {
+            "type": "number",
+            "maximum": 180.0,
+            "minimum": -180.0,
+            "title": "Lon"
+          }
+        },
+        "type": "object",
+        "required": [
+          "lat",
+          "lon"
+        ],
+        "title": "BuildingLookupIn",
+        "description": "가입 때 한 번, 지금 위치로 우리 건물 후보를 찾는다. 위치는 저장하지 않는다."
+      },
+      "BuildingLookupOut": {
+        "properties": {
+          "pilot_area": {
+            "type": "string",
+            "title": "Pilot Area"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/BuildingOut"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "pilot_area",
+          "items"
+        ],
+        "title": "BuildingLookupOut"
+      },
+      "BuildingOut": {
+        "properties": {
+          "building_id": {
+            "type": "string",
+            "title": "Building Id"
+          },
+          "dong": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dong"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "floors": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Floors"
+          },
+          "height_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Height M"
+          },
+          "approval_year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approval Year"
+          }
+        },
+        "type": "object",
+        "required": [
+          "building_id",
+          "dong",
+          "name",
+          "floors",
+          "height_m",
+          "approval_year"
+        ],
+        "title": "BuildingOut"
+      },
       "CodeStatus": {
         "type": "string",
         "enum": [
@@ -1779,6 +2384,122 @@
         ],
         "title": "ErrorResponse"
       },
+      "ForecastHourOut": {
+        "properties": {
+          "valid_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Valid At"
+          },
+          "temp_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Temp C"
+          },
+          "humidity_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Humidity Pct"
+          },
+          "pty": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pty"
+          },
+          "wind_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wind Ms"
+          }
+        },
+        "type": "object",
+        "required": [
+          "valid_at"
+        ],
+        "title": "ForecastHourOut"
+      },
+      "ForecastOut": {
+        "properties": {
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "issued_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Issued At"
+          },
+          "fetched_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Fetched At"
+          },
+          "quality": {
+            "$ref": "#/components/schemas/Quality"
+          },
+          "mode": {
+            "$ref": "#/components/schemas/Mode"
+          },
+          "hours": {
+            "items": {
+              "$ref": "#/components/schemas/ForecastHourOut"
+            },
+            "type": "array",
+            "title": "Hours"
+          },
+          "error_type": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProviderErrorType"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "source",
+          "issued_at",
+          "fetched_at",
+          "quality",
+          "mode"
+        ],
+        "title": "ForecastOut",
+        "description": "앞으로 6시간 이내의 예보 (D-032). quality 가 valid 가 아니면 화면에 값을 쓰지 않는다."
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -1997,6 +2718,35 @@
           "my_responses": {
             "$ref": "#/components/schemas/MyResponses"
           },
+          "living_cards": {
+            "items": {
+              "$ref": "#/components/schemas/LivingCardOut"
+            },
+            "type": "array",
+            "title": "Living Cards",
+            "default": []
+          },
+          "living_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Living Version"
+          },
+          "safety_benefit": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BenefitOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "demo_scenario": {
             "anyOf": [
               {
@@ -2055,6 +2805,92 @@
           "housing_type": {
             "$ref": "#/components/schemas/HousingType",
             "default": "unknown"
+          },
+          "monthly_usage_kwh": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 3000.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Monthly Usage Kwh"
+          },
+          "cooling_power_w": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 10000.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cooling Power W"
+          },
+          "contract_type": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "low_voltage",
+                  "high_voltage"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contract Type"
+          },
+          "pays_electricity_separately": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/YesNoUnknown"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "floor": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 80.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Floor"
+          },
+          "window_direction": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WindowDirection"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "building_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Building Id"
           }
         },
         "type": "object",
@@ -2109,6 +2945,85 @@
             "type": "string",
             "format": "date-time",
             "title": "Updated At"
+          },
+          "monthly_usage_kwh": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Monthly Usage Kwh"
+          },
+          "cooling_power_w": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cooling Power W"
+          },
+          "contract_type": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "low_voltage",
+                  "high_voltage"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contract Type"
+          },
+          "pays_electricity_separately": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/YesNoUnknown"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "floor": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Floor"
+          },
+          "window_direction": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WindowDirection"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "building_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Building Id"
           }
         },
         "type": "object",
@@ -2167,11 +3082,97 @@
                 "type": "null"
               }
             ]
+          },
+          "monthly_usage_kwh": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 3000.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Monthly Usage Kwh"
+          },
+          "cooling_power_w": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 10000.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cooling Power W"
+          },
+          "contract_type": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "low_voltage",
+                  "high_voltage"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contract Type"
+          },
+          "pays_electricity_separately": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/YesNoUnknown"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "floor": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 80.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Floor"
+          },
+          "window_direction": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WindowDirection"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "building_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Building Id"
           }
         },
         "type": "object",
         "title": "HouseholdPatch",
-        "description": "PATCH /api/v1/households/current. Omitted fields unchanged; explicit null dong_code=모름."
+        "description": "PATCH /api/v1/households/current. Omitted fields unchanged; explicit null dong_code=모름.\n\nD-030의 세 요금 입력도 explicit null이 '모름으로 되돌리기'다."
       },
       "HousingType": {
         "type": "string",
@@ -2194,6 +3195,27 @@
           "temperature_c": {
             "type": "number",
             "title": "Temperature C"
+          },
+          "humidity_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Humidity Pct"
+          },
+          "stickiness": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Stickiness"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "source": {
             "type": "string",
@@ -2228,6 +3250,33 @@
             "minimum": -10.0,
             "title": "Temperature C"
           },
+          "humidity_pct": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 100.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Humidity Pct"
+          },
+          "method": {
+            "$ref": "#/components/schemas/IndoorMethod",
+            "default": "thermometer"
+          },
+          "stickiness": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Stickiness"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "observed_at": {
             "anyOf": [
               {
@@ -2258,6 +3307,15 @@
           "temperature_c"
         ],
         "title": "IndoorIn"
+      },
+      "IndoorMethod": {
+        "type": "string",
+        "enum": [
+          "thermometer",
+          "display"
+        ],
+        "title": "IndoorMethod",
+        "description": "집 안 온도를 어디서 읽었나 (D-036)."
       },
       "IndoorOut": {
         "properties": {
@@ -2292,6 +3350,27 @@
           },
           "quality": {
             "$ref": "#/components/schemas/Quality"
+          },
+          "humidity_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Humidity Pct"
+          },
+          "stickiness": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Stickiness"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -2305,6 +3384,95 @@
         ],
         "title": "IndoorOut",
         "description": "Present only when an effective indoor reading exists; otherwise HomeResponse.indoor=null."
+      },
+      "LivingCardCode": {
+        "type": "string",
+        "enum": [
+          "LAUNDRY_OK",
+          "LAUNDRY_HOLD",
+          "NIGHT_SETPOINT",
+          "NIGHT_TROPICAL",
+          "NIGHT_VENT_LATER",
+          "DEHUMIDIFY",
+          "DEHUMIDIFIER_NOT_AT_NIGHT",
+          "CONDENSATION_VENT"
+        ],
+        "title": "LivingCardCode",
+        "description": "생활 카드 (D-033). 기준값은 config/living_v1.yaml 에만 있고 전부 가정값이다."
+      },
+      "LivingCardDoneOut": {
+        "properties": {
+          "code": {
+            "$ref": "#/components/schemas/LivingCardCode"
+          },
+          "already_done": {
+            "type": "boolean",
+            "title": "Already Done"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "already_done"
+        ],
+        "title": "LivingCardDoneOut",
+        "description": "생활 카드 '했어요' 기록 (D-035). 실천률 집계용이며 포인트가 아니다."
+      },
+      "LivingCardKind": {
+        "type": "string",
+        "enum": [
+          "laundry",
+          "night",
+          "dehumidify",
+          "condensation"
+        ],
+        "title": "LivingCardKind",
+        "description": "생활 카드의 종류 (D-033). 4단계 권고(ActionCode)와 별개다."
+      },
+      "LivingCardOut": {
+        "properties": {
+          "code": {
+            "$ref": "#/components/schemas/LivingCardCode"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/LivingCardKind"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "basis": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Basis"
+          },
+          "respondable": {
+            "type": "boolean",
+            "title": "Respondable",
+            "default": false
+          },
+          "done_today": {
+            "type": "boolean",
+            "title": "Done Today",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "kind",
+          "title",
+          "message",
+          "basis"
+        ],
+        "title": "LivingCardOut",
+        "description": "생활 카드 (D-033). 4단계 권고와 별개인 참고 안내다.\n\n기준이 확정본에 없는 가정값이므로 화면은 카드마다 '시범 기준'을 밝힌다."
       },
       "MetaOut": {
         "properties": {
@@ -2459,6 +3627,16 @@
             },
             "type": "array",
             "title": "Errors"
+          },
+          "forecast": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ForecastOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -2546,6 +3724,139 @@
         ],
         "title": "ProviderErrorType",
         "description": "Classified provider failure. Only KEY_INACTIVE may be reported as 외부 대기."
+      },
+      "PushConfigOut": {
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          },
+          "public_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Public Key"
+          },
+          "subscription_count": {
+            "type": "integer",
+            "title": "Subscription Count",
+            "default": 0
+          },
+          "daily_cap": {
+            "type": "integer",
+            "title": "Daily Cap"
+          },
+          "quiet_start": {
+            "type": "string",
+            "title": "Quiet Start"
+          },
+          "quiet_end": {
+            "type": "string",
+            "title": "Quiet End"
+          }
+        },
+        "type": "object",
+        "required": [
+          "enabled",
+          "daily_cap",
+          "quiet_start",
+          "quiet_end"
+        ],
+        "title": "PushConfigOut",
+        "description": "알림을 켤 수 있는지와, 켤 때 브라우저가 쓰는 공개 키. 비밀 키는 내려가지 않는다."
+      },
+      "PushKeys": {
+        "properties": {
+          "p256dh": {
+            "type": "string",
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "P256Dh"
+          },
+          "auth": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Auth"
+          }
+        },
+        "type": "object",
+        "required": [
+          "p256dh",
+          "auth"
+        ],
+        "title": "PushKeys"
+      },
+      "PushSubscriptionIn": {
+        "properties": {
+          "endpoint": {
+            "type": "string",
+            "maxLength": 2048,
+            "minLength": 1,
+            "title": "Endpoint"
+          },
+          "keys": {
+            "$ref": "#/components/schemas/PushKeys"
+          }
+        },
+        "type": "object",
+        "required": [
+          "endpoint",
+          "keys"
+        ],
+        "title": "PushSubscriptionIn",
+        "description": "브라우저 `PushSubscription.toJSON()` 그대로. 그 밖의 필드는 버린다."
+      },
+      "PushSubscriptionOut": {
+        "properties": {
+          "subscribed": {
+            "type": "boolean",
+            "title": "Subscribed"
+          },
+          "subscription_count": {
+            "type": "integer",
+            "title": "Subscription Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "subscribed",
+          "subscription_count"
+        ],
+        "title": "PushSubscriptionOut"
+      },
+      "PushTestOut": {
+        "properties": {
+          "delivered": {
+            "type": "integer",
+            "title": "Delivered"
+          }
+        },
+        "type": "object",
+        "required": [
+          "delivered"
+        ],
+        "title": "PushTestOut"
+      },
+      "PushUnsubscribeIn": {
+        "properties": {
+          "endpoint": {
+            "type": "string",
+            "maxLength": 2048,
+            "minLength": 1,
+            "title": "Endpoint"
+          }
+        },
+        "type": "object",
+        "required": [
+          "endpoint"
+        ],
+        "title": "PushUnsubscribeIn"
       },
       "Quality": {
         "type": "string",
@@ -2893,6 +4204,22 @@
             "title": "Tariff Confirmed",
             "default": false
           },
+          "tariff_basis": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "household",
+                  "partial",
+                  "assumed"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tariff Basis"
+          },
           "protected_minutes": {
             "type": "integer",
             "title": "Protected Minutes",
@@ -3108,6 +4435,165 @@
         ],
         "title": "StationOut"
       },
+      "Stickiness": {
+        "type": "string",
+        "enum": [
+          "dry",
+          "ok",
+          "sticky"
+        ],
+        "title": "Stickiness",
+        "description": "끈적함 체감 (D-036). 습도를 대신하지 않는다. 기록과 화면 표시에만 쓴다."
+      },
+      "SunDayOut": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "day": {
+            "type": "string",
+            "format": "date",
+            "title": "Day"
+          },
+          "facing_min": {
+            "type": "integer",
+            "title": "Facing Min"
+          },
+          "sunny_min": {
+            "type": "integer",
+            "title": "Sunny Min"
+          },
+          "uncertain_min": {
+            "type": "integer",
+            "title": "Uncertain Min"
+          },
+          "estimated": {
+            "type": "boolean",
+            "title": "Estimated"
+          },
+          "intervals": {
+            "items": {
+              "$ref": "#/components/schemas/SunIntervalOut"
+            },
+            "type": "array",
+            "title": "Intervals"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "label",
+          "day",
+          "facing_min",
+          "sunny_min",
+          "uncertain_min",
+          "estimated",
+          "intervals"
+        ],
+        "title": "SunDayOut"
+      },
+      "SunIntervalOut": {
+        "properties": {
+          "start": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Start"
+          },
+          "end": {
+            "type": "string",
+            "format": "date-time",
+            "title": "End"
+          }
+        },
+        "type": "object",
+        "required": [
+          "start",
+          "end"
+        ],
+        "title": "SunIntervalOut"
+      },
+      "SunlightOut": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ready",
+              "needs_input",
+              "not_available"
+            ],
+            "title": "Status"
+          },
+          "missing": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Missing",
+            "default": []
+          },
+          "sunlight_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sunlight Version"
+          },
+          "building": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BuildingOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "floor": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Floor"
+          },
+          "window_direction": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WindowDirection"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/SunDayOut"
+            },
+            "type": "array",
+            "title": "Days",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "title": "SunlightOut",
+        "description": "맑은 날 건물 그림자만 본 우리 집 창 일조 (수원 장안구 시범)."
+      },
       "ValidationError": {
         "properties": {
           "loc": {
@@ -3147,6 +4633,21 @@
           "type"
         ],
         "title": "ValidationError"
+      },
+      "WindowDirection": {
+        "type": "string",
+        "enum": [
+          "N",
+          "NE",
+          "E",
+          "SE",
+          "S",
+          "SW",
+          "W",
+          "NW"
+        ],
+        "title": "WindowDirection",
+        "description": "우리 집 큰 창이 향한 방향 (D-038)."
       },
       "YesNoUnknown": {
         "type": "string",

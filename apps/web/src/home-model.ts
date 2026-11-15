@@ -116,7 +116,16 @@ export function indoorLine(home: HomeResponse): string {
   const i = home.indoor;
   if (!i || i.quality === 'missing') return ko.home.indoorLineUnknown;
   if (i.source === 'demo') return ko.home.indoorLineDemo(degrees(i.temperature_c));
-  return ko.home.indoorLine(degrees(i.temperature_c), clock(i.entered_at) ?? ko.evidence.noTime);
+  const t = clock(i.entered_at) ?? ko.evidence.noTime;
+  // [D-036] 룸콘·에어컨 표시값은 출처를 밝힌다(앉은 자리와 다를 수 있다). 습도는 입력한 집만 보인다.
+  if (i.source === 'display') return ko.home.indoorLineDisplay(degrees(i.temperature_c), t);
+  if (i.humidity_pct != null) return ko.home.indoorLineHumidity(degrees(i.temperature_c), `${Math.round(i.humidity_pct)}%`, t);
+  return ko.home.indoorLine(degrees(i.temperature_c), t);
+}
+
+/** [D-036] 집 안 습도를 몰라 창문 판단을 보류했는가 */
+export function humidityHold(home: HomeResponse): boolean {
+  return has(home, 'INDOOR_HUMIDITY_UNKNOWN');
 }
 
 /** [QA X7] 외부 자료를 가져온 시각. 같은 스냅샷이면 같은 값(가장 늦은 fetched_at). */
@@ -163,6 +172,22 @@ export function evidenceSummary(home: HomeResponse): string {
 }
 
 export type Group = { rows: Row[]; source: string };
+
+/** [D-032] 앞으로 6시간 예보. 연결되지 않았으면 묶음 자체가 없고, 믿을 수 없는 예보는 값을 쓰지 않는다. */
+export const FORECAST_ROWS = 6;
+export function forecastGroup(home: HomeResponse): Group | null {
+  const f = home.outdoor.forecast;
+  if (!f) return null;
+  const hours = f.quality === 'valid' ? (f.hours ?? []).slice(0, FORECAST_ROWS) : [];
+  if (!hours.length) return { rows: [{ key: 'forecast', label: ko.evidence.forecast, value: ko.evidence.forecastMissing, muted: true }], source: '' };
+  const rows = hours.map(h => {
+    const temp = h.temp_c == null ? null : degrees(h.temp_c);
+    const rain = h.pty == null ? null : ko.evidence.forecastPty(ko.evidence.ptyCodes[h.pty] ?? ko.common.suspect);
+    const parts = [temp, rain].filter(Boolean);
+    return { key: `forecast-${h.valid_at}`, label: clockShort(h.valid_at) ?? ko.evidence.noTime, value: parts.length ? parts.join(' · ') : ko.common.missing, muted: !parts.length };
+  });
+  return { rows, source: ko.evidence.forecastSource(f.source === 'demo', clockShort(f.issued_at)) };
+}
 export function evidenceGroups(home: HomeResponse): Group[] {
   const v = home.outdoor.values;
   const groups: Group[] = [];
@@ -180,6 +205,8 @@ export function evidenceGroups(home: HomeResponse): Group[] {
     const cause = airCause(home);
     groups.push({ rows: air.map(k => envRow(k, v[k])), source: cause && !ref?.observed_at ? `${src}, ${cause}` : ko.evidence.measured(src, clockShort(ref?.observed_at)) });
   }
+  const forecast = forecastGroup(home);
+  if (forecast) groups.push(forecast);
   const i = home.indoor;
   const indoorRow: Row = i && i.quality !== 'missing'
     ? { key: 'indoor', label: ko.evidence.indoor, value: degrees(i.temperature_c), flag: i.quality === 'stale' ? ko.common.stale : undefined }

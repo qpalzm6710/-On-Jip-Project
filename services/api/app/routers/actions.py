@@ -32,7 +32,8 @@ def record_action(
     household: Household = HOUSEHOLD_DEP,
     db: Session = DB_DEP,
 ):
-    owned_recommendation(db, recommendation_id, household)
+    owned_recommendation(db, recommendation_id, household)  # 404 unless it is this household's
+    now = request.app.state.now()
     row, duplicate = insert_once(
         db,
         ActionEvent(
@@ -43,7 +44,7 @@ def record_action(
             response=body.response,
             reason=body.reason if body.response == "difficult" else None,
             idempotency_key=body.idempotency_key,
-            created_at=request.app.state.now(),
+            created_at=now,
         ),
     )
     response.status_code = 200 if duplicate else 201

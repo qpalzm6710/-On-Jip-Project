@@ -12,9 +12,15 @@ from app.domain.enums import (
     ProviderErrorType,
     Quality,
 )
-from app.domain.env import EnvironmentSnapshot, EnvValue, IndoorReading, ProviderError
+from app.domain.env import (
+    EnvironmentSnapshot,
+    EnvValue,
+    ForecastResult,
+    IndoorReading,
+    ProviderError,
+)
 from app.domain.regions import Region
-from app.providers.base import AirProvider, WeatherProvider
+from app.providers.base import AirProvider, ForecastProvider, WeatherProvider
 from app.rules.config import RulesConfig
 
 UNITS = {
@@ -40,6 +46,33 @@ def apply_staleness(value: EnvValue, now: datetime, max_age_min: int) -> EnvValu
     return value.model_copy()
 
 
+async def _forecast(provider, region, mode, rules, now) -> ForecastResult:
+    """예보를 읽어 최신성·모드를 확인한다. 실패는 missing 이며 값을 지어내지 않는다."""
+    try:
+        result = await provider.get_forecast(region, now)
+    except Exception:
+        # 예외 문구에는 인증 정보가 섞일 수 있어 싣지 않는다.
+        return ForecastResult.missing(
+            "kma",
+            mode,
+            now,
+            error=ProviderError(
+                provider="kma",
+                error_type=ProviderErrorType.UPSTREAM_UNAVAILABLE,
+                occurred_at=now,
+            ),
+        )
+    if result.mode != mode or (mode == Mode.LIVE and result.source == "demo"):
+        return ForecastResult.missing("kma", mode, now)
+    if (
+        result.quality == Quality.VALID
+        and result.issued_at is not None
+        and now - result.issued_at > timedelta(minutes=rules.stale_after_min.kma_forecast)
+    ):
+        return result.model_copy(update={"quality": Quality.STALE})
+    return result
+
+
 async def build_snapshot(
     region: Region | None,
     mode: Mode,
@@ -47,14 +80,25 @@ async def build_snapshot(
     air: AirProvider,
     rules: RulesConfig,
     now: datetime,
+    forecast: ForecastProvider | None = None,
 ) -> EnvironmentSnapshot:
     values = {key: EnvValue.missing(key, UNITS[key], "unavailable", mode, now) for key in EnvKey}
     errors = []
     grid = station = None
+    forecast_result = None
     if region is not None:
-        results = await asyncio.gather(
-            weather.get_current(region, now), air.get_current(region, now), return_exceptions=True
+        *results, forecast_result = await asyncio.gather(
+            weather.get_current(region, now),
+            air.get_current(region, now),
+            _forecast(forecast, region, mode, rules, now)
+            if forecast is not None
+            else asyncio.sleep(0),
+            return_exceptions=True,
         )
+        if isinstance(forecast_result, BaseException):
+            if not isinstance(forecast_result, Exception):
+                raise forecast_result
+            forecast_result = None
         for result, provider, keys in zip(
             results, ("kma", "airkorea"), (WEATHER_KEYS, AIR_KEYS), strict=True
         ):
@@ -108,6 +152,7 @@ async def build_snapshot(
         station=station,
         errors=errors,
         data_status=status,
+        forecast=forecast_result,
     )
 
 

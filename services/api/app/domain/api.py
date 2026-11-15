@@ -6,7 +6,9 @@ The exported OpenAPI document lives at docs/openapi_p0.json (regenerate with
 Error responses use {"error": {"code": ErrorCode, "message": str}} with codes from design 14.2.
 """
 
+from datetime import date
 from enum import StrEnum
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
 
@@ -21,10 +23,15 @@ from .enums import (
     EnvKey,
     HeatingType,
     HousingType,
+    IndoorMethod,
+    LivingCardCode,
+    LivingCardKind,
     Mode,
     Outcome,
     ProviderErrorType,
     Quality,
+    Stickiness,
+    WindowDirection,
     YesNoUnknown,
 )
 from .env import UtcDatetime
@@ -68,6 +75,16 @@ class RegionSearchResponse(BaseModel):
 # ---------- households ----------
 
 
+# D-030 요금 환산의 가구별 입력. 범위는 판단 기준값이 아니라 오입력을 거르는 입력 검증이다
+# (예: 원 단위 금액을 kWh 칸에 넣는 실수). 주택용 가구의 현실적인 상한보다 넉넉하게 둔다.
+MonthlyUsageKwh = Annotated[float, Field(gt=0, le=3000)]
+CoolingPowerW = Annotated[float, Field(gt=0, le=10000)]
+TariffContract = Literal["low_voltage", "high_voltage"]
+TariffBasis = Literal["household", "partial", "assumed"]
+# D-038 일조 계산용 층. 0은 반지하. 상한은 입력 실수를 거르는 값이다.
+Floor = Annotated[int, Field(ge=0, le=80)]
+
+
 class HouseholdIn(BaseModel):
     """POST /api/v1/households. dong_code=None means 모름. All fields accept 'unknown'."""
 
@@ -75,15 +92,34 @@ class HouseholdIn(BaseModel):
     has_cooling: YesNoUnknown = YesNoUnknown.UNKNOWN
     heating_type: HeatingType = HeatingType.UNKNOWN
     housing_type: HousingType = HousingType.UNKNOWN
+    # D-030 요금 환산의 가구별 입력. 모두 선택이며 null=모름(그때는 가정값으로 계산한다).
+    monthly_usage_kwh: MonthlyUsageKwh | None = None
+    cooling_power_w: CoolingPowerW | None = None
+    contract_type: TariffContract | None = None
+    # D-037·D-038 가입 문항. 모두 선택이며 null=모름.
+    pays_electricity_separately: YesNoUnknown | None = None  # 전기요금을 따로 내나요
+    floor: Floor | None = None  # 0 = 반지하
+    window_direction: WindowDirection | None = None
+    building_id: str | None = Field(default=None, max_length=40)  # 수원 장안구 시범 건물
 
 
 class HouseholdPatch(BaseModel):
-    """PATCH /api/v1/households/current. Omitted fields unchanged; explicit null dong_code=모름."""
+    """PATCH /api/v1/households/current. Omitted fields unchanged; explicit null dong_code=모름.
+
+    D-030의 세 요금 입력도 explicit null이 '모름으로 되돌리기'다.
+    """
 
     dong_code: str | None = None
     has_cooling: YesNoUnknown | None = None
     heating_type: HeatingType | None = None
     housing_type: HousingType | None = None
+    monthly_usage_kwh: MonthlyUsageKwh | None = None
+    cooling_power_w: CoolingPowerW | None = None
+    contract_type: TariffContract | None = None
+    pays_electricity_separately: YesNoUnknown | None = None
+    floor: Floor | None = None
+    window_direction: WindowDirection | None = None
+    building_id: str | None = Field(default=None, max_length=40)
 
 
 class HouseholdOut(BaseModel):
@@ -96,6 +132,13 @@ class HouseholdOut(BaseModel):
     housing_type: HousingType
     created_at: UtcDatetime
     updated_at: UtcDatetime
+    monthly_usage_kwh: float | None = None  # D-030, null=모름
+    cooling_power_w: float | None = None
+    contract_type: TariffContract | None = None
+    pays_electricity_separately: YesNoUnknown | None = None  # D-037, null=모름
+    floor: int | None = None  # D-038, 0 = 반지하
+    window_direction: WindowDirection | None = None
+    building_id: str | None = None
 
 
 # ---------- home ----------
@@ -127,11 +170,33 @@ class ProviderErrorOut(BaseModel):
     occurred_at: UtcDatetime
 
 
+class ForecastHourOut(BaseModel):
+    valid_at: UtcDatetime
+    temp_c: float | None = None
+    humidity_pct: float | None = None
+    pty: float | None = None
+    wind_ms: float | None = None
+
+
+class ForecastOut(BaseModel):
+    """앞으로 6시간 이내의 예보 (D-032). quality 가 valid 가 아니면 화면에 값을 쓰지 않는다."""
+
+    source: str
+    issued_at: UtcDatetime | None  # 발표 시각
+    fetched_at: UtcDatetime
+    quality: Quality
+    mode: Mode
+    hours: list[ForecastHourOut] = Field(default_factory=list)  # 지금 이후의 시각만
+    error_type: ProviderErrorType | None = None
+
+
 class OutdoorOut(BaseModel):
     values: dict[EnvKey, EnvValueOut]  # every key present; missing values have value=null
     station: StationOut | None
     grid: dict[str, int] | None  # {"nx":..,"ny":..}
     errors: list[ProviderErrorOut]
+    # D-032: 초단기예보. 연결되지 않았거나 동네를 모르면 null.
+    forecast: ForecastOut | None = None
 
 
 class IndoorOut(BaseModel):
@@ -139,10 +204,13 @@ class IndoorOut(BaseModel):
 
     observation_id: str | None
     temperature_c: float
-    source: str  # "manual" | "demo"
+    # "manual"(온습도계) | "display"(룸콘·에어컨 표시, D-036) | "demo"
+    source: str
     observed_at: UtcDatetime
     entered_at: UtcDatetime
     quality: Quality  # valid | stale
+    humidity_pct: float | None = None  # D-029: 실내 상대습도(%). 입력한 가구만 값이 있다
+    stickiness: Stickiness | None = None  # D-036: 끈적함 체감. 습도를 대신하지 않는다
 
 
 class RecommendationOut(BaseModel):
@@ -236,6 +304,9 @@ class ReportOut(BaseModel):
     saved_kwh: float | None = None  # 아낀 전력량. 요금 기준 확정 전에는 None
     saved_won: int | None = None  # 누진 한계비용 기준 절감액 (D-028)
     tariff_confirmed: bool = False
+    # 금액이 무엇을 기준으로 계산됐는가 (D-030). 금액이 없으면 None.
+    #   household = 월 사용량·소비전력 모두 가구 입력 / partial = 하나만 / assumed = 둘 다 가정값
+    tariff_basis: TariffBasis | None = None
     # [2] 건강 체감
     protected_minutes: int = 0
     protective_done_count: int = 0
@@ -252,6 +323,22 @@ class MyResponses(BaseModel):
     comfort: ComfortFeeling | None = None
 
 
+class LivingCardOut(BaseModel):
+    """생활 카드 (D-033). 4단계 권고와 별개인 참고 안내다.
+
+    기준이 확정본에 없는 가정값이므로 화면은 카드마다 '시범 기준'을 밝힌다.
+    """
+
+    code: LivingCardCode
+    kind: LivingCardKind
+    title: str
+    message: str
+    basis: list[str]  # 무엇을 보고 판단했는지
+    # D-035: '했어요'로 실천을 기록할 수 있는 카드인가 (알림성 카드는 false). 포인트는 없다.
+    respondable: bool = False
+    done_today: bool = False  # 오늘 이미 '했어요'를 눌렀는가
+
+
 class HomeResponse(BaseModel):
     mode: Mode
     household: HouseholdOut
@@ -265,6 +352,11 @@ class HomeResponse(BaseModel):
     notices: list[Notice]
     rule_version: str
     my_responses: MyResponses  # this household's answers to the current recommendation
+    # D-033: 생활 카드. 낼 것이 없거나 위험 구간이면 빈 목록.
+    living_cards: list[LivingCardOut] = []
+    living_version: str | None = None
+    # D-037: 4단계 안전 안내 중에만 붙는 제도 안내(경기 기후보험 청구). 아니면 null.
+    safety_benefit: "BenefitOut | None" = None
     demo_scenario: DemoScenario | None = None  # demo mode only, always null in live
     generated_at: UtcDatetime
 
@@ -274,6 +366,11 @@ class HomeResponse(BaseModel):
 
 class IndoorIn(BaseModel):
     temperature_c: float = Field(ge=-10, le=50)
+    # D-029: 온습도계가 있는 가구만 입력. 0은 관측될 수 없는 값이라 받지 않는다
+    humidity_pct: float | None = Field(default=None, gt=0, le=100)
+    # D-036: 어디서 읽은 온도인가. 룸콘·에어컨 표시값은 습도 없이 온도만 받는다.
+    method: IndoorMethod = IndoorMethod.THERMOMETER
+    stickiness: Stickiness | None = None  # 끈적함 체감 (선택)
     observed_at: UtcDatetime | None = None  # default: now
     location: str | None = Field(default=None, max_length=32)
 
@@ -281,6 +378,8 @@ class IndoorIn(BaseModel):
 class IndoorCreated(BaseModel):
     observation_id: str
     temperature_c: float
+    humidity_pct: float | None = None
+    stickiness: Stickiness | None = None
     source: str
     observed_at: UtcDatetime
     entered_at: UtcDatetime
@@ -302,6 +401,13 @@ class ActionOut(BaseModel):
     reason: DifficultReason | None
     created_at: UtcDatetime
     duplicate: bool  # true if this idempotency_key was already stored (no new row)
+
+
+class LivingCardDoneOut(BaseModel):
+    """생활 카드 '했어요' 기록 (D-035). 실천률 집계용이며 포인트가 아니다."""
+
+    code: LivingCardCode
+    already_done: bool  # 오늘 이미 기록돼 있었는가
 
 
 class ComfortIn(BaseModel):
@@ -467,6 +573,46 @@ class DemoScenarioSelect(BaseModel):
     scenario: DemoScenario
 
 
+# ---------- web push (D-031) ----------
+
+
+class PushConfigOut(BaseModel):
+    """알림을 켤 수 있는지와, 켤 때 브라우저가 쓰는 공개 키. 비밀 키는 내려가지 않는다."""
+
+    enabled: bool
+    public_key: str | None = None
+    subscription_count: int = 0  # 이 가구에 등록된 기기 수
+    # 화면 안내문이 설정값과 어긋나지 않도록 발송 기준도 함께 준다 (config/notify_v1.yaml).
+    daily_cap: int
+    quiet_start: str  # "HH:MM", 한국 시간
+    quiet_end: str
+
+
+class PushKeys(BaseModel):
+    p256dh: str = Field(min_length=1, max_length=256)
+    auth: str = Field(min_length=1, max_length=64)
+
+
+class PushSubscriptionIn(BaseModel):
+    """브라우저 `PushSubscription.toJSON()` 그대로. 그 밖의 필드는 버린다."""
+
+    endpoint: str = Field(min_length=1, max_length=2048)
+    keys: PushKeys
+
+
+class PushUnsubscribeIn(BaseModel):
+    endpoint: str = Field(min_length=1, max_length=2048)
+
+
+class PushSubscriptionOut(BaseModel):
+    subscribed: bool
+    subscription_count: int
+
+
+class PushTestOut(BaseModel):
+    delivered: int  # 전달에 성공한 기기 수
+
+
 # ---------- meta ----------
 
 
@@ -475,3 +621,90 @@ class MetaOut(BaseModel):
     rule_version: str
     region_context_status: str
     demo_scenarios_enabled: bool
+
+
+# ---------- benefits (D-037) ----------
+
+
+class BenefitLink(BaseModel):
+    label: str
+    url: str
+
+
+class BenefitOut(BaseModel):
+    """경기도민이 이미 받을 수 있는 제도 한 가지. 온집이 지급하는 혜택이 아니다."""
+
+    code: str
+    title: str
+    summary: str
+    details: list[str]
+    contact: str  # 대상 여부는 여기에 물어본다
+    links: list[BenefitLink]
+    show_until: date  # 이 정보를 다시 확인해야 하는 날
+    safety_notice: str | None = None
+
+
+class BenefitsOut(BaseModel):
+    benefits_version: str
+    checked_at: date  # 조사일
+    lead: str
+    # 전기요금을 따로 내는지 답하지 않아 숨긴 항목이 있는가 (설정에서 답하면 보인다)
+    hidden_for_unanswered: bool
+    items: list[BenefitOut]
+
+
+# ---------- sunlight (D-038) ----------
+
+
+class BuildingOut(BaseModel):
+    building_id: str
+    dong: str | None
+    name: str | None
+    floors: int | None
+    height_m: float | None  # 기록된 높이. 기록이 0이면 null
+    approval_year: int | None
+
+
+class BuildingLookupIn(BaseModel):
+    """가입 때 한 번, 지금 위치로 우리 건물 후보를 찾는다. 위치는 저장하지 않는다."""
+
+    lat: float = Field(ge=-90, le=90)
+    lon: float = Field(ge=-180, le=180)
+
+
+class BuildingLookupOut(BaseModel):
+    pilot_area: str  # 건물 자료가 있는 시범 범위
+    items: list[BuildingOut]  # 이 점을 품은 건물 먼저, 그다음 가까운 순
+
+
+class SunIntervalOut(BaseModel):
+    start: UtcDatetime
+    end: UtcDatetime
+
+
+class SunDayOut(BaseModel):
+    key: str
+    label: str  # 동지 / 하지
+    day: date
+    facing_min: int  # 주변 건물이 없다면 창 앞에 해가 있는 시간(분)
+    sunny_min: int  # 주변 건물 그림자를 넣고도 해가 드는 시간(분)
+    uncertain_min: int  # 높이를 모르는 건물 때문에 판단하지 못한 시간(분)
+    estimated: bool  # 층수로 추정한 건물 높이가 결과를 갈랐는가
+    intervals: list[SunIntervalOut]
+
+
+class SunlightOut(BaseModel):
+    """맑은 날 건물 그림자만 본 우리 집 창 일조 (수원 장안구 시범)."""
+
+    status: Literal["ready", "needs_input", "not_available"]
+    # needs_input 일 때 무엇을 더 알려 줘야 하는가: building | floor | window_direction
+    missing: list[str] = []
+    sunlight_version: str | None = None
+    building: BuildingOut | None = None
+    floor: int | None = None
+    window_direction: WindowDirection | None = None
+    days: list[SunDayOut] = []
+
+
+# HomeResponse.safety_benefit refers to BenefitOut, defined below it.
+HomeResponse.model_rebuild()

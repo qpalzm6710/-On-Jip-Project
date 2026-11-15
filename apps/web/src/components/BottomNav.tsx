@@ -3,10 +3,11 @@ import { Link } from 'react-router-dom';
 import { ko } from '../copy/ko';
 import { Icon, type IconName } from './Icon';
 
-type Tab = 'home' | 'history' | 'settings';
+type Tab = 'home' | 'history' | 'benefits' | 'settings';
 const tabs: { id: Tab; to: string; icon: IconName }[] = [
   { id: 'home', to: '/home', icon: 'house' },
   { id: 'history', to: '/history', icon: 'list' },
+  { id: 'benefits', to: '/benefits', icon: 'shield' }, // [D-037] 제도 안내
   { id: 'settings', to: '/settings', icon: 'sliders' },
 ];
 

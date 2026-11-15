@@ -1,7 +1,7 @@
 // Development-only, in-memory UI fixtures for the demo flow. Not a rule engine or a live fallback.
 // 값은 전부 mode=demo, source=demo이며 화면 확인용이다. 운영 빌드에는 포함되지 않는다(api.ts 참고).
 import { ApiError } from './api';
-import type { ActionCode, ActionIn, ActionOut, AdminCodeIssued, AdminCodeList, AdminRecentRecords, AdminSummary, ComfortIn, ComfortOut, DemoScenario, DemoScenarioInfo, EnvKey, EnvValueOut, HistoryItem, HomeResponse, HouseholdIn, HouseholdOut, IndoorIn, IndoorOut, MetaOut, RegionOut } from './contracts';
+import type { ActionCode, ActionIn, ActionOut, AdminCodeIssued, AdminCodeList, AdminRecentRecords, AdminSummary, ComfortIn, ComfortOut, DemoScenario, DemoScenarioInfo, EnvKey, EnvValueOut, HistoryItem, HomeResponse, HouseholdIn, HouseholdOut, IndoorIn, IndoorOut, LivingCardDoneOut, MetaOut, PushConfigOut, RegionOut, SunlightOut, BenefitsOut } from './contracts';
 
 const stamp = () => new Date().toISOString();
 const scenarioItems: DemoScenarioInfo[] = [
@@ -44,10 +44,16 @@ const fixtures: Record<DemoScenario, { values: Values; indoor: number | null; ac
   shelter_needed: { values: { temp_c: 33, humidity_pct: 55, pty: 0, wind_ms: 1.0, pm10_grade: 1, pm25_grade: 1 }, indoor: 31, action: 'GO_SHELTER', reasons: ['HEAT_RISK_GUARDRAIL', 'COOLING_UNAVAILABLE'], withheld: ['VENTILATE'] },
 };
 
+// [D-037] 화면 확인용 제도 안내. 실제 내용은 서버 config/benefits_v1.yaml 에 있다.
+const mockBenefits: BenefitsOut = {
+  benefits_version: 'mock', checked_at: '2026-11-11', lead: '온집은 지원 대상인지 판단하지 않아요. 해당되는지는 적힌 곳에 물어봐 주세요.', hidden_for_unanswered: true,
+  items: [{ code: 'GG_CLIMATE_INSURANCE', title: '경기 기후보험', summary: '경기도민은 따로 신청하지 않아도 자동으로 가입돼 있어요.', details: ['보험금은 직접 청구해야 해요.'], contact: '경기 기후보험 콜센터 02-2078-4548', links: [{ label: '경기도 기후보험 안내', url: 'https://www.gg.go.kr/gg_insure' }], show_until: '2027-04-10', safety_notice: '더위나 추위로 진료를 받았다면 경기 기후보험으로 진단비를 청구할 수 있어요.' }],
+};
+
 export function makeMockHome(scenario: DemoScenario = 'no_indoor'): HomeResponse {
   const at = stamp();
   const f = fixtures[scenario];
-  const household: HouseholdOut = { id: 'mock-household', mode: 'demo', dong_code: null, region: null, has_cooling: 'unknown', heating_type: 'unknown', housing_type: 'unknown', created_at: at, updated_at: at };
+  const household: HouseholdOut = { id: 'mock-household', mode: 'demo', dong_code: null, region: null, has_cooling: 'unknown', heating_type: 'unknown', housing_type: 'unknown', created_at: at, updated_at: at, pays_electricity_separately: null, floor: null, window_direction: null, building_id: null };
   const indoor: IndoorOut | null = f.indoor === null ? null : { observation_id: null, temperature_c: f.indoor, source: 'demo', observed_at: at, entered_at: at, quality: 'valid' };
   return {
     mode: 'demo', household, status_sentence: '', data_status: 'ok',
@@ -56,6 +62,8 @@ export function makeMockHome(scenario: DemoScenario = 'no_indoor'): HomeResponse
     indoor, region_context: { status: '자료 미확보', display_text: '지역 열환경 자료 준비 중' },
     notices: [{ code: 'DEMO_DATA', message: '시연 데이터입니다' }, { code: 'HEAT_RULES_V1', message: '하절기 폭염 대응 4단계 기준으로 안내해요. 시범 운영 중이에요.' }],
     rule_version: 'mock-ui-v0', my_responses: { action: null, action_reason: null, comfort: null }, demo_scenario: scenario, generated_at: at,
+    // [D-037] 안전 안내 시연에서만 경기 기후보험 청구 안내가 붙는다.
+    safety_benefit: f.reasons.includes('HEAT_RISK_GUARDRAIL') ? mockBenefits.items[0] : null,
   };
 }
 
@@ -76,7 +84,8 @@ function recommendation() {
   events.unshift({ type: 'recommendation', id: home.recommendation.recommendation_id, recommendation_id: home.recommendation.recommendation_id, occurred_at: stamp(), title: home.recommendation.title, action_code: home.recommendation.action_code });
 }
 const scenarios = () => ({ current: home.demo_scenario ?? null, items: scenarioItems });
-const setHousehold = (body: HouseholdIn) => { const region = regions.find(r => r.dong_code === body.dong_code) ?? null; home.household = { ...home.household, ...body, dong_code: region?.dong_code ?? null, region, updated_at: stamp() } as HouseholdOut; };
+// [D-030] dong_code가 없는 PATCH(요금 입력만 고칠 때)는 동네를 건드리지 않는다.
+const setHousehold = (body: HouseholdIn) => { const region = 'dong_code' in body ? regions.find(r => r.dong_code === body.dong_code) ?? null : home.household.region; home.household = { ...home.household, ...body, dong_code: region?.dong_code ?? null, region, updated_at: stamp() } as HouseholdOut; };
 
 export async function mockRequest(path: string, method: string, body?: unknown): Promise<unknown> {
   // This additional guard also prevents accidental direct use in a production context.
@@ -120,9 +129,16 @@ export async function mockRequest(path: string, method: string, body?: unknown):
   if (!householdExists) throw new ApiError(401, 'AUTH_REQUIRED', '참여 코드(모의 HJK247)를 넣거나 코드 없이 시연 보기로 모의 가구를 만들어 주세요.');
   if (route.endsWith('/households/current')) { if (method === 'PATCH') { setHousehold(body as HouseholdIn); recommendation(); } return structuredClone(home.household); }
   if (route.endsWith('/home')) return structuredClone(home);
+  if (route.endsWith('/benefits')) return structuredClone(mockBenefits);
+  // [D-038] 모의 서버에는 건물 자료가 없다.
+  if (route.endsWith('/sunlight')) return { status: 'not_available' } satisfies SunlightOut;
+  if (route.endsWith('/buildings/lookup')) throw new ApiError(404, 'NOT_FOUND', '건물 자료가 없는 지역이에요.');
+  if (route.includes('/living-cards/') && method === 'POST') { const code = route.split('/').at(-2)!; return { code, already_done: false } as LivingCardDoneOut; }
+  // [D-031] 모의 서버는 알림을 보내지 않는다. 화면 확인용으로 '준비 중' 상태만 돌려준다.
+  if (route.endsWith('/push/config')) return { enabled: false, public_key: null, subscription_count: 0, daily_cap: 2, quiet_start: '22:30', quiet_end: '07:00' } satisfies PushConfigOut;
   if (route.endsWith('/demo/scenarios')) return scenarios();
   if (route.endsWith('/demo/scenario') && method === 'PUT') { applyScenario((body as { scenario: DemoScenario }).scenario); recommendation(); return scenarios(); }
-  if (route.endsWith('/indoor-observations') && method === 'POST') { home.indoor = { observation_id: `mock-indoor-${events.length}`, temperature_c: (body as IndoorIn).temperature_c, source: 'manual', observed_at: stamp(), entered_at: stamp(), quality: 'valid' }; events.unshift({ type: 'indoor', id: home.indoor.observation_id!, occurred_at: stamp(), temperature_c: home.indoor.temperature_c }); recommendation(); return structuredClone(home.indoor); }
+  if (route.endsWith('/indoor-observations') && method === 'POST') { home.indoor = { observation_id: `mock-indoor-${events.length}`, temperature_c: (body as IndoorIn).temperature_c, humidity_pct: (body as IndoorIn).humidity_pct ?? null, stickiness: (body as IndoorIn).stickiness ?? null, source: (body as IndoorIn).method === 'display' ? 'display' : 'manual', observed_at: stamp(), entered_at: stamp(), quality: 'valid' }; events.unshift({ type: 'indoor', id: home.indoor.observation_id!, occurred_at: stamp(), temperature_c: home.indoor.temperature_c }); recommendation(); return structuredClone(home.indoor); }
   if (route.endsWith('/actions') && method === 'POST') {
     const input = body as ActionIn; const existing = stored.get(input.idempotency_key); if (existing) return { ...existing, duplicate: true };
     const result: ActionOut = { action_event_id: `mock-action-${events.length}`, recommendation_id: home.recommendation.recommendation_id, response: input.response, reason: input.reason ?? null, created_at: stamp(), duplicate: false }; stored.set(input.idempotency_key, result); home.my_responses.action = result.response; home.my_responses.action_reason = result.reason;

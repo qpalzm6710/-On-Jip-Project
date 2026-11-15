@@ -1,0 +1,157 @@
+# 온집(On-Jip) 인수인계
+
+> 저장소: https://github.com/qpalzm6710/-On-Jip-Project
+> 갱신: 2026-11-15. 이전 판은 모두 `docs/archive/`에 원문 그대로 있다(맨 아래 표).
+> **한 줄 상태:** 통합 기준을 정했다(D-040). [가] `feature/mvp-public-info`를 PR #14로 `main`에 넣기 직전이며,
+> 운영 DB 상태 확인과 마이그레이션이 남았다.
+
+---
+
+## 0. 새 세션에서 먼저 할 일
+
+1. `AGENTS.md`(절대 규칙 10개), 이 문서, `docs/DECISIONS.md`의 D-029~D-040을 읽는다.
+2. `main` 푸시는 곧 Vercel `onjip-live` 운영 배포다. **운영 DB 마이그레이션 → `main` 머지** 순서를 지킨다(2절).
+3. 사용자는 터미널·Vercel 경험이 적다. 명령은 실제 경로로, 한 줄씩, 쉬운 한국어로 안내한다.
+   DB 주소·비밀번호·API 키는 대화창·문서·커밋에 적지 않는다.
+4. 사용자 PC에는 GitHub CLI(`gh`)가 설치·로그인되어 있다(2026-11-15). PR 조회·생성은 `gh`로 한다.
+
+---
+
+## 1. 지금 상태
+
+### 1.1 서비스 방향 (2026-11-14 팀 결정, D-035~D-039)
+
+- **공공 정보 서비스.** 포인트·쿠폰·구독 할인·광고 없음. 경기도민이 이미 받을 수 있는 제도(경기 기후보험 등 6가지)로 연결하고,
+  판단 정보를 무료로 준다. 운영비는 공모·공공 협력.
+- **실내 데이터 혼합.** 온습도계 실측, 또는 룸콘·에어컨 표시 온도 + 끈적함 체감. 습도를 모르면 창문 판단을 보류한다.
+- **알림은 바깥 날씨 기반만 자동.** 집 안 값이 필요한 알림은 입력 직후에만.
+- **경기기후플랫폼은 수원 장안구 창 일조**(건물 그림자)로 쓴다.
+- 4단계 폭염 판단 기준(D-024)과 한전 누진 한계비용 요금 환산(D-028)은 그대로다.
+
+### 1.2 브랜치 통합 기준 (2026-11-15 사용자 결정, D-040)
+
+| 항목 | 결정 |
+| --- | --- |
+| 기준 줄기 | [가] `feature/mvp-public-info` (PR #14) |
+| [나] 가구 위치·집 주변 더위 강도 | 가져오지 않음. 위치는 저장하지 않는다 |
+| 뽀송 캐시 | 폐지 확정 |
+| 습도 모를 때 창문 판단 | 보류 유지 |
+| [나] demo 생활 카드 장면 6종 | [가] 머지 뒤 별도 PR로 옮긴다 |
+| 번호 | 새 결정 D-041~, 새 마이그레이션 0012~ |
+
+### 1.3 브랜치와 PR (2026-11-15 `gh`로 확인)
+
+| PR | 내용 | 상태 |
+| --- | --- | --- |
+| #14 | `feature/mvp-public-info` → `main` (D-029~D-040, 마이그레이션 0006~0011) | 열림. 충돌 없음, Vercel 빌드 성공. **운영 DB 확인 뒤 머지** |
+| #4 | `docs/handoff` → `main` (2026-11-10 인수인계) | 열림. 내용은 `docs/archive/HANDOFF_2026-11-10.md`로 옮겼다. #14 머지 뒤 닫는다 |
+| #5~#13 | D-029~D-034 단계별 PR, [나] 줄기 PR | 닫힘 |
+| #1~#3 | D-024~D-028 | 머지됨 |
+
+---
+
+## 2. `main`에 넣는 순서
+
+1. **운영 DB 확인** (사용자). Vercel → Storage → `onjip-live-db` → Open in Neon → SQL Editor.
+   편집 칸의 예제 SQL을 모두 지우고 아래만 붙여넣어 Run(읽기 전용).
+
+   ```sql
+   select
+     (select string_agg(version_num, ',') from alembic_version) as revision,
+     to_regclass('public.living_card_events') is not null as living_card_events,
+     to_regclass('public.point_ledger') is not null as point_ledger,
+     exists (select 1 from information_schema.columns
+             where table_name = 'households' and column_name = 'loc_lat') as loc_lat;
+   ```
+
+   | 결과 | 뜻 | 다음 |
+   | --- | --- | --- |
+   | `0011`, true, false, false | [가] 기준으로 이미 올라감 | 3번으로 |
+   | `0005`, false, false, false | 아직 안 올라감 | 2번 마이그레이션 실행 |
+   | `0010`/`0011`, false, true, true | [나]의 0010이 먼저 들어감 | 보정 마이그레이션 `0012`를 만든 뒤 2번 |
+   | 그 밖 / 오류 | 예상 밖 | 결과를 보고 판단 |
+
+   주의: 2026-11-15에 SQL Editor의 Neon 기본 예제가 한 번 실행되어 운영 DB에 서비스와 무관한 `playing_with_neon` 표가 생겼다.
+   앱에는 영향이 없다. 지울지는 사용자와 정한다.
+
+2. **마이그레이션** (사용자, PowerShell, 한 줄씩. 머지할 브랜치에서 실행한다)
+
+   ```
+   cd "C:\Users\qpalz\Desktop\고려대 2026\AI 소비자행동 사회혁신 프로젝트\프로젝트\확정 아이디어\on-jip"
+   git checkout feature/mvp-public-info
+   git pull
+   $env:APP_MODE='live'; $env:DATABASE_URL='여기에_Neon_주소'
+   uv run python scripts/migrate.py
+   ```
+
+   기대 결과: `0005 -> 0011`(또는 보정 시 `-> 0012`). `migrate.py`를 다시 실행하는 것만으로는 [가]·[나]를 구분할 수 없으므로
+   반드시 1번 SQL을 먼저 본다.
+
+3. **PR #14 머지** — Create a merge commit. 그 뒤 Vercel 배포 완료와 접속을 사용자가 확인한다.
+4. **머지 직후 정리**
+   - PR #4 닫기.
+   - [나] 보존 태그: `archive/na-household-sampling`, `archive/na-demo-scenes`.
+   - 삭제: D-029~D-034 브랜치 6개(내용은 모두 `main`에 있음), `feat/*` 3개(이미 머지), `docs/handoff`, `feature/mvp-public-info`.
+     삭제한 브랜치는 닫힌 PR 화면의 Restore branch로 되살릴 수 있다.
+5. Vercel `onjip-live`의 `DATABASE_URL` 값 확인(2026-11-10판 7.4절, 500 오류 이력), `POINTS_PATH`가 있으면 삭제.
+   `onjip-demo` 프로젝트를 만들었다면 demo DB에도 같은 마이그레이션.
+
+---
+
+## 3. 머지 뒤 작업 (`main`에서 새 브랜치 → PR 하나씩)
+
+| 순서 | 브랜치(안) | 내용 |
+| --- | --- | --- |
+| 1 | `feature/demo-scenes-v2` | [나]의 demo 생활 카드 장면 6종을 `main` 기준으로 옮김(D-040 5항, 새 결정 번호) |
+| 2 | `docs/spec-v2` | 기획·기능 명세서 재정리 |
+| 3 | `feature/daily-timeline` | 「오늘 우리 집 시간표」 — **구현 여부 미정**. 기상청 단기예보(`getVilageFcst`, 이미 쓰는 `VilageFcstInfoService_2.0`의 같은 서비스, 명세는 `docs/vendor/단기예보조회서비스_API활용가이드_261019.txt`) 연동 필요 |
+
+정하지 않은 것: 타깃 서술(C4), 시간표 구현 여부, 시범 동(장안구 권장 — 건물 자료가 장안구만 있음), 서비스·모드 이름.
+
+---
+
+## 4. 꼭 지킬 원칙
+
+- `AGENTS.md` 3·6·7·9: 결측을 '좋음'·0·추정으로 채우지 않는다 / 기준값은 `config/*.yaml`에만 / 특보 미연결 표시 / 확인한 API 필드만.
+- 습도를 추정하지 않는다(끈적함은 기록용). 제도 대상 여부를 판정하지 않는다(문의처만). 위치를 저장하지 않는다(건물 ID만).
+- 위험 구간(4단계)에서는 생활 카드·절약 이야기를 하지 않는다(경기 기후보험 청구 안내만 붙는다).
+- 커밋·푸시는 사용자가 요청할 때만, 브랜치 → 커밋 → PR → 머지. `main`에 직접 푸시하지 않는다.
+- 이 브랜치에는 여러 세션이 올린다. 푸시가 거절되면 강제로 덮지 말고 원격을 받아 그 위에 얹는다.
+
+---
+
+## 5. 확인하지 못한 것 (TODO)
+
+- 운영 DB 상태(2절 1번). PostgreSQL에서 `0005 -> 0011`은 돌려 보지 못했다(SQLite에서만 확인).
+- 탄소중립포인트 누리집 주소 `cpoint.or.kr`, 경기 기후보험 2027-04 이후 유지(02-2078-4548), 2027 에너지효율개선사업 접수(1670-7653).
+- 룸콘·에어컨 표시 온도 오차와 입력 유효 시간(180분), 결로 표면온도 계수 0.6, 일조 계산 정확도, 빨래 기준 80%.
+- 실제 기기 Web Push 도착, 기상청 초단기예보 실제 응답(D-032).
+- 경기연구원 문의: 건물 높이 0의 의미, 일사·복사 레이어 단위 등(판단 근거표의 요청안 7건).
+- 에너지바우처·에너지캐시백은 `show_until` 2026-12-31 — 2027 기준 확인 뒤 `benefits_v1.yaml` 갱신.
+
+---
+
+## 6. 자주 쓰는 명령
+
+```
+uv run pytest -q                       # 백엔드
+uv run ruff check ; uv run ruff format # 린트
+cd apps/web ; npx vitest run ; npm run lint ; npx tsc --noEmit   # 프론트
+uv run python scripts/export_openapi.py ; cd apps/web ; npm run types   # domain/api.py 바꾸면 필수
+uv run alembic heads                   # 한 줄("0011 (head)")이어야 한다
+```
+
+Windows에서는 `tests/unit/test_dong_grid.py`의 1건이 줄바꿈(CRLF) 때문에 실패한다(`main`에서도 같음, Linux에서는 통과).
+
+---
+
+## 7. 이전 인수인계 (원문 보존)
+
+| 파일 | 내용 |
+| --- | --- |
+| `docs/archive/HANDOFF_2026-11-15_cloud.md` | 클라우드 세션 2026-11-15판. 두 줄기 차이, PR 정리 경위, **팀 자료(2026-11-11) 부록 1~12** |
+| `docs/archive/HANDOFF_SESSION_B_2026-11-15.md` | 세션 B(사용자 PC) 전체 기록. D-035~D-039를 만든 경위, 폐기된 광고 리워드 모델, 판단 근거표 |
+| `docs/archive/HANDOFF_2026-11-10.md` | 2026-11-10판(`docs/handoff` 브랜치, PR #4). D-024~D-028, 배포·Vercel 상세(7.4~7.5절), Neon 비밀번호 교체(8.1절) |
+
+claude.ai 문서: 온집 판단 근거표 https://claude.ai/artifact/TzZvt4YYELd9ZMJvugtZD2 /
+광고 리워드 사업 모델(폐기) https://claude.ai/artifact/9gP3bzqeo5Xh2cTiGzKaWN

@@ -11,7 +11,7 @@ from datetime import datetime
 from typing import Protocol
 
 from app.domain.enums import Mode, ProviderErrorType
-from app.domain.env import AirResult, RegionContext, Shelter, WeatherResult
+from app.domain.env import AirResult, ForecastResult, RegionContext, Shelter, WeatherResult
 from app.domain.regions import Region
 
 
@@ -38,6 +38,16 @@ class CallRecorder(Protocol):
 
 class WeatherProvider(Protocol):
     async def get_current(self, region: Region, now: datetime) -> WeatherResult: ...
+
+
+class ForecastProvider(Protocol):
+    """앞으로 6시간 이내 예보 (D-032, 계약 추가 2026-11-10).
+
+    WeatherProvider 와 따로 둔다: 실황은 4단계 판단의 필수 입력이고 예보는 선택 입력이라,
+    예보의 실패가 실황 결과에 섞이지 않게 한다.
+    """
+
+    async def get_forecast(self, region: Region, now: datetime) -> ForecastResult: ...
 
 
 class AirProvider(Protocol):

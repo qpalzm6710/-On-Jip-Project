@@ -4,18 +4,22 @@ Contract:
     get_scenario(s: DemoScenario) -> ScenarioDef
     DemoWeatherProvider(scenario).get_current(region, now) -> WeatherResult (source="demo")
     DemoAirProvider(scenario).get_current(region, now) -> AirResult
-ScenarioDef has: id, label, description, flags: DemoFlags, indoor_temp_c: float | None.
+    DemoForecastProvider(scenario).get_forecast(region, now) -> ForecastResult (source="demo")
+ScenarioDef has: id, label, description, flags: DemoFlags, indoor_temp_c: float | None,
+indoor_humidity_pct: float | None (D-036: 온습도계가 있는 가구로 시연하는 시나리오만).
 All numbers below are synthetic scenario data, not rule thresholds.
 """
 
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from app.context.builder import UNITS
 from app.domain.enums import AIR_KEYS, WEATHER_KEYS, DemoScenario, EnvKey, Mode, Quality
 from app.domain.env import (
     AirResult,
     EnvValue,
+    ForecastHour,
+    ForecastResult,
     GridRef,
     RegionContext,
     Shelter,
@@ -34,6 +38,7 @@ class ScenarioDef:
     description: str
     flags: DemoFlags
     indoor_temp_c: float | None
+    indoor_humidity_pct: float | None = None
 
 
 def get_scenario(s: DemoScenario) -> ScenarioDef:
@@ -80,6 +85,7 @@ def get_scenario(s: DemoScenario) -> ScenarioDef:
             cooling_unavailable=s == DemoScenario.SHELTER_NEEDED,
         ),
         None if s == DemoScenario.NO_INDOOR else _DEMO_INDOOR_C.get(s, 28.0),
+        _DEMO_INDOOR_RH.get(s),
     )
 
 
@@ -102,6 +108,10 @@ _DEMO_TEMP_C = {
     DemoScenario.SHELTER_NEEDED: 33.0,
     DemoScenario.HEAT_ALERT: 34.0,
     DemoScenario.COLD_ALERT: -8.0,
+}
+# D-036: 창문 환기는 집 안 습도(이슬점)를 알아야 권한다. 환기 시연은 온습도계 가구로 보여 준다.
+_DEMO_INDOOR_RH = {
+    DemoScenario.VENTILATE_OK: 65.0,
 }
 _DEMO_INDOOR_C = {
     DemoScenario.BLOCK_HEAT: 27.0,
@@ -160,6 +170,42 @@ class DemoAirProvider:
             station=StationRef(
                 station_name="시연 측정소", mapping_source="demo", coord_system="demo"
             ),
+        )
+
+
+DEMO_FORECAST_HOURS = 6
+
+
+class DemoForecastProvider:
+    """시연용 예보 (D-032). 지금의 시연 값이 6시간 동안 그대로 이어진다고 둔 합성 값이다.
+
+    실제 예보가 아니다. source 는 "demo"이고 화면 상단 알약이 '시연 데이터'임을 밝힌다.
+    시간에 따라 변하는 시연 예보는 해당 시나리오가 따로 정한다.
+    """
+
+    def __init__(self, scenario: DemoScenario):
+        self.scenario = DemoScenario(scenario)
+
+    async def get_forecast(self, region: Region, now: datetime) -> ForecastResult:
+        issued = demo_observed_at(now)
+        current = {k: v.value for k, v in _values(self.scenario, WEATHER_KEYS, now).items()}
+        return ForecastResult(
+            hours=[
+                ForecastHour(
+                    valid_at=issued + timedelta(hours=offset),
+                    temp_c=current[EnvKey.TEMP_C],
+                    humidity_pct=current[EnvKey.HUMIDITY_PCT],
+                    pty=current[EnvKey.PTY],
+                    wind_ms=current[EnvKey.WIND_MS],
+                )
+                for offset in range(1, DEMO_FORECAST_HOURS + 1)
+            ],
+            source="demo",
+            issued_at=issued,
+            fetched_at=issued,
+            quality=Quality.VALID,
+            mode=Mode.DEMO,
+            grid=GridRef(nx=region.nx, ny=region.ny),
         )
 
 

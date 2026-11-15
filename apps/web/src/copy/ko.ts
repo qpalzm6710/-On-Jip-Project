@@ -2,6 +2,13 @@
 // [Figma 외]: Figma에 없는 상태의 문구(v2 때부터). [v3 새 문구]: v3 작업에서 새로 만든 문구 — 팀 검토 대상.
 import type { ActionCode, ActionResponse, CodeStatus, ComfortFeeling, DifficultReason, HeatingType, HousingType, YesNoUnknown } from '../contracts';
 
+/** "22:30" → "오후 10:30", "07:00" → "오전 7시". 서버 설정값(한국 시간)을 화면 말로 바꾼다. */
+export function hhmm(value: string): string {
+  const [hour, minute] = value.split(':').map(Number);
+  const h = hour % 12 === 0 ? 12 : hour % 12;
+  return `${hour < 12 ? '오전' : '오후'} ${h}${minute ? `:${String(minute).padStart(2, '0')}` : '시'}`;
+}
+
 export const ko = {
   brand: '온집',
   skipLink: '본문으로 바로 가기', // [Figma 외]
@@ -71,6 +78,8 @@ export const ko = {
     cooling: { title: '에어컨 같은 냉방기가 있나요?', lead: '냉방 안내를 할지 정하는 데 써요.' }, // [Figma 외]
     heating: { title: '난방은 어떻게 하세요?', lead: '난방 안내를 할 때 참고해요.' }, // [Figma 외]
     housing: { title: '어떤 집에 사세요?', lead: '집 구조에 맞는 안내를 준비하는 데 써요.' }, // [Figma 외]
+    // [D-037] 전기요금 관련 제도(탄소중립포인트·에너지캐시백)는 본인 명의로 따로 내는 집만 가입할 수 있다
+    electricity: { title: '전기요금을 따로 내나요?', lead: '관리비에 들어 있는지에 따라 안내할 수 있는 제도가 달라요.' },
     saveFailed: '저장하지 못했어요. 다시 시도해 주세요.', // [Figma 외]
   },
 
@@ -82,6 +91,7 @@ export const ko = {
     housing_type: {
       apartment: '아파트', row_multiplex: '연립·다세대', detached: '단독주택', officetel: '오피스텔', other: '그 밖의 주택', unknown: '잘 모르겠어요',
     } satisfies Record<HousingType, string>,
+    pays_electricity_separately: { yes: '네, 따로 내요', no: '아니요, 관리비에 들어 있어요', unknown: '잘 모르겠어요' } satisfies Record<YesNoUnknown, string>,
   },
 
   header: {
@@ -95,7 +105,7 @@ export const ko = {
   },
 
   // [v3] 하단 메뉴
-  nav: { label: '주요 메뉴', home: '홈', history: '기록', settings: '우리 집' },
+  nav: { label: '주요 메뉴', home: '홈', history: '기록', benefits: '제도 안내', settings: '우리 집' },
 
   // [Figma 외][QA X2] 새로 등록 확인 시트
   newRegistration: {
@@ -132,7 +142,19 @@ export const ko = {
     indoorEdit: '집 안 온도 고치기', // [QA X3·C7] v3 연필 버튼 이름
     indoorAdd: '집 안 온도 입력하기', // [QA X3·C7] v3 연필 버튼 이름
     indoorSheetTitle: '집 안 온도', // [v3 새 문구] 입력 시트 제목
-    indoorLabel: '온도계로 읽은 집 안 온도(°)', // [Figma 외]
+    indoorLabel: '집 안 온도(°)', // [Figma 외]
+    // [D-036] 어디서 읽은 온도인지. 룸콘·에어컨 표시값은 습도 없이 온도만 받는다.
+    indoorMethodLabel: '어디서 읽은 온도인가요?',
+    indoorMethods: { thermometer: '온습도계', display: '룸콘·에어컨 표시' },
+    indoorDisplayHint: '룸콘·에어컨 표시는 기기가 있는 곳의 온도라 앉은 자리와 다를 수 있어요. 습도를 몰라 창문 판단은 보류돼요.',
+    indoorStickyLabel: '지금 집 안 공기는 어때요? (선택)',
+    indoorSticky: { dry: '보송해요', ok: '보통이에요', sticky: '끈적해요' },
+    indoorLineDisplay: (v: string, t: string) => `집 안 ${v} · 룸콘·에어컨 표시 · ${t} 입력`,
+    indoorLineHumidity: (v: string, rh: string, t: string) => `집 안 ${v} · 습도 ${rh} · ${t} 입력`,
+    // [D-036] 집 안 습도를 몰라 창문 판단을 보류했을 때
+    humidityHold: '집 안 습도를 몰라 창문 판단은 보류했어요. 온습도계가 있으면 습도도 넣어 주세요.',
+    indoorHumidityLabel: '습도(%) · 온습도계가 있을 때만', // [D-029] 선택 입력
+    indoorHumidityHint: '습도를 적으면 바깥 공기가 더 보송한지도 함께 따져요. 없으면 비워 두세요.', // [D-029]
     indoorSave: '온도 저장', // [Figma 외]
     indoorCancel: '닫기', // [Figma 외]
     indoorHint: '온도계가 없으면 입력하지 않아도 돼요.', // [Figma 외]
@@ -282,7 +304,13 @@ export const ko = {
     observed: (source: string, t: string | null) => t ? `${source}, ${t} 관측` : `${source}, 관측 시각 없음`,
     measured: (source: string, t: string | null) => t ? `${source}, ${t} 측정` : `${source}, 측정 시각 없음`,
     noTime: '관측 시각 없음', // [Figma 외]
+    // [D-032] 앞으로 6시간 예보. 예보는 관측이 아니므로 '발표' 시각을 쓴다.
+    forecast: '앞으로 6시간',
+    forecastMissing: '예보 자료 없음',
+    forecastPty: (name: string) => name === '없음' ? '강수 없음' : name,
+    forecastSource: (demo: boolean, t: string | null) => `${demo ? '시연 예보' : '기상청 초단기예보'}, ${t ? `${t} 발표` : '발표 시각 없음'}`,
     indoorManual: (t: string) => `집 안 온도는 ${t}에 직접 입력.`,
+    indoorDisplay: (t: string) => `집 안 온도는 ${t}에 룸콘·에어컨 표시값으로 입력. 앉은 자리와 다를 수 있어요.`,
     indoorDemo: '집 안 온도는 시연 데이터예요.', // [Figma 외]
     regionPendingNote: '동네 열환경은 경기기후플랫폼 자료를 확인하고 있어요.',
     station: (name: string) => name.trim().endsWith('측정소') ? name.trim() : `${name.trim()} 측정소`, // [QA X7] '측정소 측정소' 방지
@@ -302,6 +330,9 @@ export const ko = {
     callLabel: (name: string) => `${name}에 전화하기`,
     pending: '가까운 무더위쉼터 안내는 준비 중이에요. 주변에 도움을 요청해 주세요.',
   },
+
+  // [D-037] 4단계 안전 안내 중 붙는 제도 안내(경기 기후보험 청구)
+  safetyBenefit: { label: '알아 두세요', contact: (c: string) => `문의: ${c}` },
 
   dataStatus: {
     weatherMissing: '날씨 자료 없음', // [Figma 외]
@@ -338,6 +369,10 @@ export const ko = {
       title: (days: number) => `최근 ${days}일 우리 집 기록`,
       note: '남겨 주신 응답으로 계산한 예상값이에요.',
       assumption: '평균적인 가구 기준으로 계산했어요. 실제 요금은 집마다 달라요.',
+      // [D-030] 금액이 무엇을 기준으로 계산됐는지. 가구가 입력한 값이 있으면 그 사실을 밝힌다.
+      basisHousehold: '입력하신 지난달 사용량과 에어컨 소비전력으로 계산했어요. 실제 요금과는 다를 수 있어요.',
+      basisPartial: '입력하신 값과 평균적인 가구 기준을 함께 써서 계산했어요. 실제 요금은 집마다 달라요.',
+      editTariff: '우리 집 값으로 계산하기',
       savedTitle: '창문 환기로 아낀 시간',
       savedCount: (n: number) => `환기 ${n}번 실천`,
       savedWon: (won: number) => `약 ${won.toLocaleString('ko-KR')}원 아낀 것으로 보여요`,
@@ -382,6 +417,110 @@ export const ko = {
     housing: '주택 유형',
     scenario: '시연 상황 바꾸기',
     newRegistration: '새로 등록하기',
+    tariff: '전기요금 계산 기준', // [D-030]
+    push: '알림', // [D-031]
+    electricity: '전기요금 따로 내는지', // [D-037]
+    sunlight: '우리 집 창 일조', // [D-038]
+  },
+
+  // [D-037] 제도 안내. 온집이 주는 혜택이 아니라 이미 있는 제도로 연결한다. 대상 여부를 판단하지 않는다.
+  benefits: {
+    title: '제도 안내',
+    pageLead: '경기도민이 이미 받을 수 있는 제도예요',
+    checked: (d: string) => `정보 확인일 ${d}`,
+    until: (d: string) => `${d}까지 기준`,
+    contact: (c: string) => `물어볼 곳: ${c}`,
+    hiddenHint: '전기요금을 따로 내는지 알려 주시면 전기요금 관련 제도도 함께 보여 드려요.',
+    hiddenAction: '답하러 가기',
+    notOurs: '온집은 포인트나 쿠폰을 드리지 않아요. 대신 받을 수 있는 제도를 찾아 드려요.',
+  },
+
+  // [D-038] 우리 집 창 일조 (수원 장안구 시범). 맑은 날 건물 그림자만 본 값이다.
+  sunlight: {
+    title: '우리 집 창 일조',
+    lead: '맑은 날 우리 집 창에 해가 드는 시간',
+    notAvailable: '건물 자료가 있는 시범 지역(수원시 장안구)에서만 볼 수 있어요.',
+    needs: '아래 정보를 알려 주시면 계산할 수 있어요.',
+    floorLabel: '몇 층에 사세요? (반지하는 0)',
+    directionLabel: '큰 창이 어느 쪽을 보나요?',
+    directions: { N: '북', NE: '북동', E: '동', SE: '남동', S: '남', SW: '남서', W: '서', NW: '북서' },
+    buildingLabel: '우리 건물',
+    findBuilding: '지금 위치로 우리 건물 찾기',
+    finding: '찾고 있어요',
+    privacy: '위치는 건물을 찾는 데만 쓰고 저장하지 않아요.',
+    pickBuilding: '우리 건물을 골라 주세요',
+    noBuilding: '가까운 건물을 찾지 못했어요. 집 안에서 다시 시도해 주세요.',
+    geoDenied: '위치를 쓸 수 없어요. 브라우저에서 위치 권한을 허용하면 찾을 수 있어요.',
+    geoUnsupported: '이 브라우저에서는 위치를 쓸 수 없어요.',
+    unnamed: '이름 없는 건물',
+    buildingLine: (dong: string | null, floors: number | null, year: number | null) => [dong, floors ? `${floors}층` : null, year ? `${year}년 사용승인` : null].filter(Boolean).join(' · '),
+    save: '저장',
+    sunny: (h: string) => `해가 드는 시간 ${h}`,
+    none: '건물 그림자 때문에 해가 들지 않아요',
+    facing: (h: string) => `주변 건물이 없다면 ${h}`,
+    uncertain: (m: number) => `높이를 모르는 건물 때문에 ${m}분은 판단하지 못했어요.`,
+    estimated: '층수로 추정한 건물 높이가 들어갔어요.',
+    footer: '맑은 날 건물 그림자만 본 값이에요. 나무·발코니·구름은 반영하지 않아요.',
+    duration: (min: number) => { const h = Math.floor(min / 60), m = min % 60; return h === 0 ? `${m}분` : m === 0 ? `${h}시간` : `${h}시간 ${m}분`; },
+    summary: (floor: number | null, dir: string | null) => [floor === null ? null : floor === 0 ? '반지하' : `${floor}층`, dir ? `${dir}향` : null].filter(Boolean).join(' · ') || '정보 필요',
+  },
+
+  // [D-033] 생활 안내. 제목·본문은 서버가 준다. 여기에는 틀의 문구만 있다.
+  living: {
+    title: '오늘의 생활 안내',
+    kind: { laundry: '빨래', night: '오늘 밤', dehumidify: '습기', condensation: '결로' },
+    trial: '시범 기준',
+    basis: (items: string[]) => `근거: ${items.join(', ')}`,
+    trialNote: '생활 안내의 기준은 아직 현장에서 확인하지 않은 값이에요. 참고용으로 봐 주세요.',
+    // [D-035] '했어요'는 실천 기록으로만 남는다. 포인트는 없다.
+    done: '했어요',
+    doneToday: '오늘 했어요',
+    doneSaved: '기록했어요.',
+  },
+
+  // [D-031] 알림(Web Push). 하루 횟수·밤 시간은 서버 설정값을 받아 채운다.
+  push: {
+    sheetTitle: '알림',
+    lead: (cap: number, quietStart: string, quietEnd: string) => `할 일이 바뀔 때와 빨래·열대야처럼 날씨로 미리 알 수 있는 날에 알려 드려요. 하루에 많아야 ${cap}번이고, ${hhmm(quietStart)}부터 ${hhmm(quietEnd)}까지는 보내지 않아요.`,
+    safety: '집 안이 위험할 만큼 더울 때는 밤에도 알려 드려요.',
+    // AGENTS.md 7: 특보를 받은 것처럼 안내하지 않는다.
+    notAlert: '기상청 폭염·한파 특보를 전하는 알림은 아니에요.',
+    // '우리 집' 줄의 요약
+    summary: { loading: '확인하고 있어요', unavailable: '준비 중', unsupported: '이 브라우저에서는 쓸 수 없어요', needsInstall: '홈 화면에 추가하면 쓸 수 있어요', denied: '브라우저에서 막혀 있어요', off: '꺼짐', on: '켜짐' },
+    statusLine: { loading: '알림 상태를 확인하고 있어요.', unavailable: '알림 기능을 준비하고 있어요.', unsupported: '이 브라우저에서는 알림을 쓸 수 없어요.', needsInstall: '홈 화면에 추가하면 알림을 받을 수 있어요.', denied: '브라우저에서 알림이 막혀 있어요.', off: '이 기기는 알림이 꺼져 있어요.', on: '이 기기에서 알림을 받고 있어요.' },
+    hint: {
+      unavailable: '준비되면 이 화면에서 켤 수 있어요.',
+      unsupported: '휴대전화의 Chrome이나 삼성 인터넷, 아이폰은 Safari에서 열어 주세요.',
+      needsInstall: 'Safari 아래쪽 공유 버튼에서 "홈 화면에 추가"를 누른 뒤, 홈 화면에 생긴 온집을 열고 이 화면에서 알림을 켜 주세요.',
+      denied: '브라우저 설정에서 이 사이트의 알림을 허용한 뒤 다시 열어 주세요.',
+    },
+    enable: '알림 켜기',
+    disable: '알림 끄기',
+    test: '시험 알림 보내기',
+    working: '처리하고 있어요',
+    enabled: '알림을 켰어요.',
+    disabled: '알림을 껐어요.',
+    testSent: '시험 알림을 보냈어요. 곧 도착해요.',
+    failed: '처리하지 못했어요. 잠시 뒤에 다시 시도해 주세요.',
+    close: '닫기',
+  },
+
+  // [D-030] 전기요금 계산 기준 입력 시트
+  tariff: {
+    sheetTitle: '전기요금 계산 기준',
+    sheetLead: '아는 것만 적어 주세요. 비워 두면 평균적인 가구 기준으로 계산해요.',
+    usageLabel: '지난달 전기 사용량(kWh)',
+    usageHint: '전기요금 고지서의 "사용량"에 적혀 있어요. 요금(원)이 아니에요.',
+    powerLabel: '에어컨 소비전력(W)',
+    powerHint: '에어컨 옆면 명판의 "소비전력"이에요. "냉방능력"이 아니에요.',
+    contractLabel: '전기요금 계약',
+    contract: { low_voltage: '주택용 저압', high_voltage: '주택용 고압', unknown: '잘 모르겠어요' },
+    contractHint: { low_voltage: '단독·다세대·빌라가 대부분 여기예요', high_voltage: '아파트 단지에 많아요', unknown: '주택용 저압으로 계산해요' },
+    usageValue: (kwh: number) => `월 ${kwh.toLocaleString('ko-KR')}kWh`,
+    powerValue: (w: number) => `에어컨 ${w.toLocaleString('ko-KR')}W`,
+    none: '입력 안 함',
+    save: '저장',
+    cancel: '닫기',
   },
 
   scenario: {

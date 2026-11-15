@@ -13,10 +13,13 @@ from fastapi.responses import FileResponse, JSONResponse
 from sqlalchemy.engine import make_url
 from starlette.exceptions import HTTPException
 
+from app.benefits import load_benefits_config
 from app.db.recorder import DatabaseCallRecorder
 from app.db.session import create_database
 from app.domain.enums import Mode
 from app.domain.regions import RegionRegistry
+from app.living import load_living_config
+from app.notify import load_notify_config, send_webpush
 from app.participation import LoginLimiter
 from app.providers.ggclimate import GgClimateRegionProvider, NullRegionProvider
 from app.report import load_report_config
@@ -25,14 +28,18 @@ from app.routers import (
     actions,
     admin,
     feedback,
+    guide,
     history,
     home,
     households,
     indoor,
+    living_cards,
     participation,
+    push,
 )
 from app.rules import engine as rule_engine
 from app.settings import Settings, SettingsError, load_settings
+from app.sunlight import load_building_index, load_sunlight_config
 
 _SECRET_VALUES = set()
 _QUERY_KEY = re.compile(r"(?i)(servicekey(?:=|%3d))([^&\s\"'<>]+)")
@@ -63,6 +70,8 @@ def install_log_redaction(settings):
         getattr(settings, "session_secret", None),
         getattr(settings, "admin_demo_password", None),
         getattr(settings, "live_access_password", None),
+        getattr(settings, "vapid_private_key", None),
+        getattr(settings, "tick_secret", None),
     ):
         if field and field.get_secret_value():
             value = field.get_secret_value()
@@ -153,6 +162,13 @@ def create_app(settings: Settings | None = None, *, deps_overrides=None) -> Fast
     )
     rules = rule_engine.load_rules(settings.rules_path)
     report_config = load_report_config(settings.report_path)
+    notify_config = load_notify_config(settings.notify_path)
+    living_config = load_living_config(settings.living_path)
+    benefits_config = load_benefits_config(settings.benefits_path)
+    sunlight_config = load_sunlight_config(settings.sunlight_path)
+    building_index = (
+        load_building_index(settings.buildings_path) if settings.buildings_path else None
+    )
 
     @asynccontextmanager
     async def lifespan(app):
@@ -162,6 +178,7 @@ def create_app(settings: Settings | None = None, *, deps_overrides=None) -> Fast
             for provider in (
                 app.state.weather_provider,
                 app.state.air_provider,
+                app.state.forecast_provider,
                 app.state.region_provider,
             ):
                 if provider is not None and hasattr(provider, "aclose"):
@@ -177,10 +194,27 @@ def create_app(settings: Settings | None = None, *, deps_overrides=None) -> Fast
     state.now = overrides.get("clock", overrides.get("now", lambda: datetime.now(UTC)))
     state.rules = rules
     state.report_config = report_config
+    state.notify_config = notify_config
+    state.living_config = living_config
+    state.benefits_config = benefits_config
+    state.sunlight_config = sunlight_config
+    state.building_index = building_index
+    # 테스트는 push_sender 를 바꿔 끼워 외부 호출 없이 돈다.
+    state.push_sender = overrides.get("push_sender") or (
+        lambda subscription, payload: send_webpush(
+            subscription, payload, settings=settings, config=notify_config
+        )
+    )
     state.login_limiter = LoginLimiter(settings)
     state.registry = RegionRegistry.from_csv(settings.region_csv_path)
     state.weather_provider = overrides.get("weather_provider")
     state.air_provider = overrides.get("air_provider")
+    state.forecast_provider = overrides.get("forecast_provider")
+    # 실황 provider 를 바꿔 끼운 쪽(테스트 등)은 외부 자료를 스스로 통제하겠다는 뜻이다.
+    # 그때 예보만 실제 기상청으로 나가지 않도록, 예보도 함께 주입했을 때만 쓴다.
+    forecast_follows_injection = (
+        "weather_provider" in overrides and "forecast_provider" not in overrides
+    )
     state.redact_data = redact_data
     recorder = DatabaseCallRecorder(session_factory, redact_data)
     state.region_provider = overrides.get("region_provider") or _region_provider(
@@ -217,7 +251,28 @@ def create_app(settings: Settings | None = None, *, deps_overrides=None) -> Fast
             )
         return state.weather_provider, state.air_provider
 
+    def live_forecast():
+        """초단기예보 provider (D-032). 꺼 두었으면 None 이고 예보 없이 동작한다."""
+        if not settings.kma_forecast_enabled or forecast_follows_injection:
+            return None
+        if state.forecast_provider is None:
+            from app.providers.kma_forecast import KmaForecastProvider
+
+            state.forecast_provider = KmaForecastProvider(
+                settings.kma_service_key,
+                mode=Mode.LIVE,
+                available_after_min=settings.kma_fcst_available_after_min,
+                timeout_s=settings.http_timeout_s,
+                session_factory=session_factory,
+                max_retries=settings.http_max_retries,
+                request_timeout_s=settings.provider_request_timeout_s,
+                daily_call_limit=settings.kma_daily_call_limit,
+                recorder=recorder,
+            )
+        return state.forecast_provider
+
     state.live_providers = live_providers
+    state.live_forecast = live_forecast
     app.dependency_overrides.update({k: v for k, v in overrides.items() if callable(k)})
 
     @app.exception_handler(HTTPException)
@@ -238,7 +293,19 @@ def create_app(settings: Settings | None = None, *, deps_overrides=None) -> Fast
         response.headers.update(access.SECURITY_HEADERS)
         return response
 
-    for router in (participation, households, home, indoor, actions, feedback, history, admin):
+    for router in (
+        participation,
+        households,
+        home,
+        indoor,
+        actions,
+        feedback,
+        history,
+        admin,
+        push,
+        living_cards,
+        guide,
+    ):
         app.include_router(router.router)
     if settings.app_mode == Mode.DEMO:
         from app.routers import demo
@@ -282,6 +349,9 @@ def build_contract_app() -> FastAPI:
         feedback,
         history,
         admin,
+        push,
+        living_cards,
+        guide,
         demo,
     ):
         app.include_router(router.router)

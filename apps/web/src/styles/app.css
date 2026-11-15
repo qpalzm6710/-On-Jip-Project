@@ -185,6 +185,24 @@ fieldset:disabled .choice { cursor: not-allowed; opacity: 0.6; }
 .shelters__item { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px;
   border: var(--v3-line) solid var(--v3-line-default); border-radius: var(--v3-radius-lg); }
 .shelters__item > a { display: inline-flex; align-items: center; min-height: var(--v3-touch-row); }
+/* [D-033] 생활 안내 */
+.living { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; }
+.living__list { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.living__item { display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; border-radius: var(--v3-radius-lg); background: var(--v3-bg-muted); }
+.living__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.living__trial { flex: none; padding: 2px 8px; border: var(--v3-line) solid var(--v3-line-default); border-radius: var(--v3-radius-full); color: var(--v3-text-body); white-space: nowrap; }
+.living__done { align-self: flex-start; width: auto; min-height: var(--v3-touch-row); margin-top: 4px; }
+/* [D-034] 뽀송 캐시 */
+/* [D-037] 안전 안내 중 제도 안내, 제도 안내 화면 */
+.safety-benefit { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; padding: 14px 16px; border: var(--v3-line) solid var(--v3-line-default); border-radius: var(--v3-radius-lg); }
+.safety-benefit > a, .benefits__item > a { display: inline-flex; align-items: center; min-height: var(--v3-touch-row); }
+.benefits__list { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.benefits__item { display: flex; flex-direction: column; gap: 4px; padding: 16px; border-radius: var(--v3-radius-lg); background: var(--v3-bg-muted); }
+.benefits__details { display: flex; flex-direction: column; gap: 2px; margin: 0; padding-left: 18px; }
+/* [D-038] 우리 집 창 일조 */
+.sunlight { display: flex; flex-direction: column; gap: 8px; }
+.sunlight__days { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.sunlight__day { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; border-radius: var(--v3-radius-lg); background: var(--v3-bg-muted); }
 .section-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: 12px; }
 
 .indoor-pill { display: flex; align-items: center; gap: 10px; min-height: var(--v3-touch-row); padding: 4px 5px 4px 18px; border: var(--v3-line) solid var(--v3-line-default); border-radius: var(--v3-radius-full); color: var(--v3-text-strong); }
@@ -313,6 +331,8 @@ fieldset:disabled .choice { cursor: not-allowed; opacity: 0.6; }
 .data-status__actions { margin-top: 10px; }
 .save-status { display: flex; flex-direction: column; gap: 8px; }
 .status-error { color: var(--v3-text-strong); font-weight: 500; }
+/* [D-031] 알림 시트의 안내 줄 */
+.push-notes { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
 
 /* 07 내 기록 */
 .summary { display: flex; flex-wrap: wrap; gap: 10px; }

@@ -42,6 +42,7 @@ def indoor():
         observed_at=NOW,
         entered_at=NOW,
         mode=Mode.LIVE,
+        humidity_pct=70,  # D-036: 환기는 집 안 습도를 알 때만 권한다 (온습도계 가구)
     )
 
 
@@ -234,7 +235,10 @@ def test_four_stage_thresholds(snapshot, indoor, rules):
 
 
 def test_humidity_blocks_golden_time(snapshot, indoor, rules):
-    """[1단계]는 외기 습도 70% 미만일 때만 성립한다. 습도 결측도 환기를 권하지 않는다."""
+    """종전 기준(D-029, 판단 보류를 끈 설정): 실내 습도를 모르면 외기 습도 70% 미만일 때만
+    성립한다. 습도 결측도 환기를 권하지 않는다."""
+    rules = rules.model_copy(update={"ventilate_requires_indoor_humidity": False})
+    indoor.humidity_pct = None
     assert evaluate(snapshot, indoor, rules, NOW).action_code == A.VENTILATE
     change(snapshot, K.HUMIDITY_PCT, value=rules.ventilate_humidity_max_pct)
     assert evaluate(snapshot, indoor, rules, NOW).action_code != A.VENTILATE
@@ -336,6 +340,7 @@ async def test_demo_scenarios_reach_each_stage(rules, scenario, action):
             observed_at=NOW,
             entered_at=NOW,
             mode=Mode.DEMO,
+            humidity_pct=s.indoor_humidity_pct,
         )
     )
     result = evaluate(snapshot, indoor, rules, NOW, s.flags)

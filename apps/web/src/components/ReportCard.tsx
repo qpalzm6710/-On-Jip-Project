@@ -9,8 +9,10 @@ export function durationText(minutes: number) {
   return ko.history.report.hours(Math.floor(safe / 60), safe % 60);
 }
 
-export function ReportCard({ report }: { report: ReportOut }) {
+export function ReportCard({ report, onEditTariff }: { report: ReportOut; onEditTariff?: () => void }) {
   const r = ko.history.report;
+  // [D-030] 금액의 근거를 밝힌다. 서버가 근거를 알려 주지 않으면(이전 응답) 가정값으로 본다.
+  const basisNote = report.tariff_basis === 'household' ? r.basisHousehold : report.tariff_basis === 'partial' ? r.basisPartial : r.assumption;
   const nothing = report.ventilation_done_count === 0
     && report.protective_done_count === 0
     && report.comfort_total === 0;
@@ -20,8 +22,8 @@ export function ReportCard({ report }: { report: ReportOut }) {
       <ul className="report__list">
         <li className="report__item">
           <p className="type-caption text-sub">{r.savedTitle}</p>
-          <p className="type-title">{durationText(report.saved_cooling_minutes)}</p>
-          <p className="type-caption text-sub">{r.savedCount(report.ventilation_done_count)}</p>
+          <p className="type-title">{durationText(report.saved_cooling_minutes ?? 0)}</p>
+          <p className="type-caption text-sub">{r.savedCount(report.ventilation_done_count ?? 0)}</p>
           <p className="type-caption text-sub">
             {report.saved_won != null ? r.savedWon(report.saved_won) : r.savedWonPending}
           </p>
@@ -30,8 +32,8 @@ export function ReportCard({ report }: { report: ReportOut }) {
         </li>
         <li className="report__item">
           <p className="type-caption text-sub">{r.protectedTitle}</p>
-          <p className="type-title">{durationText(report.protected_minutes)}</p>
-          <p className="type-caption text-sub">{r.protectedCount(report.protective_done_count)}</p>
+          <p className="type-title">{durationText(report.protected_minutes ?? 0)}</p>
+          <p className="type-caption text-sub">{r.protectedCount(report.protective_done_count ?? 0)}</p>
         </li>
         <li className="report__item">
           <p className="type-caption text-sub">{r.comfortTitle}</p>
@@ -39,12 +41,14 @@ export function ReportCard({ report }: { report: ReportOut }) {
             {report.comfort_ok_rate != null ? r.comfortRate(Math.round(report.comfort_ok_rate * 100)) : ko.common.unknownDash}
           </p>
           <p className="type-caption text-sub">
-            {report.comfort_total === 0 ? r.comfortNone : r.hotToOk(report.hot_to_ok_count)}
+            {report.comfort_total === 0 ? r.comfortNone : r.hotToOk(report.hot_to_ok_count ?? 0)}
           </p>
         </li>
       </ul>
       <p className="type-caption text-sub">{r.note}</p>
-      {report.saved_won != null && <p className="type-caption text-sub">{r.assumption}</p>}
+      {report.saved_won != null && <p className="type-caption text-sub">{basisNote}</p>}
+      {report.saved_won != null && report.tariff_basis !== 'household' && onEditTariff &&
+        <button type="button" className="btn btn--secondary" onClick={onEditTariff}>{r.editTariff}</button>}
     </>}
   </section>;
 }
