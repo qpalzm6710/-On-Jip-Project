@@ -159,7 +159,7 @@ export type ComfortOut = {
 
 export type DataStatus = "ok" | "partial" | "insufficient";
 
-export type DemoScenario = "ventilate_ok" | "block_heat" | "cooling_required" | "heat_guardrail" | "shelter_needed" | "rain_block" | "dust_block" | "heat_alert" | "cold_alert" | "no_indoor";
+export type DemoScenario = "ventilate_ok" | "block_heat" | "cooling_required" | "heat_guardrail" | "shelter_needed" | "rain_block" | "dust_block" | "heat_alert" | "cold_alert" | "no_indoor" | "laundry_ok" | "laundry_rain" | "tropical_night" | "night_vent_later" | "humid_day" | "winter_condensation";
 
 export type DemoScenarioInfo = {
   id: DemoScenario;
