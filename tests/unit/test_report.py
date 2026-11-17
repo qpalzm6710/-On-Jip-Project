@@ -350,3 +350,29 @@ def test_household_inputs_do_not_unlock_an_unconfirmed_tariff(db, household, con
     report = build_report(db, household, unconfirmed, NOW)
     assert report.saved_won is None and report.saved_kwh is None
     assert report.tariff_basis is None
+
+
+# ---------- D-042 요금 달은 한국 날짜 기준 ----------
+
+
+@pytest.mark.parametrize(
+    ("now", "kst_month"),
+    [
+        (datetime(2026, 8, 31, 15, 30, tzinfo=UTC), 9),  # 한국 9월 1일 00:30 (UTC로는 8월)
+        (datetime(2026, 6, 30, 15, 30, tzinfo=UTC), 7),  # 한국 7월 1일 00:30 (UTC로는 6월)
+        (datetime(2026, 8, 20, 3, 0, tzinfo=UTC), 8),
+    ],
+)
+def test_tariff_month_follows_korean_calendar(db, household, config, monkeypatch, now, kst_month):
+    assert config.tariff_confirmed
+    months = []
+    original = type(config.kepco).marginal_cost
+
+    def spy(self, *args, month, **kwargs):
+        months.append(month)
+        return original(self, *args, month=month, **kwargs)
+
+    monkeypatch.setattr(type(config.kepco), "marginal_cost", spy)
+    add_answered(db, household, "VENTILATE", at=now)
+    build_report(db, household, config, now)
+    assert months == [kst_month]

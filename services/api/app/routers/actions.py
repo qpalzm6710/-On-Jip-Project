@@ -5,7 +5,8 @@ from sqlalchemy.orm import Session
 
 from app.db.models import ActionEvent, Household
 from app.domain.api import ActionIn, ActionOut, ErrorResponse
-from app.routers.deps import current_household, get_db, utc
+from app.domain.enums import Outcome, RecommendationStatus
+from app.routers.deps import current_household, fail, get_db, utc
 from app.routers.events import insert_once, owned_recommendation
 
 DB_DEP = Depends(get_db)
@@ -22,6 +23,7 @@ router = APIRouter(prefix="/api/v1", tags=["actions"])
         200: {"model": ActionOut, "description": "duplicate idempotency_key"},
         401: {"model": ErrorResponse},
         404: {"model": ErrorResponse},
+        409: {"model": ErrorResponse},
     },
 )
 def record_action(
@@ -32,7 +34,12 @@ def record_action(
     household: Household = HOUSEHOLD_DEP,
     db: Session = DB_DEP,
 ):
-    owned_recommendation(db, recommendation_id, household)  # 404 unless it is this household's
+    # 404 unless it is this household's
+    rec = owned_recommendation(db, recommendation_id, household)
+    # D-042: 실행 응답은 아직 바뀌지 않은 권고(advice)에만 받는다(D-012).
+    # 응답이 있는 권고는 superseded가 되지 않으므로 같은 키의 재전송은 아래에서 그대로 처리된다.
+    if rec.outcome != Outcome.ADVICE or rec.status == RecommendationStatus.SUPERSEDED:
+        fail(409, "안내가 바뀌었어요. 화면을 새로 고친 뒤 다시 눌러 주세요.")
     now = request.app.state.now()
     row, duplicate = insert_once(
         db,

@@ -145,19 +145,22 @@ def test_household_persistence_unknown_and_validation(harness):
     assert client.put("/api/v1/demo/scenario", json={"scenario": "heat_alert"}).status_code == 404
 
 
+def hot_indoor(client):
+    """집 안 30.5℃ 입력. [4단계] 안전 권고(advice)는 바깥 자료 없이 집 안 값만으로 나온다."""
+    r = client.post("/api/v1/indoor-observations", json={"temperature_c": 30.5})
+    assert r.status_code == 201, r.text
+
+
 def test_idempotency_ownership_history_summary(harness):
     make, _, password = harness
     client, app = make()
     owner = register(client)
     recommendation = home(client)["recommendation"]
     rid = recommendation["recommendation_id"]
-    path = f"/api/v1/recommendations/{rid}/actions"
-    body = {"response": "difficult", "reason": "cost_concern", "idempotency_key": "action-key-1"}
-    first = client.post(path, json=body)
-    second = client.post(path, json=body)
-    assert first.status_code == 201 and second.status_code == 200
-    assert first.json()["action_event_id"] == second.json()["action_event_id"]
-    assert second.json()["duplicate"] is True
+    assert recommendation["outcome"] == "hold"
+    action = {"response": "difficult", "reason": "cost_concern", "idempotency_key": "action-key-1"}
+    # D-042: 보류(hold)에는 실행 응답을 받지 않는다. 체감 응답은 받는다.
+    assert client.post(f"/api/v1/recommendations/{rid}/actions", json=action).status_code == 409
     body = {"feeling": "hot", "recommendation_id": rid, "idempotency_key": "comfort-key-1"}
     assert client.post("/api/v1/comfort-feedback", json=body).status_code == 201
     assert client.post("/api/v1/comfort-feedback", json=body).json()["duplicate"] is True
@@ -171,6 +174,13 @@ def test_idempotency_ownership_history_summary(harness):
         home(client)["recommendation"]["recommendation_id"]
         == (refreshed["recommendation"]["recommendation_id"])
     )
+    advice = refreshed["recommendation"]["recommendation_id"]
+    path = f"/api/v1/recommendations/{advice}/actions"
+    first = client.post(path, json=action)
+    second = client.post(path, json=action)
+    assert first.status_code == 201 and second.status_code == 200
+    assert first.json()["action_event_id"] == second.json()["action_event_id"]
+    assert second.json()["duplicate"] is True
     counts = summary(client, password)
     assert counts["action_count"] == counts["difficult_count"] == counts["comfort_count"] == 1
     assert counts["action_by_response"] == {"done": 0, "later": 0, "difficult": 1}
@@ -198,7 +208,8 @@ def test_idempotency_ownership_history_summary(harness):
         cursor = page["next_cursor"]
         if not cursor:
             break
-    assert len(seen) == len(set(seen)) == 3
+    # 보류 권고 + 체감, 냉방 권고 + 실행 응답 (D-042로 실행 응답이 새 권고로 옮겨 감)
+    assert len(seen) == len(set(seen)) == 4
     assert other.get("/api/v1/history", params={"cursor": "tampered"}).status_code == 422
 
 
@@ -226,6 +237,7 @@ def test_mode_isolation_and_admin(harness):
     make, _, password = harness
     live, live_app = make()
     register(live)
+    hot_indoor(live)  # D-042: 응답은 권고(advice)에만 받는다
     live_home = home(live)
     rid = live_home["recommendation"]["recommendation_id"]
     assert (
@@ -274,6 +286,7 @@ def test_concurrent_duplicate(harness):
     make, _, _ = harness
     client, app = make()
     register(client)
+    hot_indoor(client)  # D-042: 응답은 권고(advice)에만 받는다
     rid = home(client)["recommendation"]["recommendation_id"]
     cookie = client.cookies.get("onjip_session")
 
