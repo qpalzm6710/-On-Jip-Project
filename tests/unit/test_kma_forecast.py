@@ -245,7 +245,9 @@ async def test_live_snapshot_refuses_demo_forecast():
 
 
 async def test_real_apihub_response_shape_parses(provider, respx_mock):
-    """D-044: 팀원이 API허브로 받은 실제 응답(일부). 쓰지 않는 항목(RN1 '강수없음', SKY, LGT, UUU, VVV)이
+    """D-044: 팀원이 API허브로 받은 실제 응답(일부).
+
+    쓰지 않는 항목(RN1 '강수없음', SKY, LGT, UUU, VVV)이
     섞여 있어도 쓰는 항목만 읽고, 응답의 발표 시각(요청 2230 → 응답 2200)을 그대로 쓴다."""
     real = json.loads(
         (ROOT / "data/fixtures/kma/fcst_apihub_20261116_partial.json").read_text(encoding="utf-8")
