@@ -152,3 +152,43 @@ def test_open_ratio_leaves_out_unknown_minutes():
     assert open_ratio(SimpleNamespace(facing_min=600, sunny_min=300, uncertain_min=100)) == 60
     assert open_ratio(SimpleNamespace(facing_min=100, sunny_min=0, uncertain_min=100)) is None
     assert open_ratio(SimpleNamespace(facing_min=0, sunny_min=0, uncertain_min=0)) is None
+
+
+# ---------- D-049 정확도 ----------
+
+
+def test_refraction_lifts_the_sun_near_the_horizon_only():
+    from app.sunlight import refraction_deg
+
+    assert 0.45 < refraction_deg(0.0) < 0.6  # 지평선 근처 약 0.5°
+    assert refraction_deg(45.0) < 0.02
+    assert refraction_deg(89.0) == 0.0
+
+
+def test_sun_times_match_an_independent_reference():
+    """수원(37.30, 127.01) 동지. pvlib SPA(팀 검증): 일출 07:42, 남중 12:29, 일몰 17:17."""
+    from datetime import timedelta
+    from zoneinfo import ZoneInfo
+
+    from app.sunlight import sun_position
+
+    kst = ZoneInfo("Asia/Seoul")
+    start = datetime(2026, 12, 21, tzinfo=kst)
+    minutes = [start + timedelta(minutes=m) for m in range(24 * 60)]
+    alt = [sun_position(t, 37.30, 127.01)[0] for t in minutes]
+    # 해의 윗가장자리가 보이는 순간: 중심의 겉보기 고도 ≈ -0.27° (시반경)
+    up = [t for t, a in zip(minutes, alt, strict=True) if a >= -0.27]
+    noon = minutes[max(range(len(alt)), key=alt.__getitem__)]
+
+    def near(t, hh, mm, tol):
+        return abs((t - start.replace(hour=hh, minute=mm)).total_seconds()) <= tol * 60
+
+    assert near(up[0], 7, 42, 2) and near(up[-1], 17, 17, 2) and near(noon, 12, 29, 1)
+
+
+def test_missing_height_uses_the_fitted_floor_model(cfg):
+    from app.sunlight import _height
+
+    b = box("x", 0, 0, 1, 1, height=None, floors=4)
+    assert _height(b, cfg) == (4 * cfg.floor_height_m + cfg.estimate_base_m, True)
+    assert round(4 * cfg.floor_height_m + cfg.estimate_base_m, 1) == 12.6

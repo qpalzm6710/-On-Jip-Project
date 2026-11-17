@@ -70,8 +70,15 @@ class DehumidifyConfig(_Section):
 
 class CondensationConfig(_Section):
     outdoor_max_c: float
-    surface_factor: float = Field(gt=0, lt=1)
+    # D-049: 표면온도 계수를 한 값으로 단정하지 않고 범위로 본다.
+    # weak = 창 주변·외벽 모서리(단열이 약한 곳), typical = 보통 외벽.
+    surface_factor_weak: float = Field(gt=0, lt=1)
+    surface_factor_typical: float = Field(gt=0, lt=1)
     dewpoint_margin_c: float = Field(ge=0)
+
+    def model_post_init(self, _context: object) -> None:
+        if self.surface_factor_weak > self.surface_factor_typical:
+            raise ValueError("surface_factor_weak 는 surface_factor_typical 보다 클 수 없다")
 
 
 class LivingConfig(BaseModel):
@@ -298,13 +305,23 @@ def _condensation(snapshot, indoor_c, indoor_rh, rules, config):
         return None
     if out_c > c.outdoor_max_c or out_c >= indoor_c:
         return None
-    surface = out_c + c.surface_factor * (indoor_c - out_c)
+    weak = out_c + c.surface_factor_weak * (indoor_c - out_c)
+    typical = out_c + c.surface_factor_typical * (indoor_c - out_c)
     dew = dew_point_c(indoor_c, indoor_rh)
-    if dew < surface - c.dewpoint_margin_c:
+    if dew < weak - c.dewpoint_margin_c:
         return None
+    # D-049: 보통 외벽까지 맺힐 정도면 '쉬워요', 창 주변·모서리만이면 '그곳부터'로 나눠 말한다.
+    widespread = dew >= typical - c.dewpoint_margin_c
+    title = (
+        "벽과 창에 물이 맺히기 쉬워요" if widespread else "창 주변과 모서리에 물이 맺힐 수 있어요"
+    )
     lead = (
-        f"집 안 공기에 수증기가 많아요(이슬점 {dew:.1f}℃). 차가운 외벽과 창 안쪽"
-        f"(추정 {surface:.1f}℃)에 물이 맺히기 쉬워요."
+        f"집 안 공기에 수증기가 많아요(이슬점 {dew:.1f}℃). "
+        + (
+            f"외벽과 창 안쪽(추정 {weak:.0f}~{typical:.0f}℃)에 물이 맺히기 쉬워요."
+            if widespread
+            else f"단열이 약한 창 주변·외벽 모서리(추정 {weak:.0f}℃)부터 물이 맺힐 수 있어요."
+        )
     )
     air = _air_bad(snapshot, rules)
     raining = _valid(snapshot, EnvKey.PTY) not in (None, 0)
@@ -315,7 +332,7 @@ def _condensation(snapshot, indoor_c, indoor_rh, rules, config):
     return LivingCard(
         LivingCardCode.CONDENSATION_VENT,
         LivingCardKind.CONDENSATION,
-        "벽과 창에 물이 맺히기 쉬워요",
+        title,
         lead + how + " 가구를 외벽에서 조금 떼어 두면 곰팡이가 덜 생겨요.",
         (_basis(snapshot, "INDOOR_TH"), _basis(snapshot, "OUT_T"), "외벽 표면온도는 추정값"),
     )

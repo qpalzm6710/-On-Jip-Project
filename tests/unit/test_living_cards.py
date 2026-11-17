@@ -269,10 +269,15 @@ WINTER = datetime(2026, 1, 15, 1, 0, tzinfo=UTC)  # 10:00 KST
 
 
 def test_condensation_when_indoor_dew_point_reaches_estimated_wall_temperature():
-    # 바깥 -5, 집 안 20 → 표면 추정 -5 + 0.6×25 = 10.0℃. 집 안 20℃ 60% 의 이슬점 ≈ 12.0℃
+    # 바깥 -5, 집 안 20 → 창 주변·모서리 -5 + 0.6×25 = 10℃, 보통 외벽 -5 + 0.75×25 ≈ 14℃.
+    # 집 안 20℃ 60% 의 이슬점 ≈ 12.0℃ → 창 주변·모서리만 위험 (D-049)
     snap = snapshot(WINTER, None, **{EnvKey.TEMP_C: -5.0})
     card = cards(WINTER, snap, indoor(WINTER, 20.0, 60.0))[LivingCardCode.CONDENSATION_VENT]
-    assert "이슬점 12.0℃" in card.message and "추정 10.0℃" in card.message
+    assert card.title == "창 주변과 모서리에 물이 맺힐 수 있어요"
+    assert "이슬점 12.0℃" in card.message and "추정 10℃" in card.message
+    # 80% 면 이슬점 ≈ 16.4℃ → 보통 외벽까지 위험
+    wide = cards(WINTER, snap, indoor(WINTER, 20.0, 80.0))[LivingCardCode.CONDENSATION_VENT]
+    assert wide.title == "벽과 창에 물이 맺히기 쉬워요" and "추정 10~14℃" in wide.message
     assert "5분만 활짝" in card.message
     assert "외벽 표면온도는 추정값" in card.basis
     assert "난방" not in card.title + card.message  # AGENTS.md 7
@@ -340,7 +345,8 @@ def test_config_rejects_unknown_keys_and_impossible_values(tmp_path):
     raw = yaml.safe_load((ROOT / "config" / "living_v1.yaml").read_text(encoding="utf-8"))
     for mutate in (
         lambda d: d.update(extra=1),
-        lambda d: d["condensation"].update(surface_factor=1.5),
+        lambda d: d["condensation"].update(surface_factor_weak=1.5),
+        lambda d: d["condensation"].update(surface_factor_weak=0.8),  # typical(0.75)보다 큼
         lambda d: d["laundry"].update(window_h=12),  # 초단기예보 범위(6시간)를 넘는다
     ):
         data = yaml.safe_load(yaml.safe_dump(raw))
