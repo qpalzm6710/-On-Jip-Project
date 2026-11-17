@@ -46,6 +46,8 @@ class SunlightConfig(BaseModel):
     sunlight_version: str = Field(min_length=1)
     enabled_modes: list[Mode]
     floor_height_m: float = Field(gt=0, le=10)
+    # D-049: 높이 기록이 없는 건물의 높이 = 층수 × floor_height_m + estimate_base_m
+    estimate_base_m: float = Field(default=0.0, ge=0, le=10)
     window_center_m: float = Field(ge=0, le=5)
     semi_basement_window_m: float = Field(ge=0, le=3)
     window_offset_m: float = Field(ge=0, le=5)
@@ -108,7 +110,22 @@ def sun_position(at: datetime, lat: float, lon: float) -> tuple[float, float]:
         cos_az = (math.sin(phi) * math.cos(zen) - math.sin(decl)) / denom
         a = math.degrees(math.acos(max(-1.0, min(1.0, cos_az))))
         azimuth = (a + 180) % 360 if hour_angle > 0 else (540 - a) % 360
-    return altitude, azimuth
+    return altitude + refraction_deg(altitude), azimuth
+
+
+def refraction_deg(altitude: float) -> float:
+    """D-049: 대기 굴절 보정(°). NOAA Solar Calculator 식. 해가 낮을수록 실제보다 높게 보인다."""
+    if altitude > 85:
+        return 0.0
+    t = math.tan(math.radians(altitude))
+    if altitude > 5:
+        arcsec = 58.1 / t - 0.07 / t**3 + 0.000086 / t**5
+    elif altitude > -0.575:
+        e = altitude
+        arcsec = 1735 + e * (-518.2 + e * (103.4 + e * (-12.79 + e * 0.711)))
+    else:
+        arcsec = -20.772 / t
+    return arcsec / 3600
 
 
 # ── 건물 자료 ──────────────────────────────────────────────────────────────────
@@ -306,7 +323,7 @@ def _height(b: Building, cfg: SunlightConfig) -> tuple[float | None, bool]:
     if b.height_m is not None:
         return b.height_m, False
     if b.floors:
-        return b.floors * cfg.floor_height_m, True
+        return b.floors * cfg.floor_height_m + cfg.estimate_base_m, True
     return None, False
 
 
