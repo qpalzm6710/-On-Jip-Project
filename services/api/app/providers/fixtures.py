@@ -292,8 +292,7 @@ class DemoRegionProvider:
     그대로 보여 줄 수 있는 합성 값을 준다. 모든 값의 source 는 "demo"이고 화면 상단 알약이
     '시연 데이터'임을 밝힌다. live 는 이 provider 를 쓰지 않는다(main._region_provider).
 
-    등급 방향은 live 와 똑같이 "unconfirmed" 다. 시연에서도 '기준 확인 중' 배지를 그대로
-    보여 주어, 아직 확인되지 않은 기준을 확정된 것처럼 설명하지 않는다.
+    등급 방향은 live 와 똑같이 "higher_is_worse" 다(높을수록 더움, D-045).
     """
 
     def __init__(self, status: str = "완료") -> None:
@@ -310,7 +309,7 @@ class DemoRegionProvider:
             value=7.0,
             unit="등급(1~10)",
             base_year=None,
-            direction="unconfirmed",
+            direction="higher_is_worse",
             source="demo",
             fetched_at=datetime.now(UTC),
             sample_count=21,

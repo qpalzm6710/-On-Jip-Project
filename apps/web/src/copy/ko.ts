@@ -296,6 +296,7 @@ export const ko = {
     indoor: '집 안 온도', regionContext: '우리 동네 더위 강도', regionPending: '준비 중',
     // [v3 새 문구] D-025: 등급 방향이 미확인이라 참고용임을 반드시 함께 보여 준다.
     regionUnconfirmed: '기준 확인 중',
+    regionHigherHotter: '높을수록 더움', // [D-045] 행궁동 표본으로 등급 방향 확인
     regionSamples: (n: number, nodata: number) => nodata > 0
       ? `주변 ${n + nodata}곳 중 ${n}곳 중앙값 (자료 없음 ${nodata}곳)`
       : `주변 ${n}곳 중앙값`,

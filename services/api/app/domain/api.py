@@ -251,8 +251,8 @@ class Notice(BaseModel):
 class RegionContextOut(BaseModel):
     """경기기후플랫폼 더위 강도 등급 (D-025). 실외 더위 강도이며 실내 상태가 아니다.
 
-    등급은 시군 안에서 매긴 상대 등급이고 방향이 미확인이라, direction이 "unconfirmed"면
-    화면은 '기준 확인 중(참고용)' 배지를 함께 보여야 한다.
+    등급은 시군 안에서 매긴 상대 등급이다. direction이 "higher_is_worse"면 화면은 '높을수록 더움'을,
+    "unconfirmed"면 '기준 확인 중(참고용)' 배지를 함께 보여야 한다(D-045).
     """
 
     status: str  # "완료" | "다운로드 파일로 대체" | "외부 승인 대기" | "자료 미확보"

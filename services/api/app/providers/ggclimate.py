@@ -8,8 +8,8 @@
 1. `spggcee:rst_thrcf_evl_41` 폭염 시 더위 강도 등급지도 (래스터, 시군별 10단계)
    → WMS GetFeatureInfo로 `GRAY_INDEX`를 읽는다. 건물 단위 해상도라 한 점이 행정동을 대표하지
      못하므로(vendor note 4) 행정동 대표점 주변을 격자로 다중 샘플링해 중앙값으로 요약한다.
-   → 등급 방향(10이 가장 더운지)은 미확인이므로 direction은 항상 "unconfirmed"다. 화면은
-     '기준 확인 중(참고용)' 배지를 함께 보여야 한다.
+   → 등급은 높을수록 덥다(direction "higher_is_worse"). 행궁동 621점 표본에서 등급과 평균복사온도가
+     함께 올랐다(상관계수 0.994, D-044·D-045). 화면은 '높을수록 더움'을 함께 보여 준다.
    → 등급은 시군 안에서 매긴 상대 등급이다. 다른 시군과 직접 비교하지 않는다.
    → 실외 더위 강도다. 세대 실내 상태로 쓰지 않는다(설계서 2.3절). 규칙 엔진의 4단계 판단에
      넣지 않고 화면 참고 정보로만 쓴다.
@@ -233,7 +233,7 @@ class GgClimateRegionProvider:
                 value=float(median(grades)),
                 unit="등급(1~10)",
                 base_year=None,  # [미확인] 기준 시점. 추측하지 않는다.
-                direction="unconfirmed",  # [미확인] 10이 가장 더운지. D-025.
+                direction="higher_is_worse",  # D-045: 행궁동 표본으로 확인(D-044)
                 source=SOURCE,
                 fetched_at=datetime.now(UTC),
                 sample_count=len(grades),

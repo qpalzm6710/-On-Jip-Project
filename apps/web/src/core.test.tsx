@@ -260,6 +260,11 @@ describe('지역 열환경과 무더위쉼터', () => {
     expect(region?.flag).toBe('기준 확인 중');
   });
 
+  it('[D-045] 등급이 높을수록 더운 것으로 확인되면 그 뜻을 배지로 보여 준다', () => {
+    const rows = evidenceGroups(withGrade({ direction: 'higher_is_worse' })).flatMap(g => g.rows);
+    expect(rows.find(r => r.key === 'region')?.flag).toBe('높을수록 더움');
+  });
+
   it('한 점이 아니라 여러 지점 요약임을 밝히고, 실외 값임을 알린다', () => {
     const note = evidenceGroups(withGrade()).at(-1)?.source ?? '';
     expect(note).toContain('주변 25곳 중 21곳 중앙값');

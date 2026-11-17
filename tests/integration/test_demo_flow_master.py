@@ -80,10 +80,10 @@ def test_demo_shows_region_context_and_shelters(tmp_path):
 
     context = home["region_context"]
     assert context["status"] == "완료" and context["value"] is not None
-    # 시연에서도 확인되지 않은 기준을 확정된 것처럼 보여 주지 않는다.
-    assert context["direction"] == "unconfirmed"
+    # D-045: 등급은 높을수록 덥다. 방향이 확인됐으므로 '기준 확인 중' 공지는 붙지 않는다.
+    assert context["direction"] == "higher_is_worse"
     assert context["sample_count"] > 0 and context["summary_method"] == "median"
-    assert any(n["code"] == "REGION_CONTEXT_UNCONFIRMED" for n in home["notices"])
+    assert not any(n["code"] == "REGION_CONTEXT_UNCONFIRMED" for n in home["notices"])
 
     shelters = home["shelters"]
     assert len(shelters) >= 1
