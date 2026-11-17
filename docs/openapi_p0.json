@@ -1651,6 +1651,20 @@
             },
             "type": "object",
             "title": "Comfort By Feeling"
+          },
+          "living_done_count": {
+            "type": "integer",
+            "title": "Living Done Count"
+          },
+          "living_done_by_card": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "propertyNames": {
+              "$ref": "#/components/schemas/LivingCardCode"
+            },
+            "type": "object",
+            "title": "Living Done By Card"
           }
         },
         "type": "object",
@@ -1664,7 +1678,9 @@
           "difficult_count",
           "difficult_by_reason",
           "comfort_count",
-          "comfort_by_feeling"
+          "comfort_by_feeling",
+          "living_done_count",
+          "living_done_by_card"
         ],
         "title": "AdminPeriodStats",
         "description": "QA D2: counts for one Asia/Seoul calendar day [start, now]."
@@ -1816,6 +1832,20 @@
             "type": "object",
             "title": "Comfort By Feeling"
           },
+          "living_done_count": {
+            "type": "integer",
+            "title": "Living Done Count"
+          },
+          "living_done_by_card": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "propertyNames": {
+              "$ref": "#/components/schemas/LivingCardCode"
+            },
+            "type": "object",
+            "title": "Living Done By Card"
+          },
           "today": {
             "$ref": "#/components/schemas/AdminPeriodStats"
           },
@@ -1835,6 +1865,8 @@
           "difficult_count",
           "comfort_count",
           "comfort_by_feeling",
+          "living_done_count",
+          "living_done_by_card",
           "today",
           "generated_at"
         ],

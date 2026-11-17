@@ -275,8 +275,8 @@ describe('[D-030] 전기요금 계산 기준', () => {
 describe('D2 담당자 오늘 현황', () => {
   const zero = { done: 0, difficult: 0, later: 0 };
   const summary = {
-    mode: 'demo', household_count: 9, recommendation_count: 30, action_count: 40, action_by_response: { done: 30, difficult: 6, later: 4 }, difficult_count: 6, comfort_count: 3, comfort_by_feeling: { hot: 1, ok: 1, cold: 1 },
-    today: { start: '2026-10-25T15:00:00Z', household_count: 2, households_by_dong: [{ label: '행궁동', count: 1 }, { label: '지동', count: 1 }], recommendation_count: 2, action_count: 1, action_by_response: { ...zero, difficult: 1 }, difficult_count: 1, difficult_by_reason: { window_hard: 0, no_device: 0, device_broken: 0, cost_concern: 1, heating_unavailable: 0, other: 0 }, comfort_count: 1, comfort_by_feeling: { hot: 0, ok: 0, cold: 1 } },
+    mode: 'demo', household_count: 9, recommendation_count: 30, action_count: 40, action_by_response: { done: 30, difficult: 6, later: 4 }, difficult_count: 6, comfort_count: 3, comfort_by_feeling: { hot: 1, ok: 1, cold: 1 }, living_done_count: 7, living_done_by_card: { LAUNDRY_OK: 5, DEHUMIDIFY: 2 },
+    today: { start: '2026-10-25T15:00:00Z', household_count: 2, households_by_dong: [{ label: '행궁동', count: 1 }, { label: '지동', count: 1 }], recommendation_count: 2, action_count: 1, action_by_response: { ...zero, difficult: 1 }, difficult_count: 1, difficult_by_reason: { window_hard: 0, no_device: 0, device_broken: 0, cost_concern: 1, heating_unavailable: 0, other: 0 }, comfort_count: 1, comfort_by_feeling: { hot: 0, ok: 0, cold: 1 }, living_done_count: 2, living_done_by_card: { LAUNDRY_OK: 1, DEHUMIDIFY: 1 } },
     generated_at: '2026-10-26T10:20:00Z',
   };
   const rows = [
@@ -295,6 +295,10 @@ describe('D2 담당자 오늘 현황', () => {
     expect(screen.getByText('오늘 응답')).toBeInTheDocument();
     expect(screen.getByText('누적 40건')).toBeInTheDocument();
     expect(screen.getByText('요금 걱정 1')).toBeInTheDocument();
+    // [D-043] 생활 카드 '했어요'는 카드별로 센다
+    expect(screen.getByText('생활 카드 했어요')).toBeInTheDocument();
+    expect(screen.getByText('빨래 널기 1, 제습 1')).toBeInTheDocument();
+    expect(screen.getByText('누적 7건')).toBeInTheDocument();
     expect(screen.getByText('오후 7:20 기준, 행궁동과 지동', { exact: false })).toBeInTheDocument();
     const table = await screen.findByRole('table');
     expect(within(table).getAllByRole('row')).toHaveLength(3);

@@ -520,6 +520,8 @@ class AdminPeriodStats(BaseModel):
     difficult_by_reason: dict[DifficultReason, int]  # answers without a reason are not counted
     comfort_count: int
     comfort_by_feeling: dict[ComfortFeeling, int]
+    living_done_count: int  # D-043: 생활 카드 '했어요' (카드별 하루 한 번)
+    living_done_by_card: dict[LivingCardCode, int]
 
 
 class AdminSummary(BaseModel):
@@ -533,6 +535,8 @@ class AdminSummary(BaseModel):
     difficult_count: int
     comfort_count: int
     comfort_by_feeling: dict[ComfortFeeling, int]
+    living_done_count: int  # D-043
+    living_done_by_card: dict[LivingCardCode, int]
     today: AdminPeriodStats
     generated_at: UtcDatetime
 

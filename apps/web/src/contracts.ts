@@ -65,6 +65,8 @@ export type AdminPeriodStats = {
   difficult_by_reason: Record<string, number>;
   comfort_count: number;
   comfort_by_feeling: Record<string, number>;
+  living_done_count: number;
+  living_done_by_card: Record<string, number>;
 };
 
 export type AdminRecentRecords = {
@@ -92,6 +94,8 @@ export type AdminSummary = {
   difficult_count: number;
   comfort_count: number;
   comfort_by_feeling: Record<string, number>;
+  living_done_count: number;
+  living_done_by_card: Record<string, number>;
   today: AdminPeriodStats;
   generated_at: string;
 };

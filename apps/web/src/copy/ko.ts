@@ -1,6 +1,6 @@
 // 모든 화면 문구. 전부 "팀 검토 대상"이다. 기준은 Figma v3 페이지 "03 v3 주민 화면"(1jrbYkrOg4Z1P3DMhCrum2).
 // [Figma 외]: Figma에 없는 상태의 문구(v2 때부터). [v3 새 문구]: v3 작업에서 새로 만든 문구 — 팀 검토 대상.
-import type { ActionCode, ActionResponse, CodeStatus, ComfortFeeling, DifficultReason, HeatingType, HousingType, YesNoUnknown } from '../contracts';
+import type { ActionCode, ActionResponse, CodeStatus, ComfortFeeling, DifficultReason, HeatingType, HousingType, LivingCardCode, YesNoUnknown } from '../contracts';
 
 /** "22:30" → "오후 10:30", "07:00" → "오전 7시". 서버 설정값(한국 시간)을 화면 말로 바꾼다. */
 export function hhmm(value: string): string {
@@ -545,6 +545,13 @@ export const ko = {
     statHouseholds: '참여 가구',
     statResponses: '오늘 응답',
     statDifficult: '하기 어려워요',
+    statLiving: '생활 카드 했어요', // [Figma 외][D-043] 실천률을 보려고 세는 수
+    livingCount: (label: string, n: number) => `${label} ${n}`,
+    noLivingYet: '아직 없어요', // [Figma 외]
+    livingShort: {
+      LAUNDRY_OK: '빨래 널기', LAUNDRY_HOLD: '빨래 미루기', NIGHT_SETPOINT: '밤 설정온도', NIGHT_TROPICAL: '열대야',
+      NIGHT_VENT_LATER: '늦게 환기', DEHUMIDIFY: '제습', DEHUMIDIFIER_NOT_AT_NIGHT: '밤 제습', CONDENSATION_VENT: '결로 환기',
+    } satisfies Record<LivingCardCode, string>,
     dongCount: (label: string, n: number) => `${label} ${n}`,
     responsesDetail: (d: number, x: number, l: number) => `했어요 ${d}, 하기 어려워요 ${x}, 나중에 ${l}`,
     comfortDetail: (h: number, o: number, c: number) => `체감 응답: 더워요 ${h}, 딱 좋아요 ${o}, 추워요 ${c}`, // [Figma 외]
