@@ -12,6 +12,7 @@
 
 from datetime import datetime, timedelta
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -22,6 +23,8 @@ from app.db.models import ActionEvent, ComfortFeedback, Household, Recommendatio
 from app.domain.api import ReportOut
 from app.domain.enums import ActionCode, ActionResponse, ComfortFeeling
 from app.kepco import ContractType, KepcoTariff
+
+KST = ZoneInfo("Asia/Seoul")
 
 # [1] 비용 체감: 자연 환기로 냉방을 아낀 것으로 보는 권고
 SAVING_ACTIONS = (ActionCode.VENTILATE,)
@@ -106,11 +109,12 @@ def build_report(
     saved_won = None
     tariff_basis = None
     if config.tariff_confirmed:
-        # 누진 구조이므로 한계비용으로 계산한다. 기준 달은 집계 끝 시점(KST 표시 기준은 edge).
+        # 누진 구조이므로 한계비용으로 계산한다. 기준 달은 집계 끝 시점의 한국 날짜 기준이다
+        # (D-042: 요금표의 하계 구간은 한국 달력으로 정해진다).
         saved_won = config.kepco.marginal_cost(
             usage_kwh,
             saved_kwh,
-            month=now.month,
+            month=now.astimezone(KST).month,
             contract=contract,
         )
         tariff_basis = ("assumed", "partial", "household")[known]

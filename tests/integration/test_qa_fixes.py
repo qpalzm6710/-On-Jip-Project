@@ -248,6 +248,7 @@ def test_d2_today_boundary_rows_match_stats_and_filter(harness):
     # 23:59 KST on 10-26 = 14:59 UTC: yesterday's activity from the 00:01 viewpoint.
     now[0] = datetime(2026, 10, 26, 14, 59, tzinfo=UTC)
     register(client)
+    indoor(client, 28.5, None)  # D-042: 응답은 권고(advice)에만 받는다
     late = home(client)["recommendation"]["recommendation_id"]
     answer(client, late, "done")
     now[0] = datetime(2026, 10, 26, 15, 1, tzinfo=UTC)  # 00:01 KST on 10-27
@@ -255,6 +256,7 @@ def test_d2_today_boundary_rows_match_stats_and_filter(harness):
     register(a)
     now[0] += timedelta(seconds=30)
     register(b)
+    indoor(a, 28.5, None)  # D-042: 응답은 권고(advice)에만 받는다
     ra = home(a)["recommendation"]["recommendation_id"]
     rb = home(b)["recommendation"]["recommendation_id"]
     answer(a, ra, "difficult", "cost_concern")
@@ -296,6 +298,7 @@ def test_d2_live_and_demo_do_not_mix(harness):
     live, _ = make("live")
     demo, _ = make("demo")
     register(live)
+    indoor(live, 28.5, None)  # D-042: 응답은 권고(advice)에만 받는다
     rid = home(live)["recommendation"]["recommendation_id"]
     answer(live, rid, "difficult", "window_hard")
     register(demo)
@@ -334,6 +337,7 @@ def test_x2_new_registration_keeps_previous_household_records(harness):
     make, _, _ = harness
     client, app = make()
     first = register(client)
+    indoor(client, 28.5, None)  # D-042: 응답은 권고(advice)에만 받는다
     rid = home(client)["recommendation"]["recommendation_id"]
     answer(client, rid, "done")
     assert client.get("/api/v1/households/current").json()["id"] == first["id"]
