@@ -106,11 +106,11 @@ async def test_grade_median_over_samples(provider, respx_mock):
     assert context.dong_code == REGION.dong_code
 
 
-async def test_direction_and_base_year_stay_unconfirmed(provider, respx_mock):
-    """[미확인] 등급 방향과 기준 시점은 추측하지 않는다 (AGENTS.md 9)."""
+async def test_direction_is_higher_is_worse_and_base_year_stays_unknown(provider, respx_mock):
+    """D-045: 등급은 높을수록 덥다(행궁동 표본, D-044). 기준 시점은 추측하지 않는다 (AGENTS.md 9)."""
     respx_mock.get(WMS).respond(json=grade_body(7))
     context = await provider.get_context(REGION)
-    assert context.direction == "unconfirmed"
+    assert context.direction == "higher_is_worse"
     assert context.base_year is None
 
 

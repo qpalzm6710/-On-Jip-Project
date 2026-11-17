@@ -215,10 +215,11 @@ export function evidenceGroups(home: HomeResponse): Group[] {
     : { key: 'indoor', label: ko.evidence.indoor, value: ko.evidence.indoorUnknown, muted: true };
   const rc = home.region_context;
   const ready = rc.value !== null && rc.value !== undefined;
-  // D-025: 등급 방향(10이 가장 더운지)이 미확인이라 '기준 확인 중' 배지를 반드시 함께 보여 준다.
+  // D-025·D-045: 등급 방향을 배지로 함께 보여 준다. 확인 전이면 '기준 확인 중', 확인되면 '높을수록 더움'.
   const unconfirmed = ready && rc.direction === 'unconfirmed';
+  const hotterHigh = ready && rc.direction === 'higher_is_worse';
   const regionRow: Row = ready
-    ? { key: 'region', label: ko.evidence.regionContext, value: `${rc.value}${rc.unit ?? ''}`, flag: unconfirmed ? ko.evidence.regionUnconfirmed : undefined }
+    ? { key: 'region', label: ko.evidence.regionContext, value: `${rc.value}${rc.unit ?? ''}`, flag: unconfirmed ? ko.evidence.regionUnconfirmed : hotterHigh ? ko.evidence.regionHigherHotter : undefined }
     : { key: 'region', label: ko.evidence.regionContext, value: ko.evidence.regionPending, muted: true };
   const notes = [
     i && (i.source === 'demo' ? ko.evidence.indoorDemo : ko.evidence.indoorManual(clock(i.entered_at) ?? ko.evidence.noTime)),
