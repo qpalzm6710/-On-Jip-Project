@@ -311,3 +311,25 @@ def test_living_push_respects_quiet_hours(push):  # noqa: F811
     subscribe(client)
     assert tick(client, secret)["outcomes"] == {"living_quiet_hours": 1}
     assert sender.sent == []
+
+
+# ---------- D-043 담당자 요약의 생활 카드 '했어요' ----------
+
+
+def test_admin_summary_counts_living_card_done(client_now, harness):  # noqa: F811
+    from test_qa_fixes import admin
+
+    client, now = client_now
+    _, _, password = harness
+    assert done(client, "LAUNDRY_OK").status_code == 200
+    assert done(client, "LAUNDRY_OK").json()["already_done"] is True  # 하루 한 번만 센다
+    admin(client, password)
+    body = client.get("/api/v1/admin/summary").json()
+    assert body["today"]["living_done_count"] == 1
+    assert body["today"]["living_done_by_card"]["LAUNDRY_OK"] == 1
+    assert body["today"]["living_done_by_card"]["DEHUMIDIFY"] == 0
+    assert body["living_done_count"] == 1
+    now[0] += timedelta(days=1)  # 한국 날짜가 바뀌면 오늘 값은 0, 누적은 그대로
+    admin(client, password)  # 담당자 세션은 하루가 지나면 끝난다
+    body = client.get("/api/v1/admin/summary").json()
+    assert body["today"]["living_done_count"] == 0 and body["living_done_count"] == 1

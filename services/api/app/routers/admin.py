@@ -10,6 +10,7 @@ from app.db.models import (
     ActionEvent,
     ComfortFeedback,
     Household,
+    LivingCardEvent,
     ParticipationCode,
     RecommendationRow,
 )
@@ -32,6 +33,7 @@ from app.domain.enums import (
     CodeStatus,
     ComfortFeeling,
     DifficultReason,
+    LivingCardCode,
     RecommendationStatus,
 )
 from app.routers.deps import fail, get_db, require_admin, signer, utc
@@ -110,6 +112,9 @@ def _counts(db, mode, start=None):
         *action_where,
     )
     comfort = grouped(ComfortFeedback, ComfortFeedback.feeling, ComfortFeeling, *comfort_where)
+    # D-043: 생활 카드 '했어요'. 실천률을 보려고 남기는 기록이다(D-035).
+    living_where = _since(LivingCardEvent.created_at, start)
+    living = grouped(LivingCardEvent, LivingCardEvent.code, LivingCardCode, *living_where)
     return {
         "recommendation_count": count(RecommendationRow, *rec_where),
         "action_count": sum(actions.values()),
@@ -118,6 +123,8 @@ def _counts(db, mode, start=None):
         "difficult_by_reason": reasons,
         "comfort_count": sum(comfort.values()),
         "comfort_by_feeling": comfort,
+        "living_done_count": sum(living.values()),
+        "living_done_by_card": living,
     }
 
 

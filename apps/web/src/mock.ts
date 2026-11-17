@@ -128,7 +128,7 @@ export async function mockRequest(path: string, method: string, body?: unknown):
     const feel = (f: string) => comfortRows.filter(e => e.feeling === f).length;
     const reasons = { window_hard: 0, no_device: 0, device_broken: 0, cost_concern: 0, heating_unavailable: 0, other: 0 };
     for (const e of actionRows) if (e.response === 'difficult' && e.reason) reasons[e.reason]++;
-    const counts = { recommendation_count: events.filter(e => e.type === 'recommendation').length, action_count: actionRows.length, action_by_response: { done: by('done'), difficult: by('difficult'), later: by('later') }, difficult_count: by('difficult'), comfort_count: comfortRows.length, comfort_by_feeling: { hot: feel('hot'), ok: feel('ok'), cold: feel('cold') } };
+    const counts = { recommendation_count: events.filter(e => e.type === 'recommendation').length, action_count: actionRows.length, action_by_response: { done: by('done'), difficult: by('difficult'), later: by('later') }, difficult_count: by('difficult'), comfort_count: comfortRows.length, comfort_by_feeling: { hot: feel('hot'), ok: feel('ok'), cold: feel('cold') }, living_done_count: 0, living_done_by_card: {} };
     const start = new Date(new Date().setHours(0, 0, 0, 0)).toISOString();
     if (route.endsWith('/admin/recent-records')) {
       const last = actionRows[0];

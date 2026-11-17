@@ -1141,3 +1141,27 @@ OpenAPI 재생성. 마이그레이션 없음.
 종전 시험 중 보류(hold) 추천에 행동 응답을 남기던 6건은 집 안 온도를 넣어 권고(advice)를 받은 뒤 답하도록 고쳤다
 (`test_wp1_core.py`는 바깥 자료가 없어 [4단계] 안전 권고를, `test_qa_fixes.py`는 [3단계] 냉방 권고를 쓴다).
 백엔드 633 → **638**, 프론트 139 그대로.
+
+## D-043 담당자 요약에 생활 카드 '했어요' 수 (2026-11-17)
+
+### 무엇이 문제였나
+
+D-035는 생활 카드 '했어요'를 실천률을 재려고 남긴다고 했지만, `living_card_events`를 읽는 곳은 홈의 `done_today`뿐이었다
+(`docs/spec/README.md` M-4). 시범 지표의 "카드 실천률"을 볼 수 없었다.
+
+### 결정 (사용자, 2026-11-17)
+
+1. 담당자 요약(`GET /api/v1/admin/summary`)에 생활 카드 '했어요' 수를 더한다. 누적과 오늘(한국 자정부터) 모두, 카드별로 센다.
+2. 기록은 카드별 한국 날짜 하루 한 번이므로(D-035) 행 수를 그대로 센다. 모드(live/demo)는 섞지 않는다.
+3. 담당자 화면 "오늘 현황"에 네 번째 칸 "생활 카드 했어요"를 둔다. 오늘 수, 카드별 내역(예: "빨래 널기 1, 제습 1"), 누적을 보인다.
+4. 가구의 기록 목록·리포트에 넣을지는 정하지 않았다(F-007 Q-6).
+
+### 계약 변경
+
+`AdminSummary`와 `AdminPeriodStats`에 `living_done_count: int`, `living_done_by_card: dict[LivingCardCode, int]`. OpenAPI·`contracts.ts` 재생성.
+마이그레이션 없음.
+
+### 시험
+
+`tests/integration/test_mvp_public_info.py::test_admin_summary_counts_living_card_done`, 프론트 `qa.test.tsx` D2 담당자 현황에 카드별 내역 확인.
+백엔드 638 → **639**, 프론트 139 그대로.
