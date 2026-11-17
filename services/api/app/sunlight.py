@@ -53,6 +53,9 @@ class SunlightConfig(BaseModel):
     step_min: int = Field(gt=0, le=60)
     facade_half_angle_deg: float = Field(gt=0, le=90)
     min_sun_altitude_deg: float = Field(ge=0, lt=30)
+    # D-047: 8방위 입력을 건물 외곽선의 실제 벽 방향으로 고친다.
+    wall_min_length_m: float = Field(gt=0, le=20)
+    wall_match_max_deg: float = Field(gt=0, le=90)
     reference_days: list[ReferenceDay] = Field(min_length=1)
 
 
@@ -281,6 +284,8 @@ class DaySunlight:
     uncertain_min: int  # 높이를 모르는 건물 때문에 판단하지 못한 시간(분)
     estimated: bool  # 층수로 추정한 높이가 판단을 가른 시간이 있는가
     intervals: tuple[SunInterval, ...]
+    azimuth_deg: float = 0.0  # 계산에 쓴 창 방향(D-047: 실제 벽 방향으로 고친 값)
+    wall_matched: bool = False  # 건물 외곽선에서 입력 방향에 맞는 벽을 찾았는가
 
 
 @dataclass(frozen=True)
@@ -305,6 +310,47 @@ def _height(b: Building, cfg: SunlightConfig) -> tuple[float | None, bool]:
     return None, False
 
 
+def _signed_area(ring) -> float:
+    return sum(x0 * y1 - x1 * y0 for (x0, y0), (x1, y1) in _edges(ring)) / 2
+
+
+def wall_for_facing(ring, facing_deg: float, cfg: SunlightConfig):
+    """D-047: 바깥 방향이 facing_deg 에 가장 가까운 벽을 찾는다.
+
+    평면 좌표(m)의 외곽선 ring 에서, 길이가 cfg.wall_min_length_m 이상인 벽 가운데 바깥 법선 방향이
+    입력 방향과 가장 가까운 벽(같으면 긴 벽)을 고른다. 그 차이가 cfg.wall_match_max_deg 를 넘으면
+    입력과 건물 모양이 맞지 않는 것으로 보고 None 을 돌려준다.
+    반환: (벽 가운데 x, y, 벽의 실제 바깥 방향°) 또는 None.
+    """
+    ccw = _signed_area(ring) > 0
+    best = None
+    for (x0, y0), (x1, y1) in _edges(ring):
+        dx, dy = x1 - x0, y1 - y0
+        length = math.hypot(dx, dy)
+        if length < cfg.wall_min_length_m:
+            continue
+        nx, ny = (dy, -dx) if ccw else (-dy, dx)  # 바깥쪽 법선
+        normal = math.degrees(math.atan2(nx, ny)) % 360
+        gap = _angle_gap(normal, facing_deg)
+        key = (gap, -length)
+        if best is None or key < best[0]:
+            best = (key, (x0 + x1) / 2, (y0 + y1) / 2, normal)
+    if best is None or best[0][0] > cfg.wall_match_max_deg:
+        return None
+    return best[1], best[2], best[3]
+
+
+def window_origin(frame: LocalFrame, spec: WindowSpec, cfg: SunlightConfig):
+    """창 위치(평면 좌표)와 계산에 쓸 창 방향, 실제 벽을 찾았는지."""
+    ring = [frame.xy(p) for p in spec.building.ring]
+    wall = wall_for_facing(ring, spec.azimuth_deg, cfg)
+    if wall is None:
+        return _window_point(frame, spec, cfg), spec.azimuth_deg, False
+    mx, my, normal = wall
+    d = _direction(normal)
+    return (mx + cfg.window_offset_m * d[0], my + cfg.window_offset_m * d[1]), normal, True
+
+
 def _window_point(frame: LocalFrame, spec: WindowSpec, cfg: SunlightConfig):
     ring = [frame.xy(p) for p in spec.building.ring]
     cx = sum(p[0] for p in ring) / len(ring)
@@ -326,7 +372,7 @@ def compute_day(
 ) -> DaySunlight:
     lon0, lat0 = spec.building.centroid
     frame = LocalFrame(lon0, lat0)
-    origin = _window_point(frame, spec, cfg)
+    origin, azimuth, wall_matched = window_origin(frame, spec, cfg)
     wh = window_height_m(cfg, spec.floor)
     blockers = []
     for b in index.near(lon0, lat0, cfg.search_radius_m):
@@ -347,7 +393,7 @@ def compute_day(
     while t < start + timedelta(days=1):
         alt, az = sun_position(t + step / 2, lat0, lon0)
         if alt >= cfg.min_sun_altitude_deg and (
-            _angle_gap(az, spec.azimuth_deg) <= cfg.facade_half_angle_deg
+            _angle_gap(az, azimuth) <= cfg.facade_half_angle_deg
         ):
             facing += 1
             d = _direction(az)
@@ -398,6 +444,8 @@ def compute_day(
         uncertain_min=uncertain * cfg.step_min,
         estimated=used_estimate,
         intervals=tuple(intervals),
+        azimuth_deg=round(azimuth, 1),
+        wall_matched=wall_matched,
     )
 
 

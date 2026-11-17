@@ -448,6 +448,9 @@ export const ko = {
     facing: (h: string) => `주변 건물이 없다면 ${h}`,
     uncertain: (m: number) => `높이를 모르는 건물 때문에 ${m}분은 판단하지 못했어요.`,
     estimated: '층수로 추정한 건물 높이가 들어갔어요.',
+    // [D-047] 가림 없는 창 대비 비율, 실제 벽 방향 보정
+    openRatio: (pct: number) => `주변 건물이 없을 때의 ${pct}%만큼 해가 들어요`,
+    azimuthCorrected: (deg: number) => `창 방향은 건물 모양에 맞춰 ${deg}°(북 0°·동 90°)로 계산했어요.`,
     footer: '맑은 날 건물 그림자만 본 값이에요. 나무·발코니·구름은 반영하지 않아요.',
     duration: (min: number) => { const h = Math.floor(min / 60), m = min % 60; return h === 0 ? `${m}분` : m === 0 ? `${h}시간` : `${h}시간 ${m}분`; },
     summary: (floor: number | null, dir: string | null) => [floor === null ? null : floor === 0 ? '반지하' : `${floor}층`, dir ? `${dir}향` : null].filter(Boolean).join(' · ') || '정보 필요',

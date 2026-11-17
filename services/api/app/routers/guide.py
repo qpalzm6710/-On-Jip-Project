@@ -131,8 +131,10 @@ def get_sunlight(request: Request, household: Household = HOUSEHOLD_DEP):
     )
     today = state.now().astimezone(sunlight.KST).date()
     days = []
+    results = []
     for key, label, day in sunlight.reference_dates(cfg, today):
         result = sunlight.compute_day(index, spec, cfg, day, key, label)
+        results.append(result)
         days.append(
             SunDayOut(
                 key=result.key,
@@ -143,6 +145,21 @@ def get_sunlight(request: Request, household: Household = HOUSEHOLD_DEP):
                 uncertain_min=result.uncertain_min,
                 estimated=result.estimated,
                 intervals=[{"start": i.start, "end": i.end} for i in result.intervals],
+                open_ratio_pct=open_ratio(result),
             )
         )
-    return SunlightOut(status="ready", days=days, **base)
+    first = results[0] if results else None
+    return SunlightOut(
+        status="ready",
+        days=days,
+        window_azimuth_deg=first.azimuth_deg if first else None,
+        window_azimuth_corrected=bool(first and first.wall_matched)
+        and abs((first.azimuth_deg - spec.azimuth_deg + 180) % 360 - 180) >= 1,
+        **base,
+    )
+
+
+def open_ratio(result) -> int | None:
+    """D-047: 가림 없는 창 대비 비율. 판단하지 못한 시간은 분모에서 뺀다."""
+    known = result.facing_min - result.uncertain_min
+    return round(result.sunny_min / known * 100) if known > 0 else None
