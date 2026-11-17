@@ -242,3 +242,23 @@ async def test_live_snapshot_refuses_demo_forecast():
         Fixed(live_like),
     )
     assert result.forecast.quality == Quality.MISSING and result.forecast.hours == []
+
+
+async def test_real_apihub_response_shape_parses(provider, respx_mock):
+    """D-044: 팀원이 API허브로 받은 실제 응답(일부).
+
+    쓰지 않는 항목(RN1 '강수없음', SKY, LGT, UUU, VVV)이
+    섞여 있어도 쓰는 항목만 읽고, 응답의 발표 시각(요청 2230 → 응답 2200)을 그대로 쓴다."""
+    real = json.loads(
+        (ROOT / "data/fixtures/kma/fcst_apihub_20261116_partial.json").read_text(encoding="utf-8")
+    )
+    respx_mock.get(URL).respond(json=real)
+    region = REGION.model_copy(update={"nx": 60, "ny": 121})
+    result = await provider.get_forecast(region, datetime(2026, 11, 16, 22, 50, tzinfo=KST))
+    assert result.error is None and result.quality == Quality.VALID
+    assert result.issued_at == datetime(2026, 11, 16, 22, 0, tzinfo=KST).astimezone(UTC)
+    assert len(result.hours) == 6
+    assert [h.temp_c for h in result.hours] == [12.0, 12.0, 11.0, 11.0, 11.0, 11.0]
+    assert [h.humidity_pct for h in result.hours] == [70.0, 70.0, 70.0, 75.0, 80.0, 80.0]
+    assert all(h.pty == 0.0 for h in result.hours)
+    assert all(h.wind_ms is None for h in result.hours)  # 잘린 응답이라 WSD가 없다
