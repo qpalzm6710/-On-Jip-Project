@@ -107,7 +107,7 @@ async def test_grade_median_over_samples(provider, respx_mock):
 
 
 async def test_direction_is_higher_is_worse_and_base_year_stays_unknown(provider, respx_mock):
-    """D-045: 등급은 높을수록 덥다(행궁동 표본, D-044). 기준 시점은 추측하지 않는다 (AGENTS.md 9)."""
+    """D-045: 등급은 높을수록 덥다(행궁동 표본, D-044). 기준 시점은 추측하지 않는다."""
     respx_mock.get(WMS).respond(json=grade_body(7))
     context = await provider.get_context(REGION)
     assert context.direction == "higher_is_worse"
