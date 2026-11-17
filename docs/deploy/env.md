@@ -51,7 +51,7 @@ Root Directory는 저장소 루트이며 프로젝트를 `onjip-demo`, `onjip-li
 | LIVING_PATH | 기본 사용 | 기본 사용 | config/living_v1.yaml (생활 카드 기준, 전부 가정값. D-033) | |
 | BENEFITS_PATH | 기본 사용 | 기본 사용 | config/benefits_v1.yaml (제도 안내, 확인일·출처 포함. D-037) | |
 | SUNLIGHT_PATH | 기본 사용 | 기본 사용 | config/sunlight_v1.yaml (창 일조 계산 기준, 가정값. D-038) | |
-| BUILDINGS_PATH | 기본 사용 | 기본 사용 | data/reference/suwon_jangan_buildings.json.gz (수원 장안구 건물). 빈 값이면 일조 기능 꺼짐 | |
+| BUILDINGS_PATH | 기본 사용 | 기본 사용 | data/reference/suwon_jangan_buildings.json.gz (수원 장안구 건물). 빈 값은 무시되어 기본값을 쓴다. 기능을 끄려면 config/sunlight_v1.yaml의 enabled_modes에서 모드를 뺀다(D-038 정정) | |
 | RULES_PATH | 기본 사용 | 기본 사용 | config/rules_v0.yaml (4단계 임계값) | |
 | REPORT_PATH | 기본 사용 | 기본 사용 | config/report_v1.yaml (안심·절약 기록 기준) | |
 | REGION_CSV_PATH | 기본 사용 | 기본 사용 | data/reference/gyeonggi_dong_grid.csv | |
