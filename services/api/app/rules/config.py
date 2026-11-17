@@ -15,6 +15,29 @@ class StaleAfterMin(BaseModel):
     indoor_manual: int = Field(gt=0)
 
 
+class AdaptiveVentilation(BaseModel):
+    """D-048: 환기를 권하는 실내 온도를 계절에 맞춘다 (ASHRAE 55 적응형 쾌적 모델).
+
+    최근 days 일의 일평균기온 평균(prevailing mean, Tpm)으로 쾌적 온도 = slope × Tpm + intercept_c,
+    그 위아래 half_width_c 까지를 쾌적 범위로 본다.
+    환기 시작 온도 = min(범위 상한, ventilate_indoor_min_c).
+    Tpm 이 [mean_min_c, mean_max_c] 밖이거나 자료가 부족하면 쓰지 않고 고정 기준을 쓴다.
+    """
+
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+
+    enabled: bool = False
+    slope: float = Field(gt=0, lt=1)
+    intercept_c: float
+    half_width_c: float = Field(gt=0, le=10)
+    mean_min_c: float
+    mean_max_c: float
+    days: int = Field(ge=1, le=31)
+    min_valid_days: int = Field(ge=1, le=31)
+    max_age_days: int = Field(ge=1, le=10)  # 마지막 일자료가 이보다 오래되면 쓰지 않는다
+    stations: dict[str, int] = Field(default_factory=dict)  # 시군구 이름 앞부분 → ASOS 지점번호
+
+
 class RulesConfig(BaseModel):
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
 
@@ -45,6 +68,8 @@ class RulesConfig(BaseModel):
     comfort_recent_min: int = Field(default=180, gt=0)
     # 동절기 난방은 확장 기능(Could / Phase 2). 하절기 MVP에서는 온도 기반 난방 판단을 하지 않는다.
     heating_is_phase2: bool = True
+    # D-048: 계절별 환기 시작 온도. 없으면 고정 기준(ventilate_indoor_min_c)만 쓴다.
+    adaptive_ventilation: AdaptiveVentilation | None = None
 
     def model_post_init(self, _context: object) -> None:
         if not (

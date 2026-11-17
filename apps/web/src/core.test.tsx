@@ -260,6 +260,16 @@ describe('지역 열환경', () => {
     expect(region?.flag).toBe('기준 확인 중');
   });
 
+  it('[D-048] 최근 7일 평균기온과 그 시기 환기 시작 온도를 근거로 보여 준다', () => {
+    const home = withGrade();
+    home.comfort_band = { mean_c: 10.1, quality: 'valid', source: 'kma.asos.kma_sfcdd3', station: 119, lower_c: 17.4, upper_c: 24.4, ventilate_start_c: 24.4, adaptive_used: true };
+    const groups = evidenceGroups(home);
+    const g = groups.find(x => x.rows.some(r => r.key === 'comfortBand'));
+    expect(g?.rows[0].value).toBe('10.1℃');
+    expect(g?.source).toBe(ko.evidence.comfortBandNote(17.4, 24.4, 24.4));
+    expect(evidenceGroups(withGrade()).some(x => x.rows.some(r => r.key === 'comfortBand'))).toBe(false);
+  });
+
   it('[D-045] 등급이 높을수록 더운 것으로 확인되면 그 뜻을 배지로 보여 준다', () => {
     const rows = evidenceGroups(withGrade({ direction: 'higher_is_worse' })).flatMap(g => g.rows);
     expect(rows.find(r => r.key === 'region')?.flag).toBe('높을수록 더움');

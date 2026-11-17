@@ -228,6 +228,17 @@ export function evidenceGroups(home: HomeResponse): Group[] {
     ready && ko.evidence.regionOutdoorOnly,
   ].filter(Boolean).join(' ');
   groups.push({ rows: [indoorRow, regionRow], source: notes });
+  // D-048: 계절별 환기 시작 온도의 근거. 자료가 없으면 묶음 자체를 보이지 않는다.
+  const band = home.comfort_band;
+  if (band) {
+    const ok = band.mean_c !== null && band.mean_c !== undefined;
+    groups.push({
+      rows: [{ key: 'comfortBand', label: ko.evidence.comfortBand, value: ok ? `${band.mean_c}℃` : ko.common.missing, muted: !ok, flag: band.quality === 'stale' ? ko.common.stale : undefined }],
+      source: band.lower_c != null && band.upper_c != null && band.adaptive_used
+        ? ko.evidence.comfortBandNote(band.lower_c, band.upper_c, band.ventilate_start_c)
+        : ko.evidence.comfortBandFixed(band.ventilate_start_c),
+    });
+  }
   return groups;
 }
 

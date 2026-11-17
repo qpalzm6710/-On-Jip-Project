@@ -145,6 +145,19 @@ export type BuildingOut = {
 
 export type CodeStatus = "unused" | "active" | "none";
 
+export type ComfortBandOut = {
+  mean_c: number | null;
+  quality: Quality;
+  source: string;
+  station?: number | null;
+  first_day?: string | null;
+  last_day?: string | null;
+  lower_c?: number | null;
+  upper_c?: number | null;
+  ventilate_start_c: number;
+  adaptive_used: boolean;
+};
+
 export type ComfortFeeling = "hot" | "ok" | "cold";
 
 export type ComfortIn = {
@@ -261,6 +274,7 @@ export type HomeResponse = {
   outdoor: OutdoorOut;
   indoor: IndoorOut | null;
   region_context: RegionContextOut;
+  comfort_band?: ComfortBandOut | null;
   notices: Array<Notice>;
   rule_version: string;
   my_responses: MyResponses;

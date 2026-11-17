@@ -322,6 +322,21 @@ class LivingCardOut(BaseModel):
     done_today: bool = False  # 오늘 이미 '했어요'를 눌렀는가
 
 
+class ComfortBandOut(BaseModel):
+    """D-048: 계절별 환기 시작 온도의 근거. 최근 며칠 일평균기온(기상청 ASOS)과 적응형 쾌적 범위."""
+
+    mean_c: float | None  # 최근 7일 일평균기온의 평균
+    quality: Quality
+    source: str
+    station: int | None = None
+    first_day: str | None = None
+    last_day: str | None = None
+    lower_c: float | None = None  # 쾌적 범위 (적용 범위 밖이면 null)
+    upper_c: float | None = None
+    ventilate_start_c: float  # 실제로 쓴 환기 시작 온도
+    adaptive_used: bool  # 고정 기준(26℃)보다 낮춰 썼는가
+
+
 class HomeResponse(BaseModel):
     mode: Mode
     household: HouseholdOut
@@ -331,6 +346,8 @@ class HomeResponse(BaseModel):
     outdoor: OutdoorOut
     indoor: IndoorOut | None
     region_context: RegionContextOut
+    # D-048: 계절별 환기 시작 온도의 근거. 자료가 없거나 이 동네에 지점이 없으면 null.
+    comfort_band: ComfortBandOut | None = None
     notices: list[Notice]
     rule_version: str
     my_responses: MyResponses  # this household's answers to the current recommendation

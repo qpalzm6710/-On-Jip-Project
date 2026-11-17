@@ -18,6 +18,7 @@ from app.db.models import (
     RecommendationRow,
 )
 from app.domain.api import (
+    ComfortBandOut,
     ErrorResponse,
     ForecastOut,
     HomeResponse,
@@ -146,6 +147,35 @@ def supersede_unanswered(db, previous, now):
     previous.status = RecommendationStatus.SUPERSEDED
 
 
+def comfort_band_out(snapshot, rules):
+    """D-048: 환기 시작 온도의 근거를 화면에 보인다. 평균기온 자료가 없으면 None."""
+    mean = snapshot.outdoor_mean_7d
+    if mean is None:
+        return None
+    start, used = engine.ventilation_start_c(snapshot, rules)
+    cfg = rules.adaptive_ventilation
+    band = (None, None)
+    if (
+        cfg is not None
+        and mean.quality == Quality.VALID
+        and mean.value is not None
+        and cfg.mean_min_c <= mean.value <= cfg.mean_max_c
+    ):
+        band = tuple(round(x, 1) for x in engine.comfort_band(mean.value, cfg))
+    return ComfortBandOut(
+        mean_c=round(mean.value, 1) if mean.value is not None else None,
+        quality=mean.quality,
+        source=mean.source,
+        station=mean.station,
+        first_day=mean.first_day,
+        last_day=mean.last_day,
+        lower_c=band[0],
+        upper_c=band[1],
+        ventilate_start_c=round(start, 1),
+        adaptive_used=used,
+    )
+
+
 def observation_signature(values):
     return sorted((key, item.get("observed_at"), item["quality"]) for key, item in values.items())
 
@@ -214,7 +244,10 @@ async def resolve_recommendation(state, db, household, now, *, persist=True):
     else:
         weather, air = state.live_providers() if region else (None, None)
         forecast = state.live_forecast() if region else None
-    snapshot = await builder.build_snapshot(region, mode, weather, air, state.rules, now, forecast)
+    asos = state.asos_provider if mode == Mode.LIVE else None
+    snapshot = await builder.build_snapshot(
+        region, mode, weather, air, state.rules, now, forecast, asos=asos
+    )
     # Sanitize all provider text before persistence and before returning it to the browser.
     snapshot = type(snapshot).model_validate(state.redact_data(snapshot.model_dump(mode="json")))
     indoor = effective_indoor(db, household, scenario, now)
@@ -228,6 +261,11 @@ async def resolve_recommendation(state, db, household, now, *, persist=True):
         else None
     )
     values = {k: v.model_dump(mode="json") for k, v in snapshot.values.items()}
+    # 저장하는 스냅숏 값. D-048: 권고가 참조하는 스냅숏에 판단 근거(최근 7일 평균기온)를 함께 남긴다
+    # (AGENTS.md 5). 화면의 바깥 값(OutdoorOut)에는 넣지 않는다.
+    stored_values = dict(values)
+    if snapshot.outdoor_mean_7d is not None:
+        stored_values["outdoor_mean_7d_c"] = snapshot.outdoor_mean_7d.model_dump(mode="json")
     comfort_ctx = comfort_context(db, household, state.rules, now)
     comfort_json = comfort_ctx.model_dump(mode="json")
     previous = latest(db, RecommendationRow, household, RecommendationRow.created_at)
@@ -245,7 +283,8 @@ async def resolve_recommendation(state, db, household, now, *, persist=True):
             and old_snapshot.dong_code == household.dong_code
             and previous.demo_scenario == scenario_id
             and previous.indoor_json == indoor_json
-            and observation_signature(old_snapshot.values_json) == observation_signature(values)
+            and observation_signature(old_snapshot.values_json)
+            == observation_signature(stored_values)
             and utc(household.updated_at) <= utc(previous.created_at)
             and previous.rule_version == state.rules.rule_version
         )
@@ -284,7 +323,7 @@ async def resolve_recommendation(state, db, household, now, *, persist=True):
                 dong_code=household.dong_code,
                 created_at=now,
                 data_status=snapshot.data_status,
-                values_json=values,
+                values_json=stored_values,
                 grid_json=snapshot.grid.model_dump() if snapshot.grid else None,
                 station_json=snapshot.station.model_dump() if snapshot.station else None,
                 errors_json=[error.model_dump(mode="json") for error in snapshot.errors],
@@ -429,6 +468,7 @@ async def get_home(request: Request, household: Household = HOUSEHOLD_DEP, db: S
             forecast=forecast_out(snapshot.forecast, now),
         ),
         indoor=indoor_out,
+        comfort_band=comfort_band_out(snapshot, state.rules),
         region_context=RegionContextOut(
             status=region_status,
             display_text="지역 열환경 자료 준비 중" if not context else "우리 동네 더위 강도",

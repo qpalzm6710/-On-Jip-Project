@@ -1,7 +1,7 @@
 """Build snapshots without synthetic fallback values."""
 
 import asyncio
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
 from app.domain.enums import (
     AIR_KEYS,
@@ -17,6 +17,7 @@ from app.domain.env import (
     EnvValue,
     ForecastResult,
     IndoorReading,
+    OutdoorMean,
     ProviderError,
 )
 from app.domain.regions import Region
@@ -73,6 +74,54 @@ async def _forecast(provider, region, mode, rules, now) -> ForecastResult:
     return result
 
 
+async def outdoor_mean(asos, region: Region | None, mode: Mode, rules: RulesConfig, now):
+    """D-048: 최근 며칠 일평균기온의 평균. 쓸 수 없으면 None(값을 지어내지 않는다)."""
+    cfg = rules.adaptive_ventilation
+    if asos is None or cfg is None or not cfg.enabled or region is None or mode != Mode.LIVE:
+        return None
+    station = next(
+        (stn for name, stn in cfg.stations.items() if region.sigungu.startswith(name)), None
+    )
+    if station is None:
+        return None
+    from zoneinfo import ZoneInfo
+
+    kst = ZoneInfo("Asia/Seoul")
+    last_day = now.astimezone(kst).date() - timedelta(days=1)  # 일자료는 다음 날 나온다
+    try:
+        got = await asos.daily_means(station, last_day, cfg.days)
+    except Exception:
+        got = None  # 예외 문구에는 인증 정보가 섞일 수 있어 싣지 않는다
+    source = "kma.asos.kma_sfcdd3"
+    if not got:
+        return OutdoorMean(
+            value=None, source=source, station=station, observed_at=None,
+            fetched_at=now, quality=Quality.MISSING, mode=mode,
+        )  # fmt: skip
+    means, fetched_at = got
+    valid = sorted((d, v) for d, v in means.items() if v is not None)
+    if len(valid) < cfg.min_valid_days:
+        return OutdoorMean(
+            value=None, source=source, station=station, days_used=len(valid),
+            observed_at=None, fetched_at=fetched_at, quality=Quality.MISSING, mode=mode,
+        )  # fmt: skip
+    newest = valid[-1][0]
+    end = datetime(newest.year, newest.month, newest.day, tzinfo=kst) + timedelta(days=1)
+    stale = (now.astimezone(kst).date() - newest).days > cfg.max_age_days
+    return OutdoorMean(
+        value=round(sum(v for _, v in valid) / len(valid), 2),
+        source=source,
+        station=station,
+        days_used=len(valid),
+        first_day=valid[0][0].isoformat(),
+        last_day=newest.isoformat(),
+        observed_at=end.astimezone(UTC),
+        fetched_at=fetched_at,
+        quality=Quality.STALE if stale else Quality.VALID,
+        mode=mode,
+    )
+
+
 async def build_snapshot(
     region: Region | None,
     mode: Mode,
@@ -81,6 +130,7 @@ async def build_snapshot(
     rules: RulesConfig,
     now: datetime,
     forecast: ForecastProvider | None = None,
+    asos=None,
 ) -> EnvironmentSnapshot:
     values = {key: EnvValue.missing(key, UNITS[key], "unavailable", mode, now) for key in EnvKey}
     errors = []
@@ -153,6 +203,7 @@ async def build_snapshot(
         errors=errors,
         data_status=status,
         forecast=forecast_result,
+        outdoor_mean_7d=await outdoor_mean(asos, region, mode, rules, now),
     )
 
 
