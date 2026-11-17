@@ -5,9 +5,9 @@
 | 기능 ID | F-008 |
 | 우선순위 | P1 |
 | 상태 | 초안 |
-| 작성자 | 초안: Claude · 검토: FE 미정 · BE 미정 |
+| 작성자 | FE: 오서영 · BE: 이현지 (초안: Claude) |
 | 관련 자료 | [D-031](../DECISIONS.md), [D-039](../DECISIONS.md), [D-033](../DECISIONS.md), [D-024](../DECISIONS.md), `docs/deploy/env.md` '알림(Web Push) 켜기' |
-| 최종 수정일 | 2026-11-15 |
+| 최종 수정일 | 2026-11-17 |
 
 ## 1. 개요
 
@@ -321,3 +321,4 @@ VAPID 설정이 없으면 `{"checked": 0, "sent": 0, "remaining": 0, "outcomes":
 | 날짜 | 변경 내용 | 작성자 |
 | --- | --- | --- |
 | 2026-11-15 | 최초 작성 (main 기준 코드에서 작성) | Claude |
+| 2026-11-17 | 담당자 지정 (FE 오서영, BE 이현지), 우선순위 확정 | Claude |
