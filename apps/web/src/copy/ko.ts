@@ -298,6 +298,10 @@ export const ko = {
       ? `주변 ${n + nodata}곳 중 ${n}곳 중앙값 (자료 없음 ${nodata}곳)`
       : `주변 ${n}곳 중앙값`,
     regionOutdoorOnly: '실외 더위 강도예요. 집 안 온도와는 달라요.',
+    // [D-048] 계절별 환기 시작 온도의 근거
+    comfortBand: '최근 7일 평균기온',
+    comfortBandNote: (lower: number, upper: number, start: number) => `이 시기 쾌적 범위 ${lower}~${upper}℃, 집 안 ${start}℃부터 환기를 권해요(기상청 ASOS 일자료).`,
+    comfortBandFixed: (start: number) => `집 안 ${start}℃부터 환기를 권해요(고정 기준).`,
     indoorUnknown: '모름', // [Figma 외]
     observed: (source: string, t: string | null) => t ? `${source}, ${t} 관측` : `${source}, 관측 시각 없음`,
     measured: (source: string, t: string | null) => t ? `${source}, ${t} 측정` : `${source}, 측정 시각 없음`,

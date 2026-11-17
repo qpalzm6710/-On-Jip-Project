@@ -2118,6 +2118,101 @@
         "title": "CodeStatus",
         "description": "Admin view of a participation code slot."
       },
+      "ComfortBandOut": {
+        "properties": {
+          "mean_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mean C"
+          },
+          "quality": {
+            "$ref": "#/components/schemas/Quality"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "station": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Station"
+          },
+          "first_day": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Day"
+          },
+          "last_day": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Day"
+          },
+          "lower_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lower C"
+          },
+          "upper_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Upper C"
+          },
+          "ventilate_start_c": {
+            "type": "number",
+            "title": "Ventilate Start C"
+          },
+          "adaptive_used": {
+            "type": "boolean",
+            "title": "Adaptive Used"
+          }
+        },
+        "type": "object",
+        "required": [
+          "mean_c",
+          "quality",
+          "source",
+          "ventilate_start_c",
+          "adaptive_used"
+        ],
+        "title": "ComfortBandOut",
+        "description": "D-048: 계절별 환기 시작 온도의 근거. 최근 며칠 일평균기온(기상청 ASOS)과 적응형 쾌적 범위."
+      },
       "ComfortFeeling": {
         "type": "string",
         "enum": [
@@ -2743,6 +2838,16 @@
           },
           "region_context": {
             "$ref": "#/components/schemas/RegionContextOut"
+          },
+          "comfort_band": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ComfortBandOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "notices": {
             "items": {

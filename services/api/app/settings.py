@@ -38,6 +38,8 @@ class Settings(BaseSettings):
     access_session_ttl_s: int = Field(default=28800, validation_alias="ACCESS_SESSION_TTL_S", gt=0)
 
     kma_service_key: SecretStr | None = Field(default=None, validation_alias="KMA_SERVICE_KEY")
+    # D-048: 기상청 API허브 인증키(ASOS 일자료). 공공데이터포털 키(KMA_SERVICE_KEY)와 다르다.
+    kma_apihub_key: SecretStr | None = Field(default=None, validation_alias="KMA_APIHUB_KEY")
     airkorea_service_key: SecretStr | None = Field(
         default=None, validation_alias="AIRKOREA_SERVICE_KEY"
     )

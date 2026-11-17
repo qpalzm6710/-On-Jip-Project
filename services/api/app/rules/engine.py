@@ -58,6 +58,30 @@ def _fresh(snapshot: EnvironmentSnapshot, key: K, rules: RulesConfig, now: datet
     return value.value
 
 
+def comfort_band(mean_c: float, cfg) -> tuple[float, float]:
+    """D-048: 적응형 쾌적 범위(℃). 쾌적 온도 = slope × 평균 + intercept, 그 ±half_width."""
+    center = cfg.slope * mean_c + cfg.intercept_c
+    return center - cfg.half_width_c, center + cfg.half_width_c
+
+
+def ventilation_start_c(snapshot: EnvironmentSnapshot, rules: RulesConfig) -> tuple[float, bool]:
+    """(환기 시작 실내 온도, 적응형을 썼는가). 위로는 올리지 않는다(D-048)."""
+    cfg = rules.adaptive_ventilation
+    mean = snapshot.outdoor_mean_7d
+    if (
+        cfg is None
+        or not cfg.enabled
+        or mean is None
+        or mean.quality != Quality.VALID
+        or mean.value is None
+        or not cfg.mean_min_c <= mean.value <= cfg.mean_max_c
+    ):
+        return rules.ventilate_indoor_min_c, False
+    _, upper = comfort_band(mean.value, cfg)
+    start = min(upper, rules.ventilate_indoor_min_c)
+    return start, start < rules.ventilate_indoor_min_c
+
+
 def comfort_hvac(comfort: ComfortContext | None, rules: RulesConfig):
     """Secondary rule: follow the resident's answer. Returns (action, reasons, title, message).
 
@@ -246,11 +270,13 @@ def evaluate(
     # 대상이 없으므로 확정본의 외기 습도 상한을 그대로 쓴다(실내 습도를 추정해 채우지 않는다).
     humidity = _fresh(snapshot, K.HUMIDITY_PCT, rules, now)
     indoor_rh = indoor.humidity_pct if indoor_ok else None
+    # D-048: 환기 시작 온도를 계절(최근 7일 평균기온)에 맞춘다. 쓸 수 없으면 고정 기준.
+    vent_start_c, adaptive_used = ventilation_start_c(snapshot, rules)
     can_ventilate = False
     vent_block = None
     drier_outside = False  # 이슬점 비교로 "바깥 공기가 더 건조함"이 확인됐는가
     if outdoor_complete and indoor_ok and not hazards:
-        if indoor_c < rules.ventilate_indoor_min_c:
+        if indoor_c < vent_start_c:
             vent_block = R.INDOOR_TOO_COOL_TO_VENT
         elif humidity is None or humidity <= 0:
             # 외기 습도 0 이하는 관측될 수 없는 값이다. 확인되지 않은 것으로 본다.

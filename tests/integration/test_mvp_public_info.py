@@ -340,3 +340,48 @@ def test_admin_summary_counts_living_card_done(client_now, harness):  # noqa: F8
     admin(client, password)  # 담당자 세션은 하루가 지나면 끝난다
     body = client.get("/api/v1/admin/summary").json()
     assert body["today"]["living_done_count"] == 0 and body["living_done_count"] == 1
+
+
+# ---------- D-048 계절별 환기 시작 온도 ----------
+
+
+def test_home_shows_comfort_band_and_keeps_it_in_the_snapshot(harness):  # noqa: F811
+    from datetime import date as _date
+
+    from app.db.models import EnvironmentSnapshotRow, RecommendationRow
+
+    make, now, _ = harness
+    client, app = make()
+    today = now[0].date()
+    week = [6.3, 8.5, 9.3, 11.9, 11.0, 11.8, 12.1]  # 팀 문서의 7일 → 평균 10.13℃
+    means = {_date.fromordinal(today.toordinal() - 7 + i): v for i, v in enumerate(week)}
+
+    class FakeAsos:
+        calls = 0
+
+        async def daily_means(self, station, last_day, days):
+            FakeAsos.calls += 1
+            return means, now[0]
+
+    app.state.asos_provider = FakeAsos()
+    register(client)  # 행궁동(수원시팔달구) → ASOS 119
+    first = home(client)
+    band = first["comfort_band"]
+    assert band["mean_c"] == 10.1 and band["station"] == 119
+    assert (band["lower_c"], band["upper_c"]) == (17.4, 24.4)
+    assert band["ventilate_start_c"] == 24.4 and band["adaptive_used"] is True
+    assert "outdoor_mean_7d_c" not in first["outdoor"]["values"]  # 바깥 값 목록에는 넣지 않는다
+    with app.state.session_factory() as db:
+        rec = db.get(RecommendationRow, first["recommendation"]["recommendation_id"])
+        stored = db.get(EnvironmentSnapshotRow, rec.snapshot_id).values_json
+        assert stored["outdoor_mean_7d_c"]["value"] == 10.13
+    # 같은 자료로 다시 열면 같은 권고를 다시 쓴다(평균기온을 비교에 넣어도 흔들리지 않는다).
+    assert (
+        home(client)["recommendation"]["recommendation_id"]
+        == first["recommendation"]["recommendation_id"]
+    )
+
+
+def test_without_apihub_key_there_is_no_band(client_now):
+    client, _ = client_now
+    assert home(client)["comfort_band"] is None

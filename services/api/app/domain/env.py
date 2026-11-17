@@ -176,6 +176,25 @@ class ForecastResult(BaseModel):
         )
 
 
+class OutdoorMean(BaseModel):
+    """D-048: 최근 며칠 일평균기온의 평균(℃). 기상청 ASOS 일자료.
+
+    환기 시작 온도를 계절에 맞추는 데만 쓴다.
+    """
+
+    value: float | None
+    unit: str = "°C"
+    source: str  # "kma.asos.kma_sfcdd3"
+    station: int | None = None
+    days_used: int = 0
+    first_day: str | None = None  # YYYY-MM-DD (한국 날짜)
+    last_day: str | None = None
+    observed_at: UtcDatetime | None  # 마지막 날이 끝난 시각
+    fetched_at: UtcDatetime
+    quality: Quality
+    mode: Mode
+
+
 class EnvironmentSnapshot(BaseModel):
     """What the rule engine sees. Persisted to environment_snapshots before evaluation."""
 
@@ -191,6 +210,8 @@ class EnvironmentSnapshot(BaseModel):
     # D-032 계약 확장: 초단기예보. 4단계 판단에는 쓰지 않는다(생활 카드·안내용).
     # 예보가 없거나 실패해도 data_status 는 바뀌지 않는다.
     forecast: ForecastResult | None = None
+    # D-048 계약 확장: 최근 7일 일평균기온 평균. 없거나 실패해도 data_status 는 바뀌지 않는다.
+    outdoor_mean_7d: OutdoorMean | None = None
 
 
 class IndoorReading(BaseModel):

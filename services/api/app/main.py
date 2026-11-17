@@ -179,6 +179,7 @@ def create_app(settings: Settings | None = None, *, deps_overrides=None) -> Fast
                 app.state.air_provider,
                 app.state.forecast_provider,
                 app.state.region_provider,
+                app.state.asos_provider,
             ):
                 if provider is not None and hasattr(provider, "aclose"):
                     await provider.aclose()
@@ -209,6 +210,14 @@ def create_app(settings: Settings | None = None, *, deps_overrides=None) -> Fast
     state.weather_provider = overrides.get("weather_provider")
     state.air_provider = overrides.get("air_provider")
     state.forecast_provider = overrides.get("forecast_provider")
+    # D-048: ASOS 일자료. 키가 없으면 None 이고 환기 시작 온도는 고정 기준이다.
+    state.asos_provider = overrides.get("asos_provider")
+    if state.asos_provider is None and settings.kma_apihub_key is not None:
+        from app.providers.kma_asos import KmaAsosProvider
+
+        state.asos_provider = KmaAsosProvider(
+            settings.kma_apihub_key, timeout_s=settings.http_timeout_s
+        )
     # 실황 provider 를 바꿔 끼운 쪽(테스트 등)은 외부 자료를 스스로 통제하겠다는 뜻이다.
     # 그때 예보만 실제 기상청으로 나가지 않도록, 예보도 함께 주입했을 때만 쓴다.
     forecast_follows_injection = (
