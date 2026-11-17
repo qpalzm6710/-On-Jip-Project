@@ -102,3 +102,53 @@ def test_real_building_file_loads_with_unknown_heights_as_none():
     assert index.meta["source"].startswith("경기기후플랫폼")
     heights = [index.get(b).height_m for b in ("TM_BLDG_INFO.1188650", "TM_BLDG_INFO.1169345")]
     assert heights == [14.5, None]  # 기록 0 은 높이로 쓰지 않는다
+
+
+# ---------- D-047 실제 벽 방향 보정 ----------
+
+
+def _rect(w, h, rotate_deg=0.0):
+    """원점 중심 w×h 사각형(평면 m). 시계 방향으로 rotate_deg 돌린다(북 0°, 동 90° 기준)."""
+    import math
+
+    pts = [(-w / 2, -h / 2), (w / 2, -h / 2), (w / 2, h / 2), (-w / 2, h / 2)]
+    a = math.radians(rotate_deg)
+    # 방위각이 시계 방향으로 늘도록 평면 좌표를 돌린다.
+    return [(x * math.cos(a) + y * math.sin(a), -x * math.sin(a) + y * math.cos(a)) for x, y in pts]
+
+
+def test_wall_for_facing_picks_the_south_wall(cfg):
+    from app.sunlight import wall_for_facing
+
+    x, y, normal = wall_for_facing(_rect(20, 10), 180, cfg)
+    assert (round(x, 6), round(y, 6), round(normal)) == (0, -5, 180)
+    # 고리 방향(시계·반시계)이 달라도 바깥쪽을 고른다.
+    _, _, normal = wall_for_facing(list(reversed(_rect(20, 10))), 180, cfg)
+    assert round(normal) == 180
+
+
+def test_wall_for_facing_uses_the_real_wall_of_a_rotated_building(cfg):
+    from app.sunlight import wall_for_facing
+
+    _, _, normal = wall_for_facing(_rect(20, 10, rotate_deg=20), 180, cfg)
+    assert abs(normal - 200) < 0.5  # '남'을 골라도 실제 벽은 남남서(200°)
+
+
+def test_wall_for_facing_gives_up_when_no_wall_matches(cfg):
+    from app.sunlight import wall_for_facing
+
+    strict = cfg.model_copy(update={"wall_match_max_deg": 30})
+    assert wall_for_facing(_rect(20, 10), 135, strict) is None  # 가장 가까운 벽도 45° 차이
+    tiny = cfg.model_copy(update={"wall_min_length_m": 50})
+    assert wall_for_facing(_rect(20, 10), 180, tiny) is None  # 창이 될 만한 벽이 없다
+
+
+def test_open_ratio_leaves_out_unknown_minutes():
+    from types import SimpleNamespace
+
+    from app.routers.guide import open_ratio
+
+    assert open_ratio(SimpleNamespace(facing_min=600, sunny_min=300, uncertain_min=0)) == 50
+    assert open_ratio(SimpleNamespace(facing_min=600, sunny_min=300, uncertain_min=100)) == 60
+    assert open_ratio(SimpleNamespace(facing_min=100, sunny_min=0, uncertain_min=100)) is None
+    assert open_ratio(SimpleNamespace(facing_min=0, sunny_min=0, uncertain_min=0)) is None

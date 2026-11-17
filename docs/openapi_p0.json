@@ -4387,6 +4387,17 @@
             },
             "type": "array",
             "title": "Intervals"
+          },
+          "open_ratio_pct": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Open Ratio Pct"
           }
         },
         "type": "object",
@@ -4432,6 +4443,22 @@
               "not_available"
             ],
             "title": "Status"
+          },
+          "window_azimuth_deg": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Window Azimuth Deg"
+          },
+          "window_azimuth_corrected": {
+            "type": "boolean",
+            "title": "Window Azimuth Corrected",
+            "default": false
           },
           "missing": {
             "items": {

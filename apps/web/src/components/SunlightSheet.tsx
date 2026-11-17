@@ -68,7 +68,7 @@ export function SunlightSheet({ household, onSaved, onError, onClose }: { househ
       <SheetActions><Button variant="secondary" className="sheet__close" onClick={onClose}>{ko.home.indoorCancel}</Button></SheetActions>
     </>}
     {data && data.status !== 'not_available' && <form className="stack" onSubmit={e => void submit(e)}>
-      {data.status === 'ready' && <SunlightResult days={data.days ?? []}/>}
+      {data.status === 'ready' && <SunlightResult days={data.days ?? []} azimuth={data.window_azimuth_corrected ? data.window_azimuth_deg ?? null : null}/>}
       {data.status === 'needs_input' && <p className="type-body text-body">{t.needs}</p>}
       <label htmlFor={floorId} className="type-body-medium">{t.floorLabel}</label>
       <div className="field"><input id={floorId} type="number" inputMode="numeric" min={0} max={80} step={1} value={floor} onChange={e => setFloor(e.target.value)} disabled={busy}/></div>
@@ -91,7 +91,7 @@ export function SunlightSheet({ household, onSaved, onError, onClose }: { househ
   </Sheet>;
 }
 
-export function SunlightResult({ days }: { days: SunDayOut[] }) {
+export function SunlightResult({ days, azimuth = null }: { days: SunDayOut[]; azimuth?: number | null }) {
   const t = ko.sunlight;
   return <div className="sunlight">
     <ul className="sunlight__days">
@@ -100,10 +100,12 @@ export function SunlightResult({ days }: { days: SunDayOut[] }) {
         <p className="type-body text-body">{d.sunny_min > 0 ? t.sunny(t.duration(d.sunny_min)) : t.none}</p>
         {d.intervals.length > 0 && <p className="type-caption text-body">{d.intervals.map(i => `${hhmm(i.start)}~${hhmm(i.end)}`).join(', ')}</p>}
         <p className="type-caption text-sub">{t.facing(t.duration(d.facing_min))}</p>
+        {d.open_ratio_pct != null && d.sunny_min > 0 && <p className="type-caption text-body">{t.openRatio(d.open_ratio_pct)}</p>}
         {d.uncertain_min > 0 && <p className="type-caption text-sub">{t.uncertain(d.uncertain_min)}</p>}
         {d.estimated && <p className="type-caption text-sub">{t.estimated}</p>}
       </li>)}
     </ul>
+    {azimuth !== null && <p className="type-caption text-sub">{t.azimuthCorrected(Math.round(azimuth))}</p>}
     <p className="type-caption text-sub">{t.footer}</p>
   </div>;
 }

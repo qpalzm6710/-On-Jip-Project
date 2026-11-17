@@ -261,6 +261,13 @@ def test_sunlight_asks_for_what_is_missing_then_computes(client_now):
         )
     # 남향 창은 겨울에 해가 더 오래 창 앞에 있다 (해가 낮고 남쪽으로 돈다)
     assert winter["facing_min"] > 0
+    # D-047: 실제 벽 방향을 쓰고(남 ±45° 안), 가림 없는 창 대비 비율을 준다.
+    assert body["window_azimuth_deg"] is not None
+    assert abs((body["window_azimuth_deg"] - 180 + 180) % 360 - 180) <= 45
+    for day in body["days"]:
+        known = day["facing_min"] - day["uncertain_min"]
+        expected = round(day["sunny_min"] / known * 100) if known > 0 else None
+        assert day["open_ratio_pct"] == expected
 
 
 def test_sunlight_off_without_building_data(harness, monkeypatch):  # noqa: F811

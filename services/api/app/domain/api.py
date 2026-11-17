@@ -677,12 +677,18 @@ class SunDayOut(BaseModel):
     uncertain_min: int  # 높이를 모르는 건물 때문에 판단하지 못한 시간(분)
     estimated: bool  # 층수로 추정한 건물 높이가 결과를 갈랐는가
     intervals: list[SunIntervalOut]
+    # D-047: 가림 없는 창 대비 해가 드는 비율(%). sunny_min ÷ (facing_min − uncertain_min).
+    # 판단하지 못한 시간은 빼고 센다. 나눌 시간이 없으면 null.
+    open_ratio_pct: int | None = None
 
 
 class SunlightOut(BaseModel):
     """맑은 날 건물 그림자만 본 우리 집 창 일조 (수원 장안구 시범)."""
 
     status: Literal["ready", "needs_input", "not_available"]
+    # D-047: 계산에 쓴 창 방향(°, 북 0·동 90). 건물 외곽선의 실제 벽 방향으로 고친 값이다.
+    window_azimuth_deg: float | None = None
+    window_azimuth_corrected: bool = False  # 입력 8방위와 다른 실제 벽 방향을 썼는가
     # needs_input 일 때 무엇을 더 알려 줘야 하는가: building | floor | window_direction
     missing: list[str] = []
     sunlight_version: str | None = None

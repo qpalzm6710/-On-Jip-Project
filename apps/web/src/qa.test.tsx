@@ -465,9 +465,13 @@ describe('우리 집 창 일조', () => {
   it('계산 결과를 시간·구간·판단 못 한 시간과 함께 보여 준다', () => {
     render(<SunlightResult days={[
       { key: 'winter_solstice', label: '동지', day: '2026-12-21', facing_min: 540, sunny_min: 280, uncertain_min: 20, estimated: true,
-        intervals: [{ start: '2026-12-20T23:00:00Z', end: '2026-12-21T03:40:00Z' }] },
-      { key: 'summer_solstice', label: '하지', day: '2027-06-21', facing_min: 330, sunny_min: 0, uncertain_min: 0, estimated: false, intervals: [] },
-    ]}/>);
+        intervals: [{ start: '2026-12-20T23:00:00Z', end: '2026-12-21T03:40:00Z' }], open_ratio_pct: 54 },
+      { key: 'summer_solstice', label: '하지', day: '2027-06-21', facing_min: 330, sunny_min: 0, uncertain_min: 0, estimated: false, intervals: [], open_ratio_pct: 0 },
+    ]} azimuth={199.6}/>);
+    // [D-047] 가림 없는 창 대비 비율(해가 드는 날만)과 실제 벽 방향
+    expect(screen.getByText(ko.sunlight.openRatio(54))).toBeInTheDocument();
+    expect(screen.queryByText(ko.sunlight.openRatio(0))).not.toBeInTheDocument();
+    expect(screen.getByText(ko.sunlight.azimuthCorrected(200))).toBeInTheDocument();
     expect(screen.getByText(ko.sunlight.sunny('4시간 40분'))).toBeInTheDocument();
     expect(screen.getByText('08:00~12:40')).toBeInTheDocument();
     expect(screen.getByText(ko.sunlight.facing('9시간'))).toBeInTheDocument();

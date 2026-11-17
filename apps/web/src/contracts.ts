@@ -533,6 +533,7 @@ export type SunDayOut = {
   uncertain_min: number;
   estimated: boolean;
   intervals: Array<SunIntervalOut>;
+  open_ratio_pct?: number | null;
 };
 
 export type SunIntervalOut = {
@@ -542,6 +543,8 @@ export type SunIntervalOut = {
 
 export type SunlightOut = {
   status: "ready" | "needs_input" | "not_available";
+  window_azimuth_deg?: number | null;
+  window_azimuth_corrected?: boolean;
   missing?: Array<string>;
   sunlight_version?: string | null;
   building?: BuildingOut | null;
