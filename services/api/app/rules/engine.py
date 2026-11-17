@@ -74,12 +74,12 @@ def comfort_hvac(comfort: ComfortContext | None, rules: RulesConfig):
                 "냉방을 켜 보세요",
                 "덥다고 하셨어요. 냉방을 켜 보세요.",
             )
+        # D-046: 냉방기가 '있어요'가 아니면 냉방을 권하지 않는다.
         return (
-            A.USE_COOLING,
+            A.HEAT_WARNING,
             (R.COMFORT_HOT, R.COOLING_UNAVAILABLE),
-            "집 안을 시원하게 해 주세요",
-            "덥다고 하셨어요. 냉방기가 없거나 확인되지 않았어요. "
-            "어렵다면 '하기 어려워요'로 이유를 남겨 주세요.",
+            "더위에 조심해 주세요",
+            "덥다고 하셨어요. 햇빛을 가리고 물을 자주 드세요.",
         )
     if comfort.feeling == ComfortFeeling.COLD:
         if comfort.heating_type != HeatingType.UNKNOWN:
@@ -168,7 +168,18 @@ def evaluate(
             valid_until=now + timedelta(minutes=rules.recommendation_valid_min),
         )
 
+    # D-046: 냉방기를 '있어요'로 답하지 않은 가구에는 냉방을 권하지 않는다.
+    no_cooling = comfort is not None and comfort.has_cooling != YesNoUnknown.YES
+
     if demo_flags and demo_flags.heat_alert:
+        if no_cooling:
+            return draft(
+                A.HEAT_WARNING,
+                O.ADVICE,
+                "더위에 각별히 조심해 주세요",
+                "시연용 폭염 주의 상황입니다. 물을 자주 드시고 햇빛을 가려 주세요.",
+                (R.DEMO_HEAT_ALERT, R.COOLING_UNAVAILABLE),
+            )
         return draft(
             A.USE_COOLING,
             O.ADVICE,
@@ -191,19 +202,18 @@ def evaluate(
     if indoor_c is not None and indoor_c >= rules.heat_guardrail_indoor_c:
         if A.VENTILATE not in withheld:
             withheld.append(A.VENTILATE)
-        cooling_unavailable = (demo_flags is not None and demo_flags.cooling_unavailable) or (
-            comfort is not None and comfort.has_cooling != YesNoUnknown.YES
-        )
-        if cooling_unavailable:
+        # D-046: 무더위쉼터 안내(GO_SHELTER)는 뺐다. 냉방기가 '있어요'가 아니면 냉방을 권하지 않고
+        # 안전 수칙만 알린다.
+        if no_cooling:
             return draft(
-                A.GO_SHELTER,
+                A.HEAT_WARNING,
                 O.ADVICE,
-                "시원한 곳으로 잠시 피해 주세요",
+                "지금 집 안이 위험한 온도예요",
                 f"집 안이 {indoor_c:g}℃까지 올랐어요. 참으면 위험한 온도예요. "
-                "냉방기를 쓰기 어려우시면 가까운 무더위쉼터나 시원한 실내로 잠시 피해 주세요.",
+                "물을 자주 드시고, 어지럽거나 몸이 안 좋으면 "
+                "주변에 도움을 요청하거나 119에 연락해 주세요.",
                 (R.HEAT_RISK_GUARDRAIL, R.COOLING_UNAVAILABLE),
-                ("주변에 도움을 요청해 주세요.", "물을 자주 드세요."),
-                secondary=A.USE_COOLING,
+                ("냉방기가 있으시면 '우리 집'에서 '있어요'로 바꿔 주세요.",),
             )
         return draft(
             A.USE_COOLING,
@@ -213,7 +223,6 @@ def evaluate(
             "요금보다 건강이 먼저예요. 지금은 안심하고 냉방을 켜 주세요.",
             (R.HEAT_RISK_GUARDRAIL,),
             ("물을 자주 드세요.", "냉방이 어려우시면 '하기 어려워요'로 알려 주세요."),
-            secondary=A.GO_SHELTER,
         )
 
     # ── 환기를 막는 확인된 외부 조건 (비·미세먼지·강풍) ─────────────────────
@@ -276,6 +285,16 @@ def evaluate(
         if A.VENTILATE not in withheld:
             withheld.append(A.VENTILATE)
         base = "확인된 비·먼지·바람 조건 때문에 지금은 환기를 권하지 않습니다."
+        if cooling_required and no_cooling:
+            # D-046: 냉방기가 '있어요'가 아니면 냉방을 권하지 않는다.
+            return draft(
+                A.CLOSE_WINDOW,
+                O.ADVICE,
+                "창문을 닫아 주세요",
+                f"{base} 집 안이 {indoor_c:g}℃라 더워지고 있어요. 햇빛을 가리고 물을 자주 드세요.",
+                (*hazards, R.COOLING_REQUIRED, R.COOLING_UNAVAILABLE),
+                ("창문을 닫은 뒤 더운지 알려 주세요.", "최신 바깥 정보를 다시 확인해 주세요."),
+            )
         if cooling_required:
             return draft(
                 A.CLOSE_WINDOW,
@@ -318,12 +337,17 @@ def evaluate(
 
     # ── [3단계] 필수 냉방 가동 (주의 임계선) ────────────────────────────────
     if cooling_required:
-        cooling_unavailable = comfort is not None and comfort.has_cooling != YesNoUnknown.YES
-        extra = (
-            (R.COOLING_REQUIRED, R.COOLING_UNAVAILABLE)
-            if cooling_unavailable
-            else (R.COOLING_REQUIRED,)
-        )
+        if no_cooling:
+            # D-046: 냉방기가 '있어요'가 아니면 냉방을 권하지 않는다.
+            return draft(
+                A.HEAT_WARNING,
+                O.ADVICE,
+                "집 안이 더워지고 있어요",
+                f"집 안이 {indoor_c:g}℃인데 바깥이 더 시원하지 않아 창문을 열어도 식지 않아요. "
+                "햇빛을 가리고 물을 자주 드세요.",
+                (R.COOLING_REQUIRED, R.COOLING_UNAVAILABLE),
+            )
+        extra = (R.COOLING_REQUIRED,)
         return draft(
             A.USE_COOLING,
             O.ADVICE,

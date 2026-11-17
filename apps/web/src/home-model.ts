@@ -81,7 +81,7 @@ export function headline(home: HomeResponse): { title: string; body: string } {
     return { title: ko.actionTitle.CLOSE_WINDOW, body: parts.length ? parts.join(' ') : r.message };
   }
   if (codes.includes('DEMO_COLD_ALERT')) return { title: ko.actionTitle.USE_HEATING, body: ko.actionBody.coldAlert };
-  if (codes.includes('DEMO_HEAT_ALERT')) return { title: ko.actionTitle.USE_COOLING, body: ko.actionBody.heatAlert };
+  if (codes.includes('DEMO_HEAT_ALERT') && r.action_code === 'USE_COOLING') return { title: ko.actionTitle.USE_COOLING, body: ko.actionBody.heatAlert };
   if (r.action_code === 'USE_COOLING' && codes.includes('COMFORT_HOT')) return codes.includes('COOLING_UNAVAILABLE') ? { title: c.coolingNoDeviceTitle, body: c.coolingNoDevice } : { title: c.coolingTitle, body: c.cooling };
   if (r.action_code === 'USE_HEATING' && codes.includes('COMFORT_COLD')) return codes.includes('HEATING_UNCONFIRMED') ? { title: c.heatingUnknownTitle, body: c.heatingUnknown } : { title: c.heatingTitle, body: c.heating };
   if (r.action_code === 'CHECK_COMFORT' && codes.includes('COMFORT_HOT')) return { title: c.noRuleTitle, body: c.noRuleHot };

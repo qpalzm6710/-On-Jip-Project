@@ -181,101 +181,6 @@ async def test_region_without_coordinates_is_skipped(provider, respx_mock):
     assert route.call_count == 0
 
 
-# ---------- 무더위쉼터 ----------
-
-
-def shelter_feature(name, lon=127.015, lat=37.284, **overrides):
-    props = {
-        "rstar_nm": name,
-        "stdg_nm": "행궁동",
-        "fclt_type_nm": "경로당",
-        "actc_ppltn_cnt": "30",
-        "aircon_cnt": "2",
-        "nght_opn_yn": "Y",
-        "hldy_opn_yn": "N",
-        "lctn_road_nm_addr": "경기도 수원시 팔달구 정조로 1",
-        "lctn_lotno_addr": "경기도 수원시 팔달구 남창동 1",
-        "mng_inst_nm": "행궁동 주민센터",
-        "mng_inst_telno": "031-000-0000",
-        "lat": str(lat),
-        "lot": str(lon),
-        "data_crtr_ymd": "20261001",
-    }
-    props.update(overrides)
-    return {
-        "type": "Feature",
-        "geometry": {"type": "Point", "coordinates": [lon, lat]},
-        "properties": props,
-    }
-
-
-async def test_shelters_parse_confirmed_attributes(provider, respx_mock):
-    respx_mock.get(WFS).respond(json={"features": [shelter_feature("행궁동 경로당")]})
-    shelters = await provider.get_shelters(REGION)
-    assert len(shelters) == 1
-    s = shelters[0]
-    assert s.name == "행궁동 경로당"
-    assert s.aircon_count == 2 and s.capacity == 30
-    assert s.night_open is True and s.holiday_open is False
-    assert s.road_address == "경기도 수원시 팔달구 정조로 1"
-    assert s.manager_tel == "031-000-0000"
-    assert s.data_base_date == "20261001"
-    assert s.distance_km is not None and s.distance_km < 1
-
-
-async def test_shelters_sorted_by_distance_and_limited(provider, respx_mock):
-    respx_mock.get(WFS).respond(
-        json={
-            "features": [
-                shelter_feature("먼 곳", lon=127.10, lat=37.35),
-                shelter_feature("가까운 곳", lon=127.0135, lat=37.2825),
-                shelter_feature("중간", lon=127.03, lat=37.29),
-            ]
-        }
-    )
-    shelters = await provider.get_shelters(REGION, limit=2)
-    assert [s.name for s in shelters] == ["가까운 곳", "중간"]
-
-
-async def test_shelter_without_name_is_dropped(provider, respx_mock):
-    respx_mock.get(WFS).respond(
-        json={"features": [shelter_feature("", rstar_nm=" "), shelter_feature("정상 쉼터")]}
-    )
-    assert [s.name for s in await provider.get_shelters(REGION)] == ["정상 쉼터"]
-
-
-async def test_shelter_falls_back_to_lat_lot_attributes(provider, respx_mock):
-    feature = shelter_feature("좌표 없는 쉼터")
-    feature["geometry"] = None
-    respx_mock.get(WFS).respond(json={"features": [feature]})
-    shelters = await provider.get_shelters(REGION)
-    assert shelters[0].distance_km is not None
-
-
-@pytest.mark.parametrize("raw", ["", "  ", "x", None])
-async def test_unknown_yn_is_none_not_false(provider, respx_mock, raw):
-    """Y/N 이 아니면 '아니오'로 단정하지 않는다 (결측을 값으로 바꾸지 않는다)."""
-    respx_mock.get(WFS).respond(json={"features": [shelter_feature("쉼터", nght_opn_yn=raw)]})
-    assert (await provider.get_shelters(REGION))[0].night_open is None
-
-
-async def test_shelter_request_uses_confirmed_wfs_parameters(provider, respx_mock):
-    route = respx_mock.get(WFS).respond(json={"features": []})
-    await provider.get_shelters(REGION)
-    params = route.calls[0].request.url.params
-    assert params["service"] == "WFS" and params["version"] == "1.1.0"
-    assert params["request"] == "GetFeature"
-    assert params["typeName"] == "spggcee:swtr_rstar"
-    assert params["outputFormat"] == "application/json"
-    assert params["srsname"] == "EPSG:4326"
-    assert 1 <= int(params["maxfeatures"]) <= 1000
-
-
-async def test_shelter_failure_gives_empty_list(provider, respx_mock):
-    respx_mock.get(WFS).respond(403, json={"statusCode": "E002"})
-    assert await provider.get_shelters(REGION) == []
-
-
 # ---------- 키 보호 ----------
 
 
@@ -303,7 +208,7 @@ async def test_null_provider_reports_pending():
     null = NullRegionProvider()
     assert null.status() == "자료 미확보"
     assert await null.get_context(REGION) is None
-    assert await null.get_shelters(REGION) == []
+    assert not hasattr(null, "get_shelters")  # D-046
 
 
 async def test_provider_without_key_is_not_configured():
@@ -311,6 +216,5 @@ async def test_provider_without_key_is_not_configured():
     try:
         assert provider.status() == "자료 미확보"
         assert await provider.get_context(REGION) is None
-        assert await provider.get_shelters(REGION) == []
     finally:
         await provider.aclose()

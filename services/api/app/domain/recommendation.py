@@ -20,8 +20,6 @@ class DemoFlags(BaseModel):
 
     heat_alert: bool = False
     cold_alert: bool = False
-    # D-027: [4단계] 무더위쉼터 분기를 가구 등록 내용과 무관하게 시연하기 위한 플래그.
-    cooling_unavailable: bool = False
 
 
 class ComfortContext(BaseModel):

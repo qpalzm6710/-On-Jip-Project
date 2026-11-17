@@ -1232,3 +1232,52 @@ D-035는 생활 카드 '했어요'를 실천률을 재려고 남긴다고 했지
 
 `providers/ggclimate.py`·`providers/fixtures.py`의 `direction`, 화면 배지(`ko.evidence.regionHigherHotter`).
 이미 캐시된 동네 요약(`region_contexts`, 하루)은 만료될 때까지 종전 값을 보일 수 있다. 계약 필드는 그대로이며 마이그레이션 없음.
+
+## D-046 무더위쉼터 제외 (2026-11-17)
+
+### 결정 (사용자, 2026-11-17)
+
+무더위쉼터를 온집 기능에서 **안전 안내까지 모두** 뺀다.
+
+- 근거: 수원 쉼터 285곳 모두 관리기관 전화번호와 운영 기간이 비어 있고 하루 개방 시간 속성이 없어(D-044),
+  "지금 갈 수 있는 곳"으로 안내할 근거가 부족하다.
+- 사용자는 제안된 세 안 중 '목록·자료만 제외'(안전 안내 유지)가 아니라 **'안전 안내까지 전부 제외'**를 골랐다.
+  확정본(D-024)의 "냉방이 어려우면 무더위쉼터 안내"를 바꾸는 결정이다.
+- **보완(사용자, 2026-11-17): 냉방기가 없는 가구에게 "냉방을 켜 주세요" 안내·알림이 가면 안 된다.**
+  냉방기를 '있어요'로 답하지 않은 가구(없어요·모름)에는 어떤 단계에서도 냉방을 권하지 않고, 새 행동 `HEAT_WARNING`(더위 주의)으로
+  안전 수칙만 준다. 쉼터 이야기도 하지 않는다.
+
+### 바뀐 것
+
+1. 규칙 엔진: `GO_SHELTER`를 만들지 않는다. 냉방기가 '있어요'인 가구는 종전대로 `USE_COOLING`이고,
+   '없어요'·'모름'인 가구는 아래처럼 `HEAT_WARNING`이다. `rule_version` = `rules-v1.3-heat-2026-11-17`.
+
+   | 상황 | 냉방기 있어요 | 없어요·모름 |
+   | --- | --- | --- |
+   | [4단계] 실내 30℃ 이상 | `USE_COOLING` "지금은 꼭 냉방을 켜 주세요" | `HEAT_WARNING` "지금 집 안이 위험한 온도예요" — 물, 도움 요청·119 |
+   | [3단계] 실내 28℃ 이상, 환기 불가 | `USE_COOLING` | `HEAT_WARNING` "집 안이 더워지고 있어요" — 햇빛 가리기, 물 |
+   | [3단계] + 비·먼지·바람 | `CLOSE_WINDOW` + 보조 `USE_COOLING` | `CLOSE_WINDOW`만, 냉방 문구 없음 |
+   | '더워요' 응답 | `USE_COOLING` | `HEAT_WARNING` "더위에 조심해 주세요" |
+   | 시연 폭염 특보 | `USE_COOLING` | `HEAT_WARNING` |
+
+   가구 정보가 없는 계산(가구 문맥 없음)은 종전대로다. [4단계] 안전 알림 예외(상한·방해 금지 무시)는 `HEAT_WARNING`에도 같다.
+2. 알림: `notify_actions`에서 `GO_SHELTER`를 빼고 `HEAT_WARNING`을 넣었다. 알림 제목·본문은 권고의 제목·본문이라
+   냉방기가 없는 가구의 알림에도 냉방 문구가 없다. `notify_version` = `notify-v1.2-2026-11-17`.
+3. 경기기후플랫폼: 쉼터 레이어(`swtr_rstar`) 조회·캐시·환경변수 `GGCLIMATE_SHELTER_RADIUS_DEG`를 뺐다. 더위 등급은 그대로다.
+4. 화면: 홈의 쉼터 목록과 demo의 '가까운 쉼터' 미리보기 카드를 뺐다.
+5. demo: 장면 `shelter_needed`를 뺐다(16 → 15종). 이 장면을 골라 둔 가구는 기본 장면(`ventilate_ok`)으로 열린다.
+
+### 남긴 것
+
+`ActionCode.GO_SHELTER`는 그 전에 저장된 권고·응답·알림 기록을 읽기 위해서만 남긴다(리포트는 지난 기록을 계속 센다).
+마이그레이션 없음.
+
+### 계약 변경
+
+`HomeResponse.shelters`·`ShelterOut`, `domain.env.Shelter`, `RegionProvider.get_shelters`, `DemoFlags.cooling_unavailable`,
+`DemoScenario.SHELTER_NEEDED` 삭제. `ActionCode.HEAT_WARNING` 추가. OpenAPI·`contracts.ts` 재생성.
+
+### 시험
+
+쉼터 시험을 지우고, [4단계]가 쉼터를 안내하지 않는지·뺀 장면을 골라 둔 가구가 기본 장면으로 열리는지·뺀 장면은 고를 수 없는지,
+냉방기가 '있어요'가 아닌 가구가 28℃·31℃, 비 옴·안 옴 어느 경우에도 '냉방을 켜' 안내를 받지 않는지를 더했다.

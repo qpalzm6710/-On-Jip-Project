@@ -121,13 +121,13 @@ def test_keep_setting_only_for_ok_or_no_answer(rules, feeling):
     assert r.outcome == Outcome.NO_MATCH
 
 
-def test_no_cooling_device_guides_to_difficult(rules):
+def test_no_cooling_device_is_never_told_to_cool(rules):
+    """D-046: 냉방기가 없는 가구에는 냉방을 권하지 않고 더위 안전 수칙만 준다."""
     c = ctx(F.HOT, cooling=YesNoUnknown.NO)
     r = evaluate(snapshot(pm_missing=True), indoor(27), rules, NOW, comfort=c)
-    assert r.action_code == A.USE_COOLING
+    assert r.action_code == A.HEAT_WARNING
     assert R.COOLING_UNAVAILABLE in r.reason_codes
-    assert "하기 어려워요" in r.message
-    assert "냉방을 켜 보세요" not in r.message
+    assert "냉방" not in r.title + r.message
 
 
 def test_unknown_heating_guides_to_difficult(rules):

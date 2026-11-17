@@ -13,8 +13,7 @@
    → 등급은 시군 안에서 매긴 상대 등급이다. 다른 시군과 직접 비교하지 않는다.
    → 실외 더위 강도다. 세대 실내 상태로 쓰지 않는다(설계서 2.3절). 규칙 엔진의 4단계 판단에
      넣지 않고 화면 참고 정보로만 쓴다.
-2. `spggcee:swtr_rstar` 무더위쉼터 (점, WFS)
-   → [4단계] 가드레일에서 냉방 가동이 어려운 가구에 안내한다.
+(무더위쉼터 `spggcee:swtr_rstar`는 D-046으로 기능에서 뺐다.)
 
 래스터는 LiDAR 기반 분석 산출물이라 시간에 따라 변하지 않는다. 그래서 캐시 TTL을 길게 둔다
 (기본 24시간). 호출 한도는 미확인이므로 보수적으로 동작한다.
@@ -29,11 +28,11 @@ from datetime import UTC, datetime
 from statistics import median
 
 import httpx
-from pydantic import BaseModel, SecretStr
+from pydantic import SecretStr
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.domain.enums import Mode, ProviderErrorType
-from app.domain.env import RegionContext, Shelter
+from app.domain.env import RegionContext
 from app.domain.regions import Region
 
 from .base import CallRecorder, ProviderCallRecord, null_recorder
@@ -41,17 +40,10 @@ from .cache import CacheBusy, DailyLimitExceeded, DatabaseCache
 
 BASE_URL = "https://climate.gg.go.kr/ols/api/geoserver"
 HEAT_LAYER = "spggcee:rst_thrcf_evl_41"
-SHELTER_LAYER = "spggcee:swtr_rstar"
 SOURCE = "ggclimate"
 INDICATOR = "폭염 시 더위 강도 등급 (평균복사온도 등급지도)"
 # 범례 실응답: NoData, 1~10. 0은 등급 범위 밖이고 의미가 미확인이라 '값 없음'으로 센다.
 GRADE_MIN, GRADE_MAX = 1, 10
-
-
-class _ShelterList(BaseModel):
-    """DatabaseCache는 pydantic 모델을 직렬화한다. 목록을 감싸는 최소 래퍼."""
-
-    items: list[Shelter] = []
 
 
 _private_call = ContextVar("ggclimate_private_call", default=False)
@@ -88,24 +80,6 @@ def sample_points(lon: float, lat: float, grid: int, delta_deg: float) -> list[t
     ]
 
 
-def _yn(raw: object) -> bool | None:
-    text = str(raw).strip().upper() if raw is not None else ""
-    return True if text == "Y" else False if text == "N" else None
-
-
-def _int(raw: object) -> int | None:
-    try:
-        value = int(float(str(raw).strip()))
-    except (TypeError, ValueError):
-        return None
-    return value if value >= 0 else None
-
-
-def _text(raw: object) -> str | None:
-    text = str(raw).strip() if raw is not None else ""
-    return text or None
-
-
 def haversine_km(lon1: float, lat1: float, lon2: float, lat2: float) -> float:
     r = 6371.0088
     p1, p2 = math.radians(lat1), math.radians(lat2)
@@ -123,17 +97,14 @@ class NullRegionProvider:
     async def get_context(self, region: Region) -> RegionContext | None:
         return None
 
-    async def get_shelters(self, region: Region, limit: int = 3) -> list[Shelter]:
-        return []
-
     def status(self) -> str:
         return self._status
 
 
 class GgClimateRegionProvider:
-    """WMS GetFeatureInfo(더위 등급) + WFS GetFeature(무더위쉼터).
+    """WMS GetFeatureInfo(더위 등급).
 
-    실패는 조용히 None/빈 목록으로 끝난다. 지역 열환경은 4단계 판단에 쓰지 않는 참고 정보라
+    실패는 조용히 None으로 끝난다. 지역 열환경은 4단계 판단에 쓰지 않는 참고 정보라
     외기 자료처럼 보류를 유발하지 않는다. 실패 사유는 provider_call_log에만 남는다.
     """
 
@@ -144,7 +115,6 @@ class GgClimateRegionProvider:
         mode: Mode = Mode.LIVE,
         grid: int = 5,
         delta_deg: float = 0.006,
-        shelter_radius_deg: float = 0.02,
         timeout_s: float = 5.0,
         request_timeout_s: float = 20.0,
         concurrency: int = 5,
@@ -156,13 +126,12 @@ class GgClimateRegionProvider:
     ) -> None:
         if grid < 1:
             raise ValueError("grid must be >= 1")
-        if delta_deg <= 0 or shelter_radius_deg <= 0:
+        if delta_deg <= 0:
             raise ValueError("degree extents must be positive")
         self._key = api_key
         self._mode = mode
         self._grid = grid
         self._delta = delta_deg
-        self._shelter_radius = shelter_radius_deg
         self._url = (base_url or BASE_URL).rstrip("/")
         self._http_timeout_s = timeout_s
         self._request_timeout_s = request_timeout_s
@@ -170,9 +139,6 @@ class GgClimateRegionProvider:
         self._semaphore = asyncio.Semaphore(concurrency)
         self._heat_cache = DatabaseCache(
             session_factory, "ggclimate", mode, RegionContext, ttl_s=cache_ttl_s
-        )
-        self._shelter_cache = DatabaseCache(
-            session_factory, "ggclimate_shelter", mode, _ShelterList, ttl_s=cache_ttl_s
         )
         self._recorder = recorder
         self._daily_call_limit = daily_call_limit or None
@@ -284,108 +250,6 @@ class GgClimateRegionProvider:
             return None
         return value
 
-    # ---------- 무더위쉼터 ----------
-
-    async def get_shelters(self, region: Region, limit: int = 3) -> list[Shelter]:
-        if not self._configured or region.lon is None or region.lat is None or limit < 1:
-            return []
-        try:
-            async with asyncio.timeout(self._request_timeout_s):
-                return await self._get_shelters(region, limit)
-        except (TimeoutError, CacheBusy, DailyLimitExceeded, SQLAlchemyError):
-            return []
-
-    async def _get_shelters(self, region: Region, limit: int) -> list[Shelter]:
-        key = (region.dong_code, self._shelter_radius)
-        async with self._shelter_cache.lock(key) as owner:
-            cached = self._shelter_cache.get(key)
-            if cached is None:
-                shelters = await self._fetch_shelters(region)
-                if shelters is None:
-                    return []
-                cached = _ShelterList(items=shelters)
-                self._shelter_cache.set(key, cached, owner)
-        return cached.items[:limit]
-
-    async def _fetch_shelters(self, region: Region) -> list[Shelter] | None:
-        r = self._shelter_radius
-        bbox = (
-            f"{region.lat - r},{region.lon - r},{region.lat + r},{region.lon + r},"
-            "urn:ogc:def:crs:EPSG::4326"
-        )
-        params = {
-            "apiKey": self._key.get_secret_value(),
-            "service": "WFS",
-            "version": "1.1.0",
-            "request": "GetFeature",
-            "typeName": SHELTER_LAYER,
-            "outputFormat": "application/json",
-            "srsname": "EPSG:4326",
-            "bbox": bbox,
-            "maxfeatures": 200,  # [문서] 1~1000
-        }
-        payload, _ = await self._call(
-            "GetFeature", f"shelter:{region.dong_code}", params, endpoint="wfs"
-        )
-        if payload is None:
-            return None
-        try:
-            features = payload["features"]
-        except (KeyError, TypeError):
-            return None
-        shelters = []
-        for feature in features:
-            try:
-                props = feature["properties"]
-            except (KeyError, TypeError):
-                continue
-            name = _text(props.get("rstar_nm"))
-            if not name:
-                continue
-            lat, lon = self._coords(feature, props)
-            distance = (
-                haversine_km(region.lon, region.lat, lon, lat)
-                if lat is not None and lon is not None
-                else None
-            )
-            shelters.append(
-                Shelter(
-                    name=name,
-                    road_address=_text(props.get("lctn_road_nm_addr")),
-                    lotno_address=_text(props.get("lctn_lotno_addr")),
-                    facility_type=_text(props.get("fclt_type_nm")),
-                    aircon_count=_int(props.get("aircon_cnt")),
-                    capacity=_int(props.get("actc_ppltn_cnt")),
-                    night_open=_yn(props.get("nght_opn_yn")),
-                    holiday_open=_yn(props.get("hldy_opn_yn")),
-                    manager_name=_text(props.get("mng_inst_nm")),
-                    manager_tel=_text(props.get("mng_inst_telno")),
-                    lat=lat,
-                    lon=lon,
-                    distance_km=round(distance, 2) if distance is not None else None,
-                    data_base_date=_text(props.get("data_crtr_ymd")),
-                )
-            )
-        # 거리 미상은 뒤로 보낸다.
-        shelters.sort(key=lambda s: (s.distance_km is None, s.distance_km or 0.0))
-        return shelters
-
-    @staticmethod
-    def _coords(feature, props) -> tuple[float | None, float | None]:
-        """geometry Point [lon, lat] (vendor note 3). 없으면 lat/lot 속성으로 보완."""
-        try:
-            lon, lat = feature["geometry"]["coordinates"][:2]
-            lon, lat = float(lon), float(lat)
-            if math.isfinite(lon) and math.isfinite(lat):
-                return lat, lon
-        except (KeyError, TypeError, ValueError, IndexError):
-            pass
-        try:
-            lat, lon = float(props["lat"]), float(props["lot"])
-        except (KeyError, TypeError, ValueError):
-            return None, None
-        return (lat, lon) if math.isfinite(lat) and math.isfinite(lon) else (None, None)
-
     # ---------- 공통 HTTP ----------
 
     async def _call(self, operation: str, cache_key: str, params: dict, endpoint: str = "wms"):
@@ -434,4 +298,3 @@ class GgClimateRegionProvider:
     async def aclose(self) -> None:
         await self._client.aclose()
         self._heat_cache.close()
-        self._shelter_cache.close()

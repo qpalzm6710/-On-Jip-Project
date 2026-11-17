@@ -123,10 +123,6 @@ export const ko = {
     cardsLabel: '지금 할 일 카드', // [v3 새 문구] 가로 넘김 영역 이름
     filterLabel: '카드 거르기', // [v3 새 문구]
     filters: { all: '전체', ventilate: '환기', hvac: '냉난방', air: '공기' },
-    previewTitle: '가까운 쉼터', // Figma 05 예시. demo에서만 보이는 미리보기 카드
-    previewText: '미리보기 · 아직 준비 중이에요',
-    previewTag: '후속 기능',
-    previewPressed: '아직 준비 중인 기능이에요. 지금은 눌러도 동작하지 않아요.', // [v3 새 문구]
     comfortQuestion: '지금 집 안은 어떠세요?',
     detailMeta: (dong: string | null, t: string) => `${dong ?? '동네 모름'} · ${t} 기준`,
     fetchedAt: (t: string) => `바깥 자료는 ${t}에 확인했어요`, // [Figma 외][QA X7] 외부 자료를 가져온 시각
@@ -174,7 +170,8 @@ export const ko = {
     CLOSE_WINDOW: '창문을 닫아 두세요',
     USE_HEATING: '난방을 켜 주세요',
     USE_COOLING: '냉방을 켜 주세요', // [3·4단계] 필수 냉방
-    GO_SHELTER: '시원한 곳으로 잠시 피해 주세요', // [4단계] 무더위쉼터 연계
+    GO_SHELTER: '시원한 곳으로 잠시 피해 주세요', // D-046 전 기록 표시용
+    HEAT_WARNING: '더위에 조심해 주세요', // [D-046] 냉방기가 없는 가구. 냉방을 말하지 않는다
     CHECK_COMFORT: '집 안은 지금 어떤가요?',
     KEEP_SETTING: '지금은 특별히 바꿀 것이 없어요',
     HOLD_DATA_MISSING: '필요한 자료가 없어 환기 안내를 쉬고 있어요', // [Figma 외][QA X1]
@@ -322,18 +319,6 @@ export const ko = {
     grade: { 1: '좋음', 2: '보통', 3: '나쁨', 4: '매우 나쁨' } as Record<number, string>, // [QA X7] 표시용 띄어쓰기
   },
 
-  // [v3 새 문구] [4단계] 무더위쉼터 연계 (D-024·D-025). 팀 검토 대상
-  shelters: {
-    title: '가까운 무더위쉼터',
-    lead: '냉방을 켜기 어려우시면 잠시 이곳으로 피해 보세요.',
-    distance: (km: number) => `${km.toFixed(1)}km`,
-    aircon: (n: number) => `에어컨 ${n}대`,
-    night: '야간 개방',
-    holiday: '휴일 개방',
-    callLabel: (name: string) => `${name}에 전화하기`,
-    pending: '가까운 무더위쉼터 안내는 준비 중이에요. 주변에 도움을 요청해 주세요.',
-  },
-
   // [D-037] 4단계 안전 안내 중 붙는 제도 안내(경기 기후보험 청구)
   safetyBenefit: { label: '알아 두세요', contact: (c: string) => `문의: ${c}` },
 
@@ -398,7 +383,7 @@ export const ko = {
     comfortTitle: (f: string) => `체감: ${f}`,
     reason: (r: string) => `이유: ${r}`,
     recTitle: {
-      VENTILATE: '창문 열기 안내', BLOCK_HEAT: '열기 차단 안내', CLOSE_WINDOW: '창문 닫기 안내', USE_HEATING: '난방 안내', USE_COOLING: '냉방 안내', GO_SHELTER: '무더위쉼터 안내', CHECK_COMFORT: '집 안 상태 확인', KEEP_SETTING: '지금 상태 유지 안내',
+      VENTILATE: '창문 열기 안내', BLOCK_HEAT: '열기 차단 안내', CLOSE_WINDOW: '창문 닫기 안내', USE_HEATING: '난방 안내', USE_COOLING: '냉방 안내', GO_SHELTER: '무더위쉼터 안내', HEAT_WARNING: '더위 주의 안내', CHECK_COMFORT: '집 안 상태 확인', KEEP_SETTING: '지금 상태 유지 안내',
       HOLD_DATA_MISSING: '안내 보류', // [Figma 외][QA X1]
     } satisfies Record<ActionCode, string>,
     comfortOnly: '집 안 상태 확인',
@@ -565,7 +550,7 @@ export const ko = {
     } satisfies Record<DifficultReason, string>,
     noReasonYet: '사유를 남긴 응답이 없어요', // [Figma 외]
     lastAction: {
-      VENTILATE: '창문 열기', BLOCK_HEAT: '열기 차단', CLOSE_WINDOW: '창문 닫기', USE_COOLING: '냉방', GO_SHELTER: '무더위쉼터', USE_HEATING: '난방', CHECK_COMFORT: '집 안 상태 확인',
+      VENTILATE: '창문 열기', BLOCK_HEAT: '열기 차단', CLOSE_WINDOW: '창문 닫기', USE_COOLING: '냉방', GO_SHELTER: '무더위쉼터', HEAT_WARNING: '더위 주의', USE_HEATING: '난방', CHECK_COMFORT: '집 안 상태 확인',
       KEEP_SETTING: '상태 유지', HOLD_DATA_MISSING: '안내 보류',
     } satisfies Record<ActionCode, string>,
     tableTitle: '최근 기록',

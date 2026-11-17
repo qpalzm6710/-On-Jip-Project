@@ -11,7 +11,7 @@ from datetime import datetime
 from typing import Protocol
 
 from app.domain.enums import Mode, ProviderErrorType
-from app.domain.env import AirResult, ForecastResult, RegionContext, Shelter, WeatherResult
+from app.domain.env import AirResult, ForecastResult, RegionContext, WeatherResult
 from app.domain.regions import Region
 
 
@@ -59,14 +59,10 @@ class RegionProvider(Protocol):
 
     계약 변경(2026-11-02): `get_context`가 dong_code 대신 Region을 받는다. 더위 강도 등급 래스터는
     건물 단위 해상도라 한 점이 행정동을 대표하지 못해(vendor note 4) 좌표 기반 다중 지점 샘플링이
-    필요하기 때문이다. `get_shelters`는 신설이다.
+    필요하기 때문이다. (`get_shelters`는 D-046으로 뺐다.)
     """
 
     async def get_context(self, region: Region) -> RegionContext | None: ...
-
-    async def get_shelters(self, region: Region, limit: int = 3) -> list[Shelter]:
-        """[4단계] 냉방 가동이 어려운 가구에 안내할 인근 무더위쉼터. 실패하면 빈 목록."""
-        ...
 
     def status(self) -> str:
         """One of: "완료", "다운로드 파일로 대체", "외부 승인 대기", "자료 미확보"."""

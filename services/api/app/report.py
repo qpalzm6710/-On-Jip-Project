@@ -29,7 +29,7 @@ KST = ZoneInfo("Asia/Seoul")
 # [1] 비용 체감: 자연 환기로 냉방을 아낀 것으로 보는 권고
 SAVING_ACTIONS = (ActionCode.VENTILATE,)
 # [2] 건강 체감: 위험 온도를 피한 것으로 보는 권고 ([3·4단계])
-PROTECTING_ACTIONS = (ActionCode.USE_COOLING, ActionCode.GO_SHELTER)
+PROTECTING_ACTIONS = (ActionCode.USE_COOLING, ActionCode.GO_SHELTER)  # GO_SHELTER: D-046 전 기록
 
 
 class ReportConfig(BaseModel):

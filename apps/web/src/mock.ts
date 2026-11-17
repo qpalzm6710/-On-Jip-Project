@@ -9,7 +9,6 @@ const scenarioItems: DemoScenarioInfo[] = [
   { id: 'block_heat', label: '2단계 열기 유입 차단', description: '바깥이 더워 창문을 닫는 시연이에요.' },
   { id: 'cooling_required', label: '3단계 필수 냉방', description: '환기로는 식지 않아 냉방을 권하는 시연이에요.' },
   { id: 'heat_guardrail', label: '4단계 폭염 안전 가드레일', description: '절감보다 건강을 먼저 안내하는 시연이에요.' },
-  { id: 'shelter_needed', label: '4단계 무더위쉼터 안내', description: '냉방을 쓰기 어려운 가구에 쉼터를 안내하는 시연이에요.' },
   { id: 'rain_block', label: '비', description: '시연용 비 상황이에요.' },
   { id: 'dust_block', label: '비·미세먼지', description: '시연용 미세먼지 상황이에요.' },
   { id: 'heat_alert', label: '폭염 주의', description: '실제 기상특보가 아니에요.' },
@@ -48,7 +47,6 @@ const fixtures: Record<DemoScenario, { values: Values; indoor: number | null; ac
   block_heat: { values: { temp_c: 31, humidity_pct: 55, pty: 0, wind_ms: 1.0, pm10_grade: 1, pm25_grade: 1 }, indoor: 27, action: 'BLOCK_HEAT', reasons: ['HEAT_INGRESS'], withheld: ['VENTILATE'] },
   cooling_required: { values: { temp_c: 31, humidity_pct: 55, pty: 0, wind_ms: 1.0, pm10_grade: 1, pm25_grade: 1 }, indoor: 28.5, action: 'USE_COOLING', reasons: ['COOLING_REQUIRED'], withheld: [] },
   heat_guardrail: { values: { temp_c: 33, humidity_pct: 55, pty: 0, wind_ms: 1.0, pm10_grade: 1, pm25_grade: 1 }, indoor: 30.5, action: 'USE_COOLING', reasons: ['HEAT_RISK_GUARDRAIL'], withheld: ['VENTILATE'] },
-  shelter_needed: { values: { temp_c: 33, humidity_pct: 55, pty: 0, wind_ms: 1.0, pm10_grade: 1, pm25_grade: 1 }, indoor: 31, action: 'GO_SHELTER', reasons: ['HEAT_RISK_GUARDRAIL', 'COOLING_UNAVAILABLE'], withheld: ['VENTILATE'] },
   // D-041: 생활 카드 장면. 4단계로는 할 일이 없는 날들이다(실제 서버 값과 같은 입력).
   laundry_ok: { values: { temp_c: 23, humidity_pct: 55, pty: 0, wind_ms: 1.0, pm10_grade: 1, pm25_grade: 1 }, indoor: 25, action: 'KEEP_SETTING', reasons: ['NO_CONDITION_MATCHED'], withheld: [] },
   laundry_rain: { values: { temp_c: 23, humidity_pct: 60, pty: 0, wind_ms: 1.0, pm10_grade: 1, pm25_grade: 1 }, indoor: 25, action: 'KEEP_SETTING', reasons: ['NO_CONDITION_MATCHED'], withheld: [] },

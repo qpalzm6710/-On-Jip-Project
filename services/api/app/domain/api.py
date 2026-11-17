@@ -271,23 +271,6 @@ class RegionContextOut(BaseModel):
     value_max: float | None = None
 
 
-class ShelterOut(BaseModel):
-    """[4단계] 냉방 가동이 어려운 가구에 안내할 무더위쉼터 (경기기후플랫폼 swtr_rstar)."""
-
-    name: str
-    road_address: str | None = None
-    lotno_address: str | None = None
-    facility_type: str | None = None
-    aircon_count: int | None = None
-    capacity: int | None = None
-    night_open: bool | None = None
-    holiday_open: bool | None = None
-    manager_name: str | None = None
-    manager_tel: str | None = None
-    distance_km: float | None = None
-    data_base_date: str | None = None
-
-
 class ReportOut(BaseModel):
     """체감형 '안심·절약 기록' 리포트 (D-026). 확정본 0.7절의 세 가지 체감 지표.
 
@@ -348,7 +331,6 @@ class HomeResponse(BaseModel):
     outdoor: OutdoorOut
     indoor: IndoorOut | None
     region_context: RegionContextOut
-    shelters: list[ShelterOut] = []
     notices: list[Notice]
     rule_version: str
     my_responses: MyResponses  # this household's answers to the current recommendation
