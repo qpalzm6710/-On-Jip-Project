@@ -1,6 +1,6 @@
 // /home: 03 홈(카드 줄) · /home/now: 04 안내 상세(HomeDetail.tsx). 둘은 같은 홈 응답과 같은 응답 저장 상태를 쓴다.
 // 05(한파 시연)·06(하기 어려워요 시트)은 03의 상태다. Figma에 없는 상태(오프라인, 저장 실패, 로딩, 유효 시간 지남)도 여기서 그린다.
-import { useEffect, useId, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useId, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { api, messageOf } from '../api';
 import { BottomNav } from '../components/BottomNav';
@@ -15,7 +15,7 @@ import { ko } from '../copy/ko';
 import { clock } from '../format';
 import { actionHint, cardReason, categoryOf, evidenceCards, fetchedAt, headline, humidityHold, indoorLine, indoorTemp, sceneOf, secondaryAdvice, type CardCategory } from '../home-model';
 import { useOnline, useResponses } from '../useResponses';
-import { ConnectionStatus, ExpiredStatus, SafetyBenefit, SaveStatus, ServerNotices, ShelterList } from '../components/HomeBits';
+import { ConnectionStatus, ExpiredStatus, SafetyBenefit, SaveStatus, ServerNotices } from '../components/HomeBits';
 import { DetailView } from './HomeDetail';
 
 type ViewName = 'home' | 'now';
@@ -106,7 +106,6 @@ function MainView({ v }: { v: HomeShared }) {
   const { home, res } = v;
   const r = home.recommendation;
   const [filter, setFilter] = useState<'all' | CardCategory>('all');
-  const [previewNote, setPreviewNote] = useState(false);
   const nowId = useId();
   const fetched = fetchedAt(home);
   const valid = r.action_code === 'CHECK_COMFORT' || v.expired ? null : clock(r.valid_until);
@@ -126,18 +125,7 @@ function MainView({ v }: { v: HomeShared }) {
         {e.time && <p className="frost__time type-caption"><Icon name="clock" size={16}/>{e.time}</p>}
       </SceneCard>
     </Link> })),
-    // 아직 없는 기능은 demo에서만 미리보기로 보인다. 눌러도 동작하지 않는다는 안내만 한다.
-    ...(home.mode === 'demo' ? [{ key: 'preview', category: 'hvac' as const, node: <div className="card-link" role="button" tabIndex={0} aria-describedby={`${nowId}-preview`}
-      onClick={() => setPreviewNote(true)} onKeyDown={(e: KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setPreviewNote(true); } }}>
-      <SceneCard variant="preview">
-        <p className="type-heading">{ko.home.previewTitle}</p>
-        <p className="type-caption">{ko.home.previewText}</p>
-        <p className="frost__time type-caption"><Icon name="clock" size={16}/>{ko.home.previewTag}</p>
-      </SceneCard>
-    </div> }] : []),
   ];
-  // Figma 05: 냉난방 안내 옆에는 미리보기(쉼터)가 바로 온다. 그 밖에는 근거 카드 뒤.
-  if (cards[0].category === 'hvac' && cards[cards.length - 1].key === 'preview') cards.splice(1, 0, cards.pop()!);
   const present = (['ventilate', 'hvac', 'air'] as const).filter(c => cards.some(x => x.category === c));
   const shown = filter === 'all' ? cards : cards.filter(c => c.category === filter);
 
@@ -163,7 +151,6 @@ function MainView({ v }: { v: HomeShared }) {
         <div className="rail" role="region" aria-label={ko.home.cardsLabel} tabIndex={0}>
           {shown.map(c => <div key={c.key} className="rail__item">{c.node}</div>)}
         </div>
-        <p id={`${nowId}-preview`} className={previewNote ? 'type-caption text-sub' : 'sr-only'} role="status">{previewNote ? ko.home.previewPressed : ''}</p>
         {v.extra && <p className="type-body text-body">{v.extra}</p>}
         {humidityHold(home) && <p className="type-caption text-sub">{ko.home.humidityHold}</p>}
         <ExpiredStatus v={v}/>
@@ -176,7 +163,6 @@ function MainView({ v }: { v: HomeShared }) {
           {v.hint && <p className="type-caption text-sub">{v.hint}</p>}
         </>}
       </section>
-      <ShelterList home={home}/>
       <SafetyBenefit home={home}/>
       <LivingCards home={home} disabled={!v.online} refresh={v.refresh} onError={v.onError}/>
       <section className="home__comfort" aria-labelledby={v.comfortId}>

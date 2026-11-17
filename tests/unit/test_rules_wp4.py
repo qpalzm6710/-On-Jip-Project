@@ -246,8 +246,8 @@ def test_humidity_blocks_golden_time(snapshot, indoor, rules):
     assert evaluate(snapshot, indoor, rules, NOW).action_code != A.VENTILATE
 
 
-def test_guardrail_without_cooling_offers_shelter(snapshot, indoor, rules):
-    """[4단계] 냉방을 쓰기 어려운 가구는 무더위쉼터로 안내한다."""
+def test_guardrail_never_offers_shelter_any_more(snapshot, indoor, rules):
+    """D-046: 무더위쉼터 안내는 뺐다. 냉방기가 없는 가구도 [4단계]에서는 냉방 권고를 받는다."""
     from app.domain.recommendation import ComfortContext
 
     indoor.temperature_c = rules.heat_guardrail_indoor_c
@@ -255,11 +255,10 @@ def test_guardrail_without_cooling_offers_shelter(snapshot, indoor, rules):
         feeling=None, has_cooling=YesNoUnknown.NO, heating_type=HeatingType.UNKNOWN
     )
     result = evaluate(snapshot, indoor, rules, NOW, comfort=ctx)
-    assert result.action_code == A.GO_SHELTER
-    assert result.secondary_action == A.USE_COOLING
-    assert ReasonCode.COOLING_UNAVAILABLE in result.reason_codes
-    # 쉼터 목록 가용 여부는 엔진이 모른다. 응답의 shelters 가 말한다 (D-027).
-    assert not any("SHELTER" in c for c in result.reason_codes)
+    assert result.action_code == A.USE_COOLING
+    assert result.secondary_action is None
+    assert ReasonCode.HEAT_RISK_GUARDRAIL in result.reason_codes
+    assert A.GO_SHELTER not in (result.action_code, result.secondary_action)
 
 
 @pytest.mark.parametrize(
@@ -307,7 +306,6 @@ def test_invalid_config(tmp_path):
         (DemoScenario.BLOCK_HEAT, A.BLOCK_HEAT),
         (DemoScenario.COOLING_REQUIRED, A.USE_COOLING),
         (DemoScenario.HEAT_GUARDRAIL, A.USE_COOLING),
-        (DemoScenario.SHELTER_NEEDED, A.GO_SHELTER),
         (DemoScenario.RAIN_BLOCK, A.CLOSE_WINDOW),
         (DemoScenario.DUST_BLOCK, A.CLOSE_WINDOW),
         (DemoScenario.HEAT_ALERT, A.USE_COOLING),

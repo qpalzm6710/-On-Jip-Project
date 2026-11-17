@@ -147,12 +147,8 @@ def test_safety_is_not_repeated_within_the_window_but_is_after_it():
     assert (recent.send, recent.rebase, recent.reason) == (False, False, "safety_repeat")
     later = decide(guard, last_safety_sent_at=NOON - window, last_safety_action="USE_COOLING")
     assert later.send is True
-    # 다른 안전 행동(쉼터 이동)으로 바뀐 것은 창 안이어도 알린다.
-    other = decide(
-        rec(ActionCode.GO_SHELTER, reasons=("HEAT_RISK_GUARDRAIL",)),
-        last_safety_sent_at=NOON,
-        last_safety_action="USE_COOLING",
-    )
+    # 다른 안전 행동에서 바뀐 것은 창 안이어도 알린다. D-046 전의 쉼터 안내 뒤 냉방 권고가 그 예다.
+    other = decide(guard, last_safety_sent_at=NOON, last_safety_action="GO_SHELTER")
     assert other.send is True
 
 

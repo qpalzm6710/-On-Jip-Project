@@ -29,9 +29,8 @@ from app.domain.api import (
     OutdoorOut,
     RecommendationOut,
     RegionContextOut,
-    ShelterOut,
 )
-from app.domain.enums import ActionCode, DemoScenario, Mode, Quality, RecommendationStatus
+from app.domain.enums import Mode, Quality, RecommendationStatus
 from app.domain.env import IndoorReading
 from app.domain.recommendation import ComfortContext
 from app.routers.deps import current_household, get_db, utc
@@ -207,7 +206,7 @@ async def resolve_recommendation(state, db, household, now, *, persist=True):
     if mode == Mode.DEMO:
         from app.providers import fixtures
 
-        scenario_id = DemoScenario(household.demo_scenario or DemoScenario.VENTILATE_OK)
+        scenario_id = fixtures.stored_scenario(household.demo_scenario)
         scenario = fixtures.get_scenario(scenario_id)
         weather = state.weather_provider or fixtures.DemoWeatherProvider(scenario_id)
         air = state.air_provider or fixtures.DemoAirProvider(scenario_id)
@@ -404,10 +403,6 @@ async def get_home(request: Request, household: Household = HOUSEHOLD_DEP, db: S
                 message="더위 강도 등급 기준 확인 중이에요. 참고용으로만 봐 주세요.",
             )
         )
-    # [4단계] 냉방 가동이 어려운 가구에만 인근 무더위쉼터를 붙인다 (D-024·D-025).
-    shelters = []
-    if region is not None and recommendation.action_code == ActionCode.GO_SHELTER:
-        shelters = await state.region_provider.get_shelters(region)
     if any(
         error.error_type in {"not_configured", "key_inactive", "access_denied"}
         for error in snapshot.errors
@@ -439,7 +434,6 @@ async def get_home(request: Request, household: Household = HOUSEHOLD_DEP, db: S
             display_text="지역 열환경 자료 준비 중" if not context else "우리 동네 더위 강도",
             **context_fields,
         ),
-        shelters=[ShelterOut(**s.model_dump(exclude={"lat", "lon"})) for s in shelters],
         notices=notices,
         rule_version=state.rules.rule_version,
         living_cards=[

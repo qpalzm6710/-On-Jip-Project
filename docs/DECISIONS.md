@@ -1232,3 +1232,37 @@ D-035는 생활 카드 '했어요'를 실천률을 재려고 남긴다고 했지
 
 `providers/ggclimate.py`·`providers/fixtures.py`의 `direction`, 화면 배지(`ko.evidence.regionHigherHotter`).
 이미 캐시된 동네 요약(`region_contexts`, 하루)은 만료될 때까지 종전 값을 보일 수 있다. 계약 필드는 그대로이며 마이그레이션 없음.
+
+## D-046 무더위쉼터 제외 (2026-11-17)
+
+### 결정 (사용자, 2026-11-17)
+
+무더위쉼터를 온집 기능에서 **안전 안내까지 모두** 뺀다.
+
+- 근거: 수원 쉼터 285곳 모두 관리기관 전화번호와 운영 기간이 비어 있고 하루 개방 시간 속성이 없어(D-044),
+  "지금 갈 수 있는 곳"으로 안내할 근거가 부족하다.
+- 사용자는 제안된 세 안 중 '목록·자료만 제외'(안전 안내 유지)가 아니라 **'안전 안내까지 전부 제외'**를 골랐다.
+  그 결과 냉방기가 없는 가구도 [4단계](실내 30℃ 이상)에서 냉방 권고를 받는다. 확정본(D-024)의 "냉방이 어려우면 무더위쉼터 안내"를 바꾸는 결정이다.
+
+### 바뀐 것
+
+1. 규칙 엔진: [4단계]에서 `GO_SHELTER`를 만들지 않는다. 냉방기 보유와 관계없이 `USE_COOLING`, 보조 행동 없음.
+   `rule_version` = `rules-v1.3-heat-2026-11-17`.
+2. 알림: `notify_actions`에서 `GO_SHELTER`를 뺐다. `notify_version` = `notify-v1.2-2026-11-17`.
+3. 경기기후플랫폼: 쉼터 레이어(`swtr_rstar`) 조회·캐시·환경변수 `GGCLIMATE_SHELTER_RADIUS_DEG`를 뺐다. 더위 등급은 그대로다.
+4. 화면: 홈의 쉼터 목록과 demo의 '가까운 쉼터' 미리보기 카드를 뺐다.
+5. demo: 장면 `shelter_needed`를 뺐다(16 → 15종). 이 장면을 골라 둔 가구는 기본 장면(`ventilate_ok`)으로 열린다.
+
+### 남긴 것
+
+`ActionCode.GO_SHELTER`는 그 전에 저장된 권고·응답·알림 기록을 읽기 위해서만 남긴다(리포트는 지난 기록을 계속 센다).
+마이그레이션 없음.
+
+### 계약 변경
+
+`HomeResponse.shelters`·`ShelterOut`, `domain.env.Shelter`, `RegionProvider.get_shelters`, `DemoFlags.cooling_unavailable`,
+`DemoScenario.SHELTER_NEEDED` 삭제. OpenAPI·`contracts.ts` 재생성.
+
+### 시험
+
+쉼터 시험을 지우고, [4단계]가 쉼터를 안내하지 않는지·뺀 장면을 골라 둔 가구가 기본 장면으로 열리는지·뺀 장면은 고를 수 없는지를 더했다.

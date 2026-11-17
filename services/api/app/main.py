@@ -141,7 +141,6 @@ def _region_provider(settings, session_factory, recorder):
         mode=Mode.LIVE,
         grid=settings.ggclimate_sample_grid,
         delta_deg=settings.ggclimate_sample_delta_deg,
-        shelter_radius_deg=settings.ggclimate_shelter_radius_deg,
         timeout_s=settings.http_timeout_s,
         request_timeout_s=settings.provider_request_timeout_s,
         cache_ttl_s=settings.ggclimate_cache_ttl_s,

@@ -133,29 +133,6 @@ class RegionContext(BaseModel):
     value_max: float | None = None
 
 
-class Shelter(BaseModel):
-    """무더위쉼터 (경기기후플랫폼 WFS spggcee:swtr_rstar). D-025.
-
-    Fields are limited to attributes confirmed by real responses (vendor note 3).
-    Unconfirmed attributes are not guessed (AGENTS.md 9).
-    """
-
-    name: str
-    road_address: str | None = None
-    lotno_address: str | None = None
-    facility_type: str | None = None
-    aircon_count: int | None = None
-    capacity: int | None = None
-    night_open: bool | None = None  # nght_opn_yn
-    holiday_open: bool | None = None  # hldy_opn_yn
-    manager_name: str | None = None
-    manager_tel: str | None = None
-    lat: float | None = None
-    lon: float | None = None
-    distance_km: float | None = None
-    data_base_date: str | None = None  # data_crtr_ymd, 예 "20261001"
-
-
 class ForecastHour(BaseModel):
     """기상청 초단기예보의 한 시각 (D-032). 확인되지 않은 값은 None이다(0으로 채우지 않는다)."""
 

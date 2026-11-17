@@ -191,20 +191,7 @@ def evaluate(
     if indoor_c is not None and indoor_c >= rules.heat_guardrail_indoor_c:
         if A.VENTILATE not in withheld:
             withheld.append(A.VENTILATE)
-        cooling_unavailable = (demo_flags is not None and demo_flags.cooling_unavailable) or (
-            comfort is not None and comfort.has_cooling != YesNoUnknown.YES
-        )
-        if cooling_unavailable:
-            return draft(
-                A.GO_SHELTER,
-                O.ADVICE,
-                "시원한 곳으로 잠시 피해 주세요",
-                f"집 안이 {indoor_c:g}℃까지 올랐어요. 참으면 위험한 온도예요. "
-                "냉방기를 쓰기 어려우시면 가까운 무더위쉼터나 시원한 실내로 잠시 피해 주세요.",
-                (R.HEAT_RISK_GUARDRAIL, R.COOLING_UNAVAILABLE),
-                ("주변에 도움을 요청해 주세요.", "물을 자주 드세요."),
-                secondary=A.USE_COOLING,
-            )
+        # D-046: 무더위쉼터 안내(GO_SHELTER)는 기능에서 뺐다. 냉방기 보유와 관계없이 냉방을 권한다.
         return draft(
             A.USE_COOLING,
             O.ADVICE,
@@ -213,7 +200,6 @@ def evaluate(
             "요금보다 건강이 먼저예요. 지금은 안심하고 냉방을 켜 주세요.",
             (R.HEAT_RISK_GUARDRAIL,),
             ("물을 자주 드세요.", "냉방이 어려우시면 '하기 어려워요'로 알려 주세요."),
-            secondary=A.GO_SHELTER,
         )
 
     # ── 환기를 막는 확인된 외부 조건 (비·미세먼지·강풍) ─────────────────────

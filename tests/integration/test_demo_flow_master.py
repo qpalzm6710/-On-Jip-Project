@@ -53,7 +53,6 @@ def test_demo_scenarios_change_guidance(tmp_path):
         "block_heat": "BLOCK_HEAT",  # [2단계]
         "cooling_required": "USE_COOLING",  # [3단계]
         "heat_guardrail": "USE_COOLING",  # [4단계]
-        "shelter_needed": "GO_SHELTER",  # [4단계] 냉방 불가
         "rain_block": "CLOSE_WINDOW",
         "dust_block": "CLOSE_WINDOW",
         "heat_alert": "USE_COOLING",
@@ -67,15 +66,17 @@ def test_demo_scenarios_change_guidance(tmp_path):
         assert any(n["code"] == "DEMO_DATA" for n in home["notices"])
         if scenario == "no_indoor":
             assert home["indoor"] is None
-        # D-027: 쉼터 목록은 [4단계] 쉼터 안내일 때만 붙는다.
-        assert bool(home.get("shelters")) is (scenario == "shelter_needed"), scenario
+        # D-046: 무더위쉼터는 뺐다. 응답에 쉼터 목록이 없다.
+        assert "shelters" not in home, scenario
 
 
-def test_demo_shows_region_context_and_shelters(tmp_path):
-    """demo 는 외부 키 없이도 지역 열환경·쉼터 화면을 그대로 보여 준다 (D-027)."""
+def test_demo_shows_region_context(tmp_path):
+    """demo 는 외부 키 없이도 지역 열환경 화면을 그대로 보여 준다 (D-027)."""
     c = make_client(tmp_path)
     c.post("/api/v1/households", json={"dong_code": "4111156000", "has_cooling": "yes"})
-    assert c.put("/api/v1/demo/scenario", json={"scenario": "shelter_needed"}).status_code == 200
+    assert c.put("/api/v1/demo/scenario", json={"scenario": "heat_guardrail"}).status_code == 200
+    # D-046: 뺀 장면은 고를 수 없다.
+    assert c.put("/api/v1/demo/scenario", json={"scenario": "shelter_needed"}).status_code == 422
     home = c.get("/api/v1/home").json()
 
     context = home["region_context"]
@@ -85,9 +86,19 @@ def test_demo_shows_region_context_and_shelters(tmp_path):
     assert context["sample_count"] > 0 and context["summary_method"] == "median"
     assert not any(n["code"] == "REGION_CONTEXT_UNCONFIRMED" for n in home["notices"])
 
-    shelters = home["shelters"]
-    assert len(shelters) >= 1
-    assert shelters[0]["name"] and shelters[0]["aircon_count"] is not None
-    assert shelters[0]["distance_km"] is not None
-    # 좌표는 화면에 내보내지 않는다.
-    assert "lat" not in shelters[0] and "lon" not in shelters[0]
+    assert "shelters" not in home  # D-046
+
+
+def test_household_left_on_removed_scene_falls_back_to_default(tmp_path):
+    """D-046: shelter_needed 를 골라 둔 채 남은 시연 가구도 오류 없이 기본 장면으로 열린다."""
+    from app.db.models import Household
+
+    c = make_client(tmp_path)
+    created = c.post("/api/v1/households", json={"dong_code": "4111156000"}).json()
+    with c.app.state.session_factory() as db:
+        db.get(Household, created["id"]).demo_scenario = "shelter_needed"
+        db.commit()
+    home = c.get("/api/v1/home")
+    assert home.status_code == 200
+    assert home.json()["demo_scenario"] == "ventilate_ok"
+    assert c.get("/api/v1/demo/scenarios").json()["current"] == "ventilate_ok"

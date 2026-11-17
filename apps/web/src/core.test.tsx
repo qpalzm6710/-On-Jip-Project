@@ -239,8 +239,8 @@ describe('AdminTable', () => {
   });
 });
 
-// D-025: 경기기후플랫폼 더위 강도 등급과 [4단계] 무더위쉼터 안내
-describe('지역 열환경과 무더위쉼터', () => {
+// D-025: 경기기후플랫폼 더위 강도 등급
+describe('지역 열환경', () => {
   const withGrade = (patch = {}) => {
     const home = makeMockHome('ventilate_ok');
     home.household.dong_code = '4111574000';
@@ -277,23 +277,9 @@ describe('지역 열환경과 무더위쉼터', () => {
     expect(rows.find(r => r.key === 'region')?.value).toBe('준비 중');
   });
 
-  it('쉼터 목록이 있으면 이름·거리·에어컨 수·전화를 보여 준다', () => {
-    const home = withGrade();
-    home.recommendation.action_code = 'GO_SHELTER';
-    home.shelters = [{ name: '행궁동 경로당', road_address: '정조로 1', aircon_count: 2, night_open: true, holiday_open: false, manager_tel: '031-000-0000', distance_km: 0.4 }];
-    renderHome(home);
-    expect(screen.getByText('가까운 무더위쉼터')).toBeInTheDocument();
-    expect(screen.getByText(/행궁동 경로당/)).toBeInTheDocument();
-    expect(screen.getByText(/0\.4km/)).toBeInTheDocument();
-    expect(screen.getByText(/에어컨 2대/)).toBeInTheDocument();
-    expect(screen.getByText(/야간 개방/)).toBeInTheDocument();
-    expect(screen.queryByText(/휴일 개방/)).not.toBeInTheDocument();
-    expect(screen.getByRole('link', { name: '행궁동 경로당에 전화하기' })).toHaveAttribute('href', 'tel:031-000-0000');
-  });
-
-  it('쉼터가 없으면 그 자리를 비워 둔다', () => {
+  it('[D-046] 무더위쉼터 안내는 보이지 않는다', () => {
     renderHome(withGrade());
-    expect(screen.queryByText('가까운 무더위쉼터')).not.toBeInTheDocument();
+    expect(screen.queryByText(/무더위쉼터/)).not.toBeInTheDocument();
   });
 });
 
@@ -367,21 +353,3 @@ describe('안심·절약 기록 리포트', () => {
   });
 });
 
-// D-027: 쉼터 안내가 필요한데 목록이 비면 '준비 중'을 밝힌다 (조용히 숨기지 않는다)
-describe('쉼터 목록이 없을 때', () => {
-  it('GO_SHELTER 인데 목록이 비면 준비 중을 보여 준다', () => {
-    const home = makeMockHome('ventilate_ok');
-    home.household.dong_code = '4111574000';
-    home.recommendation.action_code = 'GO_SHELTER';
-    home.shelters = [];
-    renderHome(home);
-    expect(screen.getByText('가까운 무더위쉼터 안내는 준비 중이에요. 주변에 도움을 요청해 주세요.')).toBeInTheDocument();
-  });
-
-  it('쉼터 안내 상황이 아니면 그 자리를 비워 둔다', () => {
-    const home = makeMockHome('ventilate_ok');
-    home.shelters = [];
-    renderHome(home);
-    expect(screen.queryByText('가까운 무더위쉼터')).not.toBeInTheDocument();
-  });
-});

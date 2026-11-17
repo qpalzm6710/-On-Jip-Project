@@ -123,9 +123,6 @@ class Settings(BaseSettings):
     ggclimate_sample_delta_deg: float = Field(
         default=0.006, validation_alias="GGCLIMATE_SAMPLE_DELTA_DEG", gt=0, le=0.05
     )
-    ggclimate_shelter_radius_deg: float = Field(
-        default=0.02, validation_alias="GGCLIMATE_SHELTER_RADIUS_DEG", gt=0, le=0.1
-    )
     ggclimate_cache_ttl_s: int = Field(
         default=86400, validation_alias="GGCLIMATE_CACHE_TTL_S", gt=0
     )

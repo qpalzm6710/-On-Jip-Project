@@ -23,7 +23,6 @@ from app.domain.env import (
     ForecastResult,
     GridRef,
     RegionContext,
-    Shelter,
     StationRef,
     WeatherResult,
 )
@@ -46,6 +45,14 @@ class ScenarioDef:
     living_hour_kst: int | None = None
 
 
+def stored_scenario(raw: str | None) -> DemoScenario:
+    """가구에 저장된 시연 장면. 없거나 뺀 장면(D-046의 shelter_needed)이면 기본 장면."""
+    try:
+        return DemoScenario(raw) if raw else DemoScenario.VENTILATE_OK
+    except ValueError:
+        return DemoScenario.VENTILATE_OK
+
+
 def get_scenario(s: DemoScenario) -> ScenarioDef:
     s = DemoScenario(s)
     labels = {
@@ -65,10 +72,6 @@ def get_scenario(s: DemoScenario) -> ScenarioDef:
             "4단계 폭염 안전 가드레일",
             "집 안 30.5°. 절감보다 건강을 먼저 안내합니다. "
             "냉방기를 '있어요'로 등록한 가구에서 냉방 권고가 보입니다.",
-        ),
-        DemoScenario.SHELTER_NEEDED: (
-            "4단계 무더위쉼터 안내",
-            "집 안 31°. 냉방기 보유 여부와 무관하게 쉼터 안내를 보여 주는 시연입니다.",
         ),
         DemoScenario.RAIN_BLOCK: ("비로 환기 보류", "비가 내려 창문을 닫는 시연입니다."),
         DemoScenario.DUST_BLOCK: ("미세먼지로 환기 보류", "대기질이 나빠 창문을 닫는 시연입니다."),
@@ -113,7 +116,6 @@ def get_scenario(s: DemoScenario) -> ScenarioDef:
         DemoFlags(
             heat_alert=s == DemoScenario.HEAT_ALERT,
             cold_alert=s == DemoScenario.COLD_ALERT,
-            cooling_unavailable=s == DemoScenario.SHELTER_NEEDED,
         ),
         None if s == DemoScenario.NO_INDOOR else _DEMO_INDOOR_C.get(s, 28.0),
         _DEMO_INDOOR_RH.get(s),
@@ -137,7 +139,6 @@ _DEMO_TEMP_C = {
     DemoScenario.BLOCK_HEAT: 31.0,
     DemoScenario.COOLING_REQUIRED: 31.0,
     DemoScenario.HEAT_GUARDRAIL: 33.0,
-    DemoScenario.SHELTER_NEEDED: 33.0,
     DemoScenario.HEAT_ALERT: 34.0,
     DemoScenario.COLD_ALERT: -8.0,
     DemoScenario.LAUNDRY_OK: 23.0,
@@ -189,7 +190,6 @@ _DEMO_INDOOR_C = {
     DemoScenario.BLOCK_HEAT: 27.0,
     DemoScenario.COOLING_REQUIRED: 28.5,
     DemoScenario.HEAT_GUARDRAIL: 30.5,
-    DemoScenario.SHELTER_NEEDED: 31.0,
     DemoScenario.HEAT_ALERT: 31.0,
     DemoScenario.COLD_ALERT: 15.0,
 }
@@ -286,7 +286,7 @@ class DemoForecastProvider:
 
 
 class DemoRegionProvider:
-    """시연용 지역 열환경·무더위쉼터 (D-027).
+    """시연용 지역 열환경 (D-027).
 
     demo 모드는 외부 키 없이 돌아야 하므로 경기기후플랫폼을 호출하지 않는다. 대신 화면 구성을
     그대로 보여 줄 수 있는 합성 값을 준다. 모든 값의 source 는 "demo"이고 화면 상단 알약이
@@ -318,33 +318,3 @@ class DemoRegionProvider:
             value_min=3.0,
             value_max=9.0,
         )
-
-    async def get_shelters(self, region: Region, limit: int = 3) -> list[Shelter]:
-        return [
-            Shelter(
-                name="시연 경로당",
-                road_address="경기도 시험시 시험동 시험로 1",
-                facility_type="경로당",
-                aircon_count=2,
-                capacity=30,
-                night_open=True,
-                holiday_open=False,
-                manager_name="시험동 주민센터",
-                manager_tel="031-000-0000",
-                distance_km=0.4,
-                data_base_date="20261001",
-            ),
-            Shelter(
-                name="시연 복지관",
-                road_address="경기도 시험시 시험동 시험로 25",
-                facility_type="사회복지관",
-                aircon_count=5,
-                capacity=120,
-                night_open=False,
-                holiday_open=True,
-                manager_name="시험시 사회복지관",
-                manager_tel="031-000-0001",
-                distance_km=1.1,
-                data_base_date="20261001",
-            ),
-        ][:limit]

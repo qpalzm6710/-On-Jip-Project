@@ -90,7 +90,7 @@ def test_scenario_list_covers_every_enum_value_with_text(harness):  # noqa: F811
     assert client.post("/api/v1/households", json={"dong_code": "4111574000"}).status_code == 201
     items = client.get("/api/v1/demo/scenarios").json()["items"]
     assert [i["id"] for i in items] == [s.value for s in DemoScenario]
-    assert len(items) == len(list_scenarios()) == 16
+    assert len(items) == len(list_scenarios()) == 15  # D-046: shelter_needed 제외
     assert all(i["label"] and i["description"] for i in items)
     assert sum(i["label"].startswith("생활: ") for i in items) == 6
 
@@ -102,7 +102,7 @@ def test_original_scenarios_keep_their_inputs():
     assert get_scenario("no_indoor").indoor_temp_c is None
     # D-036: 환기 시연만 온습도계 가구(집 안 습도 65%)로 보여 준다.
     assert get_scenario("ventilate_ok").indoor_humidity_pct == 65.0
-    for s in list(DemoScenario)[:10]:
+    for s in list(DemoScenario)[:9]:  # 4단계 시연 장면 (D-046으로 shelter_needed 제외)
         scene = get_scenario(s)
         assert scene.living_hour_kst is None
         if s != DemoScenario.VENTILATE_OK:

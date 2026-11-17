@@ -10,8 +10,9 @@ from sqlalchemy.orm import Session
 
 from app.db.models import Household
 from app.domain.api import DemoScenarioInfo, DemoScenarioList, DemoScenarioSelect, ErrorResponse
-from app.domain.enums import DemoScenario, Mode
+from app.domain.enums import Mode
 from app.providers.fixtures import list_scenarios as scenario_definitions
+from app.providers.fixtures import stored_scenario
 from app.routers.deps import current_household, get_db, get_settings_dep
 from app.settings import Settings
 
@@ -52,7 +53,7 @@ def list_scenarios():
     household, _ = _context.get()
     return DemoScenarioList(
         # QA X5: the home default (환기 가능) is the current scenario until one is chosen.
-        current=household.demo_scenario or DemoScenario.VENTILATE_OK,
+        current=stored_scenario(household.demo_scenario),
         items=[
             DemoScenarioInfo(id=s.id, label=s.label, description=s.description)
             for s in scenario_definitions()

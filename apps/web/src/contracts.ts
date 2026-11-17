@@ -163,7 +163,7 @@ export type ComfortOut = {
 
 export type DataStatus = "ok" | "partial" | "insufficient";
 
-export type DemoScenario = "ventilate_ok" | "block_heat" | "cooling_required" | "heat_guardrail" | "shelter_needed" | "rain_block" | "dust_block" | "heat_alert" | "cold_alert" | "no_indoor" | "laundry_ok" | "laundry_rain" | "tropical_night" | "night_vent_later" | "humid_day" | "winter_condensation";
+export type DemoScenario = "ventilate_ok" | "block_heat" | "cooling_required" | "heat_guardrail" | "rain_block" | "dust_block" | "heat_alert" | "cold_alert" | "no_indoor" | "laundry_ok" | "laundry_rain" | "tropical_night" | "night_vent_later" | "humid_day" | "winter_condensation";
 
 export type DemoScenarioInfo = {
   id: DemoScenario;
@@ -261,7 +261,6 @@ export type HomeResponse = {
   outdoor: OutdoorOut;
   indoor: IndoorOut | null;
   region_context: RegionContextOut;
-  shelters?: Array<ShelterOut>;
   notices: Array<Notice>;
   rule_version: string;
   my_responses: MyResponses;
@@ -515,21 +514,6 @@ export type ReportOut = {
   comfort_ok_count?: number;
   comfort_ok_rate?: number | null;
   hot_to_ok_count?: number;
-};
-
-export type ShelterOut = {
-  name: string;
-  road_address?: string | null;
-  lotno_address?: string | null;
-  facility_type?: string | null;
-  aircon_count?: number | null;
-  capacity?: number | null;
-  night_open?: boolean | null;
-  holiday_open?: boolean | null;
-  manager_name?: string | null;
-  manager_tel?: string | null;
-  distance_km?: number | null;
-  data_base_date?: string | null;
 };
 
 export type StationOut = {

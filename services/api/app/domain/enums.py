@@ -40,7 +40,8 @@ class ActionCode(StrEnum):
     BLOCK_HEAT = "BLOCK_HEAT"  # [2단계] 열기 유입 사전 차단 (창문 닫고 커튼)
     CLOSE_WINDOW = "CLOSE_WINDOW"  # 비·미세먼지·강풍으로 환기 차단
     USE_COOLING = "USE_COOLING"  # [3·4단계] 필수 냉방 가동
-    GO_SHELTER = "GO_SHELTER"  # [4단계] 냉방 불가 시 무더위쉼터로 이동
+    # D-046: 더 이상 만들지 않는다. 그 전에 저장된 권고·응답을 읽기 위해서만 남긴다.
+    GO_SHELTER = "GO_SHELTER"
     USE_HEATING = "USE_HEATING"  # 동절기: 확장 기능(Phase 2), 체감 응답으로만 안내
     CHECK_COMFORT = "CHECK_COMFORT"
     KEEP_SETTING = "KEEP_SETTING"
@@ -52,7 +53,7 @@ ADVICE_ACTIONS = (
     ActionCode.BLOCK_HEAT,
     ActionCode.CLOSE_WINDOW,
     ActionCode.USE_COOLING,
-    ActionCode.GO_SHELTER,
+    ActionCode.GO_SHELTER,  # D-046: 지난 기록용
     ActionCode.USE_HEATING,
 )
 
@@ -212,7 +213,7 @@ class ProviderErrorType(StrEnum):
 class DemoScenario(StrEnum):
     """Design 19.3 demo scenarios + 4단계 시연 시나리오 (D-027).
 
-    block_heat / cooling_required / heat_guardrail / shelter_needed 는 플래그 없이
+    block_heat / cooling_required / heat_guardrail 는 플래그 없이
     실제 4단계 엔진을 그대로 거친다. heat_alert / cold_alert 는 종전 플래그 경로다.
     """
 
@@ -220,7 +221,6 @@ class DemoScenario(StrEnum):
     BLOCK_HEAT = "block_heat"  # [2단계] 열기 유입 사전 차단
     COOLING_REQUIRED = "cooling_required"  # [3단계] 필수 냉방 가동
     HEAT_GUARDRAIL = "heat_guardrail"  # [4단계] 폭염 안전 가드레일
-    SHELTER_NEEDED = "shelter_needed"  # [4단계] 냉방 불가 → 무더위쉼터
     RAIN_BLOCK = "rain_block"  # 강수 단독
     DUST_BLOCK = "dust_block"  # 미세먼지 단독
     HEAT_ALERT = "heat_alert"

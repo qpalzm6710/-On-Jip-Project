@@ -49,13 +49,9 @@ describe('03 홈 카드 줄', () => {
     fireEvent.keyDown(within(chips).getByRole('radio', { name: '공기' }), { key: 'Home' });
     expect(within(chips).getByRole('radio', { name: '전체' })).toHaveAttribute('aria-checked', 'true');
   });
-  it('미리보기 카드는 demo에서만 보이고 누르면 준비 중이라고만 알린다', () => {
+  it('[D-046] demo에도 쉼터 미리보기 카드가 없다', () => {
     renderView(withDong(makeMockHome('cold_alert')));
-    fireEvent.click(screen.getByRole('button', { name: /가까운 쉼터/ }));
-    expect(screen.getByText(ko.home.previewPressed)).toBeInTheDocument();
-    const live = withDong(makeMockHome('cold_alert')); live.mode = 'live';
-    renderView(live);
-    expect(screen.getAllByText(ko.home.previewTitle)).toHaveLength(1); // demo 화면의 것만
+    expect(screen.queryByText(/쉼터/)).not.toBeInTheDocument();
   });
   it('미세먼지가 없으면 자료 없음 카드에 원인 문구를 쓴다(숫자를 만들지 않음)', () => {
     const h = withDong(makeMockHome('ventilate_ok'));

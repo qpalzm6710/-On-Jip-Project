@@ -179,12 +179,6 @@ fieldset:disabled .choice { cursor: not-allowed; opacity: 0.6; }
 .report__item { display: flex; flex-direction: column; gap: 2px; padding: 14px 16px;
   border: var(--v3-line) solid var(--v3-line-default); border-radius: var(--v3-radius-lg); }
 
-/* [4단계] 무더위쉼터 안내 (D-024·D-025). 360px 한 줄 유지, 44px 이상 터치 영역 */
-.shelters { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
-.shelters__list { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
-.shelters__item { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px;
-  border: var(--v3-line) solid var(--v3-line-default); border-radius: var(--v3-radius-lg); }
-.shelters__item > a { display: inline-flex; align-items: center; min-height: var(--v3-touch-row); }
 /* [D-033] 생활 안내 */
 .living { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; }
 .living__list { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }

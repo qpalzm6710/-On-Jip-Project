@@ -29,37 +29,6 @@ export function ServerNotices({ home }: { home: HomeResponse }) {
   </div>;
 }
 
-/** [4단계] 냉방 가동이 어려운 가구에 보여 주는 인근 무더위쉼터 (D-024·D-025). */
-export function ShelterList({ home }: { home: HomeResponse }) {
-  const shelters = home.shelters ?? [];
-  // 쉼터 안내가 필요한 상황인데 목록이 비면 '준비 중'을 밝힌다. 조용히 숨기지 않는다.
-  if (shelters.length === 0) {
-    if (home.recommendation.action_code !== 'GO_SHELTER') return null;
-    return <section className="shelters" aria-labelledby="shelters-title">
-      <h2 id="shelters-title" className="type-heading">{ko.shelters.title}</h2>
-      <p className="type-body text-body">{ko.shelters.pending}</p>
-    </section>;
-  }
-  return <section className="shelters" aria-labelledby="shelters-title">
-    <h2 id="shelters-title" className="type-heading">{ko.shelters.title}</h2>
-    <p className="type-body text-body">{ko.shelters.lead}</p>
-    <ul className="shelters__list">
-      {shelters.map((s, i) => <li key={`${s.name}-${i}`} className="shelters__item">
-        <p className="type-body-medium text-body">
-          {s.name}
-          {s.distance_km != null && <span className="text-sub"> · {ko.shelters.distance(s.distance_km)}</span>}
-        </p>
-        {(s.road_address ?? s.lotno_address) && <p className="type-caption text-sub">{s.road_address ?? s.lotno_address}</p>}
-        <p className="type-caption text-sub">{[
-          s.aircon_count != null && ko.shelters.aircon(s.aircon_count),
-          s.night_open === true && ko.shelters.night,
-          s.holiday_open === true && ko.shelters.holiday,
-        ].filter(Boolean).join(' · ')}</p>
-        {s.manager_tel && <a className="text-link type-body" href={`tel:${s.manager_tel}`} aria-label={ko.shelters.callLabel(s.name)}>{s.manager_tel}</a>}
-      </li>)}
-    </ul>
-  </section>;
-}
 
 /** [D-037] 4단계 안전 안내 중에만 서버가 붙이는 제도 안내(경기 기후보험 청구). */
 export function SafetyBenefit({ home }: { home: HomeResponse }) {
