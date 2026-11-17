@@ -42,6 +42,8 @@ class ActionCode(StrEnum):
     USE_COOLING = "USE_COOLING"  # [3·4단계] 필수 냉방 가동
     # D-046: 더 이상 만들지 않는다. 그 전에 저장된 권고·응답을 읽기 위해서만 남긴다.
     GO_SHELTER = "GO_SHELTER"
+    # D-046: 냉방기가 '있어요'가 아닌 가구의 더위 안내. 냉방·쉼터를 말하지 않고 안전 수칙만 준다.
+    HEAT_WARNING = "HEAT_WARNING"
     USE_HEATING = "USE_HEATING"  # 동절기: 확장 기능(Phase 2), 체감 응답으로만 안내
     CHECK_COMFORT = "CHECK_COMFORT"
     KEEP_SETTING = "KEEP_SETTING"
@@ -54,6 +56,7 @@ ADVICE_ACTIONS = (
     ActionCode.CLOSE_WINDOW,
     ActionCode.USE_COOLING,
     ActionCode.GO_SHELTER,  # D-046: 지난 기록용
+    ActionCode.HEAT_WARNING,
     ActionCode.USE_HEATING,
 )
 

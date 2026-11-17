@@ -1302,6 +1302,7 @@
           "CLOSE_WINDOW",
           "USE_COOLING",
           "GO_SHELTER",
+          "HEAT_WARNING",
           "USE_HEATING",
           "CHECK_COMFORT",
           "KEEP_SETTING",

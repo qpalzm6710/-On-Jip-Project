@@ -12,6 +12,7 @@ notify_actions:
   - BLOCK_HEAT
   - CLOSE_WINDOW
   - USE_COOLING
+  - HEAT_WARNING
 
 # 생활 카드 알림 (D-039, 2026-11-14 팀 결정 C6: 외기 기반 알림만 자동).
 # 권고 알림을 보내지 않은 때에, 지금 나가고 있는 카드 중 아래 카드를 카드별로 하루 한 번 알린다.

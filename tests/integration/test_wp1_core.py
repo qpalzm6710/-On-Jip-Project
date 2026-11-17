@@ -167,7 +167,8 @@ def test_idempotency_ownership_history_summary(harness):
     # Rules v0.1 (QA X1): 더워요 re-evaluates; the answered recommendation stays as it was.
     refreshed = home(client)
     assert refreshed["recommendation"]["recommendation_id"] != rid
-    assert refreshed["recommendation"]["action_code"] == "USE_COOLING"
+    # 냉방기를 '있어요'로 답하지 않은 가구라 냉방 대신 더위 주의 안내다 (D-046).
+    assert refreshed["recommendation"]["action_code"] == "HEAT_WARNING"
     assert refreshed["my_responses"]["action"] is None
     assert refreshed["my_responses"]["comfort"] == "hot"
     assert (

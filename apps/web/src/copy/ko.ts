@@ -171,6 +171,7 @@ export const ko = {
     USE_HEATING: '난방을 켜 주세요',
     USE_COOLING: '냉방을 켜 주세요', // [3·4단계] 필수 냉방
     GO_SHELTER: '시원한 곳으로 잠시 피해 주세요', // D-046 전 기록 표시용
+    HEAT_WARNING: '더위에 조심해 주세요', // [D-046] 냉방기가 없는 가구. 냉방을 말하지 않는다
     CHECK_COMFORT: '집 안은 지금 어떤가요?',
     KEEP_SETTING: '지금은 특별히 바꿀 것이 없어요',
     HOLD_DATA_MISSING: '필요한 자료가 없어 환기 안내를 쉬고 있어요', // [Figma 외][QA X1]
@@ -382,7 +383,7 @@ export const ko = {
     comfortTitle: (f: string) => `체감: ${f}`,
     reason: (r: string) => `이유: ${r}`,
     recTitle: {
-      VENTILATE: '창문 열기 안내', BLOCK_HEAT: '열기 차단 안내', CLOSE_WINDOW: '창문 닫기 안내', USE_HEATING: '난방 안내', USE_COOLING: '냉방 안내', GO_SHELTER: '무더위쉼터 안내', CHECK_COMFORT: '집 안 상태 확인', KEEP_SETTING: '지금 상태 유지 안내',
+      VENTILATE: '창문 열기 안내', BLOCK_HEAT: '열기 차단 안내', CLOSE_WINDOW: '창문 닫기 안내', USE_HEATING: '난방 안내', USE_COOLING: '냉방 안내', GO_SHELTER: '무더위쉼터 안내', HEAT_WARNING: '더위 주의 안내', CHECK_COMFORT: '집 안 상태 확인', KEEP_SETTING: '지금 상태 유지 안내',
       HOLD_DATA_MISSING: '안내 보류', // [Figma 외][QA X1]
     } satisfies Record<ActionCode, string>,
     comfortOnly: '집 안 상태 확인',
@@ -549,7 +550,7 @@ export const ko = {
     } satisfies Record<DifficultReason, string>,
     noReasonYet: '사유를 남긴 응답이 없어요', // [Figma 외]
     lastAction: {
-      VENTILATE: '창문 열기', BLOCK_HEAT: '열기 차단', CLOSE_WINDOW: '창문 닫기', USE_COOLING: '냉방', GO_SHELTER: '무더위쉼터', USE_HEATING: '난방', CHECK_COMFORT: '집 안 상태 확인',
+      VENTILATE: '창문 열기', BLOCK_HEAT: '열기 차단', CLOSE_WINDOW: '창문 닫기', USE_COOLING: '냉방', GO_SHELTER: '무더위쉼터', HEAT_WARNING: '더위 주의', USE_HEATING: '난방', CHECK_COMFORT: '집 안 상태 확인',
       KEEP_SETTING: '상태 유지', HOLD_DATA_MISSING: '안내 보류',
     } satisfies Record<ActionCode, string>,
     tableTitle: '최근 기록',

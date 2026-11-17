@@ -255,10 +255,15 @@ def test_guardrail_never_offers_shelter_any_more(snapshot, indoor, rules):
         feeling=None, has_cooling=YesNoUnknown.NO, heating_type=HeatingType.UNKNOWN
     )
     result = evaluate(snapshot, indoor, rules, NOW, comfort=ctx)
-    assert result.action_code == A.USE_COOLING
+    # 냉방기가 없는 가구에는 '냉방을 켜 주세요'도 쉼터도 말하지 않는다. 안전 수칙만 준다.
+    assert result.action_code == A.HEAT_WARNING
     assert result.secondary_action is None
     assert ReasonCode.HEAT_RISK_GUARDRAIL in result.reason_codes
-    assert A.GO_SHELTER not in (result.action_code, result.secondary_action)
+    assert "냉방을 켜" not in result.title + result.message
+    assert "쉼터" not in result.title + result.message
+    # 냉방기가 있는 가구는 종전대로 냉방 권고다.
+    with_ac = ctx.model_copy(update={"has_cooling": YesNoUnknown.YES})
+    assert evaluate(snapshot, indoor, rules, NOW, comfort=with_ac).action_code == A.USE_COOLING
 
 
 @pytest.mark.parametrize(
@@ -350,3 +355,18 @@ async def test_demo_scenarios_reach_each_stage(rules, scenario, action):
         assert value.mode == Mode.DEMO and value.source == "demo"
         assert value.quality == Quality.VALID
         assert value.observed_at == value.fetched_at == NOW
+
+
+def test_no_cooling_household_is_never_told_to_cool_anywhere(snapshot, indoor, rules):
+    """D-046: 냉방기가 '있어요'가 아닌 가구는 어떤 단계에서도 '냉방을 켜' 안내를 받지 않는다."""
+    from app.domain.recommendation import ComfortContext
+
+    for has in (YesNoUnknown.NO, YesNoUnknown.UNKNOWN):
+        ctx = ComfortContext(feeling=None, has_cooling=has, heating_type=HeatingType.UNKNOWN)
+        for temp in (rules.cooling_required_indoor_c, rules.heat_guardrail_indoor_c + 1):
+            indoor.temperature_c = temp
+            for pty in (0, 1):  # 비가 오면 창문 닫기 경로
+                change(snapshot, K.PTY, value=pty)
+                result = evaluate(snapshot, indoor, rules, NOW, comfort=ctx)
+                assert "냉방을 켜" not in result.title + result.message, (has, temp, pty)
+                assert A.USE_COOLING not in (result.action_code, result.secondary_action)

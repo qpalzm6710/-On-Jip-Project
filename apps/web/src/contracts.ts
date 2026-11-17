@@ -1,5 +1,5 @@
 // Generated from docs/openapi_p0.json. Run npm run types.
-export type ActionCode = "VENTILATE" | "BLOCK_HEAT" | "CLOSE_WINDOW" | "USE_COOLING" | "GO_SHELTER" | "USE_HEATING" | "CHECK_COMFORT" | "KEEP_SETTING" | "HOLD_DATA_MISSING";
+export type ActionCode = "VENTILATE" | "BLOCK_HEAT" | "CLOSE_WINDOW" | "USE_COOLING" | "GO_SHELTER" | "HEAT_WARNING" | "USE_HEATING" | "CHECK_COMFORT" | "KEEP_SETTING" | "HOLD_DATA_MISSING";
 
 export type ActionIn = {
   response: ActionResponse;
