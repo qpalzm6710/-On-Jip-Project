@@ -31,7 +31,7 @@ export function BenefitsPage({ meta, onError }: { meta: MetaOut; onError: (e: un
         <p className="type-body text-body">{data.lead}</p>
         <p className="type-caption text-sub">{t.notOurs}</p>
         {data.hidden_for_unanswered && <p className="type-caption text-sub benefits__hint">
-          {t.hiddenHint} <Link className="text-link" to="/setup?edit=1&step=5">{t.hiddenAction}</Link>
+          {t.hiddenHint} <Link className="text-link" to="/setup?edit=1&k=electricity">{t.hiddenAction}</Link>
         </p>}
         <ul className="benefits__list">
           {data.items.map(item => <li key={item.code} className="benefits__item">

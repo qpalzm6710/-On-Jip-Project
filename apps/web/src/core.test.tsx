@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { clearLocal } from './onjip/store';
 import { describe, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
 import { App } from './App';
@@ -195,31 +196,29 @@ describe('내 기록', () => {
 });
 
 describe('세션과 설정', () => {
-  it('home AUTH_REQUIRED면 시작 화면(참여 코드 시트)으로 이동한다', async () => {
+  it('home AUTH_REQUIRED면 시작 화면(소개)으로 이동한다', async () => {
+    clearLocal(); // 처음 쓰는 기기: 저장된 동의가 없어야 소개부터 보인다
     vi.stubGlobal('fetch', vi.fn((path: string) => Promise.resolve(path.endsWith('/meta') ? response(mockMeta) : response({ error: { code: 'AUTH_REQUIRED', message: '세션 만료' } }, 401))));
     render(<MemoryRouter initialEntries={['/home']}><App/></MemoryRouter>);
-    // [참여 코드 로그인] 만료 문구 대신 이 화면으로 돌아오고, 같은 코드로 다시 들어가면 기록이 이어진다
-    expect(await screen.findByRole('heading', { name: '참여 코드를 입력해 주세요' })).toBeInTheDocument();
+    expect(await screen.findByText('우리 집의 더위, 미리 살펴보세요.')).toBeInTheDocument();
   });
   it('관리자 AUTH_REQUIRED면 비밀번호 화면을 보여 준다', async () => {
     vi.stubGlobal('fetch', vi.fn((path: string) => Promise.resolve(path.endsWith('/meta') ? response(mockMeta) : response({ error: { code: 'AUTH_REQUIRED', message: '인증 필요' } }, 401))));
     render(<MemoryRouter initialEntries={['/admin']}><App/></MemoryRouter>);
     expect(await screen.findByLabelText('비밀번호')).toBeInTheDocument();
   });
-  it('기존 가구를 불러와 5단계를 거쳐 PATCH로 저장한다 (5단계: 전기요금 따로 내는지)', async () => {
+  it('우리 집에서 항목 하나만 고쳐 PATCH로 저장한다 (전기요금 따로 내는지)', async () => {
     const home = makeMockHome('ventilate_ok');
     const fetcher = vi.fn((path: string, init?: RequestInit) => Promise.resolve(path.endsWith('/meta') ? response({ ...mockMeta, mode: 'live' }) : path.endsWith('/home') ? response(home) : response(init && home.household)));
     vi.stubGlobal('fetch', fetcher);
-    render(<MemoryRouter initialEntries={['/setup?edit=1']}><App/></MemoryRouter>);
-    expect(await screen.findByLabelText(/^잘 모르겠어요/)).toBeChecked();
-    for (let i = 0; i < 4; i++) fireEvent.click(screen.getByRole('button', { name: '다음' }));
-    expect(screen.getByRole('heading', { name: ko.setup.electricity.title })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: '저장하고 안내 보기' })).toBeDisabled();
+    render(<MemoryRouter initialEntries={['/setup?edit=1&k=electricity']}><App/></MemoryRouter>);
+    expect(await screen.findByRole('heading', { name: ko.setup.electricity.title })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: '저장' })).toBeDisabled();
     fireEvent.click(screen.getByLabelText(ko.options.pays_electricity_separately.yes));
-    fireEvent.click(screen.getByRole('button', { name: '저장하고 안내 보기' }));
+    fireEvent.click(screen.getByRole('button', { name: '저장' }));
     await waitFor(() => expect(fetcher.mock.calls.some(([, init]) => init?.method === 'PATCH')).toBe(true));
     const call = fetcher.mock.calls.find(([, init]) => init?.method === 'PATCH')!;
-    expect(JSON.parse(call[1]!.body as string)).toEqual({ dong_code: null, has_cooling: 'unknown', heating_type: 'unknown', housing_type: 'unknown', pays_electricity_separately: 'yes' });
+    expect(JSON.parse(call[1]!.body as string)).toEqual({ pays_electricity_separately: 'yes' });
   });
 });
 

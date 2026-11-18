@@ -82,7 +82,7 @@ describe('03 홈 카드 줄', () => {
     renderView(withDong(makeMockHome('ventilate_ok')));
     const nav = screen.getByRole('navigation', { name: ko.nav.label });
     expect(within(nav).getByRole('link', { name: '홈' })).toHaveAttribute('aria-current', 'page');
-    expect(within(nav).getByRole('link', { name: '기록' })).not.toHaveAttribute('aria-current');
+    expect(within(nav).getByRole('link', { name: '리포트' })).not.toHaveAttribute('aria-current');
   });
 });
 
@@ -153,7 +153,7 @@ describe('우리 집', () => {
     const home = withDong(makeMockHome('ventilate_ok'));
     vi.stubGlobal('fetch', vi.fn((path: string) => Promise.resolve(path.endsWith('/meta') ? response(mockMeta) : path.endsWith('/demo/scenarios') ? response({ current: 'ventilate_ok', items: [{ id: 'ventilate_ok', label: '환기 가능', description: '' }] }) : response(home.household))));
     render(<MemoryRouter initialEntries={['/settings']}><App/></MemoryRouter>);
-    expect(await screen.findByRole('link', { name: /난방 방식/ })).toHaveAttribute('href', '/setup?edit=1&step=3');
+    expect(await screen.findByRole('link', { name: /주택 유형/ })).toHaveAttribute('href', '/setup?edit=1&k=housing');
     expect(await screen.findByRole('button', { name: /시연 상황 바꾸기/ })).toBeInTheDocument();
     expect(within(screen.getByRole('navigation', { name: ko.nav.label })).getByRole('link', { name: '우리 집' })).toHaveAttribute('aria-current', 'page');
   });

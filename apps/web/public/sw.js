@@ -5,6 +5,9 @@ self.addEventListener('activate', event => event.waitUntil(self.clients.claim())
 
 // 서버가 보낸 주소라도 이 사이트 안의 경로만 연다.
 const safePath = url => (typeof url === 'string' && /^\/(?!\/)/.test(url) ? url : '/home');
+// 체감 묻기 알림의 답 버튼. 서버가 data.actions에 이 세 값만 담아 보내면 알림에 버튼이 생기고, 누르면 그 답이 기록된다.
+const FEELINGS = ['hot', 'ok', 'cold'];
+const actionsOf = value => (Array.isArray(value) ? value : []).filter(a => a && FEELINGS.includes(a.action) && typeof a.title === 'string').slice(0, 3).map(a => ({ action: a.action, title: a.title.slice(0, 20) }));
 const text = value => (typeof value === 'string' ? value : '');
 
 self.addEventListener('push', event => {
@@ -18,13 +21,16 @@ self.addEventListener('push', event => {
     icon: '/icon-192.png',
     badge: '/icon-192.png',
     lang: 'ko',
+    actions: actionsOf(data.actions),
     data: { url: safePath(data.url) },
   }));
 });
 
 self.addEventListener('notificationclick', event => {
   event.notification.close();
-  const url = safePath(event.notification.data && event.notification.data.url);
+  const base = safePath(event.notification.data && event.notification.data.url);
+  // 답 버튼을 눌렀으면 /feedback?from=push&pick=<답>으로, 알림 본문을 눌렀으면 알림이 정한 경로로 연다.
+  const url = FEELINGS.includes(event.action) ? '/feedback?from=push&pick=' + event.action : base;
   event.waitUntil((async () => {
     const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     for (const client of windows) {

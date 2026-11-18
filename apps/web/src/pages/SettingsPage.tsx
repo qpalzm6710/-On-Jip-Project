@@ -13,15 +13,21 @@ import { TariffSheet, tariffSummary } from '../components/TariffSheet';
 import type { HouseholdOut, MetaOut } from '../contracts';
 import { ko } from '../copy/ko';
 import { regionLabel } from '../format';
+import { oj } from '../onjip/copy';
+import { setTheme, useTheme } from '../onjip/theme';
+import { CONSENT_VERSION, readLocal, writeLocal, type NotifyChoice } from '../onjip/store';
 
 export function SettingsPage({ meta, onError }: { meta: MetaOut; onError: (e: unknown) => void }) {
   const navigate = useNavigate();
+  const theme = useTheme();
   const [household, setHousehold] = useState<HouseholdOut>();
   const [error, setError] = useState('');
   const [confirmNew, setConfirmNew] = useState(false);
   // [D-030] 기록 탭의 '우리 집 값으로 계산하기'에서 오면 시트를 바로 연다.
   const [tariffOpen, setTariffOpen] = useState(useSearchParams()[0].get('tariff') === '1');
   const push = usePush(); // [D-031]
+  const [local, setLocal] = useState(readLocal);
+  const setNotify = (n: NotifyChoice) => setLocal(writeLocal({ notify: n, notifyAt: new Date().toISOString() }));
   const [pushOpen, setPushOpen] = useState(false);
   const [sunlightOpen, setSunlightOpen] = useState(false); // [D-038]
   async function load() {
@@ -41,11 +47,19 @@ export function SettingsPage({ meta, onError }: { meta: MetaOut; onError: (e: un
       {!h && !error && <p role="status" className="type-body text-sub">{ko.common.loading}</p>}
       {error && <DataStatus title={ko.common.serverError} text={error}><Button variant="secondary" onClick={() => void load()}>{ko.common.retry}</Button></DataStatus>}
       {h && <ul className="list">
-        <li><ListRow label={ko.settings.dong} value={h.region ? regionLabel(h.region) : ko.setup.unknown} to="/setup?edit=1&step=1"/></li>
-        <li><ListRow label={ko.settings.cooling} value={ko.options.has_cooling[h.has_cooling]} to="/setup?edit=1&step=2"/></li>
-        <li><ListRow label={ko.settings.heating} value={ko.options.heating_type[h.heating_type]} to="/setup?edit=1&step=3"/></li>
-        <li><ListRow label={ko.settings.housing} value={ko.options.housing_type[h.housing_type]} to="/setup?edit=1&step=4"/></li>
-        <li><ListRow label={ko.settings.electricity} value={ko.options.pays_electricity_separately[h.pays_electricity_separately ?? 'unknown']} to="/setup?edit=1&step=5"/></li>
+        <li><ListRow label={ko.settings.dong} value={h.region ? regionLabel(h.region) : ko.setup.unknown} to="/setup?edit=1&k=dong"/></li>
+        <li><ListRow label={ko.settings.cooling} value={ko.options.has_cooling[h.has_cooling]} to="/setup?edit=1&k=cooling"/></li>
+        <li><ListRow label={ko.settings.housing} value={ko.options.housing_type[h.housing_type]} to="/setup?edit=1&k=housing"/></li>
+        <li><ListRow label={ko.settings.electricity} value={ko.options.pays_electricity_separately[h.pays_electricity_separately ?? 'unknown']} to="/setup?edit=1&k=electricity"/></li>
+        <li><ListRow label={oj.mode.settingsLabel} value={oj.mode.summary(local.useMode ?? 'comfort', local.savingGoalWon)} to="/mode"/></li>
+        <li><ListRow label={oj.interests.settingsLabel} value={local.interests && local.interests.length ? oj.interests.summary(local.interests.length) : oj.interests.settingsNone} to="/interests"/></li>
+        <li><ListRow label={oj.settingsExtra.built} value={`${local.builtBand ? oj.setup.built[local.builtBand] : ko.setup.unknown} · ${oj.settingsExtra.deviceOnly}`} to="/setup?edit=1&k=detail"/></li>
+        <li><ListRow label={oj.settingsExtra.floor} value={`${local.floorBand ? oj.setup.floor[local.floorBand] : ko.setup.unknown} · ${oj.settingsExtra.deviceOnly}`} to="/setup?edit=1&k=detail"/></li>
+        <li><ListRow label={oj.settingsExtra.notify} value={local.notify === 'yes' ? oj.settingsExtra.notifyYes : local.notify === 'no' ? oj.settingsExtra.notifyNo : oj.settingsExtra.notifyNone} onClick={() => setNotify(local.notify === 'yes' ? 'no' : 'yes')}/></li>
+        <li><div className="list-row"><span className="list-row__text"><span className="type-body-medium">{oj.settingsExtra.consent}</span><span className="type-caption text-sub">{local.consentVersion === CONSENT_VERSION ? oj.settingsExtra.consentOn : oj.settingsExtra.consentOff}</span></span></div></li>
+        <li><ListRow label={oj.settingsExtra.themeLabel} value={theme === 'dash' ? oj.settingsExtra.themeDash : oj.settingsExtra.themeClassic} onClick={() => setTheme(theme === 'dash' ? 'classic' : 'dash')}/></li>
+        <li><ListRow label={ko.nav.history} to="/history"/></li>
+        <li><ListRow label={ko.nav.benefits} to="/benefits"/></li>
         <li><ListRow label={ko.settings.tariff} value={tariffSummary(h)} onClick={() => setTariffOpen(true)} aria-haspopup="dialog"/></li>
         <li><ListRow label={ko.settings.sunlight} value={ko.sunlight.summary(h.floor ?? null, h.window_direction ? ko.sunlight.directions[h.window_direction] : null)} onClick={() => setSunlightOpen(true)} aria-haspopup="dialog"/></li>
         <li><ListRow label={ko.settings.push} value={ko.push.summary[push.status]} onClick={() => setPushOpen(true)} aria-haspopup="dialog"/></li>
