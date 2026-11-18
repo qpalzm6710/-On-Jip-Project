@@ -8,6 +8,7 @@ import { ko } from '../copy/ko';
 import { clockShort, degrees } from '../format';
 import { outdoorTemp } from '../home-model';
 import { oj } from '../onjip/copy';
+import { CompareBar, Dial } from '../onjip/DashParts';
 import { activePredictor, hottestHour, usableHours } from '../onjip/predict';
 import { useHome } from '../onjip/useHome';
 
@@ -33,6 +34,8 @@ export function HourlyPage({ meta, onError }: { meta: MetaOut; onError: (e: unkn
   const prediction = activePredictor({ home, hours: usableHours(home), mode: home.mode });
   const indoor = prediction.kind === 'unavailable' ? null : prediction.points[0]?.tempC ?? null;
   const out = outdoorTemp(home);
+  const predTemps = prediction.kind === 'unavailable' ? [] : prediction.points.map(p => p.tempC);
+  const pMin = predTemps.length ? Math.min(...predTemps) : null, pMax = predTemps.length ? Math.max(...predTemps) : null;
   const temps = hours.map(h => h.temp_c as number);
   const lo = Math.min(...temps), hi = Math.max(...temps);
   const height = (v: number) => (hi > lo ? 28 + ((v - lo) / (hi - lo)) * 72 : 64); // 막대 높이(%): 낮은 값도 보이게 하한을 둔다. 상대 비교만 한다.
@@ -45,6 +48,12 @@ export function HourlyPage({ meta, onError }: { meta: MetaOut; onError: (e: unkn
         <div className="dash-pill dash-pill--dark"><b>{indoor !== null ? degrees(indoor) : '–'}</b><span>{indoor !== null ? d.pillIndoor : d.pillOutdoorOnly}</span></div>
         <div className="dash-pill dash-pill--tan"><b>{out !== null ? degrees(out) : '–'}</b><span>{d.pillOutdoor}</span></div>
       </div>
+      <section className="dash-card" aria-labelledby="dash-dial">
+        <div className="dash-card__head"><h2 id="dash-dial">{d.dialTitle}</h2>{prediction.kind === 'sample' && <span className="dash-tag">{d.sample}</span>}</div>
+        <Dial value={indoor} min={pMin} max={pMax} hint={indoor !== null ? (prediction.kind === 'sample' ? d.sample : '') : d.pendingSub}/>
+        {indoor === null && <p className="dash-card__pending">{d.pending}</p>}
+        {indoor !== null && out !== null && <CompareBar outdoor={out} indoor={indoor}/>}
+      </section>
       <section className="dash-card" aria-labelledby="dash-chart">
         <div className="dash-card__head"><h2 id="dash-chart">{d.hourlyChart}</h2></div>
         {hours.length === 0 ? <p className="dash-card__pending">{d.hourlyEmpty}</p> : <>

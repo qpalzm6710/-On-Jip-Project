@@ -1,15 +1,22 @@
 // 체감형 '안심·절약 기록' 리포트 (D-026). 확정본 0.7절의 세 가지 체감 지표.
-// 모든 값은 거주자의 자기보고에 기반한 예상값이다. 아낀 요금(원) 환산과 '우리 집 값으로 계산하기'는 보여 주지 않는다.
+// 모든 값은 거주자의 자기보고에 기반한 예상값이다. 금액(원)은 '우리 집 값'(지난달 사용량·에어컨 소비전력)을 입력했을 때만 계산해 보여 준다.
+// 평균적인 가구 기준 같은 다른 집 기준으로는 금액을 만들지 않는다. 입력이 없으면 입력을 권한다.
 import type { ReportOut } from '../contracts';
 import { ko } from '../copy/ko';
+
+/** 우리 집 값으로 계산된 금액만 돌려준다. 입력이 없거나 일부뿐(평균 가구 기준이 섞임)이면 null. */
+export function ownHouseWon(report: ReportOut): number | null {
+  return report.tariff_basis === 'household' && report.saved_won != null ? report.saved_won : null;
+}
 
 export function durationText(minutes: number) {
   const safe = Math.max(0, Math.round(minutes));
   return ko.history.report.hours(Math.floor(safe / 60), safe % 60);
 }
 
-export function ReportCard({ report }: { report: ReportOut }) {
+export function ReportCard({ report, onEditTariff }: { report: ReportOut; onEditTariff?: () => void }) {
   const r = ko.history.report;
+  const ownWon = ownHouseWon(report);
   const nothing = report.ventilation_done_count === 0
     && report.protective_done_count === 0
     && report.comfort_total === 0;
@@ -21,6 +28,9 @@ export function ReportCard({ report }: { report: ReportOut }) {
           <p className="type-caption text-sub">{r.savedTitle}</p>
           <p className="type-title">{durationText(report.saved_cooling_minutes ?? 0)}</p>
           <p className="type-caption text-sub">{r.savedCount(report.ventilation_done_count ?? 0)}</p>
+          <p className="type-caption text-sub">
+            {ownWon !== null ? r.savedWon(ownWon) : r.savedWonNeedsInput}
+          </p>
           {report.saved_kwh != null && report.saved_kwh > 0 &&
             <p className="type-caption text-sub">{r.savedKwh(report.saved_kwh)}</p>}
         </li>
@@ -40,6 +50,9 @@ export function ReportCard({ report }: { report: ReportOut }) {
         </li>
       </ul>
       <p className="type-caption text-sub">{r.note}</p>
+      {ownWon !== null && <p className="type-caption text-sub">{r.basisHousehold}</p>}
+      {ownWon === null && onEditTariff &&
+        <button type="button" className="btn btn--secondary" onClick={onEditTariff}>{r.editTariff}</button>}
     </>}
   </section>;
 }

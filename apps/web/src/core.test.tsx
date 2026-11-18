@@ -308,13 +308,28 @@ describe('안심·절약 기록 리포트', () => {
     expect(durationText(0)).toBe('0분');
   });
 
-  it('아낀 요금(원) 환산과 우리 집 값으로 계산하기는 보여 주지 않는다. 시간·횟수는 그대로 보여 준다', () => {
-    render(<ReportCard report={{ ...base, saved_won: 12345, tariff_confirmed: true, tariff_basis: 'assumed' }}/>);
+  it('우리 집 값을 입력하지 않았으면 금액 대신 입력을 권한다(평균 가구 기준으로 계산하지 않는다)', () => {
+    const edit = vi.fn();
+    render(<ReportCard report={{ ...base, saved_won: 12345, tariff_basis: 'assumed' }} onEditTariff={edit}/>); // 서버가 평균 기준 금액을 줘도 보이지 않는다
     expect(screen.queryByText(/원 아낀/)).not.toBeInTheDocument();
-    expect(screen.queryByText('요금 환산 기준 확인 중')).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: ko.history.report.editTariff })).not.toBeInTheDocument();
-    expect(screen.getByText('3시간')).toBeInTheDocument();
+    expect(screen.getByText(ko.history.report.savedWonNeedsInput)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: ko.history.report.editTariff }));
+    expect(edit).toHaveBeenCalledTimes(1);
+    expect(screen.getByText('3시간')).toBeInTheDocument(); // 시간은 그대로 보여 준다
     expect(screen.getByText('환기 3번 실천')).toBeInTheDocument();
+  });
+
+  it('일부만 입력했을 때(partial)도 평균 가구 기준이 섞이므로 금액을 보여 주지 않는다', () => {
+    render(<ReportCard report={{ ...base, saved_won: 12345, tariff_basis: 'partial' }} onEditTariff={() => {}}/>);
+    expect(screen.queryByText(/원 아낀/)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: ko.history.report.editTariff })).toBeInTheDocument();
+  });
+
+  it('우리 집 값으로 계산됐으면(household) 금액과 근거를 보여 주고 계산하기 버튼은 없다', () => {
+    render(<ReportCard report={{ ...base, saved_won: 12345, tariff_basis: 'household', tariff_confirmed: true }} onEditTariff={() => {}}/>);
+    expect(screen.getByText('약 12,345원 아낀 것으로 보여요')).toBeInTheDocument();
+    expect(screen.getByText(ko.history.report.basisHousehold)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: ko.history.report.editTariff })).not.toBeInTheDocument();
   });
 
   it('건강 보호 시간과 쾌적 전환을 보여 준다', () => {

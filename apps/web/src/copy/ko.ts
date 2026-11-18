@@ -360,16 +360,14 @@ export const ko = {
     report: {
       title: (days: number) => `최근 ${days}일 우리 집 기록`,
       note: '남겨 주신 응답으로 계산한 예상값이에요.',
-      assumption: '평균적인 가구 기준으로 계산했어요. 실제 요금은 집마다 달라요.',
       // [D-030] 금액이 무엇을 기준으로 계산됐는지. 가구가 입력한 값이 있으면 그 사실을 밝힌다.
       basisHousehold: '입력하신 지난달 사용량과 에어컨 소비전력으로 계산했어요. 실제 요금과는 다를 수 있어요.',
-      basisPartial: '입력하신 값과 평균적인 가구 기준을 함께 써서 계산했어요. 실제 요금은 집마다 달라요.',
       editTariff: '우리 집 값으로 계산하기',
       savedTitle: '창문 환기로 아낀 시간',
       savedCount: (n: number) => `환기 ${n}번 실천`,
       savedWon: (won: number) => `약 ${won.toLocaleString('ko-KR')}원 아낀 것으로 보여요`,
       savedKwh: (kwh: number) => `전기 ${kwh.toFixed(1)}kWh 절약`,
-      savedWonPending: '요금 환산 기준 확인 중',
+      savedWonNeedsInput: '우리 집 값을 입력하면 금액을 계산해 드려요',
       protectedTitle: '더위를 피한 건강 보호 시간',
       protectedCount: (n: number) => `냉방·쉼터 안내 ${n}번 실천`,
       comfortTitle: '집 안이 딱 좋았던 비율',
@@ -503,7 +501,7 @@ export const ko = {
   // [D-030] 전기요금 계산 기준 입력 시트
   tariff: {
     sheetTitle: '전기요금 계산 기준',
-    sheetLead: '아는 것만 적어 주세요. 비워 두면 평균적인 가구 기준으로 계산해요.',
+    sheetLead: '지난달 전기 사용량과 에어컨 소비전력을 적으면 우리 집 값으로 계산해요. 둘 다 적기 전에는 금액을 보여 드리지 않아요.',
     usageLabel: '지난달 전기 사용량(kWh)',
     usageHint: '전기요금 고지서의 "사용량"에 적혀 있어요. 요금(원)이 아니에요.',
     powerLabel: '에어컨 소비전력(W)',

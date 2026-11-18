@@ -11,8 +11,11 @@ import { oj } from '../onjip/copy';
 import { Mascot } from '../onjip/Mascot';
 import { useTheme } from '../onjip/theme';
 import { WeatherIcon } from '../onjip/WeatherIcon';
-import { ModePicker, parseGoal } from '../onjip/ModePicker';
+import { ModeGoalForm, parseGoal, saveMode } from '../onjip/Goal';
 import { hasConsent, readLocal, writeLocal, CONSENT_VERSION, type NotifyChoice, type UseMode } from '../onjip/store';
+
+/** 사용 모드를 정했는가: 쾌적함 우선이면 끝, 비용 절감이면 목표 금액까지 있어야 한다. */
+const modeDone = () => { const l = readLocal(); return l.useMode === 'comfort' || (l.useMode === 'saving' && l.savingGoalWon !== null); };
 
 type Step = 'intro' | 'privacy' | 'declined' | 'notify' | 'mode';
 
@@ -21,8 +24,8 @@ export function StartPage({ meta }: { meta: MetaOut }) {
   const theme = useTheme();
   const expired = !!(useLocation().state as { expired?: boolean } | null)?.expired;
   const [session, setSession] = useState<'checking' | 'none' | 'valid'>(expired ? 'none' : 'checking');
-  // 동의·알림은 마쳤는데 사용 모드만 아직 안 골랐다면 모드 단계부터 이어서 한다.
-  const [step, setStep] = useState<Step>(() => (hasConsent() && !!readLocal().notify && readLocal().useMode === null ? 'mode' : 'intro'));
+  // 동의·알림은 마쳤는데 사용 모드(비용 절감이면 목표 금액까지)를 아직 안 정했다면 모드 단계부터 이어서 한다.
+  const [step, setStep] = useState<Step>(() => (hasConsent() && !!readLocal().notify && !modeDone() ? 'mode' : 'intro'));
   useEffect(() => { window.scrollTo(0, 0); }, [step]); // 단계가 바뀌면 맨 위에서 시작
   useEffect(() => { if (!expired) api('/api/v1/households/current').then(() => setSession('valid'), () => setSession('none')); }, [expired]);
 
@@ -31,12 +34,12 @@ export function StartPage({ meta }: { meta: MetaOut }) {
     writeLocal({ notify: choice, notifyAt: new Date().toISOString() });
     setStep('mode');
   }
-  // 사용 모드(편안하게 쓰기 / 비용 절감)와, 비용 절감이면 목표 금액. 관심 정보는 여기서 묻지 않고 홈의 안내에서 나중에 고른다.
-  function chooseMode(mode: UseMode, goal: number | null) {
-    writeLocal({ useMode: mode, savingGoalWon: mode === 'saving' ? goal : null });
+  // 사용 모드. 비용 절감 모드일 때만 이번 달 목표(필수)와 지난달 요금(선택)을 받는다. 관심 정보는 홈의 안내에서 나중에 고른다.
+  function chooseMode(mode: UseMode, goal: number | null, bill: number | null) {
+    saveMode(mode, goal, bill);
     navigate(session === 'valid' ? '/home' : '/setup', { replace: true });
   }
-  const doneHere = step === 'intro' && hasConsent() && !!readLocal().notify && readLocal().useMode !== null; // 이 기기에서 동의·알림 선택을 이미 마쳤다
+  const doneHere = step === 'intro' && hasConsent() && !!readLocal().notify && modeDone(); // 이 기기에서 동의·알림 선택을 이미 마쳤다
   if (session === 'valid' && doneHere) return <Navigate to="/home" replace/>;
   if (session === 'none' && doneHere) return <Navigate to="/setup" replace/>; // 세션만 사라졌으면 동의를 다시 받지 않고 주거 정보부터
   if (session === 'checking') return <div className="start start--ivory"><main id="main" tabIndex={-1} className="start__main"><p role="status" className="type-body text-sub">{ko.common.loading}</p></main></div>;
@@ -70,14 +73,18 @@ export function StartPage({ meta }: { meta: MetaOut }) {
   </div>;
 }
 
-function ModeStep({ onDone }: { onDone: (mode: UseMode, goal: number | null) => void }) {
-  const [mode, setMode] = useState<UseMode>('comfort');
+function ModeStep({ onDone }: { onDone: (mode: UseMode, goal: number | null, bill: number | null) => void }) {
+  const t = oj.mode;
+  const [mode, setMode] = useState<UseMode>('saving');
   const [goal, setGoal] = useState('');
+  const [bill, setBill] = useState('');
+  const value = parseGoal(goal);
+  const ready = mode === 'comfort' || value !== null; // 비용 절감 모드는 목표 금액이 있어야 넘어간다
   return <main id="main" tabIndex={-1} className="setup__main">
-    <div className="page-title"><h1 className="oj-title">{oj.mode.title}</h1><p className="oj-lead">{oj.mode.lead}</p></div>
-    <ModePicker mode={mode} goal={goal} onMode={setMode} onGoal={setGoal}/>
+    <div className="page-title"><h1 className="oj-title">{t.title}</h1><p className="oj-lead">{t.lead}</p></div>
+    <ModeGoalForm mode={mode} goal={goal} bill={bill} onMode={setMode} onGoal={setGoal} onBill={setBill}/>
     <div className="setup__spacer"/>
-    <Button onClick={() => onDone(mode, mode === 'saving' ? parseGoal(goal) : null)}>{oj.mode.next}</Button>
+    <Button disabled={!ready} onClick={() => ready && onDone(mode, mode === 'saving' ? value : null, mode === 'saving' ? parseGoal(bill) : null)}>{t.next}</Button>
   </main>;
 }
 

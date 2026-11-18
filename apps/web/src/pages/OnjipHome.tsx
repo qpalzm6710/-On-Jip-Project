@@ -20,7 +20,7 @@ import { Mascot } from '../onjip/Mascot';
 import { moodOf } from '../onjip/mood';
 import { splitInfo } from '../onjip/info';
 import { activePredictor, hottestHour, usableHours } from '../onjip/predict';
-import { SavingGoal } from '../onjip/SavingGoal';
+import { GoalSection } from '../onjip/Goal';
 import { readLocal } from '../onjip/store';
 import { useHome } from '../onjip/useHome';
 
@@ -53,7 +53,6 @@ function HomeView({ home, error, loading, refresh }: { home: HomeResponse; error
   const dong = home.household.region?.eupmyeondong ?? null;
   const { picked, rest } = splitInfo(readLocal().interests);
   const local = readLocal();
-  const saving = local.useMode === 'saving';
   const wantsPersonalize = local.interests === null; // 처음 시작 흐름에서는 묻지 않으므로, 아직 안 골랐다면 한 번 가볍게 안내한다
   const wantsPush = local.notify === 'yes' && push.status === 'off';
   const hotText = hot ? `${clockShort(hot.valid_at)}` : null;
@@ -69,6 +68,8 @@ function HomeView({ home, error, loading, refresh }: { home: HomeResponse; error
         <IconLink to="/settings" icon="user" label={ko.header.toSettings}/>
       </header>
       {error && <DataStatus kind="stale" title={ko.common.serverError} text={error}><Button variant="secondary" disabled={loading} onClick={() => void refresh()}>{ko.common.retry}</Button></DataStatus>}
+
+      <GoalSection home={home}/>
 
       <section className="oj-hero" data-mood={mood} aria-labelledby="oj-q">
         <Mascot mood={mood} size={116} className="oj-hero__mascot"/>
@@ -91,7 +92,6 @@ function HomeView({ home, error, loading, refresh }: { home: HomeResponse; error
         <div><dt>{h.hottest}</dt><dd>{hotText ?? h.hottestMissing}</dd></div>
       </dl>
 
-      {saving && <SavingGoal goal={local.savingGoalWon}/>}
 
       <nav className="oj-pills" aria-label={h.menuLabel}>
         {picked.map(i => <Link key={i.key} to={`/info/${i.key}`} className="oj-pill"><Icon name={i.icon} size={20}/>{i.title}</Link>)}

@@ -16,11 +16,13 @@ export type OnjipLocal = {
   builtBand: BuiltBand | null; // 서버에 필드 없음(건축연도)
   floorBand: FloorBand | null; // 서버 floor는 숫자라 구간을 임의 숫자로 바꾸지 않는다
   useMode: UseMode | null; // 사용 모드(이 기기에만 저장)
-  savingGoalWon: number | null; // 비용 절감 모드의 한 달 목표 금액(원, 선택)
+  savingGoalWon: number | null; // 이번 달 전기요금 목표 금액(원). 서비스의 기준값이며 필수로 받는다(필드 이름은 이전 버전 호환용)
+  goalMonth: string | null; // 목표를 정한 달 'YYYY-MM'. 달이 바뀌면 다시 정하도록 권한다
+  lastMonthBillWon: number | null; // 지난달 전기요금(원, 선택 입력). 입력한 값만 쓰고, 없으면 비교하지 않는다
   interests: InfoKey[] | null; // 관심 정보. null = 아직 고르지 않음, [] = 건너뜀
 };
 const KEY = 'onjip.local.v1';
-const empty: OnjipLocal = { consentVersion: null, consentAt: null, notify: null, notifyAt: null, builtBand: null, floorBand: null, useMode: null, savingGoalWon: null, interests: null };
+const empty: OnjipLocal = { consentVersion: null, consentAt: null, notify: null, notifyAt: null, builtBand: null, floorBand: null, useMode: null, savingGoalWon: null, goalMonth: null, lastMonthBillWon: null, interests: null };
 let memory: OnjipLocal = empty;
 
 export function readLocal(): OnjipLocal {
