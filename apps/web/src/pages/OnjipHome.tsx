@@ -8,7 +8,7 @@ import { Link } from 'react-router-dom';
 import { BottomNav } from '../components/BottomNav';
 import { Button, DataStatus, Icon, IconLink, ModePill } from '../components/basics';
 import { Sheet, SheetActions } from '../components/DifficultySheet';
-import { SafetyBenefit, ShelterList } from '../components/HomeBits';
+import { SafetyBenefit } from '../components/HomeBits';
 import { PushSheet, usePush } from '../components/PushSheet';
 import type { HomeResponse, MetaOut } from '../contracts';
 import { ko } from '../copy/ko';
@@ -119,7 +119,6 @@ export function HeatSheet({ home, hotText, onClose }: { home: HomeResponse; hotT
       {hotText && <p className="type-body-medium">{t.hottest(hotText)}</p>}
       <div className="stack"><p className="type-body-medium">{t.doTitle}</p><ul className="oj-bullets">{t.doList.map(x => <li key={x}>{x}</li>)}</ul></div>
       <div className="stack"><p className="type-body-medium">{t.healthTitle}</p><ul className="oj-bullets">{t.healthList.map(x => <li key={x}>{x}</li>)}</ul></div>
-      <ShelterList home={home}/>
       <SafetyBenefit home={home}/>
       <p className="type-caption text-sub">{t.noAlert}</p>
       <SheetActions><Button variant="secondary" className="sheet__close" onClick={onClose}>{t.close}</Button></SheetActions>
