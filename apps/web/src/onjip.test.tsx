@@ -29,6 +29,19 @@ describe('시작·동의 흐름', () => {
     expect(screen.queryByRole('heading', { name: ko.login.title })).not.toBeInTheDocument();
     expect(oj.slogan).toBe('밖의 날씨를 넘어, 우리 집의 온도를 생각하다.');
   });
+  it('동의 전에는 세션이 이미 있어도(주소를 직접 열어도) 시작 화면의 동의부터 거친다', async () => {
+    clearLocal();
+    vi.stubGlobal('fetch', vi.fn((p: string) => Promise.resolve(p.endsWith('/meta') ? response(live) : response(homeWith('live', fc('live'))))));
+    render(<MemoryRouter initialEntries={['/home']}><App/></MemoryRouter>);
+    fireEvent.click(await screen.findByRole('button', { name: oj.intro.start }));
+    expect(screen.getByRole('heading', { name: oj.privacy.title })).toBeInTheDocument();
+  });
+  it('동의·알림은 마쳤지만 사용 모드를 아직 안 골랐다면 모드 단계부터 이어진다', async () => {
+    writeLocal({ useMode: null });
+    vi.stubGlobal('fetch', vi.fn((p: string) => Promise.resolve(p.endsWith('/meta') ? response(live) : response(noSession, 401))));
+    render(<MemoryRouter initialEntries={['/start']}><App/></MemoryRouter>);
+    expect(await screen.findByRole('heading', { name: oj.mode.title })).toBeInTheDocument();
+  });
   it('이 기기에서 동의·알림 선택을 마쳤으면 세션이 사라져도 동의를 다시 묻지 않고 주거 정보부터 받는다', async () => {
     vi.stubGlobal('fetch', vi.fn((p: string) => Promise.resolve(p.endsWith('/meta') ? response(live) : response(noSession, 401))));
     render(<MemoryRouter initialEntries={['/start']}><App/></MemoryRouter>); // test-setup이 동의·알림 선택을 미리 저장해 둔 상태
@@ -58,8 +71,12 @@ describe('시작·동의 흐름', () => {
     fireEvent.click(screen.getByRole('button', { name: oj.notify.yes }));
     expect(readLocal().notify).toBe('yes');
     expect(ask).not.toHaveBeenCalled();
-    expect(await screen.findByRole('heading', { name: oj.setup.dong.title })).toBeInTheDocument(); // 곧바로 주거 정보(참여 코드·모드·관심 정보 단계 없음)
-    expect(readLocal()).toMatchObject({ useMode: null, interests: null }); // 기본값으로 시작하고, 나중에 홈·우리 집에서 고른다
+    expect(await screen.findByRole('heading', { name: oj.mode.title })).toBeInTheDocument(); // 다음은 사용 모드(참여 코드·관심 정보 단계 없음)
+    fireEvent.click(screen.getByLabelText(new RegExp(oj.mode.saving.title))); // 비용 절감 + 목표 금액 입력
+    fireEvent.change(screen.getByLabelText(oj.mode.goalLabel), { target: { value: '5000' } });
+    fireEvent.click(screen.getByRole('button', { name: oj.mode.next }));
+    expect(readLocal()).toMatchObject({ useMode: 'saving', savingGoalWon: 5000, interests: null }); // 관심 정보는 나중에 홈에서 고른다
+    expect(await screen.findByRole('heading', { name: oj.setup.dong.title })).toBeInTheDocument();
   });
   it('알림을 원하지 않아도 계속 쓸 수 있다', async () => {
     clearLocal();
@@ -69,13 +86,14 @@ describe('시작·동의 흐름', () => {
     fireEvent.click(screen.getByRole('button', { name: oj.privacy.agree }));
     fireEvent.click(screen.getByRole('button', { name: oj.notify.no }));
     expect(readLocal().notify).toBe('no');
+    fireEvent.click(await screen.findByRole('button', { name: oj.mode.next })); // 모드는 기본(편안하게 쓰기)
+    expect(readLocal()).toMatchObject({ useMode: 'comfort', savingGoalWon: null });
     expect(await screen.findByRole('heading', { name: oj.setup.dong.title })).toBeInTheDocument();
   });
 });
 
 describe('사용 모드·절약 목표', () => {
   it('목표 금액 입력 칸은 비용 절감 모드를 고를 때만 보인다', async () => {
-    clearLocal();
     vi.stubGlobal('fetch', vi.fn((p: string) => Promise.resolve(p.endsWith('/meta') ? response(live) : response(noSession, 401))));
     render(<MemoryRouter initialEntries={['/mode']}><App/></MemoryRouter>);
     expect(await screen.findByRole('heading', { name: oj.mode.title })).toBeInTheDocument();
@@ -85,17 +103,15 @@ describe('사용 모드·절약 목표', () => {
     fireEvent.click(screen.getByRole('button', { name: oj.interests.save }));
     expect(readLocal()).toMatchObject({ useMode: 'saving', savingGoalWon: 12000 });
   });
-  it('절감 모드 홈: 서버 리포트의 아낀 요금과 목표를 견준다. 요금 기준이 없으면 금액을 만들지 않는다', async () => {
+  it('절감 모드 홈: 목표 금액만 보여 주고 아낀 요금은 계산해 보여 주지 않는다', async () => {
     writeLocal({ useMode: 'saving', savingGoalWon: 5000 });
     const home = homeWith('live', fc('live'));
-    const report = (saved_won: number | null) => ({ report_version: 'v', period_days: 30, saved_won });
-    vi.stubGlobal('fetch', vi.fn((p: string) => Promise.resolve(p.endsWith('/meta') ? response(live) : p.endsWith('/report') ? response(report(1250)) : response(home))));
-    const { unmount } = render(<MemoryRouter initialEntries={['/home']}><App/></MemoryRouter>);
-    expect(await screen.findByText(oj.saving.goalLine('5,000원', 25))).toBeInTheDocument();
-    unmount();
-    vi.stubGlobal('fetch', vi.fn((p: string) => Promise.resolve(p.endsWith('/meta') ? response(live) : p.endsWith('/report') ? response(report(null)) : response(home))));
+    const fetcher = vi.fn((p: string) => Promise.resolve(p.endsWith('/meta') ? response(live) : response(home)));
+    vi.stubGlobal('fetch', fetcher);
     render(<MemoryRouter initialEntries={['/home']}><App/></MemoryRouter>);
-    expect(await screen.findByText(oj.saving.pending)).toBeInTheDocument();
+    expect(await screen.findByText(oj.saving.title)).toBeInTheDocument();
+    expect(screen.getByText(/5,000원/)).toBeInTheDocument();
+    expect(fetcher.mock.calls.some(([p]) => String(p).endsWith('/report'))).toBe(false); // 리포트(아낀 요금)를 불러오지 않는다
   });
   it('편안하게 쓰기 모드의 홈에는 절약 목표 줄이 없다', async () => {
     writeLocal({ useMode: 'comfort' });

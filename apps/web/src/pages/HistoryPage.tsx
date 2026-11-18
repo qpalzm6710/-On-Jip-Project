@@ -1,6 +1,6 @@
 // /history: 07 내 기록. 요약 3칸(오늘 기준, 불러온 서버 기록으로 계산) + 칩(전체/응답/체감) + 날짜별 목록.
 import { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { api, messageOf } from '../api';
 import { BottomNav } from '../components/BottomNav';
 import { Button, DataStatus, ModePill } from '../components/basics';
@@ -24,7 +24,6 @@ export function todayCounts(items: HistoryItem[], now = new Date()) {
 }
 
 export function HistoryPage({ meta, onError }: { meta: MetaOut; onError: (e: unknown) => void }) {
-  const navigate = useNavigate();
   const [data, setData] = useState<HistoryResponse>();
   const [report, setReport] = useState<ReportOut>();
   const [busy, setBusy] = useState(false);
@@ -58,7 +57,7 @@ export function HistoryPage({ meta, onError }: { meta: MetaOut; onError: (e: unk
         <p className="type-body text-body">{ko.history.empty}</p>
         <Link className="btn btn--primary" to="/home">{ko.history.toHome}</Link>
       </div>}
-      {report && <ReportCard report={report} onEditTariff={() => navigate('/settings?tariff=1')}/>}
+      {report && <ReportCard report={report}/>}
       {counts && entries.length > 0 && <>
         <dl className="summary" aria-label={ko.history.statsLabel}>
           {(['recommendations', 'done', 'difficult'] as const).map(k => <div key={k} className="summary__cell">

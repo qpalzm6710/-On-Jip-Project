@@ -3,15 +3,14 @@
 //  - 보조: 바깥 기온 · 가장 더울 때. 선택한 관심 정보는 알약 메뉴로 앞에, 나머지는 목록 줄로.
 //  - 폭염 배너는 서버가 냉방·쉼터를 권고할 때만 맨 위에 나타난다. 별도 안전 화면은 없다.
 // /home/now(판단 근거 상세)는 기존 HomePage가 그대로 맡는다.
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { api } from '../api';
 import { BottomNav } from '../components/BottomNav';
 import { Button, DataStatus, Icon, IconLink, ModePill } from '../components/basics';
 import { Sheet, SheetActions } from '../components/DifficultySheet';
 import { SafetyBenefit, ShelterList } from '../components/HomeBits';
 import { PushSheet, usePush } from '../components/PushSheet';
-import type { HomeResponse, MetaOut, ReportOut } from '../contracts';
+import type { HomeResponse, MetaOut } from '../contracts';
 import { ko } from '../copy/ko';
 import { clock, clockShort, degrees } from '../format';
 import { headline, indoorTemp, outdoorTemp } from '../home-model';
@@ -55,9 +54,6 @@ function HomeView({ home, error, loading, refresh }: { home: HomeResponse; error
   const { picked, rest } = splitInfo(readLocal().interests);
   const local = readLocal();
   const saving = local.useMode === 'saving';
-  const [report, setReport] = useState<ReportOut>();
-  const [reportFailed, setReportFailed] = useState(false);
-  useEffect(() => { if (saving) api<ReportOut>('/api/v1/report').then(setReport, () => setReportFailed(true)); }, [saving]);
   const wantsPersonalize = local.interests === null; // 처음 시작 흐름에서는 묻지 않으므로, 아직 안 골랐다면 한 번 가볍게 안내한다
   const wantsPush = local.notify === 'yes' && push.status === 'off';
   const hotText = hot ? `${clockShort(hot.valid_at)}` : null;
@@ -95,7 +91,7 @@ function HomeView({ home, error, loading, refresh }: { home: HomeResponse; error
         <div><dt>{h.hottest}</dt><dd>{hotText ?? h.hottestMissing}</dd></div>
       </dl>
 
-      {saving && <SavingGoal report={report} goal={local.savingGoalWon} failed={reportFailed}/>}
+      {saving && <SavingGoal goal={local.savingGoalWon}/>}
 
       <nav className="oj-pills" aria-label={h.menuLabel}>
         {picked.map(i => <Link key={i.key} to={`/info/${i.key}`} className="oj-pill"><Icon name={i.icon} size={20}/>{i.title}</Link>)}

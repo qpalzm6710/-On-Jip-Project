@@ -11,26 +11,32 @@ import { oj } from '../onjip/copy';
 import { Mascot } from '../onjip/Mascot';
 import { useTheme } from '../onjip/theme';
 import { WeatherIcon } from '../onjip/WeatherIcon';
-import { hasConsent, readLocal, writeLocal, CONSENT_VERSION, type NotifyChoice } from '../onjip/store';
+import { ModePicker, parseGoal } from '../onjip/ModePicker';
+import { hasConsent, readLocal, writeLocal, CONSENT_VERSION, type NotifyChoice, type UseMode } from '../onjip/store';
 
-type Step = 'intro' | 'privacy' | 'declined' | 'notify';
+type Step = 'intro' | 'privacy' | 'declined' | 'notify' | 'mode';
 
 export function StartPage({ meta }: { meta: MetaOut }) {
   const navigate = useNavigate();
   const theme = useTheme();
   const expired = !!(useLocation().state as { expired?: boolean } | null)?.expired;
   const [session, setSession] = useState<'checking' | 'none' | 'valid'>(expired ? 'none' : 'checking');
-  const [step, setStep] = useState<Step>('intro');
+  // 동의·알림은 마쳤는데 사용 모드만 아직 안 골랐다면 모드 단계부터 이어서 한다.
+  const [step, setStep] = useState<Step>(() => (hasConsent() && !!readLocal().notify && readLocal().useMode === null ? 'mode' : 'intro'));
   useEffect(() => { window.scrollTo(0, 0); }, [step]); // 단계가 바뀌면 맨 위에서 시작
   useEffect(() => { if (!expired) api('/api/v1/households/current').then(() => setSession('valid'), () => setSession('none')); }, [expired]);
 
   function agree() { writeLocal({ consentVersion: CONSENT_VERSION, consentAt: new Date().toISOString() }); setStep('notify'); }
   function chooseNotify(choice: NotifyChoice) {
     writeLocal({ notify: choice, notifyAt: new Date().toISOString() });
-    // 사용 모드와 관심 정보는 여기서 묻지 않는다(기본값으로 시작). 홈의 안내와 우리 집에서 나중에 고른다.
+    setStep('mode');
+  }
+  // 사용 모드(편안하게 쓰기 / 비용 절감)와, 비용 절감이면 목표 금액. 관심 정보는 여기서 묻지 않고 홈의 안내에서 나중에 고른다.
+  function chooseMode(mode: UseMode, goal: number | null) {
+    writeLocal({ useMode: mode, savingGoalWon: mode === 'saving' ? goal : null });
     navigate(session === 'valid' ? '/home' : '/setup', { replace: true });
   }
-  const doneHere = step === 'intro' && hasConsent() && !!readLocal().notify; // 이 기기에서 동의·알림 선택을 이미 마쳤다
+  const doneHere = step === 'intro' && hasConsent() && !!readLocal().notify && readLocal().useMode !== null; // 이 기기에서 동의·알림 선택을 이미 마쳤다
   if (session === 'valid' && doneHere) return <Navigate to="/home" replace/>;
   if (session === 'none' && doneHere) return <Navigate to="/setup" replace/>; // 세션만 사라졌으면 동의를 다시 받지 않고 주거 정보부터
   if (session === 'checking') return <div className="start start--ivory"><main id="main" tabIndex={-1} className="start__main"><p role="status" className="type-body text-sub">{ko.common.loading}</p></main></div>;
@@ -52,16 +58,27 @@ export function StartPage({ meta }: { meta: MetaOut }) {
     </main>
   </div>;
 
-  const total = 2;
-  const n = step === 'notify' ? 2 : 1;
+  const total = 3;
+  const n = step === 'mode' ? 3 : step === 'notify' ? 2 : 1;
   return <div className="v3-page onb">
     <ModePill mode={meta.mode}/>
     <header className="setup__head">
-      <IconButton icon="back" label={ko.common.back} onClick={() => setStep(step === 'notify' ? 'privacy' : 'intro')}/>
+      <IconButton icon="back" label={ko.common.back} onClick={() => setStep(step === 'mode' ? 'notify' : step === 'notify' ? 'privacy' : 'intro')}/>
       <p className="type-body-medium text-sub" aria-label={`${total}단계 중 ${n}단계`}>{oj.steps(n, total)}</p>
     </header>
-    {step === 'notify' ? <NotifyStep onChoose={chooseNotify}/> : step === 'declined' ? <Declined onBack={() => setStep('privacy')}/> : <PrivacyStep onAgree={agree} onDecline={() => setStep('declined')}/>}
+    {step === 'mode' ? <ModeStep onDone={chooseMode}/> : step === 'notify' ? <NotifyStep onChoose={chooseNotify}/> : step === 'declined' ? <Declined onBack={() => setStep('privacy')}/> : <PrivacyStep onAgree={agree} onDecline={() => setStep('declined')}/>}
   </div>;
+}
+
+function ModeStep({ onDone }: { onDone: (mode: UseMode, goal: number | null) => void }) {
+  const [mode, setMode] = useState<UseMode>('comfort');
+  const [goal, setGoal] = useState('');
+  return <main id="main" tabIndex={-1} className="setup__main">
+    <div className="page-title"><h1 className="oj-title">{oj.mode.title}</h1><p className="oj-lead">{oj.mode.lead}</p></div>
+    <ModePicker mode={mode} goal={goal} onMode={setMode} onGoal={setGoal}/>
+    <div className="setup__spacer"/>
+    <Button onClick={() => onDone(mode, mode === 'saving' ? parseGoal(goal) : null)}>{oj.mode.next}</Button>
+  </main>;
 }
 
 function Declined({ onBack }: { onBack: () => void }) {

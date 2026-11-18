@@ -308,39 +308,13 @@ describe('안심·절약 기록 리포트', () => {
     expect(durationText(0)).toBe('0분');
   });
 
-  it('요금 환산 근거가 없으면 금액 대신 기준 확인 중을 보여 준다', () => {
-    render(<ReportCard report={base}/>);
-    expect(screen.getByText('요금 환산 기준 확인 중')).toBeInTheDocument();
+  it('아낀 요금(원) 환산과 우리 집 값으로 계산하기는 보여 주지 않는다. 시간·횟수는 그대로 보여 준다', () => {
+    render(<ReportCard report={{ ...base, saved_won: 12345, tariff_confirmed: true, tariff_basis: 'assumed' }}/>);
     expect(screen.queryByText(/원 아낀/)).not.toBeInTheDocument();
-    expect(screen.getByText('3시간')).toBeInTheDocument();  // 시간은 그대로 보여 준다
+    expect(screen.queryByText('요금 환산 기준 확인 중')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: ko.history.report.editTariff })).not.toBeInTheDocument();
+    expect(screen.getByText('3시간')).toBeInTheDocument();
     expect(screen.getByText('환기 3번 실천')).toBeInTheDocument();
-  });
-
-  it('근거가 확정되면 금액을 보여 준다', () => {
-    render(<ReportCard report={{ ...base, saved_won: 12345, tariff_confirmed: true }}/>);
-    expect(screen.getByText('약 12,345원 아낀 것으로 보여요')).toBeInTheDocument();
-  });
-
-  it('[D-030] 금액의 근거를 밝히고, 가정값이면 우리 집 값으로 계산하기를 권한다', () => {
-    const edit = vi.fn();
-    const money = { ...base, saved_won: 12345, tariff_confirmed: true };
-    const { rerender } = render(<ReportCard report={{ ...money, tariff_basis: 'assumed' }} onEditTariff={edit}/>);
-    expect(screen.getByText(ko.history.report.assumption)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: ko.history.report.editTariff }));
-    expect(edit).toHaveBeenCalledTimes(1);
-    rerender(<ReportCard report={{ ...money, tariff_basis: 'partial' }} onEditTariff={edit}/>);
-    expect(screen.getByText(ko.history.report.basisPartial)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: ko.history.report.editTariff })).toBeInTheDocument();
-    rerender(<ReportCard report={{ ...money, tariff_basis: 'household' }} onEditTariff={edit}/>);
-    expect(screen.getByText(ko.history.report.basisHousehold)).toBeInTheDocument();
-    expect(screen.queryByText(ko.history.report.assumption)).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: ko.history.report.editTariff })).not.toBeInTheDocument();
-  });
-
-  it('[D-030] 금액이 없으면 근거 문구도 계산하기 버튼도 보이지 않는다', () => {
-    render(<ReportCard report={base} onEditTariff={() => {}}/>);
-    expect(screen.queryByText(ko.history.report.assumption)).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: ko.history.report.editTariff })).not.toBeInTheDocument();
   });
 
   it('건강 보호 시간과 쾌적 전환을 보여 준다', () => {

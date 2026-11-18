@@ -14,6 +14,7 @@ import { DashHome } from './pages/DashHome';
 import { HourlyPage } from './pages/HourlyPage';
 import { WeatherDefs } from './onjip/WeatherIcon';
 import { setTheme, useTheme } from './onjip/theme';
+import { hasConsent } from './onjip/store';
 import { ReportPage } from './pages/ReportPage';
 import { InfoPage } from './pages/InfoPage';
 import { ModePage } from './pages/ModePage';
@@ -34,10 +35,13 @@ export function App() {
   function onError(e: unknown) { if (authRequired(e)) navigate('/start', { replace: true, state: { expired: true } }); }
 
   const admin = location.pathname.startsWith('/admin');
+  // 개인정보 동의 전에는 시작 화면 밖의 어떤 화면도 열지 않는다(주소를 직접 입력하거나 세션이 이미 있어도 동의부터 거친다).
+  const needsConsent = !admin && !location.pathname.startsWith('/start') && !hasConsent();
   const body = error ? <main id="main" tabIndex={-1} className="v3-page">
       <DataStatus title={ko.common.serverError} text={error}><Button variant="secondary" onClick={() => void loadMeta()}>{ko.common.retry}</Button></DataStatus>
     </main>
     : !meta ? <main id="main" tabIndex={-1} className="v3-page"><p role="status" className="type-body text-sub">{ko.common.loading}</p></main>
+    : needsConsent ? <Navigate to="/start" replace/>
     : <Routes>
       <Route path="/" element={<Navigate to="/home" replace/>}/>
       <Route path="/start" element={<StartPage meta={meta}/>}/>

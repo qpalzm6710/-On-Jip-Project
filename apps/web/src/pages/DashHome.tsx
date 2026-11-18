@@ -1,12 +1,11 @@
 // 새 디자인(대시보드)의 홈. 같은 데이터·규칙(예측이 없으면 숫자를 만들지 않음)을 카드와 알약 모양으로 보여 준다.
 //  맨 위 알약 머리글 → 바깥 날씨 카드(남색) → 예상 실내 온도 다이얼 + 바깥·집 안 비교 + 지금 할 일 → 정보 알약 타일 → 나머지 정보 줄.
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { api } from '../api';
 import { BottomNav } from '../components/BottomNav';
 import { Button, DataStatus, Icon, ModePill } from '../components/basics';
 import { PushSheet, usePush } from '../components/PushSheet';
-import type { HomeResponse, MetaOut, ReportOut } from '../contracts';
+import type { HomeResponse, MetaOut } from '../contracts';
 import { ko } from '../copy/ko';
 import { clockShort, degrees } from '../format';
 import { headline, outdoorTemp, usable } from '../home-model';
@@ -54,9 +53,6 @@ function DashView({ home, error, loading, refresh }: { home: HomeResponse; error
   const local = readLocal();
   const { picked, rest } = splitInfo(local.interests);
   const saving = local.useMode === 'saving';
-  const [report, setReport] = useState<ReportOut>();
-  const [reportFailed, setReportFailed] = useState(false);
-  useEffect(() => { if (saving) api<ReportOut>('/api/v1/report').then(setReport, () => setReportFailed(true)); }, [saving]);
   const hotText = hot ? `${clockShort(hot.valid_at)}` : null;
 
   return <div className="v3-page has-nav dash">
@@ -96,7 +92,7 @@ function DashView({ home, error, loading, refresh }: { home: HomeResponse; error
         <Link to="/hourly" className="dash-card__link">{d.hourly}<Icon name="chevronRight" size={16}/></Link>
       </section>
 
-      {saving && <SavingGoal report={report} goal={local.savingGoalWon} failed={reportFailed}/>}
+      {saving && <SavingGoal goal={local.savingGoalWon}/>}
 
       <div className="dash-pills">
         {picked.slice(0, 2).map((i, k) => <Link key={i.key} to={`/info/${i.key}`} className={`dash-pill dash-pill--${k === 0 ? 'dark' : 'tan'}`}><b>{i.title}</b><span>{i.desc}</span></Link>)}
