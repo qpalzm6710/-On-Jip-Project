@@ -57,7 +57,7 @@ function HomeView({ home, error, loading, refresh }: { home: HomeResponse; error
   const wantsPush = local.notify === 'yes' && push.status === 'off';
   const hotText = hot ? `${clockShort(hot.valid_at)}` : null;
 
-  return <div className="v3-page has-nav oj-page">
+  return <div className="v3-page has-nav oj-page" data-heat={alert ? 'on' : undefined}>
     <ModePill mode={home.mode}/>
     <main id="main" tabIndex={-1} className="home__main oj-main">
       {alert && <button type="button" className="oj-alert" onClick={() => setHeatOpen(true)} aria-haspopup="dialog">

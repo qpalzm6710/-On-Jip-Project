@@ -54,7 +54,7 @@ function DashView({ home, error, loading, refresh }: { home: HomeResponse; error
   const local = readLocal();
   const hotText = hot ? `${clockShort(hot.valid_at)}` : null;
 
-  return <div className="v3-page has-nav dash">
+  return <div className="v3-page has-nav dash" data-heat={alert ? 'on' : undefined}>
     <ModePill mode={home.mode}/>
     <main id="main" tabIndex={-1} className="home__main dash__main">
       <header className="dash-top">

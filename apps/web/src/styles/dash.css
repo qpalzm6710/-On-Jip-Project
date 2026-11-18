@@ -138,3 +138,12 @@ html[data-theme='dash'] .gl-meter { background: #fff; }
 .dash__main { gap: 10px; }
 html[data-theme='dash'] .gl-toggle { background: #fff; }
 html[data-theme='dash'] .gl-toggle__btn.is-on { background: var(--dash-navy); }
+html[data-theme='dash'] [data-heat='on'] .gl-hero { background: linear-gradient(135deg, var(--heat-1) 0%, var(--heat-2) 100%); }
+html[data-theme='dash'] [data-heat='on'] .gl-today { background: var(--heat-soft); box-shadow: inset 0 0 0 2px var(--heat-2); }
+html[data-theme='dash'] [data-heat='on'] .gl-meter__bar span { background: var(--heat-2); }
+html[data-theme='dash'] [data-heat='on'] .gl-toggle__btn.is-on { background: var(--heat-1); }
+html[data-theme='dash'] [data-heat='on'] .gl-chipsrow li { background: #fff; }
+html[data-theme='dash'] [data-heat='on'] .dash-top { box-shadow: 0 0 0 2px var(--heat-2); }
+html[data-theme='dash']:has([data-heat='on']) body { background: #f7dccb; }
+html[data-theme='dash'] [data-heat='on'] .bottom-nav__item[aria-current='page'] { background: var(--heat-1); color: #fff; }
+html[data-theme='dash'] [data-heat='on'] .dash-alert { background: linear-gradient(90deg, var(--heat-1), var(--heat-2)); color: #fff; }

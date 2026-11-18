@@ -289,3 +289,24 @@ a.oj-note { text-decoration: none; }
 .gl-toggle__btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; border: 0; border-radius: 99px; background: transparent; color: var(--v3-text-sub); font: 500 0.875rem/1 var(--v3-font); }
 .gl-toggle__btn.is-on { background: var(--v3-action-primary); color: #fff; }
 .gl-toggle__btn:focus-visible { outline: 2px solid var(--v3-action-primary); outline-offset: 2px; }
+
+/* ── 폭염 모드: 서버가 냉방·쉼터를 권고하는 폭염 상황에서만 화면 전체 색이 달아오른다(두 디자인 공통) ── */
+[data-heat='on'] { --heat-1: #a8181a; --heat-2: #e8530c; --heat-soft: #fff0e4; --heat-ink: #7a1608; }
+html:has([data-heat='on']) body { background: #f7dccb; }
+[data-heat='on'] .gl-hero { background: linear-gradient(135deg, var(--heat-1) 0%, var(--heat-2) 100%); color: #fff; box-shadow: 0 12px 30px rgb(168 24 26 / 0.35); }
+[data-heat='on'] .gl-hero .gl-hero__eyebrow, [data-heat='on'] .gl-hero .gl-hero__goal, [data-heat='on'] .gl-hero .gl-hero__title, [data-heat='on'] .gl-hero .gl-hero__lead { color: #fff; }
+[data-heat='on'] .gl-meter__bar span { background: var(--heat-2); }
+[data-heat='on'] .gl-link { color: var(--heat-1); }
+[data-heat='on'] .gl-today { background: var(--heat-soft); box-shadow: inset 0 0 0 2px var(--heat-2); }
+[data-heat='on'] .gl-today__cap { color: var(--heat-ink); }
+[data-heat='on'] .gl-today__now { color: var(--heat-ink); }
+[data-heat='on'] .gl-chipsrow li { background: #fff; color: var(--heat-ink); }
+[data-heat='on'] .gl-health { background: var(--heat-1); color: #fff; }
+[data-heat='on'] .oj-alert, [data-heat='on'] .dash-alert { background: linear-gradient(90deg, var(--heat-1), var(--heat-2)); color: #fff; box-shadow: 0 8px 22px rgb(168 24 26 / 0.4); }
+[data-heat='on'] .oj-alert b, [data-heat='on'] .dash-alert b { font-size: 1.0625rem; letter-spacing: -0.01em; }
+[data-heat='on'] .oj-alert svg:first-child, [data-heat='on'] .dash-alert svg:first-child { animation: heat-pulse 1.4s ease-in-out infinite; }
+[data-heat='on'] .gl-toggle__btn.is-on { background: var(--heat-1); }
+[data-heat='on'] .bottom-nav__item[aria-current='page'] { background: var(--heat-1); color: #fff; }
+[data-heat='on'] .dash-circle--dot::after { background: var(--heat-1); animation: heat-pulse 1.4s ease-in-out infinite; }
+@keyframes heat-pulse { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.18); opacity: 0.8; } }
+@media (prefers-reduced-motion: reduce) { [data-heat='on'] * { animation: none !important; } }
