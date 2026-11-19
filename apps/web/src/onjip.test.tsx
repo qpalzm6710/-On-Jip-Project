@@ -316,32 +316,61 @@ describe('새 디자인(대시보드)', () => {
   it('/dash 로 들어오면 새 디자인으로 바뀌고 홈이 열린다', async () => {
     setTheme('classic'); stub(homeWith('live', fc('live')));
     render(<MemoryRouter initialEntries={['/dash']}><App/></MemoryRouter>);
-    expect(await screen.findByLabelText(oj.dash.outdoor)).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: oj.dash.thermal.title })).toBeInTheDocument();
     expect(getTheme()).toBe('dash'); setTheme('classic');
   });
-  it('새 디자인 홈은 간결하다: 숫자 한 줄과 아이콘 바로가기 넷만 있고 다이얼·그래프는 홈에 없다', async () => {
+  it('새 디자인 홈: 추정 실내 온도는 숫자로 보이지 않고 수준(낮음·보통·높음)과 시간대 변화, 바깥 온도가 보이며 예시로 표시된다', async () => {
     setTheme('dash'); stub(homeWith('demo', fc('demo')), mockMeta);
-    render(<MemoryRouter initialEntries={['/home']}><App/></MemoryRouter>);
-    const strip = await screen.findByLabelText(oj.dash.outdoor);
-    expect(within(strip).getAllByRole('link')).toHaveLength(3);
+    const { container } = render(<MemoryRouter initialEntries={['/home']}><App/></MemoryRouter>);
+    expect(await screen.findByRole('heading', { name: oj.dash.thermal.title })).toBeInTheDocument();
+    const card = container.querySelector('.tc') as HTMLElement;
+    expect(card.querySelector('.tc-level')?.textContent).toMatch(/낮음|보통|높음/); // 현재 열환경 수준
+    expect(within(card).getByLabelText(oj.dash.thermal.periodsTitle)).toBeInTheDocument(); // 오전·오후·저녁
+    expect(within(card).getAllByText(oj.dash.sample).length).toBeGreaterThan(0); // 예시 데이터 표시
+    expect(card).toHaveTextContent('18°'); // 바깥 온도(실제 값)는 숫자로
+    expect(card.textContent).not.toMatch(/30\.5|\+\d+\.\d°/); // 추정한 실내 온도(30.5)와 차이 숫자는 없다
+    expect(within(card).getByRole('link', { name: new RegExp(oj.dash.thermal.detail) })).toHaveAttribute('href', '/hourly');
     expect(within(screen.getByRole('navigation', { name: oj.home.menuLabel })).getAllByRole('link')).toHaveLength(4);
-    expect(screen.queryByRole('img', { name: new RegExp(oj.dash.dialLabel) })).toBeNull();
-    expect(screen.getByText(oj.dash.sampleShort)).toBeInTheDocument(); // 데모의 집 안 숫자는 예시로 표시
     setTheme('classic');
   });
-  it('시간대별 화면(데모): 예상 실내 온도 다이얼과 바깥·집 안 비교 줄이 보이고 예시 데이터로 표시된다', async () => {
+  it('새 디자인 홈(예측 없음): 시간대별은 비우고 지금 상태만 서버 권고로 보여 주며 어떤 실내 숫자도 만들지 않는다', async () => {
+    setTheme('dash'); stub(homeWith('live', fc('live'), 'cooling_required'));
+    const { container } = render(<MemoryRouter initialEntries={['/home']}><App/></MemoryRouter>);
+    await screen.findByRole('heading', { name: oj.dash.thermal.title });
+    const card = container.querySelector('.tc') as HTMLElement;
+    expect(card.querySelector('.tc-level')?.textContent).toBe('높음'); // 서버가 냉방 필요라고 한 지금 상태
+    expect(within(card).queryByLabelText(oj.dash.thermal.periodsTitle)).toBeNull(); // 시간대별은 비어 있다
+    expect(within(card).queryByText(oj.dash.sample)).toBeNull();
+    setTheme('classic');
+  });
+  it('새 디자인 홈(예측도 서버 신호도 없음): 준비 중으로 비운다', async () => {
+    setTheme('dash'); stub(homeWith('live', fc('live'), 'ventilate_ok'));
+    const { container } = render(<MemoryRouter initialEntries={['/home']}><App/></MemoryRouter>);
+    await screen.findByRole('heading', { name: oj.dash.thermal.title });
+    expect((container.querySelector('.tc') as HTMLElement).querySelector('.tc-level')?.textContent).toBe(oj.dash.thermal.pending);
+    setTheme('classic');
+  });
+  it('시간대별 화면(데모): 열환경 상세(설명·막대·시간대·오늘의 안내)가 있고 추정 온도 숫자는 없으며 예시로 표시된다', async () => {
     setTheme('dash'); stub(homeWith('demo', fc('demo')), mockMeta);
-    render(<MemoryRouter initialEntries={['/hourly']}><App/></MemoryRouter>);
-    expect(await screen.findByRole('img', { name: new RegExp(oj.dash.dialLabel) })).toBeInTheDocument();
-    expect(screen.getAllByText(oj.dash.sample).length).toBeGreaterThan(0);
-    expect(screen.getByRole('img', { name: new RegExp(oj.dash.indoorShort) })).toBeInTheDocument();
+    const { container } = render(<MemoryRouter initialEntries={['/hourly']}><App/></MemoryRouter>);
+    expect(await screen.findByRole('heading', { name: oj.dash.thermal.title })).toBeInTheDocument();
+    const card = container.querySelector('.tc--detail') as HTMLElement;
+    expect(within(card).getByRole('img', { name: new RegExp(oj.dash.thermal.scaleLabel) })).toBeInTheDocument(); // 막대
+    expect(within(card).getByRole('heading', { name: oj.dash.thermal.periodsTitle })).toBeInTheDocument();
+    expect(within(card).getByRole('heading', { name: oj.dash.thermal.tipTitle })).toBeInTheDocument();
+    expect(within(card).getByText(oj.dash.thermal.sampleNote)).toBeInTheDocument(); // 예시 데이터 구분
+    expect(card.textContent).not.toMatch(/\d+\.\d°/); // 추정 온도 숫자 없음
+    expect(screen.getByRole('heading', { name: oj.dash.factors.title })).toBeInTheDocument(); // 추정에 쓰는 정보
     setTheme('classic');
   });
-  it('시간대별 화면(예측 없음): 다이얼에 숫자를 만들지 않고 준비 중이라고 밝힌다', async () => {
-    setTheme('dash'); stub(homeWith('live', fc('live')));
-    render(<MemoryRouter initialEntries={['/hourly']}><App/></MemoryRouter>);
-    expect(await screen.findByText(oj.dash.pending)).toBeInTheDocument();
-    expect(screen.queryByRole('img', { name: new RegExp(oj.dash.indoorShort) })).toBeNull();
+  it('시간대별 화면(예측 없음): 시간대별 열환경 대신 준비 중 안내가 나온다', async () => {
+    setTheme('dash'); stub(homeWith('live', fc('live'), 'ventilate_ok'));
+    const { container } = render(<MemoryRouter initialEntries={['/hourly']}><App/></MemoryRouter>);
+    await screen.findByRole('heading', { name: oj.dash.thermal.title });
+    const card = container.querySelector('.tc--detail') as HTMLElement;
+    expect(within(card).getAllByText(oj.dash.thermal.pendingText).length).toBeGreaterThan(0);
+    expect(within(card).queryByRole('heading', { name: oj.dash.thermal.periodsTitle })).toBeNull();
+    expect(screen.getByText(oj.dash.factors.liveNote)).toBeInTheDocument();
     setTheme('classic');
   });
   it('시간대별 화면: 예보 시간만큼 막대가 그려지고 가장 더운 시간이 강조된다', async () => {

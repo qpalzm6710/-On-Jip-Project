@@ -2,7 +2,9 @@
 // 화면은 이 모듈의 결과 종류(kind)만 보고 그린다. 실제 예측이 없으면 숫자를 만들지 않는다.
 import type { ForecastHourOut, HomeResponse, Mode } from '../contracts';
 
-export type IndoorPoint = { validAt: string; tempC: number };
+// tempC는 내부 계산용이다. 추정 실내 온도는 화면에 숫자로 보여 주지 않고, thermal.ts가 수준(낮음·보통·높음)으로 바꿔 보여 준다.
+// level: 예측 모델이 수준을 직접 줄 때 쓰는 자리(검증된 시뮬레이션 결과 연결 시).
+export type IndoorPoint = { validAt: string; tempC: number; level?: 'low' | 'mid' | 'high' };
 export type IndoorPrediction =
   | { kind: 'unavailable' }                                  // 예측 모델 미연결: 숫자 없음
   | { kind: 'sample'; points: IndoorPoint[] }                // 데모 전용 예시. '예시 데이터' 표시 필수

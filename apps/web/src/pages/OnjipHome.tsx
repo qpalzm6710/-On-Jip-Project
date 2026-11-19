@@ -20,6 +20,7 @@ import { Mascot } from '../onjip/Mascot';
 import { moodOf } from '../onjip/mood';
 import { splitInfo } from '../onjip/info';
 import { activePredictor, hottestHour, usableHours } from '../onjip/predict';
+import { thermalView } from '../onjip/thermal';
 import { GoalSection } from '../onjip/Goal';
 import { readLocal } from '../onjip/store';
 import { useHome } from '../onjip/useHome';
@@ -46,6 +47,7 @@ function HomeView({ home, error, loading, refresh }: { home: HomeResponse; error
   const hot = hottestHour(hours);
   const prediction = activePredictor({ home, hours, mode: home.mode });
   const predicted = prediction.kind === 'unavailable' ? null : prediction.points[0] ?? null;
+  const level = thermalView(home, prediction).current; // 추정 실내 온도는 숫자로 보여 주지 않고 수준으로 보여 준다
   const out = outdoorTemp(home), inn = indoorTemp(home);
   const { title } = headline(home);
   const alert = heatAlert(home);
@@ -76,7 +78,7 @@ function HomeView({ home, error, loading, refresh }: { home: HomeResponse; error
         <h2 id="oj-q" className="oj-hero__q">{h.question}</h2>
         {predicted ? <>
           <p className="oj-hero__label">{h.predLabel}</p>
-          <p className="oj-hero__temp">{degrees(predicted.tempC).replace('°', '')}<small>°</small></p>
+          <p className="oj-hero__temp oj-hero__temp--level">{level ? oj.dash.thermal.levels[level] : '–'}</p>
           {prediction.kind === 'sample' && <p className="oj-tag">{h.predSample}</p>}
         </> : <>
           <p className="oj-hero__label">{h.outdoorNow}</p>

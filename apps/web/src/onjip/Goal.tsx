@@ -4,15 +4,16 @@
 import { useId, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Button, Icon } from '../components/basics';
+import { ClayHouse } from './ClayHouse';
 import type { HomeResponse } from '../contracts';
 import { headline } from '../home-model';
 import { oj } from './copy';
 import { heatAlert } from './heat';
 import { Mascot } from './Mascot';
-import { moodOf, type Mood } from './mood';
+import { moodOf, weatherKindOf } from './mood';
 import { readLocal, writeLocal, type OnjipLocal, type UseMode } from './store';
 import { useTheme } from './theme';
-import { WeatherIcon, type WeatherKind } from './WeatherIcon';
+import { WeatherIcon } from './WeatherIcon';
 
 export const GOAL_MAX = 10_000_000;
 export const GOAL_CHIPS = [30_000, 50_000, 70_000, 100_000];
@@ -101,8 +102,7 @@ function useGoalForm() {
 }
 
 function GoalArt() {
-  const theme = useTheme();
-  return <span className="gl-hero__art" aria-hidden="true">{theme === 'dash' ? <WeatherIcon kind="part" size={84}/> : <Mascot mood="cool" size={84} decorative/>}</span>;
+  return <span className="gl-hero__art" aria-hidden="true"><ClayHouse size={92}/></span>; // 두 디자인 공통: 말랑한 클레이풍 집
 }
 
 /** 홈의 목표 설정 카드(목표가 아직 없을 때). 첫 화면에서 목표가 가장 눈에 띈다. */
@@ -143,8 +143,6 @@ export function GoalCard({ goal, month, bill, spent = null, onKeep }: { goal: nu
   </section>;
 }
 
-const KIND: Record<Mood, WeatherKind> = { cool: 'cloud', warm: 'part', warning: 'sun', breeze: 'wind', night: 'moon', wait: 'cloud' };
-
 /** 오늘의 냉방 상태: 상태 그림 + 한 줄 제목 + 짧은 행동 칩. 서버 권고(action_code)를 그대로 풀어 주고 새 기준 숫자는 만들지 않는다. */
 export function CoolingToday({ home, mode = 'saving' }: { home: HomeResponse; mode?: UseMode }) {
   const t = mode === 'comfort' ? oj.goal.comfortToday : oj.goal.today;
@@ -153,7 +151,7 @@ export function CoolingToday({ home, mode = 'saving' }: { home: HomeResponse; mo
   const tips = t.byAction[code] ?? t.byAction.KEEP_SETTING!;
   const mood = moodOf(home);
   return <section className="gl-today" aria-labelledby="gl-today-title">
-    <span className="gl-today__art" aria-hidden="true">{theme === 'dash' ? <WeatherIcon kind={KIND[mood]} size={68}/> : <Mascot mood={mood} size={68} decorative/>}</span>
+    <span className="gl-today__art" aria-hidden="true">{theme === 'dash' ? <WeatherIcon kind={weatherKindOf(home)} size={68}/> : <Mascot mood={mood} size={68} decorative/>}</span>
     <div className="gl-today__body">
       <p id="gl-today-title" className="gl-today__cap">{t.title}</p>
       <p className="gl-today__now">{headline(home).title}</p>

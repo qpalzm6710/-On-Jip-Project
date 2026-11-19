@@ -1,6 +1,6 @@
 // 새 디자인의 홈: 첫 화면에는 꼭 필요한 것만 둔다.
-//  알약 머리글 → (폭염일 때만) 한 줄 주의 → 목표 카드(이번 달 목표 + 목표 관리 막대) → 오늘의 냉방 상태 → 숫자 한 줄(바깥·집 안·가장 더울 때) → 아이콘 바로가기.
-// 다이얼·시간대별 그래프는 '시간대별' 화면(/hourly)으로 옮겼다. 같은 데이터·규칙을 쓴다(예측이 없으면 숫자를 만들지 않는다).
+//  알약 머리글 → (폭염일 때만) 한 줄 주의 → 목표 카드 → 오늘의 냉방 상태 → 우리 집 실내 열환경 카드(낮음·보통·높음 + 집 단면 + 오전·오후·저녁) → 아이콘 바로가기.
+// 추정한 실내 온도는 숫자로 보여 주지 않는다(멘토 피드백). 시간대별 열환경·추정에 쓰는 정보는 '시간대별' 화면(/hourly)에 둔다. 같은 데이터·규칙을 쓴다(예측이 없으면 숫자를 만들지 않는다).
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { BottomNav } from '../components/BottomNav';
@@ -9,11 +9,14 @@ import type { IconName } from '../components/Icon';
 import { PushSheet, usePush } from '../components/PushSheet';
 import type { HomeResponse, MetaOut } from '../contracts';
 import { ko } from '../copy/ko';
-import { clockShort, degrees } from '../format';
+import { clockShort } from '../format';
 import { outdoorTemp } from '../home-model';
 import { oj } from '../onjip/copy';
 import { GoalSection } from '../onjip/Goal';
 import { heatAlert } from '../onjip/heat';
+import { weatherKindOf } from '../onjip/mood';
+import { thermalView } from '../onjip/thermal';
+import { ThermalCard } from '../onjip/ThermalCard';
 import { activePredictor, hottestHour, usableHours } from '../onjip/predict';
 import { readLocal } from '../onjip/store';
 import { useHome } from '../onjip/useHome';
@@ -21,7 +24,7 @@ import { WeatherIcon } from '../onjip/WeatherIcon';
 import { HeatSheet } from './OnjipHome';
 
 const SHORTCUTS: { to: string; icon: IconName; label: string }[] = [
-  { to: '/info/indoor', icon: 'thermometer', label: '실내 온도' },
+  { to: '/info/weather', icon: 'cloud', label: '날씨' },
   { to: '/info/ventilation', icon: 'window', label: '환기' },
   { to: '/info/cooling', icon: 'fan', label: '냉방' },
   { to: '/hourly', icon: 'clock', label: '시간대별' },
@@ -48,7 +51,7 @@ function DashView({ home, error, loading, refresh }: { home: HomeResponse; error
   const hours = usableHours(home);
   const hot = hottestHour(hours);
   const prediction = activePredictor({ home, hours, mode: home.mode });
-  const indoor = prediction.kind === 'unavailable' ? null : prediction.points[0]?.tempC ?? null;
+  const view = thermalView(home, prediction);
   const out = outdoorTemp(home);
   const alert = heatAlert(home);
   const local = readLocal();
@@ -71,11 +74,7 @@ function DashView({ home, error, loading, refresh }: { home: HomeResponse; error
 
       <GoalSection home={home}/>
 
-      <dl className="dash-strip" aria-label={d.outdoor}>
-        <Link to="/info/weather" className="dash-strip__item"><dt>{d.outdoorShort}</dt><dd>{out !== null ? degrees(out) : '–'}</dd></Link>
-        <Link to="/hourly" className="dash-strip__item"><dt>{d.indoorShort}{prediction.kind === 'sample' && <small> {d.sampleShort}</small>}</dt><dd>{indoor !== null ? degrees(indoor) : d.pendingShort}</dd></Link>
-        <Link to="/hourly" className="dash-strip__item"><dt>{d.hottest}</dt><dd>{hotText ?? '–'}</dd></Link>
-      </dl>
+      <ThermalCard view={view} outdoor={out} icon={weatherKindOf(home)} detailTo="/hourly"/>
 
       <nav className="dash-shortcuts" aria-label={h.menuLabel}>
         {SHORTCUTS.map(s => <Link key={s.to} to={s.to} className="dash-shortcut"><span className="dash-circle"><Icon name={s.icon} size={22}/></span><span>{s.label}</span></Link>)}

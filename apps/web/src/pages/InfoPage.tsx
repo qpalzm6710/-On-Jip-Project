@@ -12,6 +12,7 @@ import { headline, indoorTemp, outdoorTemp, usable } from '../home-model';
 import { oj } from '../onjip/copy';
 import { INFO, isInfoKey, type InfoKey } from '../onjip/info';
 import { activePredictor, hottestHour, usableHours } from '../onjip/predict';
+import { relativeLevel } from '../onjip/thermal';
 import { readLocal, writeLocal, type NotifyChoice } from '../onjip/store';
 import { useHome } from '../onjip/useHome';
 
@@ -52,7 +53,10 @@ function Indoor({ home }: { home: HomeResponse }) {
   const t = oj.info.indoor;
   const hours = usableHours(home);
   const pred = activePredictor({ home, hours, mode: home.mode });
-  const at = new Map(pred.kind === 'unavailable' ? [] : pred.points.map(p => [p.validAt, p.tempC] as const));
+  const pts = pred.kind === 'unavailable' ? [] : pred.points;
+  const tmin = pts.length ? Math.min(...pts.map(p => p.tempC)) : 0, tmax = pts.length ? Math.max(...pts.map(p => p.tempC)) : 0;
+  // 추정 실내 온도는 숫자로 보여 주지 않고 수준(낮음·보통·높음)으로 보여 준다.
+  const at = new Map(pts.map(p => [p.validAt, oj.dash.thermal.levels[p.level ?? relativeLevel(p.tempC, tmin, tmax)]!] as const));
   const inn = indoorTemp(home);
   return <>
     {pred.kind === 'unavailable'
@@ -60,7 +64,7 @@ function Indoor({ home }: { home: HomeResponse }) {
       : <section className="oj-block"><p className="oj-tag">{oj.home.predSample}</p><p className="oj-block__text">{oj.home.predSampleText}</p></section>}
     {inn !== null && home.indoor && <section className="oj-block"><p className="oj-cap">{t.entered}</p><p className="oj-block__big">{degrees(inn)}</p><p className="oj-block__text">{clock(home.indoor.entered_at) ?? ''}</p></section>}
     {hours.length > 0 && <section className="oj-block"><h2 className="oj-block__title">{pred.kind === 'unavailable' ? t.outdoorTitle : t.hourlyTitle}</h2>
-      <Rows rows={hours.map(h => ({ time: clockShort(h.valid_at) ?? '', main: at.has(h.valid_at) ? degrees(at.get(h.valid_at)!) : degrees(h.temp_c as number), sub: at.has(h.valid_at) ? `${oj.home.outdoorShort} ${degrees(h.temp_c as number)}` : oj.home.outdoorShort }))}/></section>}
+      <Rows rows={hours.map(h => ({ time: clockShort(h.valid_at) ?? '', main: at.has(h.valid_at) ? at.get(h.valid_at)! : degrees(h.temp_c as number), sub: at.has(h.valid_at) ? `${oj.home.outdoorShort} ${degrees(h.temp_c as number)}` : oj.home.outdoorShort }))}/></section>}
     <p className="oj-foot">{oj.home.predNote}</p>
   </>;
 }
