@@ -8,6 +8,8 @@ import { SaveStatus } from '../components/HomeBits';
 import type { ComfortFeeling, HomeResponse, MetaOut } from '../contracts';
 import { ko } from '../copy/ko';
 import { oj } from '../onjip/copy';
+import { CoolingToday, modeOf } from '../onjip/Goal';
+import { readLocal } from '../onjip/store';
 import { Mascot } from '../onjip/Mascot';
 import { moodOf } from '../onjip/mood';
 import { useHome } from '../onjip/useHome';
@@ -59,6 +61,11 @@ function FeedbackView({ home, onError }: { home: HomeResponse; onError: (e: unkn
         </button>)}
       </div>
       <SaveStatus status={st} savedText={st.saved ? f.saved(f.options[st.saved as ComfortFeeling].label) : null} onRetry={() => void res.retry('comfort')}/>
+      {chosen && <section className="fb-next" aria-labelledby="fb-next">
+        <h2 id="fb-next">{f.nextTitle}</h2>
+        <CoolingToday home={home} mode={modeOf(readLocal())}/>
+        <p className="type-caption text-sub">{f.recorded}</p>
+      </section>}
       <section className="oj-card" aria-labelledby="fb-recent">
         <h2 id="fb-recent" className="type-caption text-sub">{f.recent}</h2>
         <p className="type-heading">{chosen ? f.options[chosen].label : f.none}</p>

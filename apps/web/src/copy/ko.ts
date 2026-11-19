@@ -363,10 +363,10 @@ export const ko = {
       // [D-030] 금액이 무엇을 기준으로 계산됐는지. 가구가 입력한 값이 있으면 그 사실을 밝힌다.
       basisHousehold: '입력하신 지난달 사용량과 에어컨 소비전력으로 계산했어요. 실제 요금과는 다를 수 있어요.',
       editTariff: '우리 집 값으로 계산하기',
-      savedTitle: '창문 환기로 아낀 시간',
+      savedTitle: '환기로 냉방을 쉰 시간(어림)',
       savedCount: (n: number) => `환기 ${n}번 실천`,
-      savedWon: (won: number) => `약 ${won.toLocaleString('ko-KR')}원 아낀 것으로 보여요`,
-      savedKwh: (kwh: number) => `전기 ${kwh.toFixed(1)}kWh 절약`,
+      savedWon: (won: number) => `약 ${won.toLocaleString('ko-KR')}원 덜 든 것으로 어림돼요`,
+      savedKwh: (kwh: number) => `전기 약 ${kwh.toFixed(1)}kWh 덜 쓴 것으로 어림돼요`,
       savedWonNeedsInput: '우리 집 값을 입력하면 금액을 계산해 드려요',
       protectedTitle: '더위를 피한 건강 보호 시간',
       protectedCount: (n: number) => `냉방 안내 ${n}번 실천`, // 쉼터 안내는 하지 않는다(D-046)

@@ -146,3 +146,7 @@ html[data-theme='dash'] [data-heat='on'] .dash-top { box-shadow: 0 0 0 2px var(-
 html[data-theme='dash']:has([data-heat='on']) body { background: #f7dccb; }
 html[data-theme='dash'] [data-heat='on'] .bottom-nav__item[aria-current='page'] { background: var(--heat-1); color: #fff; }
 html[data-theme='dash'] [data-heat='on'] .dash-alert { background: linear-gradient(90deg, var(--heat-1), var(--heat-2)); color: #fff; }
+
+html[data-theme='dash'] .rp-card { background: #fff; box-shadow: 0 10px 28px rgb(60 70 100 / 0.08); }
+html[data-theme='dash'] .rp-nums li { background: #f4f5f8; }
+html[data-theme='dash'] .gl-hero .gl-hero__row { color: rgb(255 255 255 / 0.9); }

@@ -327,7 +327,7 @@ describe('안심·절약 기록 리포트', () => {
 
   it('우리 집 값으로 계산됐으면(household) 금액과 근거를 보여 주고 계산하기 버튼은 없다', () => {
     render(<ReportCard report={{ ...base, saved_won: 12345, tariff_basis: 'household', tariff_confirmed: true }} onEditTariff={() => {}}/>);
-    expect(screen.getByText('약 12,345원 아낀 것으로 보여요')).toBeInTheDocument();
+    expect(screen.getByText(ko.history.report.savedWon(12345))).toBeInTheDocument(); // '덜 든 것으로 어림돼요'처럼 단정하지 않는 표현
     expect(screen.getByText(ko.history.report.basisHousehold)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: ko.history.report.editTariff })).not.toBeInTheDocument();
   });

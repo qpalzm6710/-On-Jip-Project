@@ -113,20 +113,19 @@ describe('이번 달 전기요금 목표', () => {
     fireEvent.click(screen.getByRole('button', { name: oj.goal.save }));
     expect(readLocal()).toMatchObject({ savingGoalWon: 12000, lastMonthBillWon: 62000 });
   });
-  it('홈: 목표 카드가 가장 크게 보이고, 쓴 요금은 지어내지 않고 집계 전·서버 연동 필요로 표시한다', async () => {
+  it('홈: 목표 카드가 가장 크게 보이고, 받을 수 없는 요금은 지어내지도 개발용 문구로 알리지도 않는다', async () => {
     writeLocal({ savingGoalWon: 50000, lastMonthBillWon: 62000 });
     stub();
     render(<MemoryRouter initialEntries={['/home']}><App/></MemoryRouter>);
     expect(await screen.findByText(oj.goal.monthTitle(new Date().getMonth() + 1))).toBeInTheDocument();
     expect(screen.getAllByText('50,000원').length).toBeGreaterThan(0);
-    expect(screen.getByText(oj.goal.meter.title)).toBeInTheDocument();
+    expect(screen.getByText(oj.goal.monthTitle(new Date().getMonth() + 1))).toBeInTheDocument();
     expect(screen.getByText(oj.goal.today.title)).toBeInTheDocument();
     expect(screen.getByText(oj.goal.meter.lower('12,000원'))).toBeInTheDocument(); // 입력한 두 값의 차이만 계산한다
-    expect(screen.getByText(oj.goal.meter.pending)).toBeInTheDocument();
-    expect(screen.getAllByText(oj.goal.tagPending).length).toBeGreaterThan(0);
-    expect(screen.getByRole('img', { name: oj.goal.meter.pending })).toBeInTheDocument(); // 막대는 비어 있다(지어낸 진행률 없음)
+    expect(screen.queryByText(/서버 연동|집계 전|예상 전기요금/)).toBeNull(); // 개발용 문구가 사용자 화면에 없다
+    expect(document.querySelector('.gl-meter__bar')).toBeNull(); // 실제 요금 데이터가 없으면 진행률 막대도 없다
   });
-  it('홈: 목표가 없으면 설정 카드가 먼저 나오고, 칩을 고르면 바로 시작된다. 지난달 요금이 없으면 비교하지 않는다', async () => {
+  it('홈: 목표가 없으면 설정 카드가 먼저 나오고, 금액을 입력하면 바로 시작된다. 지난달 요금이 없으면 비교하지 않는다', async () => {
     writeLocal({ savingGoalWon: null, goalMonth: null });
     stub();
     render(<MemoryRouter initialEntries={['/home']}><App/></MemoryRouter>);
@@ -135,7 +134,7 @@ describe('이번 달 전기요금 목표', () => {
     fireEvent.change(screen.getByLabelText(oj.goal.inputLabel), { target: { value: '70000' } });
     fireEvent.click(start);
     expect(readLocal()).toMatchObject({ savingGoalWon: 70000, useMode: 'saving' });
-    expect(await screen.findByText(oj.goal.meter.title)).toBeInTheDocument();
+    expect(await screen.findByText(oj.goal.monthTitle(new Date().getMonth() + 1))).toBeInTheDocument();
     expect(screen.queryByText(/낮은 목표|높은 목표/)).toBeNull(); // 지난달 요금을 적지 않으면 비교하지 않는다
   });
   it('달이 바뀌면 이번 달 목표를 다시 정하도록 권한다', async () => {
@@ -211,7 +210,9 @@ describe('리포트 탭·난방 제외', () => {
     render(<MemoryRouter initialEntries={['/report']}><App/></MemoryRouter>);
     expect(await screen.findByRole('heading', { name: oj.report.title })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: '리포트' })).toHaveAttribute('aria-current', 'page');
-    expect(await screen.findByRole('heading', { name: ko.history.report.title(7) })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: oj.goal.report.behaviorTitle })).toBeInTheDocument(); // 냉방 행동 영역
+    expect(await screen.findByText(oj.goal.report.counts.ventilation)).toBeInTheDocument();
+    expect(screen.queryByText(/서버 연동|집계 전/)).toBeNull();
   });
   it('우리 집 설정에 난방 항목이 없다', async () => {
     const home = makeMockHome('ventilate_ok');
@@ -370,7 +371,6 @@ describe('새 디자인(대시보드)', () => {
     const card = container.querySelector('.tc--detail') as HTMLElement;
     expect(within(card).getAllByText(oj.dash.thermal.pendingText).length).toBeGreaterThan(0);
     expect(within(card).queryByRole('heading', { name: oj.dash.thermal.periodsTitle })).toBeNull();
-    expect(screen.getByText(oj.dash.factors.liveNote)).toBeInTheDocument();
     setTheme('classic');
   });
   it('시간대별 화면: 예보 시간만큼 막대가 그려지고 가장 더운 시간이 강조된다', async () => {
@@ -395,7 +395,7 @@ describe('사용 모드와 목표 연결', () => {
     writeLocal({ useMode: 'saving', savingGoalWon: 50000 });
     stub();
     render(<MemoryRouter initialEntries={['/home']}><App/></MemoryRouter>);
-    expect(await screen.findByText(oj.goal.meter.title)).toBeInTheDocument();
+    expect(await screen.findByText(oj.goal.monthTitle(new Date().getMonth() + 1))).toBeInTheDocument();
     expect(screen.getByText(oj.goal.today.title)).toBeInTheDocument();
     expect(screen.queryByText(oj.goal.comfortToday.title)).toBeNull();
   });
@@ -404,7 +404,7 @@ describe('사용 모드와 목표 연결', () => {
     stub();
     render(<MemoryRouter initialEntries={['/home']}><App/></MemoryRouter>);
     expect(await screen.findByText(oj.goal.comfortToday.title)).toBeInTheDocument();
-    expect(screen.queryByText(oj.goal.meter.title)).toBeNull();
+    expect(screen.queryByText(oj.goal.monthTitle(new Date().getMonth() + 1))).toBeNull();
     expect(screen.queryByText(oj.goal.start)).toBeNull();
     expect(screen.getByText('맞바람으로 쾌적하게')).toBeInTheDocument(); // 쾌적함 중심 칩
   });
@@ -414,13 +414,13 @@ describe('사용 모드와 목표 연결', () => {
     render(<MemoryRouter initialEntries={['/home']}><App/></MemoryRouter>);
     const group = await screen.findByRole('group', { name: oj.mode.toggle.label });
     expect(within(group).getByRole('button', { name: oj.mode.toggle.saving })).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByText(oj.goal.meter.title)).toBeInTheDocument();
+    expect(screen.getByText(oj.goal.monthTitle(new Date().getMonth() + 1))).toBeInTheDocument();
     fireEvent.click(within(group).getByRole('button', { name: oj.mode.toggle.comfort }));
-    expect(screen.queryByText(oj.goal.meter.title)).toBeNull(); // 목표 화면이 사라진다
+    expect(screen.queryByText(oj.goal.monthTitle(new Date().getMonth() + 1))).toBeNull(); // 목표 화면이 사라진다
     expect(screen.getByText(oj.goal.comfortToday.title)).toBeInTheDocument();
     expect(readLocal()).toMatchObject({ useMode: 'comfort', savingGoalWon: 50000 }); // 목표 보존
     fireEvent.click(within(group).getByRole('button', { name: oj.mode.toggle.saving }));
-    expect(screen.getByText(oj.goal.meter.title)).toBeInTheDocument(); // 다시 나타난다
+    expect(screen.getByText(oj.goal.monthTitle(new Date().getMonth() + 1))).toBeInTheDocument(); // 다시 나타난다
     expect(screen.getAllByText('50,000원').length).toBeGreaterThan(0);
   });
   it('홈의 모드 전환 버튼: 목표가 없을 때 비용 절감을 누르면 목표를 바로 정하는 카드가 나온다', async () => {
@@ -436,12 +436,12 @@ describe('사용 모드와 목표 연결', () => {
     writeLocal({ useMode: 'saving', savingGoalWon: 50000 });
     vi.stubGlobal('fetch', vi.fn((p: string) => Promise.resolve(p.endsWith('/meta') ? response(mockMeta) : response(homeWith('demo', fc('demo'), 'heat_alert')))));
     const hot = render(<MemoryRouter initialEntries={['/home']}><App/></MemoryRouter>);
-    await screen.findByText(oj.goal.meter.title);
+    await screen.findByText(oj.goal.monthTitle(new Date().getMonth() + 1));
     expect(hot.container.querySelector('[data-heat="on"]')).not.toBeNull();
     hot.unmount();
     vi.stubGlobal('fetch', vi.fn((p: string) => Promise.resolve(p.endsWith('/meta') ? response(live) : response(homeWith('live', fc('live'))))));
     const calm = render(<MemoryRouter initialEntries={['/home']}><App/></MemoryRouter>);
-    await screen.findByText(oj.goal.meter.title);
+    await screen.findByText(oj.goal.monthTitle(new Date().getMonth() + 1));
     expect(calm.container.querySelector('[data-heat="on"]')).toBeNull(); // 평상시에는 폭염 색이 없다
   });
   it('쾌적함 우선 모드의 리포트: 전기요금 목표·예상 요금 카드를 숨긴다', async () => {
@@ -449,8 +449,8 @@ describe('사용 모드와 목표 연결', () => {
     stub();
     render(<MemoryRouter initialEntries={['/report']}><App/></MemoryRouter>);
     expect(await screen.findByRole('heading', { name: oj.report.title })).toBeInTheDocument();
-    expect(screen.queryByText(oj.goal.meter.title)).toBeNull();
-    expect(screen.queryByText(oj.goal.report.forecastTitle)).toBeNull();
+    expect(screen.queryByText(oj.goal.monthTitle(new Date().getMonth() + 1))).toBeNull();
+    expect(screen.queryByText(oj.goal.report.moneyTitle)).toBeNull(); // 전기요금 영역 숨김
   });
   it('모드를 바꾸면 홈이 달라지고, 바꿔도 정해 둔 목표 금액은 보존된다', async () => {
     writeLocal({ useMode: 'saving', savingGoalWon: 50000 });
@@ -478,5 +478,58 @@ describe('사용 모드와 목표 연결', () => {
     expect(stored).toMatchObject({ useMode: 'saving', savingGoalWon: 70000 }); // 저장소에 실제로 들어 있다
     render(<MemoryRouter initialEntries={['/report']}><App/></MemoryRouter>); // 다른 화면에서도 같은 목표
     expect((await screen.findAllByText('70,000원')).length).toBeGreaterThan(0);
+  });
+});
+
+describe('데이터 신뢰성·리포트 구분·체감 안내', () => {
+  const rep = (extra = {}) => ({ report_version: 'v', period_days: 7, ventilation_done_count: 3, saved_cooling_minutes: 90, protected_minutes: 30, protective_done_count: 2, comfort_total: 4, comfort_ok_count: 3, comfort_ok_rate: 0.75, hot_to_ok_count: 2, saved_won: null, tariff_basis: null, ...extra });
+  const stub = (report: object = rep(), home = homeWith('live', fc('live'))) => vi.stubGlobal('fetch', vi.fn((p: string, init?: RequestInit) => Promise.resolve(p.endsWith('/meta') ? response(live) : p.endsWith('/report') ? response(report) : p.endsWith('/comfort-feedback') ? response({ comfort_feedback_id: 'c1', recommendation_id: 'mock-recommendation-1', feeling: JSON.parse(String(init?.body)).feeling, created_at: 'x', duplicate: false }, 201) : response(home))));
+  it('리포트는 전기요금과 냉방 행동을 나눠 보여 주고, 실제 기록 횟수와 응답으로 알 수 있는 달라진 점만 쓴다', async () => {
+    writeLocal({ useMode: 'saving', savingGoalWon: 50000, lastMonthBillWon: 62000 });
+    stub();
+    render(<MemoryRouter initialEntries={['/report']}><App/></MemoryRouter>);
+    expect(await screen.findByRole('heading', { name: oj.goal.report.moneyTitle })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: oj.goal.report.behaviorTitle })).toBeInTheDocument();
+    expect(screen.getByText(oj.goal.report.billLine('62,000원'))).toBeInTheDocument(); // 내가 입력한 값
+    expect(await screen.findByText('3회')).toBeInTheDocument(); // 환기 실천
+    expect(screen.getByText(oj.goal.report.hotToOk(2))).toBeInTheDocument();
+    expect(screen.getByText(oj.goal.report.okRate(75))).toBeInTheDocument();
+    expect(screen.queryByText(/아낀|절약했|서버 연동|집계 전/)).toBeNull(); // 절약을 단정하거나 개발용 문구를 쓰지 않는다
+  });
+  it('리포트: 우리 집 값으로 계산된 금액만 추정으로 보여 주고, 아니면 금액을 만들지 않는다', async () => {
+    writeLocal({ useMode: 'saving', savingGoalWon: 50000 });
+    stub(rep({ saved_won: 1500, tariff_basis: 'assumed' }));
+    const a = render(<MemoryRouter initialEntries={['/report']}><App/></MemoryRouter>);
+    await screen.findByText('3회');
+    expect(screen.queryByText(/1,500원/)).toBeNull(); // 평균 기준 금액은 쓰지 않는다
+    a.unmount();
+    stub(rep({ saved_won: 1500, tariff_basis: 'household' }));
+    render(<MemoryRouter initialEntries={['/report']}><App/></MemoryRouter>);
+    expect(await screen.findByText(oj.goal.report.estimateWon('1,500원'))).toBeInTheDocument();
+    expect(screen.getAllByText(oj.goal.tagEstimate).length).toBeGreaterThan(0); // '추정' 표시
+  });
+  it('리포트: 기록이 없으면 빈 상태만 보여 주고 숫자를 만들지 않는다', async () => {
+    writeLocal({ useMode: 'comfort' });
+    stub(rep({ ventilation_done_count: 0, protective_done_count: 0, comfort_total: 0, comfort_ok_rate: null, hot_to_ok_count: 0 }));
+    render(<MemoryRouter initialEntries={['/report']}><App/></MemoryRouter>);
+    expect(await screen.findByText(oj.goal.report.empty)).toBeInTheDocument();
+    expect(screen.queryByText(oj.goal.report.moneyTitle)).toBeNull(); // 쾌적함 우선에서는 전기요금 영역 없음
+  });
+  it('체감을 고르면 지금 받을 수 있는 안내(오늘의 냉방)를 보여 주고, 응답이 기록된다고만 말한다', async () => {
+    writeLocal({ useMode: 'saving', savingGoalWon: 50000 });
+    stub();
+    render(<MemoryRouter initialEntries={['/feedback']}><App/></MemoryRouter>);
+    expect(screen.queryByText(oj.feedback.nextTitle)).toBeNull(); // 고르기 전에는 없다
+    fireEvent.click(await screen.findByRole('button', { name: oj.feedback.options.hot.label }));
+    expect(await screen.findByText(oj.feedback.nextTitle)).toBeInTheDocument();
+    expect(screen.getByText(oj.goal.today.title)).toBeInTheDocument();
+    expect(screen.getByText(oj.feedback.recorded)).toBeInTheDocument();
+    expect(screen.queryByText(/맞춤|개인화/)).toBeNull(); // 아직 없는 기능을 약속하지 않는다
+  });
+  it('오늘의 냉방 안내는 행동과 함께 짧은 이유를 보여 준다', async () => {
+    writeLocal({ useMode: 'saving', savingGoalWon: 50000 });
+    stub(rep(), homeWith('live', fc('live'), 'ventilate_ok'));
+    render(<MemoryRouter initialEntries={['/home']}><App/></MemoryRouter>);
+    expect(await screen.findByText(oj.goal.why('바깥이 더 시원해요'))).toBeInTheDocument();
   });
 });

@@ -1,6 +1,6 @@
 // 이번 달 전기요금 목표: 입력·표시 조각. 온집의 기준값이며 이 기기에만 저장한다(서버에 필드가 없다).
 // 첫 화면에는 목표 카드(목표 금액 + 목표 관리 막대)와 오늘의 냉방 상태만 둔다. 문장 대신 숫자·아이콘·막대로 보여 준다.
-// 입력하지 않은 값은 지어내지 않는다. 예상 전기요금은 서버가 집계해 주기 전까지 '집계 전'으로 비워 둔다.
+// 입력하지 않은 값은 지어내지 않는다. 이번 달 쓴(예상) 요금은 받을 수 있을 때만 막대로 그리고, 없으면 막대도 안내 문구도 두지 않는다.
 import { useId, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Button, Icon } from '../components/basics';
@@ -11,6 +11,7 @@ import { oj } from './copy';
 import { heatAlert } from './heat';
 import { Mascot } from './Mascot';
 import { moodOf, weatherKindOf } from './mood';
+import { reasonOf } from './reason';
 import { readLocal, writeLocal, type OnjipLocal, type UseMode } from './store';
 import { useTheme } from './theme';
 import { WeatherIcon } from './WeatherIcon';
@@ -34,10 +35,11 @@ export function saveGoal(goal: number, bill: number | null): OnjipLocal {
   return writeLocal({ savingGoalWon: goal, goalMonth: thisMonth(), lastMonthBillWon: bill, useMode: 'saving' });
 }
 
-export type TagKind = 'input' | 'estimate' | 'pending' | 'server';
+// 값의 출처 표시: 내가 입력한 값 / 응답으로 어림한 추정. 개발용 표현(서버 연동 필요 등)은 사용자 화면에 두지 않는다.
+export type TagKind = 'input' | 'estimate';
 export function DataTag({ kind }: { kind: TagKind }) {
   const t = oj.goal;
-  return <span className={`gl-tag gl-tag--${kind}`}>{kind === 'input' ? t.tagInput : kind === 'estimate' ? t.tagEstimate : kind === 'server' ? t.tagServer : t.tagPending}</span>;
+  return <span className={`gl-tag gl-tag--${kind}`}>{kind === 'input' ? t.tagInput : t.tagEstimate}</span>;
 }
 
 /** 목표 금액 입력(큰 입력 칸에 직접 입력 + 선택 입력인 지난달 요금). 금액 선택 버튼은 두지 않는다. 값은 부모가 들고 있다. */
@@ -113,7 +115,7 @@ export function GoalSetup({ onSaved }: { onSaved: (l: OnjipLocal) => void }) {
   </section>;
 }
 
-/** 목표 카드: 큰 목표 금액 + 목표 관리(막대). spent가 있을 때만 예상 요금과 진행률을 그린다(지금은 서버가 주지 않아 '집계 전'). */
+/** 목표 카드: 큰 목표 금액 한 줄. 막대는 이번 달 요금(spent)을 실제로 받을 수 있을 때만 그린다(지금은 없어서 두지 않는다). */
 export function GoalCard({ goal, month, bill, spent = null, onKeep }: { goal: number; month: string | null; bill: number | null; spent?: number | null; onKeep: (l: OnjipLocal) => void }) {
   const t = oj.goal, m = t.meter;
   const stale = month !== thisMonth();
@@ -123,18 +125,14 @@ export function GoalCard({ goal, month, bill, spent = null, onKeep }: { goal: nu
     <GoalArt/>
     <p id="gl-hero-title" className="gl-hero__eyebrow">{t.monthTitle(new Date().getMonth() + 1)}</p>
     <p className="gl-hero__goal">{won(goal)}</p>
-    <div className="gl-meter">
-      <div className="gl-meter__head"><b>{m.title}</b>{spent === null ? <DataTag kind="pending"/> : <DataTag kind="estimate"/>}</div>
-      <div className="gl-meter__bar" role="img" aria-label={pct !== null ? m.vsGoal(pct) : m.pending}><span style={{ width: `${pct ?? 0}%` }}/></div>
-      <div className="gl-meter__nums">
-        <span>{spent !== null ? <><b>{won(spent)}</b> {m.expected}</> : <>{m.expected} <b className="gl-muted">{m.pending}</b></>}</span>
-        <span>{pct !== null ? m.vsGoal(pct) : m.goalOf(won(goal))}</span>
-      </div>
-      {diff !== null && <p className="gl-meter__note">{diff === 0 ? m.same : diff > 0 ? m.lower(won(diff)) : m.higher(won(-diff))}</p>}
-      {stale
-        ? <div className="gl-meter__row"><span>{t.newMonth}</span><button type="button" className="gl-link" onClick={() => onKeep(writeLocal({ goalMonth: thisMonth() }))}>{t.keep(won(goal))}</button></div>
-        : <div className="gl-meter__row"><span>{m.changeRow}</span><Link to="/mode" className="gl-link">{m.changeLink}<Icon name="arrow" size={14}/></Link></div>}
-    </div>
+    {diff !== null && <p className="gl-hero__note">{diff === 0 ? m.same : diff > 0 ? m.lower(won(diff)) : m.higher(won(-diff))}</p>}
+    {spent !== null && pct !== null && <div className="gl-meter">
+      <div className="gl-meter__bar" role="img" aria-label={m.vsGoal(pct)}><span style={{ width: `${pct}%` }}/></div>
+      <div className="gl-meter__nums"><span><b>{won(spent)}</b> {m.expected}</span><span>{m.vsGoal(pct)}</span></div>
+    </div>}
+    {stale
+      ? <div className="gl-hero__row"><span>{t.newMonth}</span><button type="button" className="gl-hero__link" onClick={() => onKeep(writeLocal({ goalMonth: thisMonth() }))}>{t.keep(won(goal))}</button></div>
+      : <Link to="/mode" className="gl-hero__link">{m.changeLink}<Icon name="chevronRight" size={16}/></Link>}
   </section>;
 }
 
@@ -150,6 +148,7 @@ export function CoolingToday({ home, mode = 'saving' }: { home: HomeResponse; mo
     <div className="gl-today__body">
       <p id="gl-today-title" className="gl-today__cap">{t.title}</p>
       <p className="gl-today__now">{headline(home).title}</p>
+      {reasonOf(home) && <p className="gl-today__why">{oj.goal.why(reasonOf(home)!)}</p>}
       <ul className="gl-chipsrow">{tips.map(x => <li key={x}><Icon name="check" size={14}/>{x}</li>)}</ul>
     </div>
     {heatAlert(home) && <p className="gl-health" role="note"><Icon name="flame" size={18}/>{oj.goal.healthFirst}</p>}

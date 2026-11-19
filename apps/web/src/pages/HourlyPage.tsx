@@ -75,7 +75,7 @@ export function HourlyPage({ meta, onError }: { meta: MetaOut; onError: (e: unkn
       <section className="dash-card" aria-labelledby="dash-factors">
         <div className="dash-card__head"><h2 id="dash-factors">{f.title}</h2></div>
         <ul className="hc-factors">{factors.map(x => <li key={x.label} className={x.on ? 'is-on' : undefined}><span>{x.label}</span><b>{x.value}</b></li>)}</ul>
-        <p className="gl-hint">{prediction.kind === 'sample' ? f.sampleNote : f.liveNote}</p>
+        {prediction.kind === 'sample' && <p className="gl-hint">{f.sampleNote}</p>}
       </section>
     </main>
     <BottomNav current="home"/>

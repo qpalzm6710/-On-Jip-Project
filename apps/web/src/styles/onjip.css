@@ -372,3 +372,23 @@ html:has([data-heat='on']) body { background: #f7dccb; }
 .tc__link b { font: 500 0.9375rem/1.4 var(--v3-font); }
 .tc__link small { font: 400 0.75rem/1.4 var(--v3-font); color: var(--v3-text-sub); }
 .oj-hero__temp--level { font-size: 3.25rem; letter-spacing: -0.03em; }
+
+/* 목표 카드(간결판): 금액 한 줄 + 링크 */
+.gl-hero__note { font: 400 0.8125rem/1.4 var(--v3-font); opacity: 0.9; }
+.gl-hero__row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; font: 400 0.8125rem/1.4 var(--v3-font); }
+.gl-today__why { font: 400 0.75rem/1.4 var(--v3-font); color: var(--v3-text-sub); }
+.tc-periods li.is-now .tc-lv { box-shadow: 0 0 0 2px var(--v3-action-primary); }
+/* 리포트: 전기요금 / 냉방 행동 */
+.rp-card { display: flex; flex-direction: column; gap: 10px; padding: 16px 18px; border-radius: 24px; background: var(--v3-bg-muted); }
+.rp-card h2 { font: 500 1rem/1.4 var(--v3-font); }
+.rp-goal { font: 500 2rem/1.15 var(--v3-font); letter-spacing: -0.03em; }
+.rp-cap { font: 400 0.8125rem/1.4 var(--v3-font); color: var(--v3-text-sub); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.rp-line { font: 400 0.875rem/1.5 var(--v3-font); color: var(--v3-text-body); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.rp-nums { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.rp-nums li { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 16px; background: #fff; }
+.rp-nums b { font: 500 1.5rem/1.2 var(--v3-font); letter-spacing: -0.02em; }
+.rp-nums span { font: 400 0.75rem/1.4 var(--v3-font); color: var(--v3-text-sub); }
+.rp-sub { font: 500 0.9375rem/1.4 var(--v3-font); margin-top: 4px; }
+.rp-changes { display: flex; flex-direction: column; gap: 4px; font: 400 0.875rem/1.5 var(--v3-font); color: var(--v3-text-body); }
+.fb-next { display: flex; flex-direction: column; gap: 8px; }
+.fb-next h2 { font: 500 1rem/1.4 var(--v3-font); }

@@ -5,13 +5,14 @@ import { Link } from 'react-router-dom';
 import { Icon } from '../components/basics';
 import { degrees } from '../format';
 import { oj } from './copy';
-import type { ThermalView } from './thermal';
+import { periodOf, type ThermalView } from './thermal';
 import { WeatherIcon, type WeatherKind } from './WeatherIcon';
 
 function Periods({ view }: { view: ThermalView }) {
   const t = oj.dash.thermal;
+  const now = periodOf(new Date().toISOString()); // 지금이 속한 시간대를 표시해 현재 열환경과 시간대별 변화를 이어 준다
   return <ul className="tc-periods" aria-label={t.periodsTitle}>
-    {view.periods.map(p => <li key={p.key}><span>{t.periods[p.key]}</span><b className={`tc-lv tc-lv--${p.level ?? 'none'}`}>{p.level ? t.levels[p.level] : '–'}</b></li>)}
+    {view.periods.map(p => <li key={p.key} className={p.key === now ? 'is-now' : undefined}><span>{t.periods[p.key]}{p.key === now && <small> {t.now}</small>}</span><b className={`tc-lv tc-lv--${p.level ?? 'none'}`}>{p.level ? t.levels[p.level] : '–'}</b></li>)}
   </ul>;
 }
 
@@ -36,7 +37,7 @@ export function ThermalCard({ view, outdoor, icon = 'cloud', variant = 'home', d
       </div>
       {hasPeriods && <><h3 className="tc__sub">{t.periodsTitle}</h3><Periods view={view}/></>}
       {tip && <><h3 className="tc__sub">{t.tipTitle}</h3><p className="tc__tip">{tip}</p></>}
-      <p className="gl-hint">{sample ? t.sampleNote : view.source === 'server' ? t.serverNote : t.pendingText}</p>
+      <p className="gl-hint">{sample ? t.sampleNote : view.source === 'server' ? t.serverNote : ''}</p>
     </section>;
   }
   return <section className={`tc tc--${lv ?? 'none'}`} aria-labelledby="tc-title">
