@@ -174,7 +174,6 @@ export const oj = {
       '더운 시간대에는 쉬는 시간을 자주 가져요.',
       '어지럽거나 메스꺼우면 시원한 곳에서 쉬고, 증상이 심하면 119에 연락해요.',
     ],
-    sheltersFallback: '근처 무더위쉼터는 폭염 주의 상황에서 안내해 드려요.',
   },
   feedback: {
     title: '지금 집 안은 어때요?',
@@ -254,7 +253,7 @@ export const oj = {
   goal: {
     eyebrow: '이번 달 전기요금 목표', title: '이번 달 목표 금액', lead: '그 안에서 냉방을 도와드려요.',
     inputLabel: '이번 달 전기요금 목표', inputPlaceholder: '예: 50000', won: '원',
-    chipsLabel: '자주 고르는 금액', hint: '언제든 바꿀 수 있어요.',
+    hint: '직접 입력해 주세요. 언제든 바꿀 수 있어요.',
     billSummary: '지난달 전기요금 (선택)', billLabel: '지난달 전기요금',
     start: '시작하기', save: '저장', next: '다음', required: '목표를 정해 주세요',
     monthTitle: (m: number) => `${m}월 나의 냉방 목표`, change: '목표 바꾸기',

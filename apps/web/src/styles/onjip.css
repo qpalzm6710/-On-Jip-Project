@@ -214,9 +214,6 @@ a.oj-note { text-decoration: none; }
 .gl-field__row--big input { min-height: 64px; font-size: 1.75rem; letter-spacing: -0.02em; }
 .gl-field__row span { font: 500 1rem/1 var(--v3-font); color: var(--v3-text-body); }
 .gl-field__row input:focus-visible { outline: 2px solid var(--v3-action-primary); outline-offset: 2px; }
-.gl-chips { display: flex; flex-wrap: wrap; gap: 8px; }
-.gl-chip { min-height: 44px; padding: 0 16px; border: 1px solid var(--v3-line-strong); border-radius: 99px; background: #fff; color: var(--v3-text-strong); font: 500 0.9375rem/1 var(--v3-font); }
-.gl-chip.is-on { background: var(--v3-action-primary); border-color: var(--v3-action-primary); color: #fff; }
 .gl-hint { font: 400 0.8125rem/1.5 var(--v3-font); color: var(--v3-text-sub); }
 .gl-more { border-radius: 16px; background: rgb(255 255 255 / 0.6); padding: 10px 14px; }
 .gl-more summary { cursor: pointer; font: 500 0.875rem/1.5 var(--v3-font); color: var(--v3-text-body); }

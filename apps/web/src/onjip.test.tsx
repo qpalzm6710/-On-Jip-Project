@@ -74,9 +74,9 @@ describe('시작·동의 흐름', () => {
     expect(await screen.findByRole('heading', { name: oj.mode.title })).toBeInTheDocument(); // 다음은 사용 모드
     const next = screen.getByRole('button', { name: oj.mode.next });
     expect(next).toBeDisabled(); // 비용 절감 모드(기본)에서는 목표를 정하기 전에는 넘어갈 수 없다
-    fireEvent.click(screen.getByRole('button', { name: '50,000원' })); // 자주 고르는 금액
-    expect(screen.getByLabelText(oj.goal.inputLabel)).toHaveValue('50,000');
+    expect(screen.queryByRole('button', { name: /^d{1,3}(,d{3})*원$/ })).toBeNull(); // 금액 선택 버튼은 없다
     fireEvent.change(screen.getByLabelText(oj.goal.inputLabel), { target: { value: '65000' } }); // 직접 입력
+    expect(screen.getByLabelText(oj.goal.inputLabel)).toHaveValue('65,000'); // 천 단위 쉼표로 보여 준다
     fireEvent.click(next);
     expect(readLocal()).toMatchObject({ useMode: 'saving', savingGoalWon: 65000, lastMonthBillWon: null, interests: null }); // 지난달 요금은 선택, 관심 정보는 나중에
     expect(await screen.findByRole('heading', { name: oj.setup.dong.title })).toBeInTheDocument();
@@ -132,7 +132,7 @@ describe('이번 달 전기요금 목표', () => {
     render(<MemoryRouter initialEntries={['/home']}><App/></MemoryRouter>);
     const start = await screen.findByRole('button', { name: oj.goal.start });
     expect(start).toBeDisabled();
-    fireEvent.click(screen.getByRole('button', { name: '70,000원' }));
+    fireEvent.change(screen.getByLabelText(oj.goal.inputLabel), { target: { value: '70000' } });
     fireEvent.click(start);
     expect(readLocal()).toMatchObject({ savingGoalWon: 70000, useMode: 'saving' });
     expect(await screen.findByText(oj.goal.meter.title)).toBeInTheDocument();
@@ -471,7 +471,7 @@ describe('사용 모드와 목표 연결', () => {
     writeLocal({ useMode: 'saving', savingGoalWon: null, goalMonth: null });
     stub();
     const a = render(<MemoryRouter initialEntries={['/home']}><App/></MemoryRouter>);
-    fireEvent.click(await screen.findByRole('button', { name: '70,000원' }));
+    fireEvent.change(await screen.findByLabelText(oj.goal.inputLabel), { target: { value: '70000' } });
     fireEvent.click(screen.getByRole('button', { name: oj.goal.start }));
     a.unmount();
     const stored = JSON.parse(window.localStorage.getItem('onjip.local.v1') ?? '{}');

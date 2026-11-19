@@ -369,7 +369,7 @@ export const ko = {
       savedKwh: (kwh: number) => `전기 ${kwh.toFixed(1)}kWh 절약`,
       savedWonNeedsInput: '우리 집 값을 입력하면 금액을 계산해 드려요',
       protectedTitle: '더위를 피한 건강 보호 시간',
-      protectedCount: (n: number) => `냉방·쉼터 안내 ${n}번 실천`,
+      protectedCount: (n: number) => `냉방 안내 ${n}번 실천`, // 쉼터 안내는 하지 않는다(D-046)
       comfortTitle: '집 안이 딱 좋았던 비율',
       comfortRate: (pct: number) => `${pct}%`,
       comfortNone: '아직 체감을 남기지 않으셨어요',

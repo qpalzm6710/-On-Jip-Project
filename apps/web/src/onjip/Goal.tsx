@@ -16,7 +16,6 @@ import { useTheme } from './theme';
 import { WeatherIcon } from './WeatherIcon';
 
 export const GOAL_MAX = 10_000_000;
-export const GOAL_CHIPS = [30_000, 50_000, 70_000, 100_000];
 export const won = (n: number) => `${Math.round(n).toLocaleString('ko-KR')}원`;
 export const thisMonth = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 /** 입력 칸 문자열 → 금액. 비었거나 올바르지 않으면 null */
@@ -41,11 +40,10 @@ export function DataTag({ kind }: { kind: TagKind }) {
   return <span className={`gl-tag gl-tag--${kind}`}>{kind === 'input' ? t.tagInput : kind === 'estimate' ? t.tagEstimate : kind === 'server' ? t.tagServer : t.tagPending}</span>;
 }
 
-/** 목표 금액 입력(큰 입력 칸 + 자주 고르는 금액 + 선택 입력인 지난달 요금). 값은 부모가 들고 있다. */
+/** 목표 금액 입력(큰 입력 칸에 직접 입력 + 선택 입력인 지난달 요금). 금액 선택 버튼은 두지 않는다. 값은 부모가 들고 있다. */
 export function GoalPicker({ goal, bill, onGoal, onBill }: { goal: string; bill: string; onGoal: (v: string) => void; onBill: (v: string) => void }) {
   const t = oj.goal;
   const id = useId();
-  const cur = parseGoal(goal);
   const digits = (v: string) => v.replace(/[^0-9]/g, '');
   return <div className="gl-picker">
     <div className="gl-field">
@@ -55,9 +53,6 @@ export function GoalPicker({ goal, bill, onGoal, onBill }: { goal: string; bill:
           aria-describedby={`${id}-hint`} onChange={e => onGoal(digits(e.target.value))}/>
         <span aria-hidden="true">{t.won}</span>
       </div>
-    </div>
-    <div className="gl-chips" role="group" aria-label={t.chipsLabel}>
-      {GOAL_CHIPS.map(c => <button key={c} type="button" className={`gl-chip${cur === c ? ' is-on' : ''}`} aria-pressed={cur === c} onClick={() => onGoal(String(c))}>{won(c)}</button>)}
     </div>
     <p id={`${id}-hint`} className="gl-hint">{t.hint}</p>
     <details className="gl-more">
