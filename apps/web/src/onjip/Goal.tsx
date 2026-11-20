@@ -167,11 +167,15 @@ export function ModeToggle({ mode, onChange }: { mode: UseMode; onChange: (m: Us
   </div>;
 }
 
-/** 홈 맨 위 묶음. 비용 절감 모드: 목표 카드(없으면 목표 설정) → 오늘의 냉방 상태. 쾌적함 우선 모드: 목표 영역 없이 오늘의 실내 쾌적함만. */
+/**
+ * 홈 맨 위 묶음. 비용 절감 모드: 목표 카드(없으면 목표 설정) → 오늘의 냉방 상태. 쾌적함 우선 모드: 목표 영역 없이 오늘의 실내 쾌적함만.
+ * 위험 단계(heatAlert)에서는 모드와 상관없이 모드 전환·목표·요금을 보이지 않고 건강 안내만 남긴다. 저장해 둔 모드와 목표는 지우지 않는다.
+ */
 export function GoalSection({ home }: { home: HomeResponse }) {
   const [local, setLocal] = useState(readLocal);
   const goal = local.savingGoalWon;
   const mode = modeOf(local);
+  if (heatAlert(home)) return <div className="gl-section"><CoolingToday home={home} mode="comfort"/></div>;
   return <div className="gl-section">
     <ModeToggle mode={mode} onChange={m => setLocal(writeLocal({ useMode: m }))}/>
     {mode === 'saving' && (goal === null ? <GoalSetup onSaved={setLocal}/> : <GoalCard goal={goal} month={local.goalMonth} bill={local.lastMonthBillWon} onKeep={setLocal}/>)}

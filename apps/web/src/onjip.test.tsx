@@ -517,12 +517,16 @@ describe('사용 모드와 목표 연결', () => {
     fireEvent.click(within(group).getByRole('button', { name: oj.mode.toggle.saving }));
     expect(screen.getByRole('button', { name: oj.goal.start })).toBeDisabled();
   });
-  it('폭염 권고일 때만 홈이 폭염 색(data-heat)으로 바뀐다', async () => {
+  it('위험 단계일 때만 홈이 폭염 색(data-heat)으로 바뀌고, 그동안에는 목표·요금과 모드 전환을 보이지 않는다', async () => {
     writeLocal({ useMode: 'saving', savingGoalWon: 50000 });
     vi.stubGlobal('fetch', vi.fn((p: string) => Promise.resolve(p.endsWith('/meta') ? response(mockMeta) : response(homeWith('demo', fc('demo'), 'heat_alert')))));
     const hot = render(<MemoryRouter initialEntries={['/home']}><App/></MemoryRouter>);
-    await screen.findByText(oj.goal.meter.title);
+    await screen.findByText(oj.goal.healthFirst);
     expect(hot.container.querySelector('[data-heat="on"]')).not.toBeNull();
+    expect(screen.queryByText(oj.goal.meter.title)).toBeNull(); // 건강 안내보다 요금이 먼저 보이지 않게
+    expect(screen.queryByRole('group', { name: oj.mode.toggle.label })).toBeNull();
+    expect(screen.getByText(oj.goal.comfortToday.title)).toBeInTheDocument(); // 비용 절감 모드여도 위험 단계에는 쾌적함 기준 문구
+    expect(readLocal()).toMatchObject({ useMode: 'saving', savingGoalWon: 50000 }); // 저장해 둔 모드와 목표는 그대로
     hot.unmount();
     vi.stubGlobal('fetch', vi.fn((p: string) => Promise.resolve(p.endsWith('/meta') ? response(live) : response(homeWith('live', fc('live'))))));
     const calm = render(<MemoryRouter initialEntries={['/home']}><App/></MemoryRouter>);
