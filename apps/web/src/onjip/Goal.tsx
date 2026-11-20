@@ -8,7 +8,7 @@ import { ClayHouse } from './ClayHouse';
 import type { HomeResponse } from '../contracts';
 import { headline } from '../home-model';
 import { oj } from './copy';
-import { heatAlert } from './heat';
+import { coolingAdvised, heatAlert } from './heat';
 import { Mascot } from './Mascot';
 import { moodOf, weatherKindOf } from './mood';
 import { readLocal, writeLocal, type OnjipLocal, type UseMode } from './store';
@@ -145,6 +145,8 @@ export function CoolingToday({ home, mode = 'saving' }: { home: HomeResponse; mo
   const code = home.recommendation.action_code ?? 'KEEP_SETTING';
   const tips = t.byAction[code] ?? t.byAction.KEEP_SETTING!;
   const mood = moodOf(home);
+  // 건강 한 줄: 서버가 냉방을 권할 때는 냉방을, 위험 단계인데 냉방을 권하지 않는 집(냉방기 없음·모름)에는 물과 도움 요청을 말한다.
+  const health = coolingAdvised(home) ? oj.goal.healthFirst : heatAlert(home) ? oj.goal.healthFirstNoCooling : null;
   return <section className="gl-today" aria-labelledby="gl-today-title">
     <span className="gl-today__art" aria-hidden="true">{theme === 'dash' ? <WeatherIcon kind={weatherKindOf(home)} size={68}/> : <Mascot mood={mood} size={68} decorative/>}</span>
     <div className="gl-today__body">
@@ -152,7 +154,7 @@ export function CoolingToday({ home, mode = 'saving' }: { home: HomeResponse; mo
       <p className="gl-today__now">{headline(home).title}</p>
       <ul className="gl-chipsrow">{tips.map(x => <li key={x}><Icon name="check" size={14}/>{x}</li>)}</ul>
     </div>
-    {heatAlert(home) && <p className="gl-health" role="note"><Icon name="flame" size={18}/>{oj.goal.healthFirst}</p>}
+    {health && <p className="gl-health" role="note"><Icon name="flame" size={18}/>{health}</p>}
   </section>;
 }
 

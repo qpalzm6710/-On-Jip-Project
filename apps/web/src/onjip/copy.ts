@@ -144,7 +144,8 @@ export const oj = {
     title: '폭염에 대비해요',
     hottest: (t: string) => `예보로는 ${t} 무렵이 가장 더워요.`,
     doTitle: '집 안에서 할 수 있는 일',
-    doList: ['햇빛이 드는 창은 커튼으로 가려요.', '바깥이 더 시원할 때만 창문을 열어요.', '선풍기나 에어컨으로 편안한 온도를 지켜요.', '더운 시간에는 열이 나는 활동을 미뤄요.'],
+    doCooling: '선풍기나 에어컨으로 편안한 온도를 지켜요.', // 서버가 냉방을 권할 때만 보인다(D-046)
+    doList: ['햇빛이 드는 창은 커튼으로 가려요.', '바깥이 더 시원할 때만 창문을 열어요.', '더운 시간에는 열이 나는 활동을 미뤄요.'],
     healthTitle: '건강을 지키는 방법',
     healthList: ['목이 마르지 않아도 물을 자주 마셔요.', '자주 쉬어 가요.', '어지럽거나 메스꺼우면 시원한 곳에서 쉬고, 심하면 119에 연락해요.'],
     noAlert: '기상청 폭염 특보는 아직 연결되지 않았어요. 온집이 받은 날씨와 입력값으로 안내해요.',
@@ -258,6 +259,7 @@ export const oj = {
     monthTitle: (m: number) => `${m}월 나의 냉방 목표`, change: '목표 바꾸기',
     newMonth: '새 달이에요', keep: (w: string) => `${w} 그대로 쓰기`,
     healthFirst: '건강이 먼저예요. 더우면 에어컨을 켜세요.',
+    healthFirstNoCooling: '건강이 먼저예요. 물을 자주 마시고, 어지러우면 주변에 알리거나 119에 연락하세요.',
     tagInput: '내가 입력', tagEstimate: '추정', tagPending: '서버 연동 필요', tagServer: '서버 권고',
     meter: {
       title: '목표 관리', expected: '예상 전기요금', pending: '집계 전', vsGoal: (p: number) => `목표 대비 ${p}%`, goalOf: (w: string) => `목표 ${w}`,

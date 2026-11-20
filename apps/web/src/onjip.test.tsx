@@ -19,6 +19,15 @@ const fc = (mode: 'demo' | 'live' = 'live', quality: 'valid' | 'missing' = 'vali
 function homeWith(mode: 'demo' | 'live', forecast: HomeResponse['outdoor']['forecast'], scenario: Parameters<typeof makeMockHome>[0] = 'ventilate_ok') {
   const h = makeMockHome(scenario); h.mode = mode; h.outdoor.forecast = forecast; return h;
 }
+/** 냉방기가 '있어요'가 아닌 집이 [4단계]에서 받는 권고(D-046, rules/engine.py): 냉방 대신 더위 주의. */
+function noCoolingDanger(mode: 'demo' | 'live') {
+  const h = homeWith(mode, fc(mode), 'heat_guardrail');
+  h.household.has_cooling = 'no';
+  h.recommendation.action_code = 'HEAT_WARNING';
+  h.recommendation.reason_codes = ['HEAT_RISK_GUARDRAIL', 'COOLING_UNAVAILABLE'];
+  h.recommendation.message = '집 안이 30.5℃까지 올랐어요. 참으면 위험한 온도예요. 물을 자주 드시고, 어지럽거나 몸이 안 좋으면 주변에 도움을 요청하거나 119에 연락해 주세요.';
+  return h;
+}
 
 describe('시작·동의 흐름', () => {
   it('처음 접속하면 소개부터 보이고, 동의 전에는 코드 시트가 없다', async () => {
@@ -297,14 +306,48 @@ describe('홈·정보 화면', () => {
     expect(within(pills).queryByRole('link', { name: '실내 온도' })).not.toBeInTheDocument();
     expect(within(screen.getByRole('list', { name: oj.home.moreLabel })).getByRole('link', { name: '실내 온도' })).toHaveAttribute('href', '/info/indoor');
   });
-  it('폭염 권고가 있을 때만 배너가 나타나고, 누르면 안내가 열린다. 안전 탭은 없다', async () => {
-    const hot = homeWith('live', fc('live'), 'cooling_required');
+  it('위험 단계(폭염 안전 가드레일)일 때만 배너가 나타나고, 누르면 안내가 열린다. 안전 탭은 없다', async () => {
+    const hot = homeWith('live', fc('live'), 'heat_guardrail');
     vi.stubGlobal('fetch', vi.fn((p: string) => Promise.resolve(p.endsWith('/meta') ? response(live) : response(hot))));
     render(<MemoryRouter initialEntries={['/home']}><App/></MemoryRouter>);
     fireEvent.click(await screen.findByRole('button', { name: new RegExp(oj.home.alertTitle) }));
-    expect(screen.getByRole('dialog', { name: oj.heat.title })).toBeInTheDocument();
+    const sheet = screen.getByRole('dialog', { name: oj.heat.title });
+    expect(within(sheet).getByText(oj.heat.doCooling)).toBeInTheDocument(); // 서버가 냉방을 권한 집에는 냉방 안내가 맨 앞에 나온다
     expect(screen.getByText(oj.heat.noAlert)).toBeInTheDocument(); // 특보 미연결 고지 유지
     expect(screen.queryByRole('link', { name: '안전' })).not.toBeInTheDocument();
+  });
+  it('[3단계] 냉방 권고는 위험 단계가 아니다: 배너와 폭염 색은 없고, 건강이 먼저라는 한 줄은 나온다', async () => {
+    const warm = homeWith('live', fc('live'), 'cooling_required');
+    vi.stubGlobal('fetch', vi.fn((p: string) => Promise.resolve(p.endsWith('/meta') ? response(live) : response(warm))));
+    const view = render(<MemoryRouter initialEntries={['/home']}><App/></MemoryRouter>);
+    expect(await screen.findByText(oj.goal.healthFirst)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: new RegExp(oj.home.alertTitle) })).toBeNull();
+    expect(view.container.querySelector('[data-heat="on"]')).toBeNull();
+  });
+  it('냉방기가 없는 집의 위험 단계(HEAT_WARNING): 배너가 나타나고, 에어컨을 켜라는 말 없이 물·119와 기후보험 안내가 나온다', async () => {
+    const danger = noCoolingDanger('live');
+    vi.stubGlobal('fetch', vi.fn((p: string) => Promise.resolve(p.endsWith('/meta') ? response(live) : response(danger))));
+    const view = render(<MemoryRouter initialEntries={['/home']}><App/></MemoryRouter>);
+    expect(await screen.findByText(oj.goal.healthFirstNoCooling)).toBeInTheDocument();
+    expect(screen.queryByText(oj.goal.healthFirst)).toBeNull();
+    expect(view.container.querySelector('[data-heat="on"]')).not.toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(oj.home.alertTitle) }));
+    const sheet = screen.getByRole('dialog', { name: oj.heat.title });
+    expect(within(sheet).getByText(danger.recommendation.message)).toBeInTheDocument(); // 서버 문구(물·도움 요청·119)를 그대로 보인다
+    expect(within(sheet).queryByText(oj.heat.doCooling)).toBeNull();
+    expect(within(sheet).queryByText(/에어컨/)).toBeNull();
+    expect(within(sheet).getByText(danger.safety_benefit!.safety_notice!)).toBeInTheDocument();
+  });
+  it('시연 폭염 상황에서도 냉방기가 없는 집에는 에어컨 문구가 나오지 않는다', async () => {
+    const demoHot = homeWith('demo', fc('demo'), 'heat_alert');
+    demoHot.recommendation.action_code = 'HEAT_WARNING';
+    demoHot.recommendation.reason_codes = ['DEMO_HEAT_ALERT', 'COOLING_UNAVAILABLE'];
+    demoHot.household.has_cooling = 'no';
+    vi.stubGlobal('fetch', vi.fn((p: string) => Promise.resolve(p.endsWith('/meta') ? response(mockMeta) : response(demoHot))));
+    render(<MemoryRouter initialEntries={['/home']}><App/></MemoryRouter>);
+    expect(await screen.findByText(oj.goal.healthFirstNoCooling)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(oj.home.alertTitle) }));
+    expect(within(screen.getByRole('dialog', { name: oj.heat.title })).queryByText(/에어컨/)).toBeNull();
   });
   it('정보 상세: 날씨는 기온·습도, 실내 온도는 live에서 준비 중', async () => {
     const home = homeWith('live', fc('live'));

@@ -11,7 +11,7 @@ export function moodOf(home: HomeResponse, now: Date = new Date()): Mood {
   if (heatAlert(home)) return 'warning';
   if (r.action_code === 'VENTILATE') return 'breeze';
   if (r.action_code === 'HOLD_DATA_MISSING') return 'wait';
-  if (r.reason_codes.includes('COMFORT_HOT') || r.action_code === 'BLOCK_HEAT') return 'warm';
+  if (r.reason_codes.includes('COMFORT_HOT') || r.action_code === 'BLOCK_HEAT' || r.action_code === 'USE_COOLING' || r.action_code === 'HEAT_WARNING') return 'warm'; // 냉방 권고·더위 주의는 위험 단계가 아니어도 더운 상태다
   const h = now.getHours();
   if (h >= 22 || h < 6) return 'night';
   return 'cool';
