@@ -2,7 +2,7 @@
 // 내부의 추정 온도(predict.ts)는 그대로 두고, 화면에는 수준만 내보낸다.
 //  - 예측 모델이 수준을 직접 주면(IndoorPoint.level) 그 값을 쓴다. 연결 지점은 predict.ts.
 //  - 지금의 데모 예시는 하루 변화 안에서 상대적으로 세 구간으로 나눈 값이다(예시 표시 필수). 새 기준 숫자는 만들지 않는다.
-//  - 예측이 없으면(실서버) 서버 권고가 말하는 상태(더위·쾌적)로만 '현재'를 보여 주고, 시간대별은 비운다.
+//  - 예측이 없으면(실서버) 서버 권고가 말하는 상태(더위·쌀쌀함)로만 '현재'를 보여 주고, 시간대별은 비운다. 권고가 상태를 말하지 않으면 비운다.
 import type { HomeResponse } from '../contracts';
 import { indoorState } from './indoor';
 import type { IndoorPrediction } from './predict';
@@ -31,10 +31,10 @@ export function relativeLevel(v: number, min: number, max: number): Level {
   return f < 1 / 3 ? 'low' : f < 2 / 3 ? 'mid' : 'high';
 }
 
-/** 서버 권고가 말하는 지금 상태 → 수준. 신호가 없으면(보통) 지어내지 않고 null. */
+/** 서버 권고가 말하는 지금 상태 → 수준. 신호가 없으면 지어내지 않고 null(유지 권고 KEEP_SETTING도 신호 없음이다). */
 function serverLevel(home: HomeResponse): Level | null {
   const s = indoorState(home);
-  return s.kind === 'hot' ? 'high' : s.kind === 'comfy' || s.kind === 'cool' ? 'low' : null;
+  return s.kind === 'hot' ? 'high' : s.kind === 'cool' ? 'low' : null;
 }
 
 export function thermalView(home: HomeResponse, prediction: IndoorPrediction): ThermalView {
@@ -47,7 +47,7 @@ export function thermalView(home: HomeResponse, prediction: IndoorPrediction): T
       const level = inKey.length ? inKey.map(levelOf).reduce((a, b) => (RANK[b] > RANK[a] ? b : a)) : null; // 그 시간대에서 가장 높은 수준
       return { key, level };
     });
-    // 데모 예시의 '지금'은 서버 권고가 더위·쾌적을 말하면 그 판단을 따른다(예시 숫자가 서버 판단과 어긋나 보이지 않게). 모델이 주는 수준은 그대로 쓴다.
+    // 데모 예시의 '지금'은 서버 권고가 더위·쌀쌀함을 말하면 그 판단을 따른다(예시 숫자가 서버 판단과 어긋나 보이지 않게). 모델이 주는 수준은 그대로 쓴다.
     const server = serverLevel(home);
     const current = prediction.kind === 'sample' && server !== null ? server : levelOf(pts[0]!);
     return { source: prediction.kind, current, periods, peak: periods.find(p => p.level === 'high')?.key ?? null };

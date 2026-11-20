@@ -276,7 +276,7 @@ export const oj = {
         GO_SHELTER: ['시원한 곳으로 이동'],
         HEAT_WARNING: ['더위 조심하기', '무리하지 않기'],
         CHECK_COMFORT: ['체감 알려 주기'],
-        KEEP_SETTING: ['지금이 쾌적해요', '그대로 두기'],
+        KEEP_SETTING: ['지금 그대로 두기', '덥거나 추우면 알려 주기'],
         HOLD_DATA_MISSING: ['자료 기다리는 중'],
         USE_HEATING: ['냉방 안내만 해요'],
       } as Record<string, string[]>,
