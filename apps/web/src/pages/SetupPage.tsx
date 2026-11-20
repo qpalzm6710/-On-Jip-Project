@@ -3,7 +3,7 @@
 // 서버에 필드가 없는 건축 연도·층수 구간은 onjip/store.ts(이 기기)에만 저장한다. 임의 숫자로 바꿔 서버에 보내지 않는다.
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { api, authRequired, messageOf } from '../api';
+import { api, messageOf } from '../api';
 import { Button, ChoiceList, IconButton, ModePill, type Choice } from '../components/basics';
 import { DongPicker } from '../components/DongPicker';
 import type { HouseholdIn, HouseholdOut, HousingType, MetaOut, RegionOut, YesNoUnknown } from '../contracts';
@@ -64,10 +64,7 @@ export function SetupPage({ meta, onError }: { meta: MetaOut; onError: (e: unkno
         await api<HouseholdOut>('/api/v1/households', 'POST', body);
         navigate('/home');
       }
-    } catch (e) {
-      // live 서버는 아직 참여 코드 없이 가구를 만들 수 없다(백엔드 규칙). 시작 화면으로 되돌리지 않고 이유를 밝힌다.
-      if (!editing && authRequired(e)) setError(oj.setup.needsServerSupport); else { setError(ko.setup.saveFailed); onError(e); }
-    }
+    } catch (e) { setError(ko.setup.saveFailed); onError(e); } // 401(참여 코드 없음·세션 만료)이면 onError가 시작 화면의 참여 코드 단계로 보낸다
     finally { setBusy(false); }
   }
   const t = oj.setup;

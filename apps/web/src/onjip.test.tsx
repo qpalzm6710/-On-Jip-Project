@@ -42,11 +42,53 @@ describe('시작·동의 흐름', () => {
     render(<MemoryRouter initialEntries={['/start']}><App/></MemoryRouter>);
     expect(await screen.findByRole('heading', { name: oj.mode.title })).toBeInTheDocument();
   });
-  it('이 기기에서 동의·알림 선택을 마쳤으면 세션이 사라져도 동의를 다시 묻지 않고 주거 정보부터 받는다', async () => {
+  it('이 기기에서 동의·알림 선택을 마쳤으면 세션이 사라져도 동의를 다시 묻지 않고 참여 코드부터 받는다', async () => {
     vi.stubGlobal('fetch', vi.fn((p: string) => Promise.resolve(p.endsWith('/meta') ? response(live) : response(noSession, 401))));
     render(<MemoryRouter initialEntries={['/start']}><App/></MemoryRouter>); // test-setup이 동의·알림 선택을 미리 저장해 둔 상태
-    expect(await screen.findByRole('heading', { name: oj.setup.dong.title })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: ko.login.title })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: oj.privacy.title })).toBeNull();
+    expect(screen.queryByRole('heading', { name: oj.setup.dong.title })).toBeNull(); // live는 코드 없이 가구를 만들 수 없다
+    expect(screen.queryByRole('link', { name: ko.login.demo })).toBeNull(); // 코드 없이 넘어가는 길은 demo에만 있다
+  });
+  it('live: 참여 코드가 맞고 아직 등록 전이면 주거 정보로, 등록된 가구면 홈으로 간다', async () => {
+    let entered = false, registered = false;
+    const fetcher = vi.fn((p: string, init?: RequestInit) => {
+      if (p.endsWith('/meta')) return Promise.resolve(response(live));
+      if (p.endsWith('/session') && init?.method === 'POST') { entered = true; return Promise.resolve(response(undefined, 204)); }
+      if (p.endsWith('/households/current')) return Promise.resolve(entered && registered ? response({ ...makeMockHome('ventilate_ok').household, mode: 'live' }) : response(noSession, 401));
+      return Promise.resolve(response(homeWith('live', fc('live'))));
+    });
+    vi.stubGlobal('fetch', fetcher);
+    const first = render(<MemoryRouter initialEntries={['/start']}><App/></MemoryRouter>);
+    fireEvent.change(await screen.findByLabelText(ko.login.inputLabel), { target: { value: 'new234' } });
+    fireEvent.click(screen.getByRole('button', { name: ko.login.submit }));
+    expect(await screen.findByRole('heading', { name: oj.setup.dong.title })).toBeInTheDocument();
+    expect(fetcher).toHaveBeenCalledWith('/api/v1/session', expect.objectContaining({ method: 'POST', body: JSON.stringify({ code: 'NEW234' }) }));
+    first.unmount();
+    entered = false; registered = true;
+    render(<MemoryRouter initialEntries={['/start']}><App/></MemoryRouter>);
+    fireEvent.change(await screen.findByLabelText(ko.login.inputLabel), { target: { value: 'HJK247' } });
+    fireEvent.click(screen.getByRole('button', { name: ko.login.submit }));
+    expect(await screen.findByRole('heading', { name: oj.home.title })).toBeInTheDocument();
+  });
+  it('demo: 참여 코드 화면에서 코드 없이 시연으로 넘어갈 수 있다', async () => {
+    vi.stubGlobal('fetch', vi.fn((p: string) => Promise.resolve(p.endsWith('/meta') ? response(mockMeta) : response(noSession, 401))));
+    render(<MemoryRouter initialEntries={['/start']}><App/></MemoryRouter>);
+    fireEvent.click(await screen.findByRole('link', { name: ko.login.demo }));
+    expect(await screen.findByRole('heading', { name: oj.setup.dong.title })).toBeInTheDocument();
+  });
+  it('live: 참여 코드 없이 주거 정보를 저장하려 하면(401) 참여 코드 화면으로 돌아온다', async () => {
+    const region = { dong_code: '4111515000', sido: '경기도', sigungu: '수원시 팔달구', eupmyeondong: '행궁동', label: '수원시 팔달구 행궁동' };
+    vi.stubGlobal('fetch', vi.fn((p: string) => Promise.resolve(p.endsWith('/meta') ? response(live) : p.includes('/regions') ? response({ items: [region] }) : response(noSession, 401))));
+    render(<MemoryRouter initialEntries={['/setup']}><App/></MemoryRouter>); // 주소를 직접 열어 코드 단계를 건너뛴 경우
+    fireEvent.click(await screen.findByRole('radio', { name: new RegExp(ko.setup.unknown) })); // 동네: 잘 모르겠어요
+    fireEvent.click(screen.getByRole('button', { name: oj.setup.next }));
+    fireEvent.click(await screen.findByRole('radio', { name: '아파트' }));
+    fireEvent.click(screen.getByRole('button', { name: oj.setup.next }));
+    fireEvent.click(await screen.findByRole('button', { name: oj.setup.skip })); // 건축 연도·층수는 선택
+    fireEvent.click(await screen.findByRole('radio', { name: ko.options.has_cooling.no }));
+    fireEvent.click(screen.getByRole('button', { name: oj.setup.finish }));
+    expect(await screen.findByRole('heading', { name: ko.login.title })).toBeInTheDocument();
   });
   it('동의하지 않으면 아무것도 저장하지 않고 시작할 수 없다', async () => {
     clearLocal();
@@ -79,7 +121,7 @@ describe('시작·동의 흐름', () => {
     expect(screen.getByLabelText(oj.goal.inputLabel)).toHaveValue('65,000'); // 천 단위 쉼표로 보여 준다
     fireEvent.click(next);
     expect(readLocal()).toMatchObject({ useMode: 'saving', savingGoalWon: 65000, lastMonthBillWon: null, interests: null }); // 지난달 요금은 선택, 관심 정보는 나중에
-    expect(await screen.findByRole('heading', { name: oj.setup.dong.title })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: ko.login.title })).toBeInTheDocument(); // 세션이 없으면 다음은 참여 코드
   });
   it('알림을 원하지 않아도 계속 쓸 수 있다', async () => {
     clearLocal();
@@ -93,7 +135,7 @@ describe('시작·동의 흐름', () => {
     expect(screen.queryByLabelText(oj.goal.inputLabel)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: oj.mode.next }));
     expect(readLocal()).toMatchObject({ useMode: 'comfort', savingGoalWon: null }); // 처음부터 쾌적함 우선을 고르면 목표는 없다
-    expect(await screen.findByRole('heading', { name: oj.setup.dong.title })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: ko.login.title })).toBeInTheDocument();
   });
 });
 

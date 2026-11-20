@@ -99,7 +99,7 @@ describe('코드 분실·시연 링크', () => {
     expect(screen.queryByRole('link', { name: ko.login.demo })).not.toBeInTheDocument();
     expect(screen.getByText(ko.login.foot)).toBeInTheDocument();
   });
-  it('시작 화면에는 참여 코드 입력이 없다', async () => {
+  it('소개 화면(동의 전)에는 참여 코드 입력이 없다', async () => {
     clearLocal(); // 처음 쓰는 기기: 저장된 동의가 없어야 소개부터 보인다
     vi.stubGlobal('fetch', vi.fn((path: string) => Promise.resolve(path.endsWith('/meta') ? response(live) : err(401, 'AUTH_REQUIRED'))));
     render(<MemoryRouter initialEntries={['/start']}><App/></MemoryRouter>);
