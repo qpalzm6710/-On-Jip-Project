@@ -124,6 +124,7 @@ function PrivacyStep({ onAgree, onDecline }: { onAgree: () => void; onDecline: (
         </ul>
         <div className="acc__device"><p className="type-body-medium">{s.items.deviceOnly}</p><p className="type-caption text-body">{s.items.deviceRows.join(' · ')}</p><p className="type-caption text-sub">{s.items.deviceNote}</p></div>
         <p className="type-caption text-body"><b>{s.items.never}</b> · {s.items.neverText}</p>
+        <p className="type-caption text-sub">{s.items.locationNote}</p>
       </details>
       <details className="acc__item"><summary className="type-body-medium">{s.purpose.title}<Icon name="chevronDown" size={20}/></summary><p className="type-body text-body">{s.purpose.text}</p></details>
       <details className="acc__item"><summary className="type-body-medium">{s.period.title}<Icon name="chevronDown" size={20}/></summary>

@@ -21,7 +21,6 @@ const SCENES: { id: string; label: string }[] = [
   { id: 'block_heat', label: '열기 유입 차단' },
   { id: 'cooling_required', label: '필수 냉방' },
   { id: 'heat_guardrail', label: '폭염 안전 가드레일' },
-  { id: 'shelter_needed', label: '무더위쉼터 안내' },
   { id: 'heat_alert', label: '폭염 주의(시연)' },
   { id: 'rain_block', label: '비' },
   { id: 'no_indoor', label: '실내 정보 없음' },
