@@ -1,4 +1,5 @@
-// /setup: 주거 정보 입력(온보딩 4단계) — 1 지역 · 2 주거 형태 · 3 건축 연도·층수(선택, 이 기기에만 저장) · 4 냉방기기.
+// /setup: 주거 정보 입력(온보딩 5단계) — 1 지역 · 2 주거 형태 · 3 건축 연도·층수(선택, 이 기기에만 저장) · 4 냉방기기 · 5 전기요금을 따로 내는지.
+// 전기요금 문항(D-037): 전기요금 제도(탄소중립포인트·에너지캐시백) 안내는 '네'라고 답한 가구에만 보인다. 가입 때 묻지 않으면 새 가구 모두에게 숨겨진다.
 // 냉방기기는 건너뛸 수 없다: 서버는 '있어요'가 아닌 집에 냉방을 권하지 않으므로(D-046) 안내를 가르는 값이다. 모르면 '잘 모르겠어요'를 고른다.
 // 주거 형태 선택지는 서버 HousingType 전체(ko.options.housing_type)를 쓴다. 오피스텔·그 밖의 주택을 빼면 그 집들이 '모름'으로 저장된다.
 // 수정: '우리 집'에서 /setup?edit=1&k=<항목>으로 들어오면 그 항목 하나만 고치고 저장 후 돌아간다.
@@ -14,7 +15,7 @@ import { oj } from '../onjip/copy';
 import { readLocal, writeLocal, type BuiltBand, type FloorBand } from '../onjip/store';
 
 type Key = 'dong' | 'housing' | 'detail' | 'cooling' | 'electricity';
-const FLOW: Key[] = ['dong', 'housing', 'detail', 'cooling'];
+const FLOW: Key[] = ['dong', 'housing', 'detail', 'cooling', 'electricity'];
 type Form = { dong: RegionOut | 'unknown' | null; housing: HousingType | null; built: BuiltBand | null; floor: FloorBand | null; cooling: YesNoUnknown | null; electricity: YesNoUnknown | null };
 const choicesOf = <T extends string>(opts: Record<T, string>): Choice<T>[] => (Object.entries(opts) as [T, string][]).map(([value, title]) => ({ value, title }));
 
@@ -61,7 +62,7 @@ export function SetupPage({ meta, onError }: { meta: MetaOut; onError: (e: unkno
         if (Object.keys(patch).length) await api<HouseholdOut>('/api/v1/households/current', 'PATCH', patch);
         navigate('/settings');
       } else {
-        const body: HouseholdIn = { dong_code: form.dong && form.dong !== 'unknown' ? form.dong.dong_code : null, housing_type: form.housing ?? 'unknown', has_cooling: form.cooling ?? 'unknown' };
+        const body: HouseholdIn = { dong_code: form.dong && form.dong !== 'unknown' ? form.dong.dong_code : null, housing_type: form.housing ?? 'unknown', has_cooling: form.cooling ?? 'unknown', pays_electricity_separately: form.electricity ?? 'unknown' };
         await api<HouseholdOut>('/api/v1/households', 'POST', body);
         navigate('/home');
       }

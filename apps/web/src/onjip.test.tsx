@@ -96,6 +96,8 @@ describe('시작·동의 흐름', () => {
     fireEvent.click(screen.getByRole('button', { name: oj.setup.next }));
     fireEvent.click(await screen.findByRole('button', { name: oj.setup.skip })); // 건축 연도·층수는 선택
     fireEvent.click(await screen.findByRole('radio', { name: ko.options.has_cooling.no }));
+    fireEvent.click(screen.getByRole('button', { name: oj.setup.next }));
+    fireEvent.click(await screen.findByRole('radio', { name: ko.options.pays_electricity_separately.unknown }));
     fireEvent.click(screen.getByRole('button', { name: oj.setup.finish }));
     expect(await screen.findByRole('heading', { name: ko.login.title })).toBeInTheDocument();
   });
@@ -232,10 +234,13 @@ describe('주거 정보 입력', () => {
     fireEvent.click(screen.getByLabelText(oj.setup.floor.high));
     fireEvent.click(screen.getByRole('button', { name: '다음' }));
     fireEvent.click(screen.getByLabelText(ko.options.has_cooling.yes));
+    fireEvent.click(screen.getByRole('button', { name: '다음' }));
+    expect(await screen.findByRole('heading', { name: ko.setup.electricity.title })).toBeInTheDocument(); // D-037 전기요금 제도 안내를 가르는 문항
+    fireEvent.click(screen.getByLabelText(ko.options.pays_electricity_separately.yes));
     fireEvent.click(screen.getByRole('button', { name: '시작하기' }));
     await waitFor(() => expect(fetcher.mock.calls.some(([p, i]) => p === '/api/v1/households' && i?.method === 'POST')).toBe(true));
     const post = fetcher.mock.calls.find(([, i]) => i?.method === 'POST')!;
-    expect(JSON.parse(post[1]!.body as string)).toEqual({ dong_code: null, housing_type: 'apartment', has_cooling: 'yes' });
+    expect(JSON.parse(post[1]!.body as string)).toEqual({ dong_code: null, housing_type: 'apartment', has_cooling: 'yes', pays_electricity_separately: 'yes' });
     expect(readLocal()).toMatchObject({ builtBand: '2010s', floorBand: 'high' });
   });
   it('주거 형태는 서버가 받는 종류를 모두 고를 수 있고, 냉방기기 문항은 건너뛸 수 없다', async () => {
@@ -251,8 +256,10 @@ describe('주거 정보 입력', () => {
     fireEvent.click(screen.getByRole('button', { name: oj.setup.skip })); // 건축 연도·층수만 건너뛸 수 있다
     expect(await screen.findByRole('heading', { name: oj.setup.cooling.title })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: oj.setup.skip })).toBeNull();
-    expect(screen.getByRole('button', { name: '시작하기' })).toBeDisabled(); // 고르기 전에는 넘어갈 수 없다
+    expect(screen.getByRole('button', { name: '다음' })).toBeDisabled(); // 고르기 전에는 넘어갈 수 없다
     fireEvent.click(screen.getByLabelText(ko.options.has_cooling.unknown));
+    fireEvent.click(screen.getByRole('button', { name: '다음' }));
+    fireEvent.click(await screen.findByLabelText(ko.options.pays_electricity_separately.no));
     fireEvent.click(screen.getByRole('button', { name: '시작하기' }));
     await waitFor(() => expect(fetcher.mock.calls.some(([p, i]) => p === '/api/v1/households' && i?.method === 'POST')).toBe(true));
     const post = fetcher.mock.calls.find(([, i]) => i?.method === 'POST')!;
