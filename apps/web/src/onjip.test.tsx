@@ -238,6 +238,26 @@ describe('주거 정보 입력', () => {
     expect(JSON.parse(post[1]!.body as string)).toEqual({ dong_code: null, housing_type: 'apartment', has_cooling: 'yes' });
     expect(readLocal()).toMatchObject({ builtBand: '2010s', floorBand: 'high' });
   });
+  it('주거 형태는 서버가 받는 종류를 모두 고를 수 있고, 냉방기기 문항은 건너뛸 수 없다', async () => {
+    const home = makeMockHome('ventilate_ok');
+    const fetcher = vi.fn((p: string, init?: RequestInit) => Promise.resolve(p.endsWith('/meta') ? response(mockMeta) : response(home.household, init?.method === 'POST' ? 201 : 200)));
+    vi.stubGlobal('fetch', fetcher);
+    render(<MemoryRouter initialEntries={['/setup']}><App/></MemoryRouter>);
+    fireEvent.click(await screen.findByLabelText(/^잘 모르겠어요/));
+    fireEvent.click(screen.getByRole('button', { name: '다음' }));
+    for (const label of Object.values(ko.options.housing_type)) expect(await screen.findByLabelText(label)).toBeInTheDocument(); // 오피스텔·그 밖의 주택 포함
+    fireEvent.click(screen.getByLabelText(ko.options.housing_type.officetel));
+    fireEvent.click(screen.getByRole('button', { name: '다음' }));
+    fireEvent.click(screen.getByRole('button', { name: oj.setup.skip })); // 건축 연도·층수만 건너뛸 수 있다
+    expect(await screen.findByRole('heading', { name: oj.setup.cooling.title })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: oj.setup.skip })).toBeNull();
+    expect(screen.getByRole('button', { name: '시작하기' })).toBeDisabled(); // 고르기 전에는 넘어갈 수 없다
+    fireEvent.click(screen.getByLabelText(ko.options.has_cooling.unknown));
+    fireEvent.click(screen.getByRole('button', { name: '시작하기' }));
+    await waitFor(() => expect(fetcher.mock.calls.some(([p, i]) => p === '/api/v1/households' && i?.method === 'POST')).toBe(true));
+    const post = fetcher.mock.calls.find(([, i]) => i?.method === 'POST')!;
+    expect(JSON.parse(post[1]!.body as string)).toMatchObject({ housing_type: 'officetel', has_cooling: 'unknown' });
+  });
 });
 
 describe('예상 실내 온도 연결 지점', () => {

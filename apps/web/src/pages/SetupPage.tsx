@@ -1,4 +1,6 @@
-// /setup: 주거 정보 입력(온보딩 4단계) — 1 지역 · 2 주거 형태 · 3 건축 연도·층수(선택, 이 기기에만 저장) · 4 냉방기기(선택).
+// /setup: 주거 정보 입력(온보딩 4단계) — 1 지역 · 2 주거 형태 · 3 건축 연도·층수(선택, 이 기기에만 저장) · 4 냉방기기.
+// 냉방기기는 건너뛸 수 없다: 서버는 '있어요'가 아닌 집에 냉방을 권하지 않으므로(D-046) 안내를 가르는 값이다. 모르면 '잘 모르겠어요'를 고른다.
+// 주거 형태 선택지는 서버 HousingType 전체(ko.options.housing_type)를 쓴다. 오피스텔·그 밖의 주택을 빼면 그 집들이 '모름'으로 저장된다.
 // 수정: '우리 집'에서 /setup?edit=1&k=<항목>으로 들어오면 그 항목 하나만 고치고 저장 후 돌아간다.
 // 서버에 필드가 없는 건축 연도·층수 구간은 onjip/store.ts(이 기기)에만 저장한다. 임의 숫자로 바꿔 서버에 보내지 않는다.
 import { useEffect, useRef, useState } from 'react';
@@ -15,7 +17,6 @@ type Key = 'dong' | 'housing' | 'detail' | 'cooling' | 'electricity';
 const FLOW: Key[] = ['dong', 'housing', 'detail', 'cooling'];
 type Form = { dong: RegionOut | 'unknown' | null; housing: HousingType | null; built: BuiltBand | null; floor: FloorBand | null; cooling: YesNoUnknown | null; electricity: YesNoUnknown | null };
 const choicesOf = <T extends string>(opts: Record<T, string>): Choice<T>[] => (Object.entries(opts) as [T, string][]).map(([value, title]) => ({ value, title }));
-const HOUSING: Record<string, string> = { apartment: '아파트', detached: '단독주택', row_multiplex: '다세대·연립주택', unknown: '잘 모르겠어요' };
 
 export function SetupPage({ meta, onError }: { meta: MetaOut; onError: (e: unknown) => void }) {
   const params = useSearchParams()[0];
@@ -44,7 +45,7 @@ export function SetupPage({ meta, onError }: { meta: MetaOut; onError: (e: unkno
   useEffect(() => { if (editing) void load(); }, [editing]); // 수정 모드에서만 서버 값을 불러온다
   useEffect(() => { if (firstRender.current) { firstRender.current = false; return; } heading.current?.focus(); }, [i]);
 
-  const optional = key === 'detail' || key === 'cooling';
+  const optional = key === 'detail'; // 서버에 없는 값(건축 연도·층수 구간)만 건너뛸 수 있다
   const current = key === 'dong' ? form.dong : key === 'housing' ? form.housing : key === 'detail' ? 'ok' : key === 'cooling' ? form.cooling : form.electricity;
   const last = i === keys.length - 1;
 
@@ -87,7 +88,7 @@ export function SetupPage({ meta, onError }: { meta: MetaOut; onError: (e: unkno
       {!loaded && error && <Button variant="secondary" onClick={() => void load()}>{ko.common.retry}</Button>}
       {loaded && <>
         {key === 'dong' && <DongPicker value={form.dong} onChange={dong => setForm({ ...form, dong })} onError={onError} disabled={busy}/>}
-        {key === 'housing' && <ChoiceList name="housing" legend={copy.title} choices={choicesOf(HOUSING)} value={form.housing} onChange={v => setForm({ ...form, housing: v as HousingType })} disabled={busy}/>}
+        {key === 'housing' && <ChoiceList name="housing" legend={copy.title} choices={choicesOf(ko.options.housing_type)} value={form.housing} onChange={v => setForm({ ...form, housing: v })} disabled={busy}/>}
         {key === 'detail' && <div className="stack-lg">
           <div className="stack compact"><p className="type-body-medium">{t.detail.builtLegend}</p><ChoiceList name="built" legend={t.detail.builtLegend} choices={choicesOf(t.built)} value={form.built} onChange={v => setForm({ ...form, built: v })} disabled={busy}/></div>
           <div className="stack compact"><p className="type-body-medium">{t.detail.floorLegend}</p><ChoiceList name="floor" legend={t.detail.floorLegend} choices={choicesOf(t.floor)} value={form.floor} onChange={v => setForm({ ...form, floor: v })} disabled={busy}/></div>
