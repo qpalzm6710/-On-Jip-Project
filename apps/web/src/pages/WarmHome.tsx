@@ -1,0 +1,117 @@
+// 따뜻한 미니멀 디자인의 홈: 한 화면이 위에서 아래로 시간 순서대로 이어진다.
+//  머리글 → 날짜·동네 → 두 줄 안내 → 큰 바깥 기온 → 지금 할 일 한 문장 → 오늘의 기온 변화(그래프) → 알약 한 줄 → 체감 응답 → 마지막 갱신·더보기.
+// 값은 기존 홈과 같은 API·규칙에서 온다. 실내 온도는 숫자로 추정해 보이지 않고, 예보·예시가 없으면 그래프도 그리지 않는다.
+// 자료가 없거나 오래됐을 때만 그 상태 문구를 보여 주고, 평소에는 상태 상자를 두지 않는다.
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { BottomNav } from '../components/BottomNav';
+import { Button, DataStatus, ModePill } from '../components/basics';
+import { PushSheet, usePush } from '../components/PushSheet';
+import type { HomeResponse, MetaOut } from '../contracts';
+import { ko } from '../copy/ko';
+import { clock, clockShort, degrees } from '../format';
+import { headline, outdoorTemp } from '../home-model';
+import { oj } from '../onjip/copy';
+import { modeOf, won } from '../onjip/Goal';
+import { heatAlert } from '../onjip/heat';
+import { activePredictor, hottestHour, usableHours } from '../onjip/predict';
+import { reasonOf } from '../onjip/reason';
+import { readLocal } from '../onjip/store';
+import { thermalView } from '../onjip/thermal';
+import { useHome } from '../onjip/useHome';
+import { WarmChart } from '../onjip/WarmChart';
+import { HeatSheet } from './OnjipHome';
+
+const MORE = [
+  { to: '/hourly', label: '시간대별 자세히' },
+  { to: '/info/weather', label: '날씨' },
+  { to: '/info/ventilation', label: '환기' },
+  { to: '/info/cooling', label: '냉방' },
+  { to: '/benefits', label: '제도 안내' },
+];
+const KST = 'Asia/Seoul';
+const dateLine = (iso: string) => new Intl.DateTimeFormat('ko-KR', { timeZone: KST, month: 'long', day: 'numeric', weekday: 'short' }).format(new Date(iso));
+
+export function WarmHome({ meta, onError }: { meta: MetaOut; onError: (e: unknown) => void }) {
+  const { home, error, loading, refresh } = useHome(onError);
+  if (!home) return <div className="v3-page has-nav warm">
+    <ModePill mode={meta.mode}/>
+    <main id="main" tabIndex={-1} className="home__main warm__main">
+      {loading ? <p role="status" className="wm-loading">{oj.home.loading}</p>
+        : <DataStatus title={ko.common.serverError} text={error || ko.common.serverErrorHint}><Button variant="secondary" onClick={() => void refresh()}>{ko.common.retry}</Button></DataStatus>}
+    </main>
+    <BottomNav current="home"/>
+  </div>;
+  return <WarmView key={home.recommendation.recommendation_id} home={home} error={error} loading={loading} refresh={refresh}/>;
+}
+
+function WarmView({ home, error, loading, refresh }: { home: HomeResponse; error: string; loading: boolean; refresh: () => Promise<void> }) {
+  const w = oj.warm, h = oj.home;
+  const push = usePush();
+  const [pushOpen, setPushOpen] = useState(false);
+  const [heatOpen, setHeatOpen] = useState(false);
+  const [more, setMore] = useState(false);
+  const hours = usableHours(home).slice(0, 10);
+  const hot = hottestHour(hours);
+  const prediction = activePredictor({ home, hours: usableHours(home), mode: home.mode });
+  const level = thermalView(home, prediction).current;
+  const out = outdoorTemp(home);
+  const tempQ = home.outdoor.values.temp_c?.quality;
+  const alert = heatAlert(home);
+  const local = readLocal();
+  const mode = modeOf(local);
+  const { title, body } = headline(home);
+  const holding = home.recommendation.action_code === 'HOLD_DATA_MISSING';
+  const reason = holding ? null : reasonOf(home);
+  const dong = home.household.region?.eupmyeondong ?? null;
+  const hotText = hot ? clockShort(hot.valid_at) : null;
+  const updated = clock(home.generated_at);
+  const validText = clockShort(home.recommendation.valid_until);
+  const stale = tempQ === 'stale';
+  const observed = clockShort(home.outdoor.values.temp_c?.observed_at);
+
+  return <div className="v3-page has-nav warm" data-heat={alert ? 'on' : undefined}>
+    <ModePill mode={home.mode}/>
+    <main id="main" tabIndex={-1} className="home__main warm__main">
+      <header className="wm-top">
+        <span className="wm-logo">{w.appTitle}</span>
+        <span className="wm-date">{dateLine(home.generated_at)}{dong ? ` · ${dong}` : ''}</span>
+      </header>
+
+      {error && <DataStatus kind="stale" title={ko.common.serverError} text={error}><Button variant="secondary" disabled={loading} onClick={() => void refresh()}>{ko.common.retry}</Button></DataStatus>}
+
+      <section className="wm-hero" aria-labelledby="wm-h">
+        <h1 id="wm-h" className="wm-headline">{holding ? title : reason ? `${reason}.` : w.leadFallback}</h1>
+        <p className="wm-temp"><span aria-label={out !== null ? degrees(out) : ko.common.missing}>{out !== null ? degrees(out) : '–'}</span><small>{w.outdoorNow}{observed ? ` · ${observed}` : ''}</small></p>
+        {stale && <p className="wm-state">{w.staleTemp}</p>}
+        <p className="wm-action">{holding ? body : title}</p>
+        {alert && <button type="button" className="wm-link wm-link--alert" aria-haspopup="dialog" onClick={() => setHeatOpen(true)}>{h.alertTitle} · {h.alertText}</button>}
+      </section>
+
+      {hours.length >= 2 ? <section className="wm-sec" aria-labelledby="wm-c">
+        <h2 id="wm-c" className="wm-sec__title">{w.chartTitle}<span className="wm-tag">{w.forecastTag}</span></h2>
+        <Link to="/hourly" className="wm-chart-link" aria-label={w.chartOpen}>
+          <WarmChart hours={hours} hot={hot} nowIso={home.generated_at} validFrom={home.recommendation.created_at} validUntil={home.recommendation.valid_until} label={w.chartLabel(hotText, hot ? degrees(hot.temp_c as number) : null)} hotLabel={hot ? w.hotKey(degrees(hot.temp_c as number)) : ''} nowLabel={w.nowKey}/>
+        </Link>
+        <ul className="wm-keys"><li><i className="k-now"/>{w.nowKey}{updated ? ` ${updated}` : ''}</li>{hot && <li><i className="k-hot"/>{w.hotKeyLong(hotText ?? '')}</li>}{validText && <li><i className="k-band"/>{w.validKey(validText)}</li>}</ul>
+        <p className="wm-note"><Link to="/hourly" className="wm-link">{w.recoHourly}</Link></p>
+        {level && <p className="wm-note wm-est">{w.thermalNow(oj.dash.thermal.levels[level] ?? '')}<br/>{prediction.kind === 'sample' ? w.estSample : prediction.kind === 'model' ? w.estModel : w.estServer}{updated ? ` · ${w.updated(updated)}` : ''}</p>}
+      </section> : !holding && <p className="wm-state">{w.noForecast}</p>}
+
+      <ul className="wm-list">
+        <li><Link to="/mode"><span>{w.guideWay}</span><b>{mode === 'saving' ? (local.savingGoalWon !== null ? w.waySavingGoal(won(local.savingGoalWon)) : w.waySaving) : w.wayComfort}</b></Link></li>
+        {(local.notify === 'yes' && push.status === 'off') && <li><button type="button" onClick={() => setPushOpen(true)} aria-haspopup="dialog"><span>{h.pushCard}</span><b>{h.pushCardButton}</b></button></li>}
+        {local.interests === null && <li><Link to="/interests"><span>{h.personalize}</span><b>{h.personalizeButton}</b></Link></li>}
+        {more && MORE.map(m => <li key={m.to}><Link to={m.to}><span>{m.label}</span><b aria-hidden="true">›</b></Link></li>)}
+      </ul>
+
+      <footer className="wm-foot">
+        <span>{updated ? w.updated(updated) : w.updatedUnknown}</span>
+        <button type="button" className="wm-more" aria-expanded={more} onClick={() => setMore(v => !v)}>{more ? w.less : w.more}</button>
+      </footer>
+    </main>
+    {heatOpen && <HeatSheet home={home} hotText={hotText} onClose={() => setHeatOpen(false)}/>}
+    {pushOpen && <PushSheet push={push} onClose={() => setPushOpen(false)}/>}
+    <BottomNav current="home"/>
+  </div>;
+}

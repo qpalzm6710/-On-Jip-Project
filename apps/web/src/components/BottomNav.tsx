@@ -2,20 +2,23 @@
 // 기록(/history)·제도 안내(/benefits) 화면은 '우리 집'에서 들어간다.
 import { Link } from 'react-router-dom';
 import { oj } from '../onjip/copy';
+import { useTheme } from '../onjip/theme';
 import { Icon, type IconName } from './Icon';
 
-type Tab = 'home' | 'report' | 'feedback' | 'settings';
+type Tab = 'home' | 'record' | 'report' | 'feedback' | 'settings';
 const tabs: { id: Tab; to: string; icon: IconName }[] = [
   { id: 'home', to: '/home', icon: 'house' },
+  { id: 'record', to: '/record', icon: 'calendar' },
   { id: 'report', to: '/report', icon: 'zap' },
   { id: 'feedback', to: '/feedback', icon: 'smile' },
   { id: 'settings', to: '/settings', icon: 'sliders' },
 ];
 
 export function BottomNav({ current }: { current: Tab | 'history' | 'benefits' }) {
+  const warm = useTheme() === 'warm'; // 기록 탭은 따뜻한 미니멀 디자인에서만 보인다(기존 디자인의 메뉴는 그대로)
   const active: Tab | null = current === 'history' || current === 'benefits' ? 'settings' : current;
   return <nav className="bottom-nav" aria-label="주요 메뉴">
-    {tabs.map(t => <Link key={t.id} to={t.to} className="bottom-nav__item" aria-current={t.id === active ? 'page' : undefined}>
+    {tabs.filter(t => warm ? t.id !== 'feedback' : t.id !== 'record').map(t => <Link key={t.id} to={t.to} className="bottom-nav__item" aria-current={t.id === active ? 'page' : undefined}>
       <Icon name={t.icon}/>
       <span className={t.id === active ? 'type-body-medium' : 'type-caption'}>{oj.nav[t.id]}</span>
       <span className="bottom-nav__dot" aria-hidden="true"/>

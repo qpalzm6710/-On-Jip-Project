@@ -12,5 +12,6 @@ import './styles/typography.css';
 import './styles/app.css';
 import './styles/onjip.css';
 import './styles/dash.css';
+import './styles/warm.css';
 initTheme();
 createRoot(document.getElementById('root')!).render(<BrowserRouter><App/></BrowserRouter>);

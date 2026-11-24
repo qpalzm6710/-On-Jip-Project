@@ -14,7 +14,7 @@ import type { HouseholdOut, MetaOut } from '../contracts';
 import { ko } from '../copy/ko';
 import { regionLabel } from '../format';
 import { oj } from '../onjip/copy';
-import { setTheme, useTheme } from '../onjip/theme';
+import { setTheme, THEMES, useTheme } from '../onjip/theme';
 import { CONSENT_VERSION, readLocal, writeLocal, type NotifyChoice } from '../onjip/store';
 
 export function SettingsPage({ meta, onError }: { meta: MetaOut; onError: (e: unknown) => void }) {
@@ -47,6 +47,7 @@ export function SettingsPage({ meta, onError }: { meta: MetaOut; onError: (e: un
       {!h && !error && <p role="status" className="type-body text-sub">{ko.common.loading}</p>}
       {error && <DataStatus title={ko.common.serverError} text={error}><Button variant="secondary" onClick={() => void load()}>{ko.common.retry}</Button></DataStatus>}
       {h && <ul className="list">
+        <li><ListRow label={oj.guide.label} value={oj.guide.sub} to="/guide"/></li>
         <li><ListRow label={ko.settings.dong} value={h.region ? regionLabel(h.region) : ko.setup.unknown} to="/setup?edit=1&k=dong"/></li>
         <li><ListRow label={ko.settings.cooling} value={ko.options.has_cooling[h.has_cooling]} to="/setup?edit=1&k=cooling"/></li>
         <li><ListRow label={ko.settings.housing} value={ko.options.housing_type[h.housing_type]} to="/setup?edit=1&k=housing"/></li>
@@ -57,7 +58,7 @@ export function SettingsPage({ meta, onError }: { meta: MetaOut; onError: (e: un
         <li><ListRow label={oj.settingsExtra.floor} value={`${local.floorBand ? oj.setup.floor[local.floorBand] : ko.setup.unknown} · ${oj.settingsExtra.deviceOnly}`} to="/setup?edit=1&k=detail"/></li>
         <li><ListRow label={oj.settingsExtra.notify} value={local.notify === 'yes' ? oj.settingsExtra.notifyYes : local.notify === 'no' ? oj.settingsExtra.notifyNo : oj.settingsExtra.notifyNone} onClick={() => setNotify(local.notify === 'yes' ? 'no' : 'yes')}/></li>
         <li><div className="list-row"><span className="list-row__text"><span className="type-body-medium">{oj.settingsExtra.consent}</span><span className="type-caption text-sub">{local.consentVersion === CONSENT_VERSION ? oj.settingsExtra.consentOn : oj.settingsExtra.consentOff}</span></span></div></li>
-        <li><ListRow label={oj.settingsExtra.themeLabel} value={theme === 'dash' ? oj.settingsExtra.themeDash : oj.settingsExtra.themeClassic} onClick={() => setTheme(theme === 'dash' ? 'classic' : 'dash')}/></li>
+        <li><ListRow label={oj.settingsExtra.themeLabel} value={theme === 'dash' ? oj.settingsExtra.themeDash : theme === 'warm' ? oj.settingsExtra.themeWarm : oj.settingsExtra.themeClassic} onClick={() => setTheme(THEMES[(THEMES.indexOf(theme) + 1) % THEMES.length]!)}/></li>
         <li><ListRow label={ko.nav.history} to="/history"/></li>
         <li><ListRow label={ko.nav.benefits} to="/benefits"/></li>
         <li><ListRow label={ko.settings.tariff} value={tariffSummary(h)} onClick={() => setTariffOpen(true)} aria-haspopup="dialog"/></li>

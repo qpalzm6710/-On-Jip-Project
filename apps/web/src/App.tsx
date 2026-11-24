@@ -11,6 +11,11 @@ import { HomePage } from './pages/HomePage';
 import { FeedbackPage } from './pages/FeedbackPage';
 import { OnjipHome } from './pages/OnjipHome';
 import { DashHome } from './pages/DashHome';
+import { WarmHome } from './pages/WarmHome';
+import { RecordPage } from './pages/RecordPage';
+import { GuidePage } from './pages/GuidePage';
+import { FeedbackOX } from './pages/FeedbackOX';
+import { ReportWarm } from './pages/ReportWarm';
 import { HourlyPage } from './pages/HourlyPage';
 import { WeatherDefs } from './onjip/WeatherIcon';
 import { setTheme, useTheme } from './onjip/theme';
@@ -46,14 +51,18 @@ export function App() {
       <Route path="/" element={<Navigate to="/home" replace/>}/>
       <Route path="/start" element={<StartPage meta={meta}/>}/>
       <Route path="/setup" element={<SetupPage key={location.search} meta={meta} onError={onError}/>}/>
-      <Route path="/home" element={theme === 'dash' ? <DashHome meta={meta} onError={onError}/> : <OnjipHome meta={meta} onError={onError}/>}/>
-      <Route path="/dash" element={<ThemeEntry/>}/>
+      <Route path="/home" element={theme === 'warm' ? <WarmHome meta={meta} onError={onError}/> : theme === 'dash' ? <DashHome meta={meta} onError={onError}/> : <OnjipHome meta={meta} onError={onError}/>}/>
+      <Route path="/dash" element={<ThemeEntry theme="dash"/>}/>
+      <Route path="/warm" element={<ThemeEntry theme="warm"/>}/>
+      <Route path="/guide" element={<GuidePage/>}/>
+      <Route path="/record" element={<RecordPage meta={meta} onError={onError}/>}/>
       <Route path="/hourly" element={<HourlyPage meta={meta} onError={onError}/>}/>
       <Route path="/info/:key" element={<InfoPage meta={meta} onError={onError}/>}/>
       <Route path="/mode" element={<ModePage meta={meta}/>}/>
       <Route path="/interests" element={<InterestsPage meta={meta}/>}/>
-      <Route path="/report" element={<ReportPage meta={meta} onError={onError}/>}/>
-      <Route path="/feedback" element={<FeedbackPage meta={meta} onError={onError}/>}/>
+      <Route path="/report" element={theme === 'warm' ? <ReportWarm meta={meta} onError={onError}/> : <ReportPage meta={meta} onError={onError}/>}/>
+      <Route path="/report/cost" element={<ReportPage meta={meta} onError={onError}/>}/>
+      <Route path="/feedback" element={theme === 'warm' ? <FeedbackOX meta={meta} onError={onError}/> : <FeedbackPage meta={meta} onError={onError}/>}/>
       <Route path="/home/*" element={<HomePage meta={meta} onError={onError}/>}/>
       <Route path="/settings" element={<SettingsPage meta={meta} onError={onError}/>}/>
       <Route path="/history" element={<HistoryPage meta={meta} onError={onError}/>}/>
@@ -69,8 +78,8 @@ export function App() {
   </>;
 }
 
-/** /dash 로 들어오면 새 디자인으로 바꾸고 홈으로 간다(주소만으로 미리 볼 수 있게). */
-function ThemeEntry() {
-  useEffect(() => { setTheme('dash'); }, []);
+/** /dash, /warm 으로 들어오면 그 디자인으로 바꾸고 홈으로 간다(주소만으로 미리 볼 수 있게). */
+function ThemeEntry({ theme }: { theme: 'dash' | 'warm' }) {
+  useEffect(() => { setTheme(theme); }, [theme]);
   return <Navigate to="/home" replace/>;
 }

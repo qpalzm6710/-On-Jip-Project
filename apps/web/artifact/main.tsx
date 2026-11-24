@@ -7,13 +7,14 @@ import { MemoryRouter } from 'react-router-dom';
 import { App } from '../src/App';
 import { api } from '../src/api';
 import { clearLocal, CONSENT_VERSION, writeLocal } from '../src/onjip/store';
-import { initTheme, setTheme, useTheme } from '../src/onjip/theme';
+import { initTheme, setTheme, THEMES, useTheme } from '../src/onjip/theme';
 import '../src/styles/tokens.css';
 import '../src/styles/layout.css';
 import '../src/styles/typography.css';
 import '../src/styles/app.css';
 import '../src/styles/onjip.css';
 import '../src/styles/dash.css';
+import '../src/styles/warm.css';
 import './preview.css';
 
 const SCENES: { id: string; label: string }[] = [
@@ -21,7 +22,6 @@ const SCENES: { id: string; label: string }[] = [
   { id: 'block_heat', label: '열기 유입 차단' },
   { id: 'cooling_required', label: '필수 냉방' },
   { id: 'heat_guardrail', label: '폭염 안전 가드레일' },
-  { id: 'shelter_needed', label: '무더위쉼터 안내' },
   { id: 'heat_alert', label: '폭염 주의(시연)' },
   { id: 'rain_block', label: '비' },
   { id: 'no_indoor', label: '실내 정보 없음' },
@@ -47,7 +47,7 @@ function Preview() {
         <div className="pv-bar__ctl">
           <button type="button" onClick={fromStart}>처음부터(동의 화면)</button>
           <button type="button" onClick={toHome}>홈 바로 보기</button>
-          <button type="button" aria-pressed={theme === 'dash'} onClick={() => { setTheme(theme === 'dash' ? 'classic' : 'dash'); go('/home'); }}>{theme === 'dash' ? '새 디자인' : '기존 디자인'}</button>
+          <button type="button" onClick={() => { setTheme(THEMES[(THEMES.indexOf(theme) + 1) % THEMES.length]!); go('/home'); }}>{theme === 'warm' ? '디자인: 따뜻한 미니멀' : theme === 'dash' ? '디자인: 대시보드' : '디자인: 기존'}</button>
           <label className="pv-bar__sel">상황
             <select id="pv-scene" value={scene} onChange={e => void pick(e.target.value)}>{SCENES.map(s => <option key={s.id} value={s.id}>{s.label}</option>)}</select>
           </label>
@@ -58,6 +58,6 @@ function Preview() {
   </>;
 }
 
-setTheme('dash');
+setTheme('warm');
 initTheme();
 createRoot(document.getElementById('root')!).render(<Preview/>);
