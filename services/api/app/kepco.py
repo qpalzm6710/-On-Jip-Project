@@ -12,7 +12,7 @@
 계산 순서 (명세 2.1절):
     전기요금계 = 기본요금 + 전력량요금 + 기후환경요금 + 연료비조정요금
     부가가치세 = 전기요금계 × 10%        (원 단위 반올림)
-    전력산업기반기금 = 전기요금계 × 3.7%  (10원 미만 절사)
+    전력산업기반기금 = 전기요금계 × 기금률 (10원 미만 절사, 기금률은 설정값)
     청구금액 = (전기요금계 + 부가세 + 기금)  (10원 미만 절사)
 """
 
@@ -58,9 +58,7 @@ class SeasonTariff(BaseModel):
 
     def base_fee(self, contract: ContractType, total_kwh: float) -> int:
         fees = (
-            self.base_fee_low_voltage
-            if contract == "low_voltage"
-            else self.base_fee_high_voltage
+            self.base_fee_low_voltage if contract == "low_voltage" else self.base_fee_high_voltage
         )
         for index, step in enumerate(self.steps):
             if step.limit_kwh is None or total_kwh <= step.limit_kwh:
@@ -117,7 +115,9 @@ class KepcoTariff(BaseModel):
             + total_kwh * self.climate_won_per_kwh
             + total_kwh * self.fuel_adj_won_per_kwh
         )
-        vat = round(charge * self.vat_rate)  # 부가세: 원 단위 반올림
+        vat = int(
+            charge * self.vat_rate + 0.5
+        )  # 부가세: 원 미만 4사5입 (round()는 0.5에서 짝수로 간다)
         fund = int(charge * self.fund_rate / 10) * 10  # 기금: 10원 미만 절사
         return int((charge + vat + fund) / 10) * 10  # 청구금액: 10원 미만 절사
 

@@ -62,15 +62,18 @@ cooling_power_w: 600
 monthly_baseline_kwh: 280
 
 kepco:
-  # !! 아래 값은 팀이 한전 공식 요금표로 재확인해야 한다 (D-028).
-  #    기후환경요금 / 연료비조정단가 / 전력기금률은 시점에 따라 바뀐다.
-  source: "팀 제공 명세 (한전 공식 요금표 대조 필요)"
-  effective_from: "2026-11-03"
+  # 한전 「전기요금(종합)」 요금표(2026-06-01 시행)와 대조했다 (2026-11-24).
+  #   · 주택용 저압·고압의 기본요금, 전력량요금, 하계 구간, 전력산업기반기금 2.7%: 요금표로 확인
+  #   · 연료비조정단가 +5원: 2026년 4분기 유지(한전 발표)
+  #   · !! 기후환경요금 9.0원: 요금표에 금액이 없다. 한전 요금계산기·고지서로 확인할 것
+  #   · !! 슈퍼유저 요금(하계·동계 1,000kWh 초과: 저압 736.2 / 고압 601.3원)은 아직 넣지 않았다
+  source: "한국전력 전기요금(종합) 요금표, 2026-06-01 시행"
+  effective_from: "2026-06-01"
 
   climate_won_per_kwh: 9.0      # 기후환경요금
   fuel_adj_won_per_kwh: 5.0     # 연료비조정요금 (한도 +-5원)
   vat_rate: 0.1                 # 부가가치세
-  fund_rate: 0.037              # 전력산업기반기금
+  fund_rate: 0.027              # 전력산업기반기금 (2025-07-01부터 3.2% → 2.7%)
 
   # 하계 완화 구간이 적용되는 달
   summer_months: [7, 8]
@@ -82,9 +85,7 @@ kepco:
       - {limit_kwh: 450, low_voltage: 214.6, high_voltage: 174.0}
       - {limit_kwh: null, low_voltage: 307.3, high_voltage: 242.3}
     base_fee_low_voltage: [910, 1600, 7300]
-    # !! 확인 필요: 제공된 명세에는 기본요금이 계약 종류별로 구분되어 있지 않았다.
-    #    주택용 고압 기본요금은 저압과 다르다. 확인 전까지 저압 값을 그대로 둔다.
-    base_fee_high_voltage: [910, 1600, 7300]
+    base_fee_high_voltage: [730, 1260, 6060]
 
   # 그 밖의 달: 200 / 400 kWh 구간
   other:
@@ -93,4 +94,4 @@ kepco:
       - {limit_kwh: 400, low_voltage: 214.6, high_voltage: 174.0}
       - {limit_kwh: null, low_voltage: 307.3, high_voltage: 242.3}
     base_fee_low_voltage: [910, 1600, 7300]
-    base_fee_high_voltage: [910, 1600, 7300]  # !! 확인 필요 (위와 같음)
+    base_fee_high_voltage: [730, 1260, 6060]
