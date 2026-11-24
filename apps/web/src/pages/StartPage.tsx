@@ -7,7 +7,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api, messageOf } from '../api';
 import { Button, Icon, IconButton, ModePill } from '../components/basics';
-import type { AccountOut, ConsentDocument, ConsentOut, MetaOut } from '../contracts';
+import type { AccountOut, ConsentDocument, ConsentOut, HouseholdOut, MetaOut } from '../contracts';
 import { ko } from '../copy/ko';
 import { AccountStep } from '../onjip/Account';
 import { oc } from '../onjip/connect-copy';
@@ -45,9 +45,14 @@ export function StartPage({ meta }: { meta: MetaOut }) {
   useEffect(() => { window.scrollTo(0, 0); }, [step]); // 단계가 바뀌면 맨 위에서 시작
 
   /** 로그인한 계정이 다음에 갈 곳. 마친 단계는 건너뛴다. */
-  function advance(current: AccountOut) {
+  async function advance(current: AccountOut) {
     if (!hasConsent()) { setStep('privacy'); return; }
     if (!readLocal().notify) { setStep('notify'); return; }
+    if (!modeDone() && current.has_household) {
+      // 다른 기기에서 정한 사용 모드를 서버의 목표 금액으로 되살린다(D-053). 목표가 있으면 비용 절감, 없으면 쾌적함 우선이다.
+      const mine = await api<HouseholdOut>('/api/v1/households/current').catch(() => null);
+      if (mine) saveMode(mine.monthly_budget_won ? 'saving' : 'comfort', mine.monthly_budget_won ?? null, mine.last_bill_won ?? null);
+    }
     if (!modeDone()) { setStep('mode'); return; }
     navigate(current.has_household ? '/home' : '/setup', { replace: true });
   }
@@ -62,12 +67,12 @@ export function StartPage({ meta }: { meta: MetaOut }) {
       const me = await api<AccountOut>('/api/v1/account').catch(() => null);
       if (!alive) return;
       setAccount(me);
-      if (me) { syncLocal(me, d); advance(me); }
+      if (me) { syncLocal(me, d); await advance(me); }
     })();
     return () => { alive = false; };
   }, []); // 처음 한 번
 
-  function signedIn(me: AccountOut) { setAccount(me); syncLocal(me, document); advance(me); }
+  function signedIn(me: AccountOut) { setAccount(me); syncLocal(me, document); void advance(me); }
   async function record(kind: ConsentOut['kind'], agreed: boolean) {
     return api<ConsentOut>('/api/v1/consents', 'POST', { kind, version: document?.version ?? 'unknown', agreed });
   }
@@ -116,7 +121,7 @@ export function StartPage({ meta }: { meta: MetaOut }) {
         </ul>
         <p className="type-caption start__slogan">{oj.slogan}</p>
       </div>
-      <section className="start__cta"><Button onClick={() => (account ? advance(account) : setStep('account'))}>{oj.intro.start}</Button></section>
+      <section className="start__cta"><Button onClick={() => (account ? void advance(account) : setStep('account'))}>{oj.intro.start}</Button></section>
     </main>
   </div>;
 

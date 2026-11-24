@@ -51,7 +51,9 @@ class EstimateResult:
     estimate: IndoorEstimate | None
     reason: str | None  # 계산하지 못한 사유
     sample: bool = False  # 시연용 예시인가 (D-055)
-    periods: tuple[tuple[str, float | None], ...] = ()  # (시간대, 그 시간대 최고 추정 온도)
+    # (시간대, 그 시간대 최고 추정 온도, 평균 추정 온도).
+    # 절대 수준은 최고로, 상대 수준은 평균으로 본다.
+    periods: tuple[tuple[str, float | None, float | None], ...] = ()
     for_advice: bool = True  # 이 추정을 판단(환기·열기 차단)에 써도 되는가
     day_range: tuple[float, float] | None = None  # 그날 추정 온도의 (최저, 최고). 상대 비교용
 
@@ -278,10 +280,12 @@ def demo_estimate(state, household, scenario, now: datetime) -> EstimateResult |
     }
     if hour not in today:
         return EstimateResult(None, "INSUFFICIENT_HISTORY", sample=True)
-    periods = tuple(
-        (key, max((today[h] for h in range(lo, hi) if h in today), default=None))
-        for key, lo, hi in PERIODS
-    )
+
+    def spans(lo, hi):
+        values = [today[h] for h in range(lo, hi) if h in today]
+        return (max(values), sum(values) / len(values)) if values else (None, None)
+
+    periods = tuple((key, *spans(lo, hi)) for key, lo, hi in PERIODS)
     at = datetime(2026, month, day, hour, tzinfo=KST).astimezone(UTC)
     estimate = IndoorEstimate(
         round(today[hour], 1), round(1.96 * series.rmse_c, 1), cfg.scenario, at

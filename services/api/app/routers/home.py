@@ -196,18 +196,20 @@ def indoor_thermal_out(thermal, recommendation, rules):
         periods=[
             ThermalPeriodOut(
                 key=key,
-                level=indoor_estimate.level_of(value, rules) if value is not None else None,
-                relative=indoor_estimate.relative_level(value, thermal.day_range)
-                if value is not None
+                # 절대 수준은 그 시간대의 최고로(안전한 쪽), 상대 수준은 평균으로 본다.
+                # 최고로 상대 수준을 보면 오전의 끝(정오 직전)이 오후와 같아져 차이가 보이지 않는다.
+                level=indoor_estimate.level_of(peak, rules) if peak is not None else None,
+                relative=indoor_estimate.relative_level(mean, thermal.day_range)
+                if mean is not None
                 else None,
             )
-            for key, value in thermal.periods
+            for key, peak, mean in thermal.periods
         ],
         current_relative=indoor_estimate.relative_level(estimate.value_c, thermal.day_range)
         if estimate
         else None,
         peak_period=max(
-            ((key, value) for key, value in thermal.periods if value is not None),
+            ((key, mean) for key, _, mean in thermal.periods if mean is not None),
             key=lambda item: item[1],
             default=(None, None),
         )[0],

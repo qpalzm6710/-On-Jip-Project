@@ -125,6 +125,7 @@ def test_demo_shows_a_labelled_sample_with_periods(harness):  # noqa: F811
     assert thermal["peak_period"] == "afternoon"
     relative = {p["key"]: p["relative"] for p in thermal["periods"]}
     assert relative["afternoon"] == "high" and thermal["current_relative"] in ("low", "mid", "high")
+    assert relative["morning"] != "high"  # 시간대 평균으로 보므로 오전과 오후가 구분된다
     assert not any(key in thermal for key in ("value", "value_c", "temp_c"))
 
 

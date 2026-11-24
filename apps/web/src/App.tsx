@@ -18,6 +18,7 @@ import { hasConsent } from './onjip/store';
 import { ReportPage } from './pages/ReportPage';
 import { InfoPage } from './pages/InfoPage';
 import { ModePage } from './pages/ModePage';
+import { NotifyPrefsPage } from './pages/NotifyPrefsPage';
 import { InterestsPage } from './pages/InterestsPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { SetupPage } from './pages/SetupPage';
@@ -56,6 +57,7 @@ export function App() {
       <Route path="/feedback" element={<FeedbackPage meta={meta} onError={onError}/>}/>
       <Route path="/home/*" element={<HomePage meta={meta} onError={onError}/>}/>
       <Route path="/settings" element={<SettingsPage meta={meta} onError={onError}/>}/>
+      <Route path="/notifications" element={<NotifyPrefsPage meta={meta} onError={onError}/>}/>
       <Route path="/history" element={<HistoryPage meta={meta} onError={onError}/>}/>
       <Route path="/benefits" element={<BenefitsPage meta={meta} onError={onError}/>}/>
       <Route path="/admin" element={<AdminPage meta={meta}/>}/>

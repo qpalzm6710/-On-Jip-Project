@@ -58,4 +58,29 @@ describe('thermalView', () => {
     expect(thermalView(makeMockHome('laundry_ok'), { kind: 'unavailable' })).toMatchObject({ source: 'none', current: null });
     expect(thermalView(makeMockHome('tropical_night'), { kind: 'unavailable' })).toMatchObject({ source: 'none', current: null });
   });
+  // D-051·D-055·D-058: 서버가 추정 열환경을 주면 그것을 쓴다.
+  const thermal = (over: object = {}) => ({
+    valid: true, model_version: '2026-11-18', scenario: 'NOAC_NIGHTVENT', current: 'high' as const, reason: null, inputs_used: [], used_for_advice: false, sample: true,
+    periods: [{ key: 'morning' as const, level: 'high' as const, relative: 'low' as const }, { key: 'afternoon' as const, level: 'high' as const, relative: 'high' as const }, { key: 'evening' as const, level: 'high' as const, relative: 'mid' as const }],
+    current_relative: 'mid' as const, peak_period: 'afternoon' as const, ...over,
+  });
+  it('서버의 추정이 있으면 화면이 만든 예시보다 먼저 쓰고, 그날 안의 상대 수준을 함께 싣는다', () => {
+    const home = makeMockHome('ventilate_ok');
+    home.indoor_thermal = thermal();
+    const v = thermalView(home, { kind: 'sample', points: [{ validAt: '2026-08-03T03:00:00Z', tempC: 20 }] });
+    expect(v).toMatchObject({ source: 'sample', fromServer: true, current: 'high', peak: 'afternoon', currentRelative: 'mid' });
+    expect(v.periods.map(p => [p.level, p.relative])).toEqual([['high', 'low'], ['high', 'high'], ['high', 'mid']]);
+  });
+  it('운영(예시가 아닌) 추정은 model 로 표시한다', () => {
+    const home = makeMockHome('ventilate_ok');
+    home.indoor_thermal = thermal({ sample: false, periods: [], current_relative: null, peak_period: null });
+    expect(thermalView(home, { kind: 'unavailable' })).toMatchObject({ source: 'model', current: 'high', peak: null });
+  });
+  it('서버가 계산하지 못했으면 사유를 전하고 수준을 지어내지 않는다', () => {
+    const home = makeMockHome('ventilate_ok');
+    home.indoor_thermal = thermal({ valid: false, current: null, reason: 'OUT_OF_SEASON', periods: [], current_relative: null, peak_period: null, sample: false });
+    const v = thermalView(home, { kind: 'sample', points: [{ validAt: '2026-08-03T03:00:00Z', tempC: 31 }] });
+    expect(v).toMatchObject({ source: 'none', current: null, reason: 'OUT_OF_SEASON' });
+    expect(v.periods.every(p => p.level === null)).toBe(true);
+  });
 });
