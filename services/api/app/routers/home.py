@@ -149,12 +149,12 @@ def supersede_unanswered(db, previous, now):
     previous.status = RecommendationStatus.SUPERSEDED
 
 
-def comfort_band_out(snapshot, rules):
+def comfort_band_out(snapshot, rules, chosen_c=None):
     """D-048: 환기 시작 온도의 근거를 화면에 보인다. 평균기온 자료가 없으면 None."""
     mean = snapshot.outdoor_mean_7d
     if mean is None:
         return None
-    start, used = engine.ventilation_start_c(snapshot, rules)
+    start, used = engine.ventilation_start_c(snapshot, rules, chosen_c)
     cfg = rules.adaptive_ventilation
     band = (None, None)
     if (
@@ -313,7 +313,14 @@ async def resolve_recommendation(state, db, household, now, *, persist=True):
     def evaluate():
         flags = scenario.flags if mode == Mode.DEMO else None
         return engine.evaluate(
-            snapshot, indoor, state.rules, now, flags, comfort=comfort_ctx, estimate=estimate
+            snapshot,
+            indoor,
+            state.rules,
+            now,
+            flags,
+            comfort=comfort_ctx,
+            estimate=estimate,
+            vent_start_chosen_c=household.vent_start_c,
         )
 
     draft = None
@@ -511,7 +518,7 @@ async def get_home(request: Request, household: Household = HOUSEHOLD_DEP, db: S
             forecast=forecast_out(snapshot.forecast, now),
         ),
         indoor=indoor_out,
-        comfort_band=comfort_band_out(snapshot, state.rules),
+        comfort_band=comfort_band_out(snapshot, state.rules, household.vent_start_c),
         indoor_thermal=indoor_thermal_out(resolved.thermal, recommendation, state.rules),
         region_context=RegionContextOut(
             status=region_status,

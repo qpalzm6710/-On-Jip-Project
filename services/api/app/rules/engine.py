@@ -64,8 +64,17 @@ def comfort_band(mean_c: float, cfg) -> tuple[float, float]:
     return center - cfg.half_width_c, center + cfg.half_width_c
 
 
-def ventilation_start_c(snapshot: EnvironmentSnapshot, rules: RulesConfig) -> tuple[float, bool]:
-    """(환기 시작 실내 온도, 적응형을 썼는가). 위로는 올리지 않는다(D-048)."""
+def ventilation_start_c(
+    snapshot: EnvironmentSnapshot, rules: RulesConfig, chosen_c: float | None = None
+) -> tuple[float, bool]:
+    """(환기 시작 실내 온도, 적응형을 썼는가). 위로는 올리지 않는다(D-048).
+
+    D-052: 가구가 고른 값(chosen_c)이 허용 범위 안이면 고정 기준(26℃) 자리에 그 값을 쓴다.
+    """
+    base = rules.ventilate_indoor_min_c
+    choice = rules.ventilate_choice
+    if chosen_c is not None and choice is not None and choice.allowed(chosen_c):
+        base = chosen_c
     cfg = rules.adaptive_ventilation
     mean = snapshot.outdoor_mean_7d
     if (
@@ -76,10 +85,10 @@ def ventilation_start_c(snapshot: EnvironmentSnapshot, rules: RulesConfig) -> tu
         or mean.value is None
         or not cfg.mean_min_c <= mean.value <= cfg.mean_max_c
     ):
-        return rules.ventilate_indoor_min_c, False
+        return base, False
     _, upper = comfort_band(mean.value, cfg)
-    start = min(upper, rules.ventilate_indoor_min_c)
-    return start, start < rules.ventilate_indoor_min_c
+    start = min(upper, base)
+    return start, start < base
 
 
 def comfort_hvac(comfort: ComfortContext | None, rules: RulesConfig):
@@ -131,6 +140,7 @@ def evaluate(
     demo_flags: DemoFlags | None = None,
     comfort: ComfortContext | None = None,
     estimate=None,
+    vent_start_chosen_c: float | None = None,
 ) -> RecommendationDraft:
     """Only valid observations confirm conditions, except the [4단계] life-safety guardrail.
 
@@ -272,7 +282,7 @@ def evaluate(
     humidity = _fresh(snapshot, K.HUMIDITY_PCT, rules, now)
     indoor_rh = indoor.humidity_pct if indoor_ok else None
     # D-048: 환기 시작 온도를 계절(최근 7일 평균기온)에 맞춘다. 쓸 수 없으면 고정 기준.
-    vent_start_c, adaptive_used = ventilation_start_c(snapshot, rules)
+    vent_start_c, adaptive_used = ventilation_start_c(snapshot, rules, vent_start_chosen_c)
     can_ventilate = False
     vent_block = None
     drier_outside = False  # 이슬점 비교로 "바깥 공기가 더 건조함"이 확인됐는가

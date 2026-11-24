@@ -58,11 +58,8 @@ class NotifyConfig(BaseModel):
         return time.fromisoformat(value) if isinstance(value, str) else value
 
     def is_quiet(self, now: datetime) -> bool:
-        """방해 금지 시간인가. 시작이 끝보다 늦으면 자정을 넘는 구간으로 본다."""
-        local = now.astimezone(KST).time()
-        if self.quiet_start <= self.quiet_end:
-            return self.quiet_start <= local < self.quiet_end
-        return local >= self.quiet_start or local < self.quiet_end
+        """방해 금지 시간인가(기본값 기준). 시작이 끝보다 늦으면 자정을 넘는 구간으로 본다."""
+        return in_quiet(now, self.quiet_start, self.quiet_end)
 
     def is_allowed_endpoint(self, endpoint: str) -> bool:
         """허용한 푸시 서비스의 https 주소인가 (서버가 임의 주소로 요청하지 않게 한다)."""
@@ -77,6 +74,52 @@ class NotifyConfig(BaseModel):
             host.endswith(allowed) if allowed.startswith(".") else host == allowed
             for allowed in self.allowed_push_hosts
         )
+
+
+def in_quiet(now: datetime, start: time, end: time) -> bool:
+    local = now.astimezone(KST).time()
+    if start == end:
+        return False  # 길이 0인 구간
+    if start <= end:
+        return start <= local < end
+    return local >= start or local < end
+
+
+@dataclass(frozen=True)
+class HouseholdPrefs:
+    """D-052 가구별 알림 설정. 값이 없는 항목은 기본값(config)을 쓴다.
+
+    안전 알림([4단계])은 여기에 없다. 가구가 끌 수 없다.
+    """
+
+    recommendation: bool = True
+    living: bool = True
+    quiet_enabled: bool = True
+    quiet_start: time | None = None
+    quiet_end: time | None = None
+
+    def is_quiet(self, now: datetime, config: "NotifyConfig") -> bool:
+        if not self.quiet_enabled:
+            return False
+        return in_quiet(
+            now, self.quiet_start or config.quiet_start, self.quiet_end or config.quiet_end
+        )
+
+
+def household_prefs(household) -> HouseholdPrefs:
+    def clock(value):
+        return time.fromisoformat(value) if value else None
+
+    def flag(value):
+        return True if value is None else bool(value)
+
+    return HouseholdPrefs(
+        recommendation=flag(household.notify_recommendation),
+        living=flag(household.notify_living),
+        quiet_enabled=flag(household.quiet_enabled),
+        quiet_start=clock(household.quiet_start),
+        quiet_end=clock(household.quiet_end),
+    )
 
 
 def load_notify_config(path: Path) -> NotifyConfig:
@@ -106,8 +149,10 @@ def decide(
     last_safety_action: str | None,
     now: datetime,
     config: NotifyConfig,
+    prefs: HouseholdPrefs | None = None,
 ) -> Decision:
     """이 권고를 지금 알릴지 정한다. 입력은 모두 호출하는 쪽이 DB에서 읽어 넘긴다."""
+    prefs = prefs or HouseholdPrefs()
     action = recommendation.action_code
     if baseline_action is None:
         # 알림을 막 켠 가구다. 방금 앱에서 본 내용을 다시 보내지 않고 기준점만 잡는다.
@@ -126,15 +171,30 @@ def decide(
         ):
             return Decision(False, "safety_repeat", safety=True)
         return Decision(True, "safety", rebase=True, safety=True)
-    if config.is_quiet(now):
+    if not prefs.recommendation:
+        # D-052: 가구가 행동 권고 알림을 껐다.
+        # 기준점만 옮겨, 다시 켰을 때 묵은 알림이 가지 않게 한다.
+        return Decision(False, "pref_off", rebase=True)
+    if prefs.is_quiet(now, config):
         return Decision(False, "quiet_hours")
     if sent_today >= config.daily_cap:
         return Decision(False, "daily_cap")
     return Decision(True, "transition", rebase=True)
 
 
-def pick_living_card(*, cards, pushed_today, sent_today: int, now: datetime, config):
+def pick_living_card(
+    *,
+    cards,
+    pushed_today,
+    sent_today: int,
+    now: datetime,
+    config,
+    prefs: HouseholdPrefs | None = None,
+):
     """알릴 생활 카드 하나를 고른다. (카드 또는 None, 집계용 사유)."""
+    prefs = prefs or HouseholdPrefs()
+    if not prefs.living:
+        return None, None  # D-052: 가구가 생활 카드 알림을 껐다
     candidates = [
         card
         for card in cards
@@ -142,7 +202,7 @@ def pick_living_card(*, cards, pushed_today, sent_today: int, now: datetime, con
     ]
     if not candidates:
         return None, None
-    if config.is_quiet(now):
+    if prefs.is_quiet(now, config):
         return None, "living_quiet_hours"
     if sent_today >= config.daily_cap:
         return None, "living_daily_cap"

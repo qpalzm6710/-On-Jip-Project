@@ -209,6 +209,7 @@ async def _check_household(state, db, household, now):
         last_safety_action=last_safety.action_code if last_safety else None,
         now=now,
         config=config,
+        prefs=notify.household_prefs(household),
     )
     delivered = 0
     recommendation_id = recommendation.id if resolved.persisted else None
@@ -268,7 +269,12 @@ async def _check_living(state, db, household, resolved, now, sent_today):
         ).all()
     )
     card, reason = notify.pick_living_card(
-        cards=cards, pushed_today=pushed_today, sent_today=sent_today, now=now, config=config
+        cards=cards,
+        pushed_today=pushed_today,
+        sent_today=sent_today,
+        now=now,
+        config=config,
+        prefs=notify.household_prefs(household),
     )
     if card is None:
         return reason

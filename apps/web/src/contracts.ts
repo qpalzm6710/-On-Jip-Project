@@ -445,6 +445,12 @@ export type Notice = {
 
 export type NoticeCode = "ALERTS_NOT_CONNECTED" | "HEAT_RULES_V1" | "DEMO_DATA" | "REGION_UNKNOWN" | "REGION_CONTEXT_PENDING" | "REGION_CONTEXT_UNCONFIRMED" | "PROVIDER_KEY_PENDING";
 
+export type NotifyPrefsOut = {
+  safety?: boolean;
+  recommendation: boolean;
+  living: boolean;
+};
+
 export type Outcome = "advice" | "hold" | "no_match";
 
 export type OutdoorOut = {
@@ -457,6 +463,22 @@ export type OutdoorOut = {
 
 export type ParticipationCodeIn = {
   code: string;
+};
+
+export type PreferencesOut = {
+  notify: NotifyPrefsOut;
+  quiet: QuietPrefsOut;
+  vent_start: VentStartPrefsOut | null;
+};
+
+export type PreferencesPatch = {
+  notify_recommendation?: boolean | null;
+  notify_living?: boolean | null;
+  quiet_enabled?: boolean | null;
+  quiet_start?: string | null;
+  quiet_end?: string | null;
+  vent_start_c?: number | null;
+  accept_suggestion?: boolean;
 };
 
 export type ProviderErrorOut = {
@@ -502,6 +524,13 @@ export type PushUnsubscribeIn = {
 };
 
 export type Quality = "valid" | "stale" | "missing" | "suspect" | "imputed";
+
+export type QuietPrefsOut = {
+  enabled: boolean;
+  start: string;
+  end: string;
+  is_default: boolean;
+};
 
 export type RecommendationOut = {
   recommendation_id: string;
@@ -613,6 +642,26 @@ export type ValidationError = {
   type: string;
   input?: unknown;
   ctx?: Record<string, unknown>;
+};
+
+export type VentStartPrefsOut = {
+  value_c: number;
+  recommended_c: number;
+  is_default: boolean;
+  min_c: number;
+  max_c: number;
+  step_c: number;
+  suggestion?: VentSuggestionOut | null;
+};
+
+export type VentSuggestionOut = {
+  suggested_c: number;
+  direction: "lower" | "raise";
+  window_days: number;
+  from_c: number;
+  to_c: number;
+  answers: number;
+  matching: number;
 };
 
 export type WindowDirection = "N" | "NE" | "E" | "SE" | "S" | "SW" | "W" | "NW";

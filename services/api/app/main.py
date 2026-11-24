@@ -37,6 +37,7 @@ from app.routers import (
     indoor,
     living_cards,
     participation,
+    preferences,
     push,
 )
 from app.rules import engine as rule_engine
@@ -321,6 +322,7 @@ def create_app(settings: Settings | None = None, *, deps_overrides=None) -> Fast
         history,
         admin,
         push,
+        preferences,
         living_cards,
         guide,
     ):
@@ -369,6 +371,7 @@ def build_contract_app() -> FastAPI:
         history,
         admin,
         push,
+        preferences,
         living_cards,
         guide,
         demo,

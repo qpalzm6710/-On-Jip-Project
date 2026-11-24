@@ -1,0 +1,259 @@
+"""D-052: 가구별 알림·환기 설정, 체감 응답 기반 조정 제안. 외부 호출 없음."""
+
+from datetime import UTC, datetime
+
+from app.db.models import PreferenceEvent
+from test_push import advance, push, rows, subscribe, tick  # noqa: F401
+from test_qa_fixes import comfort, home, indoor, register
+
+NIGHT = datetime(2026, 8, 3, 14, 0, tzinfo=UTC)  # 23:00 KST
+
+
+def prefs(client):
+    r = client.get("/api/v1/preferences")
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def patch(client, **body):
+    return client.patch("/api/v1/preferences", json=body)
+
+
+def answer_at(client, now, temp, feeling):
+    """집 안 온도를 입력하고 그 안내에 체감을 남긴다."""
+    advance(now, minutes=61)
+    indoor(client, temp)
+    comfort(client, home(client)["recommendation"]["recommendation_id"], feeling)
+
+
+# ---------- 기본값과 검증 ----------
+
+
+def test_defaults_come_from_config(push):  # noqa: F811
+    make, *_ = push
+    client = make()
+    register(client)
+    body = prefs(client)
+    assert body["notify"] == {"safety": True, "recommendation": True, "living": True}
+    assert body["quiet"] == {"enabled": True, "start": "22:30", "end": "07:00", "is_default": True}
+    assert body["vent_start"] == {
+        "value_c": 26.0,
+        "recommended_c": 26.0,
+        "is_default": True,
+        "min_c": 25.0,
+        "max_c": 27.0,
+        "step_c": 0.5,
+        "suggestion": None,
+    }
+
+
+def test_requires_household_session(push):  # noqa: F811
+    make, *_ = push
+    client = make()
+    assert client.get("/api/v1/preferences").status_code == 401
+    assert patch(client, notify_living=False).status_code == 401
+
+
+def test_invalid_values_are_rejected(push):  # noqa: F811
+    make, *_ = push
+    client = make()
+    register(client)
+    for body in (
+        {"vent_start_c": 24.5},  # 범위 밖
+        {"vent_start_c": 28.0},  # 냉방 기준을 건드릴 수 없다
+        {"vent_start_c": 25.3},  # 단위가 아님
+        {"quiet_start": "25:00"},
+        {"quiet_end": "7시"},
+        {"notify_recommendation": None},
+        {"notify_safety": False},  # 안전 알림은 끌 수 있는 항목이 아니다
+        {"accept_suggestion": True},
+    ):
+        assert patch(client, **body).status_code == 422, body
+    assert prefs(client)["vent_start"]["is_default"] is True
+
+
+def test_changes_are_saved_logged_and_resettable(push):  # noqa: F811
+    make, *_ = push
+    client = make()
+    register(client)
+    body = patch(client, quiet_start="23:30", quiet_end="06:00", vent_start_c=25.5).json()
+    assert body["quiet"] == {"enabled": True, "start": "23:30", "end": "06:00", "is_default": False}
+    assert (body["vent_start"]["value_c"], body["vent_start"]["is_default"]) == (25.5, False)
+    events = rows(client, PreferenceEvent)
+    assert {(e.field, e.old_value, e.new_value, e.source) for e in events} == {
+        ("quiet_start", None, "23:30", "user"),
+        ("quiet_end", None, "06:00", "user"),
+        ("vent_start_c", None, "25.5", "user"),
+    }
+    patch(client, vent_start_c=25.5)  # 같은 값은 기록하지 않는다
+    assert len(rows(client, PreferenceEvent)) == 3
+    body = patch(client, quiet_start=None, quiet_end=None, vent_start_c=None).json()
+    assert body["quiet"]["is_default"] is True and body["vent_start"]["value_c"] == 26.0
+
+
+# ---------- 환기 시작 온도가 판단에 쓰이는지 ----------
+
+
+def test_chosen_start_temperature_changes_the_advice(push):  # noqa: F811
+    make, now, *_ = push
+    client = make()
+    register(client)
+    indoor(client, 25.5)  # 바깥 17℃, 습도 60%
+    assert home(client)["recommendation"]["action_code"] != "VENTILATE"  # 추천값 26℃ 미만
+    advance(now, minutes=1)  # 설정은 권고를 본 뒤에 바꾼다
+    assert patch(client, vent_start_c=25.0).status_code == 200
+    assert home(client)["recommendation"]["action_code"] == "VENTILATE"
+    advance(now, minutes=1)
+    patch(client, vent_start_c=27.0)
+    indoor(client, 26.5)
+    assert home(client)["recommendation"]["action_code"] != "VENTILATE"
+
+
+# ---------- 알림 설정 ----------
+
+
+def test_recommendation_alerts_can_be_turned_off(push):  # noqa: F811
+    make, now, sender, secret = push
+    client = make()
+    register(client)
+    subscribe(client)
+    patch(client, notify_recommendation=False)
+    tick(client, secret)
+    advance(now, minutes=15)
+    indoor(client, 27.0)
+    assert tick(client, secret)["outcomes"] == {"pref_off": 1}
+    assert sender.sent == []
+    # 다시 켜도 꺼 둔 동안의 변화는 뒤늦게 알리지 않는다.
+    patch(client, notify_recommendation=True)
+    advance(now, minutes=15)
+    indoor(client, 27.0)
+    assert tick(client, secret)["outcomes"] == {"same_action": 1}
+
+
+def test_safety_alert_ignores_every_preference(push):  # noqa: F811
+    make, now, sender, secret = push
+    client = make()
+    register(client, has_cooling="yes")
+    subscribe(client)
+    patch(client, notify_recommendation=False, notify_living=False)
+    now[0] = NIGHT
+    tick(client, secret)
+    advance(now, minutes=15)
+    indoor(client, 31.0)  # [4단계]
+    assert tick(client, secret)["outcomes"] == {"safety": 1}
+    assert len(sender.sent) == 1
+
+
+def test_quiet_hours_follow_the_household(push):  # noqa: F811
+    make, now, sender, secret = push
+    client = make()
+    register(client)
+    subscribe(client)
+    now[0] = NIGHT  # 기본 방해 금지 시간(22:30~07:00) 안
+    tick(client, secret)
+    advance(now, minutes=15)
+    indoor(client, 27.0)
+    assert tick(client, secret)["outcomes"] == {"quiet_hours": 1}
+    patch(client, quiet_enabled=False)  # 밤에도 받겠다
+    advance(now, minutes=15)
+    indoor(client, 27.0)
+    assert tick(client, secret)["outcomes"] == {"transition": 1}
+    assert len(sender.sent) == 1
+
+
+def test_custom_quiet_window(push):  # noqa: F811
+    make, now, sender, secret = push
+    client = make()
+    register(client)
+    subscribe(client)
+    patch(client, quiet_start="11:00", quiet_end="13:00")  # 지금은 12:00 KST
+    tick(client, secret)
+    advance(now, minutes=15)
+    indoor(client, 27.0)
+    assert tick(client, secret)["outcomes"] == {"quiet_hours": 1}
+    assert sender.sent == []
+
+
+# ---------- 체감 응답 기반 조정 제안 ----------
+
+
+def test_hot_answers_just_below_start_suggest_lowering(push):  # noqa: F811
+    make, now, *_ = push
+    client = make()
+    register(client)
+    for temp in (25.2, 25.5, 25.8):
+        answer_at(client, now, temp, "hot")
+    answer_at(client, now, 25.4, "ok")
+    suggestion = prefs(client)["vent_start"]["suggestion"]
+    assert suggestion == {
+        "suggested_c": 25.5,
+        "direction": "lower",
+        "window_days": 14,
+        "from_c": 25.0,
+        "to_c": 26.0,
+        "answers": 4,
+        "matching": 3,
+    }
+    assert prefs(client)["vent_start"]["value_c"] == 26.0  # 제안만 한다. 저절로 바뀌지 않는다
+
+
+def test_accepting_records_the_basis(push):  # noqa: F811
+    make, now, *_ = push
+    client = make()
+    register(client)
+    for temp in (25.2, 25.5, 25.8):
+        answer_at(client, now, temp, "hot")
+    assert (
+        patch(client, vent_start_c=25.0, accept_suggestion=True).status_code == 409
+    )  # 제안과 다름
+    body = patch(client, vent_start_c=25.5, accept_suggestion=True)
+    assert body.status_code == 200 and body.json()["vent_start"]["value_c"] == 25.5
+    (event,) = rows(client, PreferenceEvent)
+    assert (event.source, event.new_value) == ("suggestion", "25.5")
+    assert event.basis_json["answers"] == 3 and event.basis_json["direction"] == "lower"
+
+
+def test_ok_answers_just_above_start_suggest_raising(push):  # noqa: F811
+    make, now, *_ = push
+    client = make()
+    register(client)
+    for temp in (26.2, 26.5, 26.9):
+        answer_at(client, now, temp, "ok")
+    suggestion = prefs(client)["vent_start"]["suggestion"]
+    assert (suggestion["direction"], suggestion["suggested_c"]) == ("raise", 26.5)
+
+
+def test_too_few_or_mixed_answers_make_no_suggestion(push):  # noqa: F811
+    make, now, *_ = push
+    client = make()
+    register(client)
+    answer_at(client, now, 25.5, "hot")
+    answer_at(client, now, 25.6, "hot")
+    assert prefs(client)["vent_start"]["suggestion"] is None  # 2건
+    answer_at(client, now, 25.7, "ok")
+    answer_at(client, now, 25.3, "ok")
+    assert prefs(client)["vent_start"]["suggestion"] is None  # 4건 중 2건 = 50%
+
+
+def test_no_suggestion_beyond_the_allowed_range(push):  # noqa: F811
+    make, now, *_ = push
+    client = make()
+    register(client)
+    patch(client, vent_start_c=25.0)
+    for temp in (24.2, 24.5, 24.8):
+        answer_at(client, now, temp, "hot")
+    assert prefs(client)["vent_start"]["suggestion"] is None  # 25℃ 아래로는 내리지 않는다
+
+
+def test_dismissed_suggestion_stays_quiet_for_a_while(push):  # noqa: F811
+    make, now, *_ = push
+    client = make()
+    register(client)
+    for temp in (25.2, 25.5, 25.8):
+        answer_at(client, now, temp, "hot")
+    assert client.post("/api/v1/preferences/vent-suggestion/dismiss").status_code == 204
+    assert prefs(client)["vent_start"]["suggestion"] is None
+    advance(now, days=8)
+    for temp in (25.2, 25.5, 25.8):
+        answer_at(client, now, temp, "hot")
+    assert prefs(client)["vent_start"]["suggestion"] is not None

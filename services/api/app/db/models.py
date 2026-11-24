@@ -41,6 +41,14 @@ class Household(Base):
     floor: Mapped[int | None] = mapped_column(Integer)
     window_direction: Mapped[str | None] = mapped_column(String(2))
     building_id: Mapped[str | None] = mapped_column(String(40))
+    # D-052 가구별 알림·환기 설정. NULL = 기본값(config)을 쓴다.
+    notify_recommendation: Mapped[bool | None] = mapped_column(Boolean)  # 행동 권고 알림
+    notify_living: Mapped[bool | None] = mapped_column(Boolean)  # 생활 카드 알림
+    quiet_enabled: Mapped[bool | None] = mapped_column(Boolean)  # 방해 금지 시간을 쓸지
+    quiet_start: Mapped[str | None] = mapped_column(String(5))  # "HH:MM" 한국 시간
+    quiet_end: Mapped[str | None] = mapped_column(String(5))
+    vent_start_c: Mapped[float | None] = mapped_column(Float)  # 직접 고른 환기 시작 온도
+    vent_suggestion_dismissed_at: Mapped[datetime | None]
     demo_scenario: Mapped[str | None] = mapped_column(String(32))  # demo mode only
     demo_scenario_set_at: Mapped[datetime | None]
     created_at: Mapped[datetime]
@@ -250,6 +258,21 @@ class LivingCardEvent(Base):
     code: Mapped[str] = mapped_column(String(32))  # LivingCardCode
     kst_date: Mapped[str] = mapped_column(String(10))  # YYYY-MM-DD (한국 날짜)
     living_version: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[datetime]
+
+
+class PreferenceEvent(Base):
+    """D-052 설정 변경 기록. 누가(직접/제안 수락) 무엇을 어떤 근거로 바꿨는지 쌓는다."""
+
+    __tablename__ = "preference_events"
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    household_id: Mapped[str] = mapped_column(ForeignKey("households.id"), index=True)
+    mode: Mapped[str] = mapped_column(String(8), index=True)
+    field: Mapped[str] = mapped_column(String(32))
+    old_value: Mapped[str | None] = mapped_column(String(32))
+    new_value: Mapped[str | None] = mapped_column(String(32))
+    source: Mapped[str] = mapped_column(String(16))  # user | suggestion
+    basis_json: Mapped[dict | None] = mapped_column(JSON)  # 제안을 수락했을 때 그 근거
     created_at: Mapped[datetime]
 
 

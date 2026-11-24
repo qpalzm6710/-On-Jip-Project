@@ -10,7 +10,7 @@ from datetime import date
 from enum import StrEnum
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from .enums import (
     ActionCode,
@@ -493,6 +493,74 @@ class IndoorThermalOut(BaseModel):
     inputs_used: list[str] = Field(default_factory=list)
     # 이 추정이 지금 안내(환기·열기 차단)에 쓰였는가. 직접 입력한 집 안 온도가 있으면 false다.
     used_for_advice: bool = False
+
+
+# ---------- household preferences (D-052) ----------
+
+
+class NotifyPrefsOut(BaseModel):
+    safety: Literal[True] = True  # [4단계] 안전 알림은 끌 수 없다
+    recommendation: bool  # 행동 권고(환기·열기 차단·창문 닫기·냉방)
+    living: bool  # 생활 카드(빨래·열대야 등)
+
+
+class QuietPrefsOut(BaseModel):
+    enabled: bool
+    start: str  # "HH:MM" 한국 시간. 가구가 정하지 않았으면 기본값
+    end: str
+    is_default: bool  # 시작·끝이 서비스 기본값 그대로인가
+
+
+class VentSuggestionOut(BaseModel):
+    """체감 응답을 근거로 한 조정 제안. 가구가 수락해야 바뀐다."""
+
+    suggested_c: float
+    direction: Literal["lower", "raise"]
+    # 근거: 최근 window_days 일, from_c 이상 to_c 미만의 집 안 온도에서 남긴 체감 answers 건 중
+    # matching 건이 같은 방향이었다(lower = '더워요', raise = '괜찮아요·추워요').
+    window_days: int
+    from_c: float
+    to_c: float
+    answers: int
+    matching: int
+
+
+class VentStartPrefsOut(BaseModel):
+    value_c: float  # 지금 쓰는 값(고르지 않았으면 추천값)
+    recommended_c: float
+    is_default: bool
+    min_c: float
+    max_c: float
+    step_c: float
+    suggestion: VentSuggestionOut | None = None
+
+
+class PreferencesOut(BaseModel):
+    notify: NotifyPrefsOut
+    quiet: QuietPrefsOut
+    vent_start: VentStartPrefsOut | None  # 환기 시작 온도를 고를 수 없는 설정이면 null
+
+
+ClockText = Annotated[str, Field(pattern=r"^([01]\d|2[0-3]):[0-5]\d$")]
+
+
+class PreferencesPatch(BaseModel):
+    """보낸 항목만 바꾼다.
+
+    quiet_start·quiet_end·vent_start_c 의 null 은 '기본값으로 되돌리기'다.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    notify_recommendation: bool | None = None
+    notify_living: bool | None = None
+    quiet_enabled: bool | None = None
+    quiet_start: ClockText | None = None
+    quiet_end: ClockText | None = None
+    vent_start_c: float | None = None
+    # vent_start_c 를 제안대로 바꾸는 경우 true.
+    # 서버가 지금의 제안과 같은지 확인하고 근거를 기록한다.
+    accept_suggestion: bool = False
 
 
 # ---------- accounts and consent (D-050) ----------

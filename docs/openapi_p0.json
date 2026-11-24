@@ -1253,6 +1253,121 @@
         }
       }
     },
+    "/api/v1/preferences": {
+      "get": {
+        "tags": [
+          "preferences"
+        ],
+        "summary": "Get Preferences",
+        "operationId": "get_preferences_api_v1_preferences_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreferencesOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "preferences"
+        ],
+        "summary": "Patch Preferences",
+        "operationId": "patch_preferences_api_v1_preferences_patch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreferencesPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreferencesOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/preferences/vent-suggestion/dismiss": {
+      "post": {
+        "tags": [
+          "preferences"
+        ],
+        "summary": "Dismiss Vent Suggestion",
+        "description": "'지금 그대로 둘게요'. 일정 기간 같은 제안을 다시 보이지 않는다.",
+        "operationId": "dismiss_vent_suggestion_api_v1_preferences_vent_suggestion_dismiss_post",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/living-cards/{code}/done": {
       "post": {
         "tags": [
@@ -4137,6 +4252,30 @@
         ],
         "title": "NoticeCode"
       },
+      "NotifyPrefsOut": {
+        "properties": {
+          "safety": {
+            "type": "boolean",
+            "const": true,
+            "title": "Safety",
+            "default": true
+          },
+          "recommendation": {
+            "type": "boolean",
+            "title": "Recommendation"
+          },
+          "living": {
+            "type": "boolean",
+            "title": "Living"
+          }
+        },
+        "type": "object",
+        "required": [
+          "recommendation",
+          "living"
+        ],
+        "title": "NotifyPrefsOut"
+      },
       "Outcome": {
         "type": "string",
         "enum": [
@@ -4224,6 +4363,114 @@
         ],
         "title": "ParticipationCodeIn",
         "description": "6 letters/digits. Lower case, spaces and hyphens are accepted and normalised."
+      },
+      "PreferencesOut": {
+        "properties": {
+          "notify": {
+            "$ref": "#/components/schemas/NotifyPrefsOut"
+          },
+          "quiet": {
+            "$ref": "#/components/schemas/QuietPrefsOut"
+          },
+          "vent_start": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VentStartPrefsOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "notify",
+          "quiet",
+          "vent_start"
+        ],
+        "title": "PreferencesOut"
+      },
+      "PreferencesPatch": {
+        "properties": {
+          "notify_recommendation": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notify Recommendation"
+          },
+          "notify_living": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notify Living"
+          },
+          "quiet_enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quiet Enabled"
+          },
+          "quiet_start": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quiet Start"
+          },
+          "quiet_end": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quiet End"
+          },
+          "vent_start_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vent Start C"
+          },
+          "accept_suggestion": {
+            "type": "boolean",
+            "title": "Accept Suggestion",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "PreferencesPatch",
+        "description": "보낸 항목만 바꾼다.\n\nquiet_start·quiet_end·vent_start_c 의 null 은 '기본값으로 되돌리기'다."
       },
       "ProviderErrorOut": {
         "properties": {
@@ -4430,6 +4677,34 @@
           "imputed"
         ],
         "title": "Quality"
+      },
+      "QuietPrefsOut": {
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          },
+          "start": {
+            "type": "string",
+            "title": "Start"
+          },
+          "end": {
+            "type": "string",
+            "title": "End"
+          },
+          "is_default": {
+            "type": "boolean",
+            "title": "Is Default"
+          }
+        },
+        "type": "object",
+        "required": [
+          "enabled",
+          "start",
+          "end",
+          "is_default"
+        ],
+        "title": "QuietPrefsOut"
       },
       "RecommendationOut": {
         "properties": {
@@ -5096,6 +5371,102 @@
           "type"
         ],
         "title": "ValidationError"
+      },
+      "VentStartPrefsOut": {
+        "properties": {
+          "value_c": {
+            "type": "number",
+            "title": "Value C"
+          },
+          "recommended_c": {
+            "type": "number",
+            "title": "Recommended C"
+          },
+          "is_default": {
+            "type": "boolean",
+            "title": "Is Default"
+          },
+          "min_c": {
+            "type": "number",
+            "title": "Min C"
+          },
+          "max_c": {
+            "type": "number",
+            "title": "Max C"
+          },
+          "step_c": {
+            "type": "number",
+            "title": "Step C"
+          },
+          "suggestion": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VentSuggestionOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "value_c",
+          "recommended_c",
+          "is_default",
+          "min_c",
+          "max_c",
+          "step_c"
+        ],
+        "title": "VentStartPrefsOut"
+      },
+      "VentSuggestionOut": {
+        "properties": {
+          "suggested_c": {
+            "type": "number",
+            "title": "Suggested C"
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "lower",
+              "raise"
+            ],
+            "title": "Direction"
+          },
+          "window_days": {
+            "type": "integer",
+            "title": "Window Days"
+          },
+          "from_c": {
+            "type": "number",
+            "title": "From C"
+          },
+          "to_c": {
+            "type": "number",
+            "title": "To C"
+          },
+          "answers": {
+            "type": "integer",
+            "title": "Answers"
+          },
+          "matching": {
+            "type": "integer",
+            "title": "Matching"
+          }
+        },
+        "type": "object",
+        "required": [
+          "suggested_c",
+          "direction",
+          "window_days",
+          "from_c",
+          "to_c",
+          "answers",
+          "matching"
+        ],
+        "title": "VentSuggestionOut",
+        "description": "체감 응답을 근거로 한 조정 제안. 가구가 수락해야 바뀐다."
       },
       "WindowDirection": {
         "type": "string",

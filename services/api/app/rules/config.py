@@ -54,6 +54,30 @@ class IndoorEstimateRules(BaseModel):
     sigungu_prefixes: list[str] = Field(min_length=1)
 
 
+class VentilateChoice(BaseModel):
+    """D-052: 가구가 직접 고르는 환기 시작 온도의 범위와, 체감 응답으로 조정을 제안하는 기준."""
+
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+
+    min_c: float
+    max_c: float
+    step_c: float = Field(gt=0)
+    # 제안: 최근 window_days 일 동안, 지금 시작 온도의 위·아래 band_c 안에서 남긴 체감을 본다.
+    suggest_window_days: int = Field(gt=0)
+    suggest_band_c: float = Field(gt=0)
+    suggest_min_answers: int = Field(gt=0)  # 이만큼 답이 모여야 제안한다
+    suggest_share: float = Field(gt=0.5, le=1)  # 그중 이 비율 이상이 같은 방향일 때
+    suggest_cooldown_days: int = Field(ge=0)  # '괜찮아요'로 넘긴 뒤 다시 묻지 않는 기간
+
+    def model_post_init(self, _context: object) -> None:
+        if not self.min_c <= self.max_c:
+            raise ValueError("ventilate_choice: min_c <= max_c 여야 한다")
+
+    def allowed(self, value: float) -> bool:
+        steps = (value - self.min_c) / self.step_c
+        return self.min_c <= value <= self.max_c and abs(steps - round(steps)) < 1e-6
+
+
 class RulesConfig(BaseModel):
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
 
@@ -88,6 +112,8 @@ class RulesConfig(BaseModel):
     adaptive_ventilation: AdaptiveVentilation | None = None
     # D-051: 추정 실내온도로 환기·열기 차단을 판단한다. 없으면 직접 입력한 온도로만 판단한다.
     indoor_estimate: IndoorEstimateRules | None = None
+    # D-052: 가구가 환기 시작 온도를 직접 고를 수 있는 범위. 없으면 고를 수 없다.
+    ventilate_choice: VentilateChoice | None = None
 
     def model_post_init(self, _context: object) -> None:
         if not (
@@ -98,4 +124,13 @@ class RulesConfig(BaseModel):
             raise ValueError(
                 "4단계 임계값은 ventilate_indoor_min_c <= cooling_required_indoor_c "
                 "<= heat_guardrail_indoor_c 순서여야 한다"
+            )
+        choice = self.ventilate_choice
+        if choice is not None and not (
+            choice.min_c <= self.ventilate_indoor_min_c <= choice.max_c
+            and choice.max_c <= self.cooling_required_indoor_c
+        ):
+            raise ValueError(
+                "ventilate_choice 범위는 추천값(ventilate_indoor_min_c)을 포함하고 "
+                "냉방 기준(cooling_required_indoor_c)을 넘지 않아야 한다"
             )
