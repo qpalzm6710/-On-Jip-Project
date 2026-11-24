@@ -7,6 +7,24 @@ self.addEventListener('activate', event => event.waitUntil(self.clients.claim())
 const safePath = url => (typeof url === 'string' && /^\/(?!\/)/.test(url) ? url : '/home');
 const text = value => (typeof value === 'string' ? value : '');
 
+const FEELINGS = ['hot', 'ok', 'cold'];
+const feelingActions = list => (Array.isArray(list) ? list : [])
+  .filter(a => a && FEELINGS.includes(a.action) && typeof a.title === 'string')
+  .slice(0, 3)
+  .map(a => ({ action: a.action, title: a.title }));
+
+// 알림의 답 버튼을 누르면 앱을 열지 않고 그 권고에 체감을 한 번 기록한다. 같은 키로 보내므로 다시 눌러도 한 번만 집계된다.
+// 저장하지 못하면(세션 만료 등) 앱을 열어 직접 답하게 한다.
+async function saveFeeling(feeling, recommendationId) {
+  const response = await fetch('/api/v1/comfort-feedback', {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ feeling, recommendation_id: recommendationId, idempotency_key: `${recommendationId}:comfort:${feeling}` }),
+  });
+  return response.ok;
+}
+
 self.addEventListener('push', event => {
   let data = {};
   try { data = event.data ? event.data.json() : {}; } catch { data = {}; }
@@ -18,14 +36,21 @@ self.addEventListener('push', event => {
     icon: '/icon-192.png',
     badge: '/icon-192.png',
     lang: 'ko',
-    data: { url: safePath(data.url) },
+    // D-056: 체감 답 버튼. 정해진 세 값만 받는다. 지원하지 않는 기기에서는 버튼 없이 보인다.
+    actions: feelingActions(data.actions),
+    data: { url: safePath(data.url), recommendationId: text(data.recommendation_id) },
   }));
 });
 
 self.addEventListener('notificationclick', event => {
   event.notification.close();
   const url = safePath(event.notification.data && event.notification.data.url);
+  const recommendationId = event.notification.data && event.notification.data.recommendationId;
   event.waitUntil((async () => {
+    if (FEELINGS.includes(event.action) && recommendationId) {
+      const saved = await saveFeeling(event.action, recommendationId).catch(() => false);
+      if (saved) return;
+    }
     const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     for (const client of windows) {
       if (!('focus' in client)) continue;

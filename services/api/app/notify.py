@@ -50,6 +50,33 @@ class EveningPreview(BaseModel):
         return time.fromisoformat(value) if isinstance(value, str) else value
 
 
+class Backoff(BaseModel):
+    """D-056 반응이 없으면 알림을 줄인다. 안전 알림에는 적용하지 않는다."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    enabled: bool = False
+    # 마지막 반응(했어요·체감·집 안 온도 입력·생활 카드 응답) 뒤로 보낸 일반 알림이 이만큼 쌓이면
+    reduce_after: int = Field(gt=0)
+    reduced_daily_cap: int = Field(ge=0)  # 하루 상한을 이 값으로 낮춘다
+    # 더 쌓이면 일반 알림 사이를 이 시간만큼 띄운다
+    pause_after: int = Field(gt=0)
+    pause_gap_h: int = Field(gt=0)
+
+    def daily_cap(self, ignored: int, default: int) -> int:
+        if self.enabled and ignored >= self.reduce_after:
+            return min(default, self.reduced_daily_cap)
+        return default
+
+    def hold(self, ignored: int, last_sent_at: datetime | None, now: datetime) -> bool:
+        return bool(
+            self.enabled
+            and ignored >= self.pause_after
+            and last_sent_at is not None
+            and now - last_sent_at < timedelta(hours=self.pause_gap_h)
+        )
+
+
 class NotifyConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -68,6 +95,10 @@ class NotifyConfig(BaseModel):
     living_push_cards: list[LivingCardCode] = []
     # D-054: 저녁 예고 알림. 없으면 보내지 않는다.
     evening_preview: EveningPreview | None = None
+    # D-056: 권고 알림에 체감 답 버튼을 붙인다(별도의 '체감 묻기' 알림을 보내지 않는다).
+    feedback_actions: bool = False
+    # D-056: 반응이 없으면 알림을 줄인다. 없으면 줄이지 않는다.
+    backoff: Backoff | None = None
 
     @field_validator("quiet_start", "quiet_end", mode="before")
     @classmethod
@@ -167,6 +198,7 @@ def decide(
     now: datetime,
     config: NotifyConfig,
     prefs: HouseholdPrefs | None = None,
+    backoff_hold: bool = False,
 ) -> Decision:
     """이 권고를 지금 알릴지 정한다. 입력은 모두 호출하는 쪽이 DB에서 읽어 넘긴다."""
     prefs = prefs or HouseholdPrefs()
@@ -194,6 +226,9 @@ def decide(
         return Decision(False, "pref_off", rebase=True)
     if prefs.is_quiet(now, config):
         return Decision(False, "quiet_hours")
+    if backoff_hold:
+        # D-056: 반응 없이 알림이 쌓였다. 잠시 쉰다(기준점은 그대로 — 쉬는 시간이 지나면 알린다).
+        return Decision(False, "backoff")
     if sent_today >= config.daily_cap:
         return Decision(False, "daily_cap")
     return Decision(True, "transition", rebase=True)
@@ -297,21 +332,30 @@ def build_preview_payload(preview: Preview, *, demo: bool = False) -> str:
 DEMO_PREFIX = "[시연] "
 
 
-def build_payload(recommendation, *, demo: bool = False) -> str:
+# D-056: 알림에서 바로 답하는 체감 버튼. 값은 ComfortFeeling 과 같아야 한다.
+FEEDBACK_ACTIONS = (
+    {"action": "hot", "title": "더워요"},
+    {"action": "ok", "title": "딱 좋아요"},
+    {"action": "cold", "title": "추워요"},
+)
+
+
+def build_payload(recommendation, *, demo: bool = False, ask_feeling: bool = False) -> str:
     """기기에 보낼 내용. 권고의 제목과 본문 그대로이며 금액·포인트는 싣지 않는다.
 
     demo 모드의 알림은 제목에 시연임을 밝힌다(시연 값을 실제 안내로 읽지 않게).
+    ask_feeling 이면 체감 답 버튼을 함께 싣는다(D-056). 누르면 이 권고에 체감이 기록된다.
     """
-    return json.dumps(
-        {
-            "title": (DEMO_PREFIX if demo else "") + recommendation.title,
-            "body": recommendation.message,
-            "url": "/home",
-            "tag": "onjip-recommendation",
-            "recommendation_id": recommendation.id,
-        },
-        ensure_ascii=False,
-    )
+    payload = {
+        "title": (DEMO_PREFIX if demo else "") + recommendation.title,
+        "body": recommendation.message,
+        "url": "/home",
+        "tag": "onjip-recommendation",
+        "recommendation_id": recommendation.id,
+    }
+    if ask_feeling:
+        payload["actions"] = list(FEEDBACK_ACTIONS)
+    return json.dumps(payload, ensure_ascii=False)
 
 
 def build_living_payload(card, *, demo: bool = False) -> str:
