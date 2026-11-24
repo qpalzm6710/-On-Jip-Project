@@ -13,6 +13,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from sqlalchemy.engine import make_url
 from starlette.exceptions import HTTPException
 
+from app import indoor_estimate
 from app.benefits import load_benefits_config
 from app.db.recorder import DatabaseCallRecorder
 from app.db.session import create_database
@@ -208,6 +209,12 @@ def create_app(settings: Settings | None = None, *, deps_overrides=None) -> Fast
     state.indoor_model = (
         IndoorModel(model_dir / "model.json", model_dir / "solar_table.json")
         if (model_dir / "model.json").is_file() and (model_dir / "solar_table.json").is_file()
+        else None
+    )
+    demo_history = model_dir / "demo_history_2026.json"
+    state.demo_history = (
+        indoor_estimate.load_demo_history(demo_history)
+        if settings.app_mode == Mode.DEMO and demo_history.is_file()
         else None
     )
     # 테스트는 push_sender 를 바꿔 끼워 외부 호출 없이 돈다.

@@ -499,6 +499,11 @@ class ThermalLevel(StrEnum):
     HIGH = "high"
 
 
+class ThermalPeriodOut(BaseModel):
+    key: Literal["morning", "afternoon", "evening"]  # 오전 5~12시, 오후 12~18시, 저녁 18시 이후
+    level: ThermalLevel | None = None  # 그 시간대에서 가장 높은 수준
+
+
 class IndoorThermalOut(BaseModel):
     """EnergyPlus 예측식으로 추정한 집 안 열환경 수준. 추정 온도는 숫자로 내보내지 않는다."""
 
@@ -512,6 +517,11 @@ class IndoorThermalOut(BaseModel):
     inputs_used: list[str] = Field(default_factory=list)
     # 이 추정이 지금 안내(환기·열기 차단)에 쓰였는가. 직접 입력한 집 안 온도가 있으면 false다.
     used_for_advice: bool = False
+    # D-055: 시연용 예시인가. true 면 화면에 '예시 데이터'를 반드시 붙인다.
+    # 시연은 2026년 8월 폭염 기간의 기상으로 계산하며, 가구 정보가 모자라면 예시 집 조건을 쓴다.
+    sample: bool = False
+    # 시간대별 수준. 지금은 시연에서만 채운다(운영은 예보 연결 뒤).
+    periods: list[ThermalPeriodOut] = Field(default_factory=list)
 
 
 # ---------- tariff plan (D-053) ----------

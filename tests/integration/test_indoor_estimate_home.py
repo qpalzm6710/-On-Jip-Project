@@ -104,8 +104,64 @@ def test_home_records_outdoor_history(harness):  # noqa: F811
     assert len(rows) == 2 and all(row.temp_c == 17.0 for row in rows)
 
 
-def test_demo_has_no_estimate(harness):  # noqa: F811
+def scene(client, name):
+    r = client.put("/api/v1/demo/scenario", json={"scenario": name})
+    assert r.status_code in (200, 204), r.text
+
+
+def test_demo_shows_a_labelled_sample_with_periods(harness):  # noqa: F811
+    """D-055: 시연은 2026년 8월 폭염 기간의 기상으로 계산한 예시를 보인다."""
+    make, _, _ = harness
+    client, _ = make("demo")
+    register(client)  # 건물·층·창 방향이 없으면 예시 집 조건으로 계산한다
+    thermal = home(client)["indoor_thermal"]
+    assert thermal["sample"] is True and thermal["valid"] is True
+    assert thermal["current"] in ("low", "mid", "high")
+    assert [p["key"] for p in thermal["periods"]] == ["morning", "afternoon", "evening"]
+    assert all(p["level"] in ("low", "mid", "high") for p in thermal["periods"])
+    assert thermal["used_for_advice"] is False  # 기본 장면은 시연용 집 안 온도로 판단한다
+    assert not any(key in thermal for key in ("value", "value_c", "temp_c"))
+
+
+def test_demo_estimate_scene_advises_ventilation_from_the_estimate(harness):  # noqa: F811
     make, _, _ = harness
     client, _ = make("demo")
     register(client)
+    scene(client, "estimate_night")
+    body = home(client)
+    assert body["indoor"] is None  # 집 안 온도 입력이 없는 장면
+    assert body["recommendation"]["action_code"] == "VENTILATE"
+    assert "INDOOR_ESTIMATED" in body["recommendation"]["reason_codes"]
+    thermal = body["indoor_thermal"]
+    assert (thermal["sample"], thermal["used_for_advice"], thermal["current"]) == (
+        True,
+        True,
+        "high",
+    )
+
+
+def test_other_demo_scenes_do_not_use_the_estimate_for_advice(harness):  # noqa: F811
+    make, _, _ = harness
+    client, _ = make("demo")
+    register(client)
+    scene(client, "no_indoor")
+    body = home(client)
+    assert "INDOOR_ESTIMATED" not in body["recommendation"]["reason_codes"]
+    assert body["recommendation"]["action_code"] != "VENTILATE"
+    assert body["indoor_thermal"]["sample"] is True  # 수준 표시는 예시로 보인다
+
+
+def test_alert_flag_scenes_have_no_sample(harness):  # noqa: F811
+    make, _, _ = harness
+    client, _ = make("demo")
+    register(client)
+    scene(client, "cold_alert")
     assert home(client)["indoor_thermal"] is None
+
+
+def test_live_never_gets_the_demo_sample(harness):  # noqa: F811
+    make, _, _ = harness
+    client, app = make("live")
+    register(client, **PROFILE)
+    assert app.state.demo_history is None
+    assert home(client)["indoor_thermal"]["sample"] is False

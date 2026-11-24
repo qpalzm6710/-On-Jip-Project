@@ -202,7 +202,7 @@ export type ConsentOut = {
 
 export type DataStatus = "ok" | "partial" | "insufficient";
 
-export type DemoScenario = "ventilate_ok" | "block_heat" | "cooling_required" | "heat_guardrail" | "rain_block" | "dust_block" | "heat_alert" | "cold_alert" | "no_indoor" | "laundry_ok" | "laundry_rain" | "tropical_night" | "night_vent_later" | "humid_day" | "winter_condensation";
+export type DemoScenario = "ventilate_ok" | "block_heat" | "cooling_required" | "heat_guardrail" | "rain_block" | "dust_block" | "heat_alert" | "cold_alert" | "no_indoor" | "laundry_ok" | "laundry_rain" | "tropical_night" | "night_vent_later" | "humid_day" | "winter_condensation" | "estimate_night";
 
 export type DemoScenarioInfo = {
   id: DemoScenario;
@@ -414,6 +414,8 @@ export type IndoorThermalOut = {
   reason?: string | null;
   inputs_used?: Array<string>;
   used_for_advice?: boolean;
+  sample?: boolean;
+  periods?: Array<ThermalPeriodOut>;
 };
 
 export type LivingCardCode = "LAUNDRY_OK" | "LAUNDRY_HOLD" | "NIGHT_SETPOINT" | "NIGHT_TROPICAL" | "NIGHT_VENT_LATER" | "DEHUMIDIFY" | "DEHUMIDIFIER_NOT_AT_NIGHT" | "CONDENSATION_VENT";
@@ -667,6 +669,11 @@ export type TariffPlanOut = {
 };
 
 export type ThermalLevel = "low" | "mid" | "high";
+
+export type ThermalPeriodOut = {
+  key: "morning" | "afternoon" | "evening";
+  level?: ThermalLevel | null;
+};
 
 export type ValidationError = {
   loc: Array<string | number>;

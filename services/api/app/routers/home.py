@@ -32,6 +32,7 @@ from app.domain.api import (
     OutdoorOut,
     RecommendationOut,
     RegionContextOut,
+    ThermalPeriodOut,
 )
 from app.domain.enums import Mode, Quality, RecommendationStatus
 from app.domain.env import IndoorReading
@@ -191,6 +192,14 @@ def indoor_thermal_out(thermal, recommendation, rules):
         reason=thermal.reason,
         inputs_used=indoor_estimate.INPUTS_USED if estimate else [],
         used_for_advice="INDOOR_ESTIMATED" in (recommendation.reason_codes or []),
+        sample=thermal.sample,
+        periods=[
+            ThermalPeriodOut(
+                key=key,
+                level=indoor_estimate.level_of(value, rules) if value is not None else None,
+            )
+            for key, value in thermal.periods
+        ],
     )
 
 
@@ -293,7 +302,11 @@ async def resolve_recommendation(state, db, household, now, *, persist=True):
         db.rollback()
     if mode == Mode.LIVE:
         thermal = indoor_estimate.estimate_now(db, state, household, region, now)
-    estimate = thermal.estimate if thermal else None
+    elif scenario is None or not (scenario.flags.heat_alert or scenario.flags.cold_alert):
+        # D-055: 시연은 2026년 8월 폭염 기간의 기상으로 계산한 예시다. 특보 플래그 장면은 뺀다.
+        thermal = indoor_estimate.demo_estimate(state, household, scenario, now)
+    # 시연에서는 '추정으로 환기 안내' 장면에서만 판단에 쓴다. 나머지 장면은 수준 표시뿐이다.
+    estimate = thermal.estimate if thermal and thermal.for_advice else None
     if estimate is not None:
         # 권고가 참조하는 스냅숏에 판단 근거로 남긴다(AGENTS.md 5). 화면의 바깥 값에는 넣지 않는다.
         stored_values["indoor_estimate"] = {

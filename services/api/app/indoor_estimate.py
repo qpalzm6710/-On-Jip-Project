@@ -8,6 +8,7 @@
 추정 온도는 서버 안에서만 쓰고 화면에는 수준(낮음·보통·높음)만 내보낸다.
 """
 
+import json
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
@@ -49,6 +50,9 @@ class IndoorEstimate:
 class EstimateResult:
     estimate: IndoorEstimate | None
     reason: str | None  # 계산하지 못한 사유
+    sample: bool = False  # 시연용 예시인가 (D-055)
+    periods: tuple[tuple[str, float | None], ...] = ()  # (시간대, 그 시간대 최고 추정 온도)
+    for_advice: bool = True  # 이 추정을 판단(환기·열기 차단)에 써도 되는가
 
 
 def _hour(value: datetime) -> datetime:
@@ -203,10 +207,71 @@ def estimate_now(db, state, household, region, now: datetime) -> EstimateResult 
     return EstimateResult(IndoorEstimate(value, plus_minus, cfg.scenario, _hour(now)), None)
 
 
-def level(estimate: IndoorEstimate, rules) -> str:
+def level_of(value_c: float, rules) -> str:
     """추정 온도 → 수준. 경계는 기존 규칙 값이다(환기 시작 26℃, 냉방 28℃)."""
-    if estimate.value_c < rules.ventilate_indoor_min_c:
+    if value_c < rules.ventilate_indoor_min_c:
         return "low"
-    if estimate.value_c < rules.cooling_required_indoor_c:
+    if value_c < rules.cooling_required_indoor_c:
         return "mid"
     return "high"
+
+
+def level(estimate: IndoorEstimate, rules) -> str:
+    return level_of(estimate.value_c, rules)
+
+
+# ── 시연(demo) ────────────────────────────────────────────────────────────────
+# 시연은 실제 날씨가 아니라 2026년 8월 폭염 기간의 수원 기상으로 계산한다(D-055).
+# 모델이 여름만 계산하고 발표는 12월이기 때문이다. 결과에는 항상 sample=True 를 붙인다.
+DEMO_DAY = (8, 8)  # 시연의 '오늘' (2026-08-08, 그 주에서 가장 더웠던 구간의 끝)
+DEMO_HOME = ("C", "middle", "S")  # 가구 정보가 모자랄 때 쓰는 예시 집: 2001~2009 준공, 중간층, 남향
+PERIODS = (("morning", 5, 12), ("afternoon", 12, 18), ("evening", 18, 24))
+
+
+def load_demo_history(path) -> list[HourInput]:
+    data = json.loads(path.read_text(encoding="utf-8"))
+    return [HourInput(*row) for row in data["hours"]]
+
+
+def demo_estimate(state, household, scenario, now: datetime) -> EstimateResult | None:
+    """시연용 추정.
+
+    장면의 시(時)가 있으면 그 시각, 없으면 지금 시각(한국 시간)의 시연일로 계산한다.
+    """
+    cfg = state.rules.indoor_estimate
+    model = getattr(state, "indoor_model", None)
+    history = getattr(state, "demo_history", None)
+    if cfg is None or not cfg.enabled or model is None or not history:
+        return None
+    hour = scenario.living_hour_kst if scenario and scenario.living_hour_kst is not None else None
+    if hour is None:
+        hour = now.astimezone(KST).hour
+    inputs, _ = model_inputs(household, state.building_index)
+    inputs = inputs or DEMO_HOME
+    month, day = DEMO_DAY
+    try:
+        series = model.predict_series(*inputs, cfg.scenario, history)
+    except IndoorModelError as error:
+        return EstimateResult(None, error.reason, sample=True)
+    today = {
+        h.hour: value
+        for h, value in zip(history, series.indoor_c, strict=True)
+        if (h.month, h.day) == (month, day) and value is not None
+    }
+    if hour not in today:
+        return EstimateResult(None, "INSUFFICIENT_HISTORY", sample=True)
+    periods = tuple(
+        (key, max((today[h] for h in range(lo, hi) if h in today), default=None))
+        for key, lo, hi in PERIODS
+    )
+    at = datetime(2026, month, day, hour, tzinfo=KST).astimezone(UTC)
+    estimate = IndoorEstimate(
+        round(today[hour], 1), round(1.96 * series.rmse_c, 1), cfg.scenario, at
+    )
+    return EstimateResult(
+        estimate,
+        None,
+        sample=True,
+        periods=periods,
+        for_advice=bool(scenario and scenario.use_estimate),
+    )

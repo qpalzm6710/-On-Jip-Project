@@ -2803,7 +2803,8 @@
           "tropical_night",
           "night_vent_later",
           "humid_day",
-          "winter_condensation"
+          "winter_condensation",
+          "estimate_night"
         ],
         "title": "DemoScenario",
         "description": "Design 19.3 demo scenarios + 4단계 시연 시나리오 (D-027).\n\nblock_heat / cooling_required / heat_guardrail 는 플래그 없이\n실제 4단계 엔진을 그대로 거친다. heat_alert / cold_alert 는 종전 플래그 경로다."
@@ -4230,6 +4231,18 @@
             "type": "boolean",
             "title": "Used For Advice",
             "default": false
+          },
+          "sample": {
+            "type": "boolean",
+            "title": "Sample",
+            "default": false
+          },
+          "periods": {
+            "items": {
+              "$ref": "#/components/schemas/ThermalPeriodOut"
+            },
+            "type": "array",
+            "title": "Periods"
           }
         },
         "type": "object",
@@ -5664,6 +5677,34 @@
           "high"
         ],
         "title": "ThermalLevel"
+      },
+      "ThermalPeriodOut": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "enum": [
+              "morning",
+              "afternoon",
+              "evening"
+            ],
+            "title": "Key"
+          },
+          "level": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ThermalLevel"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "key"
+        ],
+        "title": "ThermalPeriodOut"
       },
       "ValidationError": {
         "properties": {

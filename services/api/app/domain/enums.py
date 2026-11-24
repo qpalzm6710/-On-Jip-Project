@@ -238,6 +238,8 @@ class DemoScenario(StrEnum):
     NIGHT_VENT_LATER = "night_vent_later"  # 곧 시원해지는 밤
     HUMID_DAY = "humid_day"  # 눅눅한 날 (제습)
     WINTER_CONDENSATION = "winter_condensation"  # 겨울 결로
+    # D-055: 집 안 온도를 입력하지 않은 가구에 추정 실내온도로 환기를 권하는 장면
+    ESTIMATE_NIGHT = "estimate_night"
 
 
 class LivingCardKind(StrEnum):
