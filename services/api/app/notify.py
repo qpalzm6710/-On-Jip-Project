@@ -35,6 +35,21 @@ KST = ZoneInfo("Asia/Seoul")
 log = logging.getLogger("onjip.notify")
 
 
+class EveningPreview(BaseModel):
+    """D-054 저녁 예고 알림: 오늘 밤 창문 열기 좋은 시간이 예보되면 자기 전에 한 번 알린다."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    enabled: bool = False
+    window_start: time  # 이 시간대(한국 시간)에만 보낸다
+    window_end: time
+
+    @field_validator("window_start", "window_end", mode="before")
+    @classmethod
+    def _parse_time(cls, value):
+        return time.fromisoformat(value) if isinstance(value, str) else value
+
+
 class NotifyConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -51,6 +66,8 @@ class NotifyConfig(BaseModel):
     allowed_push_hosts: list[str] = Field(min_length=1)
     # D-039: 자동으로 알리는 생활 카드 (카드별 하루 한 번, 상한·방해 금지 시간을 따른다)
     living_push_cards: list[LivingCardCode] = []
+    # D-054: 저녁 예고 알림. 없으면 보내지 않는다.
+    evening_preview: EveningPreview | None = None
 
     @field_validator("quiet_start", "quiet_end", mode="before")
     @classmethod
@@ -209,6 +226,72 @@ def pick_living_card(
     # 설정에 적은 순서가 우선순위다.
     candidates.sort(key=lambda card: config.living_push_cards.index(card.code))
     return candidates[0], "living"
+
+
+PREVIEW_ACTION = "EVENING_PREVIEW"
+
+
+@dataclass(frozen=True)
+class Preview:
+    at: datetime  # 창문 열기 좋아지는 첫 예보 시각
+    temp_c: float
+
+
+def find_preview(*, forecast_hours, threshold_c: float, humidity_max_pct: float, now: datetime):
+    """예보에서 '바깥이 충분히 시원하고 비가 없고 습하지 않은' 첫 시각을 찾는다. 없으면 None.
+
+    기온·강수·습도 가운데 하나라도 확인되지 않은 시각은 조건이 성립한 것으로 보지 않는다.
+    """
+    for hour in sorted(forecast_hours, key=lambda h: h.valid_at):
+        if hour.valid_at <= now:
+            continue
+        if hour.temp_c is None or hour.pty is None or hour.humidity_pct is None:
+            continue
+        if (
+            hour.temp_c <= threshold_c
+            and hour.pty == 0
+            and 0 < hour.humidity_pct < humidity_max_pct
+        ):
+            return Preview(hour.valid_at, hour.temp_c)
+    return None
+
+
+def decide_preview(
+    *,
+    now: datetime,
+    config: NotifyConfig,
+    prefs: HouseholdPrefs,
+    sent_today: int,
+    sent_preview_today: bool,
+) -> str | None:
+    """예고 알림을 보낼 수 없는 사유. 보내도 되면 None."""
+    cfg = config.evening_preview
+    if cfg is None or not cfg.enabled or not prefs.recommendation:
+        return "off"
+    if not in_quiet(now, cfg.window_start, cfg.window_end):  # 같은 '시간대 안인가' 계산을 쓴다
+        return "off"
+    if sent_preview_today:
+        return "off"
+    if prefs.is_quiet(now, config):
+        return "preview_quiet_hours"
+    if sent_today >= config.daily_cap:
+        return "preview_daily_cap"
+    return None
+
+
+def build_preview_payload(preview: Preview, *, demo: bool = False) -> str:
+    """저녁 예고 알림. 예보 값(바깥 기온)만 싣고 집 안 온도는 싣지 않는다."""
+    hour = preview.at.astimezone(KST).hour
+    return json.dumps(
+        {
+            "title": (DEMO_PREFIX if demo else "") + "오늘 밤 창문 열기 좋은 시간이 와요",
+            "body": f"{hour}시쯤 바깥이 {preview.temp_c:g}℃까지 내려갈 것으로 예보됐어요. "
+            "집 안이 덥다면 자기 전에 창문을 열어 두세요. 비가 오거나 먼지가 나쁘면 닫아 주세요.",
+            "url": "/home",
+            "tag": "onjip-preview",
+        },
+        ensure_ascii=False,
+    )
 
 
 DEMO_PREFIX = "[시연] "

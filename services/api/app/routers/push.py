@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
 from app import notify
+from app.context import builder
 from app.db.models import Household, NotificationEvent, PushSubscription
 from app.domain.api import (
     ErrorResponse,
@@ -28,10 +29,11 @@ from app.domain.api import (
     PushTestOut,
     PushUnsubscribeIn,
 )
-from app.domain.enums import Mode
+from app.domain.enums import ActionCode, Mode, Quality
 from app.routers.access import TICK_PATH
 from app.routers.deps import current_household, fail, get_db, utc
 from app.routers.home import has_response, living_cards_for, resolve_recommendation
+from app.rules import engine as rule_engine
 from app.settings import push_enabled
 
 DB_DEP = Depends(get_db)
@@ -196,7 +198,7 @@ async def _check_household(state, db, household, now):
         .where(
             NotificationEvent.household_id == household.id,
             NotificationEvent.mode == household.mode,
-            NotificationEvent.kind.in_(("sent", "living")),
+            NotificationEvent.kind.in_(("sent", "living", "preview")),
             NotificationEvent.created_at >= notify.kst_day_start(now),
         )
     )
@@ -244,10 +246,88 @@ async def _check_household(state, db, household, now):
             )
         )
     if not decision.send:
+        preview_reason = await _check_preview(state, db, household, resolved, now, sent_today)
+        if preview_reason is not None:
+            return preview_reason
         living_reason = await _check_living(state, db, household, resolved, now, sent_today)
         if living_reason is not None:
             return living_reason
     return decision.reason
+
+
+async def _check_preview(state, db, household, resolved, now, sent_today):
+    """D-054: 저녁 예고 알림. 보냈거나 막힌 사유가 있으면 그 사유, 해당 없으면 None."""
+    config = state.notify_config
+    rules = state.rules
+    prefs = notify.household_prefs(household)
+    sent_preview_today = bool(
+        db.scalar(
+            select(func.count())
+            .select_from(NotificationEvent)
+            .where(
+                NotificationEvent.household_id == household.id,
+                NotificationEvent.mode == household.mode,
+                NotificationEvent.kind == "preview",
+                NotificationEvent.created_at >= notify.kst_day_start(now),
+            )
+        )
+    )
+    blocked = notify.decide_preview(
+        now=now,
+        config=config,
+        prefs=prefs,
+        sent_today=sent_today,
+        sent_preview_today=sent_preview_today,
+    )
+    if blocked == "off":
+        return None
+    recommendation = resolved.recommendation
+    # 이미 환기를 권하고 있거나 위험 단계면 예고가 필요 없다.
+    if recommendation.action_code == ActionCode.VENTILATE or any(
+        code in config.safety_reason_codes for code in recommendation.reason_codes
+    ):
+        return None
+    snapshot = resolved.snapshot
+    forecast = snapshot.forecast
+    if forecast is None or forecast.quality != Quality.VALID:
+        return None
+    start_c, _ = rule_engine.ventilation_start_c(snapshot, rules, household.vent_start_c)
+    indoor = resolved.indoor
+    if (
+        indoor is not None
+        and builder.indoor_quality(indoor, rules, now) == Quality.VALID
+        and indoor.temperature_c < start_c
+    ):
+        return None  # 직접 잰 집 안이 이미 선선하다
+    preview = notify.find_preview(
+        forecast_hours=forecast.hours,
+        threshold_c=start_c - rules.ventilate_temp_margin_c,
+        humidity_max_pct=rules.ventilate_humidity_max_pct,
+        now=now,
+    )
+    if preview is None:
+        return None
+    if blocked is not None:
+        return blocked
+    payload = notify.build_preview_payload(preview, demo=state.settings.app_mode == Mode.DEMO)
+    delivered = await _deliver(state, db, household, payload)
+    if delivered == 0:
+        return "preview_send_failed"
+    db.add(
+        NotificationEvent(
+            id=str(uuid4()),
+            household_id=household.id,
+            mode=household.mode,
+            recommendation_id=None,
+            action_code=notify.PREVIEW_ACTION,
+            kind="preview",
+            reason="preview",
+            delivered=delivered,
+            notify_version=config.notify_version,
+            created_at=now,
+        )
+    )
+    return "preview"
 
 
 async def _check_living(state, db, household, resolved, now, sent_today):
@@ -335,7 +415,7 @@ async def run_tick(state, now):
                 outcome = "error"
             checked += 1
             outcomes[outcome] += 1
-    sent = outcomes["transition"] + outcomes["safety"] + outcomes["living"]
+    sent = outcomes["transition"] + outcomes["safety"] + outcomes["living"] + outcomes["preview"]
     return {
         "checked": checked,
         "sent": sent,
