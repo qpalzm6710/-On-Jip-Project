@@ -1,7 +1,7 @@
 // Development-only, in-memory UI fixtures for the demo flow. Not a rule engine or a live fallback.
 // 값은 전부 mode=demo, source=demo이며 화면 확인용이다. 운영 빌드에는 포함되지 않는다(api.ts 참고).
 import { ApiError } from './api';
-import type { ActionCode, ActionIn, ActionOut, AdminCodeIssued, AdminCodeList, AdminRecentRecords, AdminSummary, ComfortIn, ComfortOut, DemoScenario, DemoScenarioInfo, EnvKey, EnvValueOut, HistoryItem, HomeResponse, HouseholdIn, HouseholdOut, IndoorIn, IndoorOut, LivingCardDoneOut, MetaOut, PushConfigOut, RegionOut, SunlightOut, BenefitsOut } from './contracts';
+import type { ActionCode, ActionIn, ActionOut, AdminCodeIssued, AdminCodeList, AdminRecentRecords, AdminSummary, ComfortIn, ComfortOut, DemoScenario, DemoScenarioInfo, EnvKey, EnvValueOut, HistoryItem, HomeResponse, HouseholdIn, HouseholdOut, IndoorIn, IndoorOut, LivingCardDoneOut, MetaOut, PushConfigOut, RegionOut, SunlightOut, BenefitsOut, ReportOut } from './contracts';
 
 const stamp = () => new Date().toISOString();
 const scenarioItems: DemoScenarioInfo[] = [
@@ -82,7 +82,7 @@ export function makeMockHome(scenario: DemoScenario = 'no_indoor'): HomeResponse
   };
 }
 
-let home = makeMockHome('ventilate_ok'); let householdExists = false; let admin = false; let sequence = 1;
+let home = makeMockHome('ventilate_ok'); let householdExists = import.meta.env.VITE_MOCK_HOUSEHOLD === '1'; let admin = false; let sequence = 1;
 const events: HistoryItem[] = [];
 // 모의 참여 코드: HJK247 = 등록된 가구, NEW234 = 등록 전. 다섯 번 틀리면 잠금
 const MOCK_CODES = { registered: 'HJK247', fresh: 'NEW234' };
@@ -143,7 +143,9 @@ export async function mockRequest(path: string, method: string, body?: unknown):
   if (route.endsWith('/households') && method === 'POST') { householdExists = true; setHousehold(body as HouseholdIn); recommendation(); return structuredClone(home.household); }
   if (!householdExists) throw new ApiError(401, 'AUTH_REQUIRED', '참여 코드(모의 HJK247)를 넣거나 코드 없이 시연 보기로 모의 가구를 만들어 주세요.');
   if (route.endsWith('/households/current')) { if (method === 'PATCH') { setHousehold(body as HouseholdIn); recommendation(); } return structuredClone(home.household); }
-  if (route.endsWith('/home')) return structuredClone(home);
+  if (route.endsWith('/home')) { const h = structuredClone(home); h.outdoor.forecast = mockForecast(h.generated_at); return h; }
+  // 모의 리포트: 시연용 예시 값이며 실제 기록이 아니다.
+  if (route.endsWith('/report')) return { report_version: 'mock', period_days: 7, ventilation_done_count: 3, saved_cooling_minutes: 150, saved_kwh: 0.9, saved_won: 270, tariff_basis: 'assumed', protected_minutes: 120, protective_done_count: 2, comfort_total: 4, comfort_ok_count: 3, comfort_ok_rate: 0.75, hot_to_ok_count: 2 } satisfies ReportOut;
   if (route.endsWith('/benefits')) return structuredClone(mockBenefits);
   // [D-038] 모의 서버에는 건물 자료가 없다.
   if (route.endsWith('/sunlight')) return { status: 'not_available' } satisfies SunlightOut;
@@ -166,4 +168,12 @@ export async function mockRequest(path: string, method: string, body?: unknown):
   }
   if (route.endsWith('/history')) return structuredClone({ mode: 'demo', items: events, next_cursor: null });
   throw new ApiError(404, 'NOT_FOUND', '모의 기능이 없는 경로입니다.');
+}
+
+// 개발용 모의 예보(6시간). 시연 화면에서 시간대 카드가 보이게 하는 값이며 실제 예보가 아니다.
+function mockForecast(at: string) {
+  const start = new Date(at); start.setMinutes(0, 0, 0);
+  const temps = [29, 31, 32, 33, 32, 30];
+  return { source: 'demo', issued_at: at, fetched_at: at, quality: 'valid' as const, mode: 'demo' as const,
+    hours: temps.map((temp_c, i) => ({ valid_at: new Date(start.getTime() + (i + 1) * 3600000).toISOString(), temp_c, humidity_pct: 60, pty: 0, wind_ms: 1.5 })) };
 }

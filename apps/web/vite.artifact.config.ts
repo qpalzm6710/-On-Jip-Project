@@ -1,0 +1,10 @@
+// 공유용 미리보기(artifact/) 전용 빌드 설정. 모의 자료를 번들에 넣고, 서버 없이 돌게 한다. 운영 빌드(vite.config.ts)와 무관하다.
+import { defineConfig } from 'vite';
+export default defineConfig({
+  root: 'artifact',
+  define: {
+    'import.meta.env.DEV': 'true', 'import.meta.env.PROD': 'false',
+    'import.meta.env.VITE_USE_MOCK': '"1"', 'import.meta.env.VITE_MOCK_HOUSEHOLD': '"1"',
+  },
+  build: { outDir: '../dist/artifact', emptyOutDir: true, cssCodeSplit: false, assetsInlineLimit: 100_000_000, rollupOptions: { output: { inlineDynamicImports: true } } },
+});

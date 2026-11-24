@@ -68,3 +68,9 @@ export function spaceSigungu(name: string): string {
 export function regionLabel(r: { sigungu: string; eupmyeondong: string }): string {
   return `${spaceSigungu(r.sigungu)} ${r.eupmyeondong}`;
 }
+
+/** "2026년 11월 24일" (한국 날짜). 동의·설정 변경 확인 문구에 쓴다. */
+export function koreanDate(value: string | Date): string {
+  const d = typeof value === 'string' ? new Date(value) : value;
+  return new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', year: 'numeric', month: 'long', day: 'numeric' }).format(d);
+}

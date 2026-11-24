@@ -8,6 +8,17 @@ import { AdminPage } from './pages/AdminPage';
 import { BenefitsPage } from './pages/BenefitsPage';
 import { HistoryPage } from './pages/HistoryPage';
 import { HomePage } from './pages/HomePage';
+import { FeedbackPage } from './pages/FeedbackPage';
+import { OnjipHome } from './pages/OnjipHome';
+import { DashHome } from './pages/DashHome';
+import { HourlyPage } from './pages/HourlyPage';
+import { WeatherDefs } from './onjip/WeatherIcon';
+import { setTheme, useTheme } from './onjip/theme';
+import { hasConsent } from './onjip/store';
+import { ReportPage } from './pages/ReportPage';
+import { InfoPage } from './pages/InfoPage';
+import { ModePage } from './pages/ModePage';
+import { InterestsPage } from './pages/InterestsPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { SetupPage } from './pages/SetupPage';
 import { StartPage } from './pages/StartPage';
@@ -16,6 +27,7 @@ export function App() {
   const [meta, setMeta] = useState<MetaOut>();
   const [error, setError] = useState('');
   const navigate = useNavigate();
+  const theme = useTheme();
   const location = useLocation();
   async function loadMeta() { try { setMeta(await api<MetaOut>('/api/v1/meta')); setError(''); } catch (e) { setError(messageOf(e)); } }
   useEffect(() => { void loadMeta(); }, []);
@@ -23,14 +35,25 @@ export function App() {
   function onError(e: unknown) { if (authRequired(e)) navigate('/start', { replace: true, state: { expired: true } }); }
 
   const admin = location.pathname.startsWith('/admin');
+  // 개인정보 동의 전에는 시작 화면 밖의 어떤 화면도 열지 않는다(주소를 직접 입력하거나 세션이 이미 있어도 동의부터 거친다).
+  const needsConsent = !admin && !location.pathname.startsWith('/start') && !hasConsent();
   const body = error ? <main id="main" tabIndex={-1} className="v3-page">
       <DataStatus title={ko.common.serverError} text={error}><Button variant="secondary" onClick={() => void loadMeta()}>{ko.common.retry}</Button></DataStatus>
     </main>
     : !meta ? <main id="main" tabIndex={-1} className="v3-page"><p role="status" className="type-body text-sub">{ko.common.loading}</p></main>
+    : needsConsent ? <Navigate to="/start" replace/>
     : <Routes>
       <Route path="/" element={<Navigate to="/home" replace/>}/>
       <Route path="/start" element={<StartPage meta={meta}/>}/>
       <Route path="/setup" element={<SetupPage key={location.search} meta={meta} onError={onError}/>}/>
+      <Route path="/home" element={theme === 'dash' ? <DashHome meta={meta} onError={onError}/> : <OnjipHome meta={meta} onError={onError}/>}/>
+      <Route path="/dash" element={<ThemeEntry/>}/>
+      <Route path="/hourly" element={<HourlyPage meta={meta} onError={onError}/>}/>
+      <Route path="/info/:key" element={<InfoPage meta={meta} onError={onError}/>}/>
+      <Route path="/mode" element={<ModePage meta={meta}/>}/>
+      <Route path="/interests" element={<InterestsPage meta={meta}/>}/>
+      <Route path="/report" element={<ReportPage meta={meta} onError={onError}/>}/>
+      <Route path="/feedback" element={<FeedbackPage meta={meta} onError={onError}/>}/>
       <Route path="/home/*" element={<HomePage meta={meta} onError={onError}/>}/>
       <Route path="/settings" element={<SettingsPage meta={meta} onError={onError}/>}/>
       <Route path="/history" element={<HistoryPage meta={meta} onError={onError}/>}/>
@@ -39,8 +62,15 @@ export function App() {
       <Route path="*" element={<Navigate to="/start" replace/>}/>
     </Routes>;
   return <>
+    <WeatherDefs/>
     <a className="skip-link" href="#main">{ko.skipLink}</a>
     {mockEnabled && <p className="type-caption mock-banner">모의 API (개발 전용)</p>}
     {admin ? body : <div className="resident"><div className="resident__column">{body}</div></div>}
   </>;
+}
+
+/** /dash 로 들어오면 새 디자인으로 바꾸고 홈으로 간다(주소만으로 미리 볼 수 있게). */
+function ThemeEntry() {
+  useEffect(() => { setTheme('dash'); }, []);
+  return <Navigate to="/home" replace/>;
 }
