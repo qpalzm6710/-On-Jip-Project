@@ -6,7 +6,13 @@ import type { InfoKey } from './info';
 export const CONSENT_VERSION = 'draft-2';
 export type NotifyChoice = 'yes' | 'no';
 export type UseMode = 'comfort' | 'saving';
+export type GoalSource = 'initial' | 'keep' | 'save' | 'adjust' | 'custom'; // 목표를 정한 방식(월별 기록용)
+export type GoalRecord = { goal: number; source: GoalSource; actualWon: number | null; confirmedAt: string }; // actualWon: 사용자가 알려 준 그 달 실제 요금(모르면 null)
+export type GoalKind = 'save' | 'limit'; // save = 지난달보다 아끼기, limit = 정해둔 금액 넘지 않기
 export type BuiltBand = 'before_1990' | '1990s' | '2000s' | '2010s' | '2020s' | 'unknown';
+export type TopFloor = 'yes' | 'no' | 'unknown';
+export type WindowType = 'single' | 'double' | 'other' | 'unknown';
+export type CoolingKind = 'wall' | 'stand' | 'system' | 'other' | 'unknown';
 export type FloorBand = 'low' | 'mid' | 'high' | 'unknown';
 
 export type OnjipLocal = {
@@ -16,14 +22,21 @@ export type OnjipLocal = {
   notifyAt: string | null;
   builtBand: BuiltBand | null; // 서버에 필드 없음(건축연도)
   floorBand: FloorBand | null; // 서버 floor는 숫자라 구간을 임의 숫자로 바꾸지 않는다
+  builtYear: number | null; // 준공연도(입력). 서버 필드 없음 — 예측에는 건물을 찾아 연결해야(서버가 건물의 사용승인연도를 읽는다) 쓰인다
+  topFloor: TopFloor | null; // 최상층 여부(입력). 서버 필드 없음 — 서버는 건물 층수로 직접 계산한다
+  windowType: WindowType | null; // 창문 유형. 서버 필드 없음
+  coolingKind: CoolingKind | null; // 에어컨 유형. 서버 필드 없음(소비전력 cooling_power_w만 있다)
   useMode: UseMode | null; // 사용 모드(이 기기에만 저장)
   savingGoalWon: number | null; // 이번 달 전기요금 목표 금액(원). 서비스의 기준값이며 필수로 받는다(필드 이름은 이전 버전 호환용)
   goalMonth: string | null; // 목표를 정한 달 'YYYY-MM'. 달이 바뀌면 다시 정하도록 권한다
+  goalHistory: Record<string, GoalRecord>; // 달('YYYY-MM')별 목표 기록. 새 달 목표를 정해도 이전 달 기록은 지우지 않는다(이 기기에만 저장)
+  resetSkipMonth: string | null; // 이 달에 '나중에 정하기'를 골랐으면 그 달에는 다시 묻지 않는다
+  goalKind: GoalKind | null; // 목표 방식(이 기기에만 저장). 지난달 요금을 모르면 limit
   lastMonthBillWon: number | null; // 지난달 전기요금(원, 선택 입력). 입력한 값만 쓰고, 없으면 비교하지 않는다
   interests: InfoKey[] | null; // 관심 정보. null = 아직 고르지 않음, [] = 건너뜀
 };
 const KEY = 'onjip.local.v1';
-const empty: OnjipLocal = { consentVersion: null, consentAt: null, notify: null, notifyAt: null, builtBand: null, floorBand: null, useMode: null, savingGoalWon: null, goalMonth: null, lastMonthBillWon: null, interests: null };
+const empty: OnjipLocal = { consentVersion: null, consentAt: null, notify: null, notifyAt: null, builtBand: null, floorBand: null, builtYear: null, topFloor: null, windowType: null, coolingKind: null, useMode: null, savingGoalWon: null, goalMonth: null, goalHistory: {}, resetSkipMonth: null, goalKind: null, lastMonthBillWon: null, interests: null };
 let memory: OnjipLocal = empty;
 
 export function readLocal(): OnjipLocal {

@@ -8,7 +8,7 @@ import type { MetaOut, PreferencesOut, TariffPlanOut } from './contracts';
 import { makeMockHome, mockMeta } from './mock';
 import { oc } from './onjip/connect-copy';
 import { oj } from './onjip/copy';
-import { readLocal } from './onjip/store';
+import { readLocal, writeLocal } from './onjip/store';
 import { setTheme } from './onjip/theme';
 
 function response(data: unknown, status = 200) { return { ok: status >= 200 && status < 300, status, json: async () => data } as Response; }
@@ -36,17 +36,20 @@ function stub(routes: Record<string, (call: Call) => unknown>, meta: MetaOut = l
 
 describe('알림 설정', () => {
   it('위험 안내는 끌 수 없고, 종류별로 켜고 끄면 날짜와 함께 확인 문구가 나온다', async () => {
+    writeLocal({ notify: 'yes' }); // 알림 받기에 동의한 사용자
     let state = prefs();
     const calls = stub({ '/preferences': c => { if (c.method === 'PATCH') state = { ...state, notify: { ...state.notify, recommendation: (c.body as { notify_recommendation: boolean }).notify_recommendation } }; return state; } });
     render(<MemoryRouter initialEntries={['/notifications']}><App/></MemoryRouter>);
     expect(await screen.findByText(oc.prefs.safetyText)).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: new RegExp(oc.prefs.safety) })).toBeNull(); // 위험 안내에는 누를 것이 없다
-    const row = screen.getByRole('button', { name: new RegExp(`^${oc.prefs.recommendation}`) });
-    expect(row).toHaveAttribute('aria-pressed', 'true');
+    const safety = screen.getByRole('switch', { name: oc.prefs.safety });
+    expect(safety).toBeChecked(); expect(safety).toBeDisabled(); // 위험 안내는 항상 켜져 있고 끌 수 없다
+    const row = screen.getByRole('switch', { name: oc.prefs.recommendation });
+    expect(row).toBeChecked();
     fireEvent.click(row);
-    await waitFor(() => expect(screen.getByRole('button', { name: new RegExp(`^${oc.prefs.recommendation}`) })).toHaveAttribute('aria-pressed', 'false'));
+    await waitFor(() => expect(screen.getByRole('switch', { name: oc.prefs.recommendation })).not.toBeChecked());
     expect(calls.find(c => c.method === 'PATCH')?.body).toEqual({ notify_recommendation: false });
     expect(screen.getByRole('status').textContent).toMatch(/\d+년 \d+월 \d+일 지금 할 일 알림을 껐습니다\./);
+    expect(screen.queryByRole('switch', { name: '생활 정보' })).toBeNull(); // 빨래·열대야 같은 생활 알림은 하지 않는다
   });
   it('창문 열기 온도는 서버가 준 범위에서만 고르고, 추천값을 고르면 기본값으로 되돌린다', async () => {
     let state = prefs();

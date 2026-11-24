@@ -32,7 +32,7 @@ export function toMoments(items: HistoryItem[]): Moment[] {
   for (const it of items) {
     const base = { id: it.id, at: it.occurred_at, day: dayOf(it.occurred_at), time: timeOf(it.occurred_at) };
     if (it.type === 'comfort' && it.feeling) {
-      const f = { hot: ['hot', '집 안이 더워요라고 답했어요.'], ok: ['ok', '덥지 않다고 답했어요.'], cold: ['cold', '집 안이 추워요라고 답했어요.'] } as const;
+      const f = { hot: ['hot', '집 안이 더워요라고 답했어요.'], ok: ['ok', '괜찮아요라고 답했어요.'], cold: ['cold', '집 안이 추워요라고 답했어요.'] } as const;
       out.push({ ...base, group: 'feel', kind: f[it.feeling][0], text: f[it.feeling][1] });
     } else if (it.type === 'action' && it.response === 'done') {
       out.push({ ...base, group: 'act', ...actionDone(it.recommendation_id ? codeByRec.get(it.recommendation_id) : null) });

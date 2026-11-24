@@ -1,6 +1,6 @@
-// /feedback (따뜻한 미니멀): 알림에서 바로 열리는 한 가지 질문. "지금 집 안이 덥게 느껴지나요?" → O / X.
-//  O = 네, 더워요(hot) · X = 아니요(ok, 덥지 않아요). 누르면 바로 저장하고(POST /api/v1/comfort-feedback, 같은 안내에는 한 번만 집계) 완료 메시지만 보여 준다.
-//  알림의 답 버튼에서 /feedback?from=push&pick=hot|ok 로 열리면 그 답을 한 번 기록한다. 그래프·카드·입력창은 두지 않는다.
+// /feedback (따뜻한 미니멀): 알림에서 바로 열리는 한 가지 질문. "지금 집 안은 어때요?" → 더워요 / 괜찮아요 / 추워요.
+//  더워요(hot) · 괜찮아요(ok) · 추워요(cold) 중 하나. 누르면 바로 저장하고(POST /api/v1/comfort-feedback, 같은 안내에는 한 번만 집계) 완료 메시지만 보여 준다.
+//  알림의 답 버튼에서 /feedback?from=push&pick=hot|ok|cold 로 열리면 그 답을 한 번 기록한다. 그래프·카드·입력창은 두지 않는다.
 import { useEffect, useRef } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Button, DataStatus, ModePill } from '../components/basics';
@@ -44,15 +44,16 @@ function OXView({ home, mode, onError }: { home: HomeResponse; mode: MetaOut['mo
       {chosen === null ? <>
         <h1 className="ox__q">{q.question}</h1>
         <div className="ox__btns" role="group" aria-label={q.question}>
-          <button type="button" className="ox__btn" disabled={res.busy || !online} onClick={() => answer('hot')}><b aria-hidden="true">O</b><span>{q.yes}</span></button>
-          <button type="button" className="ox__btn" disabled={res.busy || !online} onClick={() => answer('ok')}><b aria-hidden="true">X</b><span>{q.no}</span></button>
+          <button type="button" className="ox__btn" disabled={res.busy || !online} onClick={() => answer('hot')}>{q.hot}</button>
+          <button type="button" className="ox__btn" disabled={res.busy || !online} onClick={() => answer('ok')}>{q.ok}</button>
+          <button type="button" className="ox__btn" disabled={res.busy || !online} onClick={() => answer('cold')}>{q.cold}</button>
         </div>
         <SaveStatus status={st} savedText={null} onRetry={() => void res.retry('comfort')}/>
         {!online && <p className="wm-state">{q.offline}</p>}
       </> : <section className="ox__done" aria-live="polite">
         <h1 className="ox__q">{q.thanks}</h1>
-        <p className="wm-note">{chosen === 'hot' ? q.savedHot : q.savedNo} {q.autoRecord}</p>
-        <p className="wm-note"><Link to="/home" className="wm-link">{q.toHome}</Link> · <Link to="/record" className="wm-link">{q.toRecord}</Link></p>
+        <p className="wm-note">{q.saved(q[chosen])} {q.autoRecord}</p>
+        <p className="wm-note"><Link to="/home" className="wm-link">{q.toHome}</Link> · <Link to="/feedback" className="wm-link">{q.toRecord}</Link></p>
       </section>}
       <p className="wm-note ox__foot">{q.foot}</p>
     </main>

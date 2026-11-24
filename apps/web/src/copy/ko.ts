@@ -474,7 +474,7 @@ export const ko = {
   // [D-031] 알림(Web Push). 하루 횟수·밤 시간은 서버 설정값을 받아 채운다.
   push: {
     sheetTitle: '알림',
-    lead: (cap: number, quietStart: string, quietEnd: string) => `할 일이 바뀔 때와 빨래·열대야처럼 날씨로 미리 알 수 있는 날에 알려 드려요. 하루에 많아야 ${cap}번이고, ${hhmm(quietStart)}부터 ${hhmm(quietEnd)}까지는 보내지 않아요.`,
+    lead: (cap: number, quietStart: string, quietEnd: string) => `할 일이 바뀔 때 알려 드려요. 하루에 많아야 ${cap}번이고, ${hhmm(quietStart)}부터 ${hhmm(quietEnd)}까지는 보내지 않아요.`,
     safety: '집 안이 위험할 만큼 더울 때는 밤에도 알려 드려요.',
     // AGENTS.md 7: 특보를 받은 것처럼 안내하지 않는다.
     notAlert: '기상청 폭염·한파 특보를 전하는 알림은 아니에요.',

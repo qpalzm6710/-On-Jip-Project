@@ -15,6 +15,7 @@ import '../src/styles/app.css';
 import '../src/styles/onjip.css';
 import '../src/styles/dash.css';
 import '../src/styles/warm.css';
+import '../src/styles/modesetup.css';
 import './preview.css';
 
 const SCENES: { id: string; label: string }[] = [

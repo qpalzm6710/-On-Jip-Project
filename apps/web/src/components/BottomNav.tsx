@@ -5,22 +5,23 @@ import { oj } from '../onjip/copy';
 import { useTheme } from '../onjip/theme';
 import { Icon, type IconName } from './Icon';
 
-type Tab = 'home' | 'record' | 'report' | 'feedback' | 'settings';
+type Tab = 'home' | 'report' | 'feedback' | 'settings';
 const tabs: { id: Tab; to: string; icon: IconName }[] = [
   { id: 'home', to: '/home', icon: 'house' },
-  { id: 'record', to: '/record', icon: 'calendar' },
   { id: 'report', to: '/report', icon: 'zap' },
   { id: 'feedback', to: '/feedback', icon: 'smile' },
   { id: 'settings', to: '/settings', icon: 'sliders' },
 ];
+// 따뜻한 미니멀: 홈 · 체감 · 리포트 · 마이(기록은 체감에 합쳤고, 설정은 마이에 모았다). 기존 디자인은 홈 · 리포트 · 체감 · 우리 집 그대로.
+const WARM_ORDER: Tab[] = ['home', 'feedback', 'report', 'settings'];
 
 export function BottomNav({ current }: { current: Tab | 'history' | 'benefits' }) {
   const warm = useTheme() === 'warm'; // 기록 탭은 따뜻한 미니멀 디자인에서만 보인다(기존 디자인의 메뉴는 그대로)
   const active: Tab | null = current === 'history' || current === 'benefits' ? 'settings' : current;
   return <nav className="bottom-nav" aria-label="주요 메뉴">
-    {tabs.filter(t => warm ? t.id !== 'feedback' : t.id !== 'record').map(t => <Link key={t.id} to={t.to} className="bottom-nav__item" aria-current={t.id === active ? 'page' : undefined}>
-      <Icon name={t.icon}/>
-      <span className={t.id === active ? 'type-body-medium' : 'type-caption'}>{oj.nav[t.id]}</span>
+    {(warm ? WARM_ORDER.map(id => tabs.find(t => t.id === id)!) : tabs).map(t => <Link key={t.id} to={t.to} className="bottom-nav__item" aria-current={t.id === active ? 'page' : undefined}>
+      <Icon name={warm && t.id === 'settings' ? 'user' : t.icon}/>
+      <span className={t.id === active ? 'type-body-medium' : 'type-caption'}>{warm && t.id === 'settings' ? oj.nav.my : oj.nav[t.id]}</span>
       <span className="bottom-nav__dot" aria-hidden="true"/>
     </Link>)}
   </nav>;

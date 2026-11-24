@@ -2,21 +2,32 @@
 // 위험 안내는 끌 수 없다(항상 보낸다). 기준값의 범위·추천값·제안은 모두 서버가 준다. 화면이 숫자를 정하지 않는다.
 // 체감 응답으로 기준을 저절로 바꾸지 않는다. 서버가 근거와 함께 제안하면 사람이 수락해야 바뀐다.
 import { useEffect, useId, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api, messageOf } from '../api';
 import { BottomNav } from '../components/BottomNav';
-import { Button, DataStatus, Icon, ListRow, ModePill } from '../components/basics';
+import { Button, DataStatus, Icon, ModePill } from '../components/basics';
+import { SwitchRow } from '../components/Switch';
+import { readLocal, writeLocal, type NotifyChoice } from '../onjip/store';
+import { oj } from '../onjip/copy';
 import type { MetaOut, PreferencesOut } from '../contracts';
 import { ko } from '../copy/ko';
 import { degrees, koreanDate } from '../format';
 import { oc } from '../onjip/connect-copy';
 
-type Patch = Partial<{ notify_recommendation: boolean; notify_living: boolean; quiet_enabled: boolean; quiet_start: string | null; quiet_end: string | null; vent_start_c: number | null; accept_suggestion: boolean }>;
+type Patch = Partial<{ notify_recommendation: boolean; quiet_enabled: boolean; quiet_start: string | null; quiet_end: string | null; vent_start_c: number | null; accept_suggestion: boolean }>;
 const onOff = (on: boolean) => (on ? '켜짐' : '꺼짐');
+/** 서버 응답이 알림 설정 모양이 아니면(예: 잘못된 응답) 값을 지어내지 않고 오류로 다룬다. */
+function checked(p: PreferencesOut): PreferencesOut {
+  if (!p || typeof p !== 'object' || !p.notify || !p.quiet) throw new Error('알림 설정을 읽지 못했어요.');
+  return p;
+}
 
 export function NotifyPrefsPage({ meta, onError }: { meta: MetaOut; onError: (e: unknown) => void }) {
   const t = oc.prefs;
   const id = useId();
+  // 가입 흐름의 마지막 단계(/notifications?first=1): 같은 설정을 보여 주고 하단 메뉴 없이 '홈으로 시작하기'로 끝낸다.
+  const first = useSearchParams()[0].get('first') === '1';
+  const navigate = useNavigate();
   const [prefs, setPrefs] = useState<PreferencesOut>();
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -24,14 +35,14 @@ export function NotifyPrefsPage({ meta, onError }: { meta: MetaOut; onError: (e:
 
   async function load() {
     setError('');
-    try { setPrefs(await api<PreferencesOut>('/api/v1/preferences')); }
+    try { setPrefs(checked(await api<PreferencesOut>('/api/v1/preferences'))); }
     catch (e) { onError(e); setError(messageOf(e)); }
   }
   useEffect(() => { void load(); }, []); // 처음 한 번
   async function save(patch: Patch, message?: string) {
     if (busy) return;
     setBusy(true); setError('');
-    try { setPrefs(await api<PreferencesOut>('/api/v1/preferences', 'PATCH', patch)); setNotice(message ?? ''); }
+    try { setPrefs(checked(await api<PreferencesOut>('/api/v1/preferences', 'PATCH', patch))); setNotice(message ?? ''); }
     catch (e) { onError(e); setError(messageOf(e) || t.saveFailed); }
     finally { setBusy(false); }
   }
@@ -42,32 +53,45 @@ export function NotifyPrefsPage({ meta, onError }: { meta: MetaOut; onError: (e:
     catch (e) { onError(e); setError(messageOf(e) || t.saveFailed); }
     finally { setBusy(false); }
   }
+  // 알림 받기(수신 동의): 서버에 기록하고(POST /api/v1/consents) 성공했을 때만 켜진 것으로 보인다. 종류별 설정·방해 금지 시간·환기 기준 온도는 아래에서 한꺼번에 정한다.
+  const [consent, setConsent] = useState<NotifyChoice | null>(readLocal().notify);
+  const on = consent === 'yes';
+  async function setReceive(next: boolean) {
+    if (busy) return;
+    setBusy(true); setError('');
+    try {
+      const saved = await api<{ created_at: string }>('/api/v1/consents', 'POST', { kind: 'notify', version: readLocal().consentVersion ?? 'unknown', agreed: next });
+      writeLocal({ notify: next ? 'yes' : 'no', notifyAt: saved.created_at }); setConsent(next ? 'yes' : 'no');
+      setNotice(t.receiveChanged(koreanDate(saved.created_at), next));
+    } catch (e) { onError(e); setError(messageOf(e) || t.saveFailed); }
+    finally { setBusy(false); }
+  }
   const today = () => koreanDate(new Date());
   const header = <header className="dash-top">
-    <Link to="/settings" className="dash-circle" aria-label={ko.common.back}><Icon name="back" size={20}/></Link>
+    {first ? <span className="dash-circle dash-circle--ghost" aria-hidden="true"/> : <Link to="/settings" className="dash-circle" aria-label={ko.common.back}><Icon name="back" size={20}/></Link>}
     <h1 className="dash-top__title">{t.title}</h1><span className="dash-circle dash-circle--ghost" aria-hidden="true"/>
   </header>;
   const vent = prefs?.vent_start, suggestion = vent?.suggestion;
   const choices: number[] = [];
   if (vent) for (let v = vent.min_c; v <= vent.max_c + 1e-9; v += vent.step_c) choices.push(Math.round(v * 10) / 10);
 
-  return <div className="v3-page has-nav dash">
+  return <div className={`v3-page${first ? '' : ' has-nav'} dash`}>
     <ModePill mode={meta.mode}/>
     <main id="main" tabIndex={-1} className="home__main dash__main">
       {header}
-      <p className="type-body text-sub">{t.lead}</p>
+      <p className="type-body text-sub">{first ? t.firstLead : t.lead}</p>
+      <div className="sw-list"><SwitchRow label={oj.notify.master} text={oj.notify.masterText} checked={on} onChange={next => void setReceive(next)} disabled={busy}/></div>
+      {consent === null && <p className="type-caption text-sub">{t.receiveUnset}</p>}
       {!prefs && !error && <p role="status" className="type-body text-sub">{ko.common.loading}</p>}
       {!prefs && error && <DataStatus title={ko.common.serverError} text={error}><Button variant="secondary" onClick={() => void load()}>{ko.common.retry}</Button></DataStatus>}
       {prefs && <>
-        <ul className="list">
-          <li><div className="list-row"><span className="list-row__text"><span className="type-body-medium">{t.safety}</span><span className="type-caption text-sub">{t.safetyText}</span></span><span className="type-caption">{onOff(true)}</span></div></li>
-          <li><ListRow label={t.recommendation} value={`${onOff(prefs.notify.recommendation)} · ${t.recommendationText}`} aria-pressed={prefs.notify.recommendation} disabled={busy}
-            onClick={() => void save({ notify_recommendation: !prefs.notify.recommendation }, t.changed(today(), t.recommendation, !prefs.notify.recommendation))}/></li>
-          <li><ListRow label={t.living} value={`${onOff(prefs.notify.living)} · ${t.livingText}`} aria-pressed={prefs.notify.living} disabled={busy}
-            onClick={() => void save({ notify_living: !prefs.notify.living }, t.changed(today(), t.living, !prefs.notify.living))}/></li>
-          <li><ListRow label={t.quiet} value={prefs.quiet.enabled ? t.quietText(prefs.quiet.start, prefs.quiet.end) : onOff(false)} aria-pressed={prefs.quiet.enabled} disabled={busy}
-            onClick={() => void save({ quiet_enabled: !prefs.quiet.enabled })}/></li>
-        </ul>
+        <div className="sw-list">
+          <SwitchRow label={t.safety} text={t.safetyText} checked onChange={() => undefined} disabled/>
+          <SwitchRow label={t.recommendation} text={t.recommendationText} checked={prefs.notify.recommendation} disabled={busy || !on}
+            onChange={next => void save({ notify_recommendation: next }, t.changed(today(), t.recommendation, next))}/>
+          <SwitchRow label={t.quiet} text={prefs.quiet.enabled ? t.quietText(prefs.quiet.start, prefs.quiet.end) : onOff(false)} checked={prefs.quiet.enabled} disabled={busy || !on}
+            onChange={next => void save({ quiet_enabled: next })}/>
+        </div>
         {prefs.quiet.enabled && <div className="gl-picker">
           <div className="gl-field"><label htmlFor={`${id}-qs`} className="gl-field__label">{t.quietStart}</label>
             <div className="gl-field__row"><input id={`${id}-qs`} type="time" value={prefs.quiet.start} disabled={busy} onChange={e => e.target.value && void save({ quiet_start: e.target.value })}/></div></div>
@@ -93,7 +117,8 @@ export function NotifyPrefsPage({ meta, onError }: { meta: MetaOut; onError: (e:
         {notice && <p role="status" className="type-caption">{notice}</p>}
         {error && <p role="alert" className="status-error">{error}</p>}
       </>}
+      {first && <div className="stack"><p className="type-caption text-sub">{t.firstNote}</p><Button onClick={() => navigate('/home', { replace: true })}>{t.firstDone}</Button></div>}
     </main>
-    <BottomNav current="settings"/>
+    {!first && <BottomNav current="settings"/>}
   </div>;
 }

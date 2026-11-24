@@ -32,7 +32,9 @@ export function saveMode(mode: UseMode, goal: number | null, bill: number | null
 }
 /** 목표 저장(비용 절감 모드로 전환 포함). */
 export function saveGoal(goal: number, bill: number | null): OnjipLocal {
-  return writeLocal({ savingGoalWon: goal, goalMonth: thisMonth(), lastMonthBillWon: bill, useMode: 'saving' });
+  const month = thisMonth();
+  const l = readLocal();
+  return writeLocal({ savingGoalWon: goal, goalMonth: month, lastMonthBillWon: bill, useMode: 'saving', goalHistory: { ...l.goalHistory, [month]: { goal, source: l.goalHistory[month] ? 'custom' : 'initial', actualWon: l.goalHistory[month]?.actualWon ?? null, confirmedAt: new Date().toISOString() } } });
 }
 
 // 값의 출처 표시: 내가 입력한 값 / 응답으로 어림한 추정. 개발용 표현(서버 연동 필요 등)은 사용자 화면에 두지 않는다.

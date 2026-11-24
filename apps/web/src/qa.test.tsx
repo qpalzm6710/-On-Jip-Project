@@ -216,12 +216,14 @@ describe('X2 시작·새로 등록', () => {
     fireEvent.click(await screen.findByLabelText(/^잘 모르겠어요/));
     fireEvent.click(screen.getByRole('button', { name: '다음' })); // 지역 → 주거 형태
     fireEvent.click(await screen.findByLabelText(/^잘 모르겠어요/));
-    fireEvent.click(screen.getByRole('button', { name: '다음' })); // 주거 형태 → 건축 연도·층수(선택)
-    fireEvent.click(screen.getByRole('button', { name: '다음' })); // → 냉방기기(건너뛸 수 없다. 모르면 '잘 모르겠어요')
-    fireEvent.click(await screen.findByLabelText(ko.options.has_cooling.unknown));
-    fireEvent.click(screen.getByRole('button', { name: '다음' })); // → 전기요금을 따로 내는지
-    fireEvent.click(await screen.findByLabelText(ko.options.pays_electricity_separately.unknown));
-    fireEvent.click(screen.getByRole('button', { name: '시작하기' }));
+    fireEvent.click(screen.getByRole('button', { name: '다음' })); // 주거 형태 → 준공연도(선택)
+    for (let n = 0; n < 3; n++) fireEvent.click(await screen.findByRole('button', { name: '건너뛰기' })); // 준공연도·층·창문(선택)
+    fireEvent.click(await screen.findByLabelText(ko.options.has_cooling.unknown)); // 냉방기기(건너뛸 수 없다. 모르면 '잘 모르겠어요')
+    fireEvent.click(screen.getByRole('button', { name: '다음' }));
+    fireEvent.click(await screen.findByRole('button', { name: '건너뛰기' })); // 난방(선택)
+    fireEvent.click(await screen.findByLabelText(ko.options.pays_electricity_separately.unknown)); // 전기요금을 따로 내는지
+    fireEvent.click(screen.getByRole('button', { name: '다음' }));
+    fireEvent.click(await screen.findByRole('button', { name: '저장하고 다음' })); // 요약에서 저장
     await waitFor(() => expect(fetcher.mock.calls.some(([p, init]) => p === '/api/v1/households' && init?.method === 'POST')).toBe(true));
     expect(fetcher.mock.calls.some(([, init]) => init?.method === 'PATCH' || init?.method === 'DELETE')).toBe(false);
   });

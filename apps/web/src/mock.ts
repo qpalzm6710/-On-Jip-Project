@@ -1,7 +1,7 @@
 // Development-only, in-memory UI fixtures for the demo flow. Not a rule engine or a live fallback.
 // 값은 전부 mode=demo, source=demo이며 화면 확인용이다. 운영 빌드에는 포함되지 않는다(api.ts 참고).
 import { ApiError } from './api';
-import type { ActionCode, ActionIn, ActionOut, AdminCodeIssued, AdminCodeList, AdminRecentRecords, AdminSummary, ComfortIn, ComfortOut, DemoScenario, DemoScenarioInfo, EnvKey, EnvValueOut, HistoryItem, HomeResponse, HouseholdIn, HouseholdOut, IndoorIn, IndoorOut, LivingCardDoneOut, MetaOut, PushConfigOut, RegionOut, SunlightOut, BenefitsOut, ReportOut } from './contracts';
+import type { PreferencesOut, PreferencesPatch, AccountOut, ConsentDocument, ConsentIn, ConsentOut, ActionCode, ActionIn, ActionOut, AdminCodeIssued, AdminCodeList, AdminRecentRecords, AdminSummary, ComfortIn, ComfortOut, DemoScenario, DemoScenarioInfo, EnvKey, EnvValueOut, HistoryItem, HomeResponse, HouseholdIn, HouseholdOut, IndoorIn, IndoorOut, LivingCardDoneOut, MetaOut, PushConfigOut, RegionOut, SunlightOut, BenefitsOut, ReportOut } from './contracts';
 
 const stamp = () => new Date().toISOString();
 const scenarioItems: DemoScenarioInfo[] = [
@@ -86,6 +86,16 @@ let home = makeMockHome('ventilate_ok'); let householdExists = import.meta.env.V
 const events: HistoryItem[] = [];
 // 모의 참여 코드: HJK247 = 등록된 가구, NEW234 = 등록 전. 다섯 번 틀리면 잠금
 const MOCK_CODES = { registered: 'HJK247', fresh: 'NEW234' };
+// 화면 확인용 계정·동의(실제 서버가 아님). 새로고침하면 사라진다. 로그인은 방금 만든 계정이나 아무 아이디·비밀번호로 된다.
+let mockAccount: AccountOut | null = null;
+// 화면 확인용 알림 설정(실제 서버가 아님). 새로고침하면 처음 값으로 돌아온다.
+let mockPrefs: PreferencesOut = { notify: { safety: true, recommendation: true, living: false }, quiet: { enabled: true, start: '22:00', end: '07:00', is_default: true }, vent_start: { value_c: 26, recommended_c: 26, is_default: true, min_c: 24, max_c: 28, step_c: 1, suggestion: null } };
+const mockConsentDocument: ConsentDocument = {
+  version: 'mock-draft', status: 'draft', purposes: ['바깥 날씨와 우리 집 정보로 냉방·환기 안내를 만들어요.'],
+  required_items: [{ name: '아이디·이메일', note: '계정을 구분하고 비밀번호를 다시 정할 때만 써요.' }, { name: '동네, 냉방기 유무, 주택 유형' }],
+  optional_items: [{ name: '건축 연도, 층수', note: '입력하면 안내가 더 정확해져요.' }], not_collected: ['정확한 위치'],
+  retention: '탈퇴하면 지워요. (화면 확인용 문구)', refusal: '동의하지 않으면 서비스를 쓸 수 없어요.',
+};
 let wrongCodes = 0; let codeIssued = 0;
 const stored = new Map<string, ActionOut | ComfortOut>();
 function applyScenario(scenario: DemoScenario) {
@@ -108,6 +118,21 @@ export async function mockRequest(path: string, method: string, body?: unknown):
   await new Promise(resolve => setTimeout(resolve, 250));
   const url = new URL(path, 'http://mock.invalid'); const route = url.pathname;
   if (route.endsWith('/meta')) return structuredClone(mockMeta);
+  if (route.endsWith('/preferences') && method === 'GET') return structuredClone(mockPrefs);
+  if (route.endsWith('/preferences') && method === 'PATCH') {
+    const b = body as PreferencesPatch;
+    mockPrefs = { ...mockPrefs, notify: { ...mockPrefs.notify, recommendation: b.notify_recommendation ?? mockPrefs.notify.recommendation, living: b.notify_living ?? mockPrefs.notify.living },
+      quiet: { ...mockPrefs.quiet, enabled: b.quiet_enabled ?? mockPrefs.quiet.enabled, start: b.quiet_start ?? mockPrefs.quiet.start, end: b.quiet_end ?? mockPrefs.quiet.end, is_default: false },
+      vent_start: mockPrefs.vent_start ? { ...mockPrefs.vent_start, value_c: b.vent_start_c ?? mockPrefs.vent_start.recommended_c, is_default: b.vent_start_c == null } : null };
+    return structuredClone(mockPrefs);
+  }
+  if (route.includes('/preferences/vent-suggestion/dismiss')) return undefined;
+  if (route.endsWith('/consent-document')) return structuredClone(mockConsentDocument);
+  if (route.endsWith('/accounts') && method === 'POST') { const b = body as { login_id: string }; mockAccount = { login_id: b.login_id, has_household: householdExists, email_masked: null, consents: [] }; return structuredClone(mockAccount); }
+  if (route.endsWith('/login') && method === 'POST') { mockAccount = mockAccount ?? { login_id: (body as { login_id: string }).login_id, has_household: householdExists, email_masked: null, consents: [] }; return structuredClone(mockAccount); }
+  if (route.endsWith('/account') && method === 'GET') { if (!mockAccount) throw new ApiError(401, 'AUTH_REQUIRED', '로그인이 필요해요.'); return structuredClone({ ...mockAccount, has_household: householdExists }); }
+  if (route.endsWith('/consents') && method === 'POST') { const b = body as ConsentIn; const c: ConsentOut = { kind: b.kind, version: b.version, agreed: b.agreed, created_at: stamp() }; mockAccount = mockAccount ?? { login_id: 'mock', has_household: householdExists, email_masked: null, consents: [] }; mockAccount.consents = [...mockAccount.consents.filter(x => x.kind !== b.kind), c]; return c; }
+  if (route.endsWith('/password-reset') || route.endsWith('/password-reset/confirm')) return undefined;
   if (route.endsWith('/regions')) { const q = url.searchParams.get('q') ?? ''; return { items: regions.filter(r => r.label.includes(q)) }; }
   if (route.endsWith('/session') && !route.includes('/admin/')) {
     const code = String((body as { code: string }).code).toUpperCase().replace(/[^A-Z0-9]/g, '');
@@ -149,6 +174,9 @@ export async function mockRequest(path: string, method: string, body?: unknown):
   if (route.endsWith('/benefits')) return structuredClone(mockBenefits);
   // [D-038] 모의 서버에는 건물 자료가 없다.
   if (route.endsWith('/sunlight')) return { status: 'not_available' } satisfies SunlightOut;
+  // 화면 확인용 건물 찾기(실제 건물 자료가 아니다)
+  if (route.endsWith('/buildings/dongs')) return { dongs: ['행궁동', '정자동'] };
+  if (route.endsWith('/buildings/search')) return { items: [{ building_id: 'mock-building-1', dong: url.searchParams.get('dong') ?? '행궁동', name: `${url.searchParams.get('q') ?? ''} 아파트(예시)`, floors: 15, height_m: 45, approval_year: 2008 }] };
   if (route.endsWith('/buildings/lookup')) throw new ApiError(404, 'NOT_FOUND', '건물 자료가 없는 지역이에요.');
   if (route.includes('/living-cards/') && method === 'POST') { const code = route.split('/').at(-2)!; return { code, already_done: false } as LivingCardDoneOut; }
   // [D-031] 모의 서버는 알림을 보내지 않는다. 화면 확인용으로 '준비 중' 상태만 돌려준다.

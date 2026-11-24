@@ -12,9 +12,10 @@ import { FeedbackPage } from './pages/FeedbackPage';
 import { OnjipHome } from './pages/OnjipHome';
 import { DashHome } from './pages/DashHome';
 import { WarmHome } from './pages/WarmHome';
-import { RecordPage } from './pages/RecordPage';
 import { GuidePage } from './pages/GuidePage';
-import { FeedbackOX } from './pages/FeedbackOX';
+import { FeedbackTab } from './pages/FeedbackTab';
+import { GoalResetPage } from './pages/GoalResetPage';
+import { needsMonthlyReset } from './onjip/monthly';
 import { ReportWarm } from './pages/ReportWarm';
 import { HourlyPage } from './pages/HourlyPage';
 import { WeatherDefs } from './onjip/WeatherIcon';
@@ -52,18 +53,21 @@ export function App() {
       <Route path="/" element={<Navigate to="/home" replace/>}/>
       <Route path="/start" element={<StartPage meta={meta}/>}/>
       <Route path="/setup" element={<SetupPage key={location.search} meta={meta} onError={onError}/>}/>
-      <Route path="/home" element={theme === 'warm' ? <WarmHome meta={meta} onError={onError}/> : theme === 'dash' ? <DashHome meta={meta} onError={onError}/> : <OnjipHome meta={meta} onError={onError}/>}/>
+      {/* 새 달이 시작되면(비용 절감 모드이고 지난 달 목표가 있을 때) 홈보다 먼저 이번 달 목표를 다시 정하게 한다. 이미 정했거나 '나중에'를 고른 달에는 보내지 않는다. */}
+      <Route path="/home" element={needsMonthlyReset() ? <Navigate to="/goal-reset" replace/> : theme === 'warm' ? <WarmHome meta={meta} onError={onError}/> : theme === 'dash' ? <DashHome meta={meta} onError={onError}/> : <OnjipHome meta={meta} onError={onError}/>}/>
+      <Route path="/goal-reset" element={<GoalResetPage meta={meta}/>}/>
       <Route path="/dash" element={<ThemeEntry theme="dash"/>}/>
       <Route path="/warm" element={<ThemeEntry theme="warm"/>}/>
       <Route path="/guide" element={<GuidePage/>}/>
-      <Route path="/record" element={<RecordPage meta={meta} onError={onError}/>}/>
+      {/* 기록 탭은 체감 탭에 합쳤다. 예전 주소로 들어와도 체감 탭으로 보낸다. */}
+      <Route path="/record" element={<Navigate to="/feedback" replace/>}/>
       <Route path="/hourly" element={<HourlyPage meta={meta} onError={onError}/>}/>
       <Route path="/info/:key" element={<InfoPage meta={meta} onError={onError}/>}/>
       <Route path="/mode" element={<ModePage meta={meta}/>}/>
       <Route path="/interests" element={<InterestsPage meta={meta}/>}/>
       <Route path="/report" element={theme === 'warm' ? <ReportWarm meta={meta} onError={onError}/> : <ReportPage meta={meta} onError={onError}/>}/>
       <Route path="/report/cost" element={<ReportPage meta={meta} onError={onError}/>}/>
-      <Route path="/feedback" element={theme === 'warm' ? <FeedbackOX meta={meta} onError={onError}/> : <FeedbackPage meta={meta} onError={onError}/>}/>
+      <Route path="/feedback" element={theme === 'warm' ? <FeedbackTab meta={meta} onError={onError}/> : <FeedbackPage meta={meta} onError={onError}/>}/>
       <Route path="/home/*" element={<HomePage meta={meta} onError={onError}/>}/>
       <Route path="/settings" element={<SettingsPage meta={meta} onError={onError}/>}/>
       <Route path="/notifications" element={<NotifyPrefsPage meta={meta} onError={onError}/>}/>

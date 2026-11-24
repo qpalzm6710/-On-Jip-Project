@@ -1,6 +1,6 @@
 // 온집 UX 재설계: 시작·동의 흐름, 주거 정보, 예측 연결 지점, 홈·안전·체감 화면
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
 import { App } from './App';
 import type { HomeResponse } from './contracts';
@@ -10,6 +10,7 @@ import { oc } from './onjip/connect-copy';
 import { oj } from './onjip/copy';
 import { activePredictor, hottestHour, usableHours } from './onjip/predict';
 import { clearLocal, hasConsent, readLocal, writeLocal } from './onjip/store';
+import { thisMonthKey } from './onjip/monthly';
 import { getTheme, setTheme } from './onjip/theme';
 
 function response(data: unknown, status = 200) { return { ok: status >= 200 && status < 300, status, json: async () => data } as Response; }
@@ -64,9 +65,21 @@ function fakeServer(meta: typeof live | typeof mockMeta, start: Partial<Fake> = 
   vi.stubGlobal('fetch', fetcher);
   return state;
 }
+/** 주거 형태 다음부터 냉방 문항까지 선택 단계를 건너뛰며 간다(준공연도·층·창문). skipOnly=true면 '건너뛰기'만 쓴다. */
+async function goToCooling(skipOnly = false) {
+  for (let n = 0; n < 3; n++) fireEvent.click(await screen.findByRole('button', { name: skipOnly ? oj.setup.skip : oj.setup.skip }));
+}
+/** 냉방 문항을 고른 뒤 난방·전기요금(필수)을 채우고 요약까지 간다. */
+async function goToSummary(unknownOnly = false) {
+  fireEvent.click(screen.getByRole('button', { name: '다음' })); // 냉방 → 난방
+  fireEvent.click(await screen.findByRole('button', { name: oj.setup.skip })); // 난방(선택)
+  fireEvent.click(await screen.findByLabelText(ko.options.pays_electricity_separately[unknownOnly ? 'no' : 'unknown']));
+  fireEvent.click(screen.getByRole('button', { name: '다음' }));
+}
 const agreed = (kind: 'privacy' | 'notify', yes = true, version = 'draft-2') => ({ kind, version, agreed: yes, created_at: '2026-11-20T00:00:00Z' });
 async function signUp() {
   fireEvent.click(await screen.findByRole('button', { name: oj.intro.start }));
+  fireEvent.click(await screen.findByRole('button', { name: oj.guide.skip })); // 가입 전 앱 소개는 건너뛴다
   fireEvent.change(await screen.findByLabelText(oc.account.loginId), { target: { value: 'hyunji_01' } });
   fireEvent.change(screen.getByLabelText(oc.account.password), { target: { value: 'long-enough-pw' } });
   fireEvent.change(screen.getByLabelText(oc.account.email), { target: { value: 'resident@example.invalid' } });
@@ -81,9 +94,25 @@ describe('시작·동의 흐름', () => {
     expect(await screen.findByText(oj.intro.title)).toBeInTheDocument();
     expect(oj.slogan).toBe('밖의 날씨를 넘어, 우리 집의 온도를 생각하다.');
     fireEvent.click(screen.getByRole('button', { name: oj.intro.start }));
+    fireEvent.click(await screen.findByRole('button', { name: oj.guide.skip })); // 가입 전 앱 소개는 건너뛴다
     expect(await screen.findByRole('heading', { name: oc.account.signupTitle })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: ko.login.title })).toBeNull();
     expect(screen.getByRole('button', { name: oc.account.signup })).toBeDisabled(); // 아이디·비밀번호·이메일을 넣기 전
+  });
+  it('서비스 시작하기를 누르면 계정 만들기 전에 앱 소개를 한 장씩 넘겨 볼 수 있다', async () => {
+    clearLocal();
+    fakeServer(live);
+    render(<MemoryRouter initialEntries={['/start']}><App/></MemoryRouter>);
+    fireEvent.click(await screen.findByRole('button', { name: oj.intro.start }));
+    const steps = oj.tour.steps;
+    expect(await screen.findByRole('heading', { name: steps[0]!.title })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: oc.account.signupTitle })).toBeNull();
+    for (let i = 1; i < steps.length; i++) {
+      fireEvent.click(screen.getByRole('button', { name: oj.guide.next }));
+      expect(screen.getByRole('heading', { name: steps[i]!.title })).toBeInTheDocument();
+    }
+    fireEvent.click(screen.getByRole('button', { name: oj.tour.finish }));
+    expect(await screen.findByRole('heading', { name: oc.account.signupTitle })).toBeInTheDocument();
   });
   it('가입하면 서버의 동의 문서를 그대로 보여 주고, 동의·알림 선택을 서버에 기록한다', async () => {
     clearLocal();
@@ -98,22 +127,15 @@ describe('시작·동의 흐름', () => {
     expect(screen.getAllByText(oc.consent.pending).length).toBe(2); // 정해지지 않은 책임자는 지어내지 않는다
     expect(screen.getByText(oc.consent.draftTitle)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: oj.privacy.agree }));
-    expect(await screen.findByRole('heading', { name: oj.notify.title })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: oj.house.dong.title })).toBeInTheDocument(); // 동의 다음은 우리 집 정보(모드보다 먼저)
     expect(server.consents).toEqual([expect.objectContaining({ kind: 'privacy', version: 'draft-2', agreed: true })]);
     expect(hasConsent()).toBe(true);
-    expect(readLocal().notify).toBeNull(); // 알림은 개인정보 동의와 분리
-    fireEvent.click(screen.getByRole('button', { name: oj.notify.yes }));
-    expect(await screen.findByRole('heading', { name: oj.mode.title })).toBeInTheDocument();
-    expect(server.consents).toContainEqual(expect.objectContaining({ kind: 'notify', agreed: true }));
-    expect(readLocal().notify).toBe('yes');
+    // 알림 수신 동의는 가입 마지막의 알림 설정 한 화면에서 한다(개인정보 동의와 분리)
+    expect(await screen.findByRole('heading', { name: oj.house.dong.title })).toBeInTheDocument(); // 동의 다음은 우리 집 정보(모드보다 먼저)
+    expect(screen.getByText(oj.house.introTitle)).toBeInTheDocument();
+    expect(screen.queryByRole('switch', { name: oj.notify.master })).toBeNull(); // 알림 설정은 마지막에 한 번만
+    expect(readLocal().notify).toBeNull();
     expect(ask).not.toHaveBeenCalled(); // 이 단계에서 브라우저 권한을 묻지 않는다
-    const next = screen.getByRole('button', { name: oj.mode.next });
-    expect(next).toBeDisabled(); // 비용 절감 모드(기본)에서는 목표를 정하기 전에는 넘어갈 수 없다
-    fireEvent.change(screen.getByLabelText(oj.goal.inputLabel), { target: { value: '65000' } });
-    expect(screen.getByLabelText(oj.goal.inputLabel)).toHaveValue('65,000');
-    fireEvent.click(next);
-    expect(readLocal()).toMatchObject({ useMode: 'saving', savingGoalWon: 65000, lastMonthBillWon: null, interests: null });
-    expect(await screen.findByRole('heading', { name: oj.setup.dong.title })).toBeInTheDocument(); // 가구가 없으면 다음은 주거 정보
   });
   it('동의하지 않으면 서버에 기록하지 않고 시작할 수 없다', async () => {
     clearLocal();
@@ -125,19 +147,30 @@ describe('시작·동의 흐름', () => {
     expect(hasConsent()).toBe(false);
     expect(server.consents).toEqual([]);
   });
-  it('알림을 원하지 않아도 계속 쓸 수 있다', async () => {
-    clearLocal();
-    const server = fakeServer(live);
-    render(<MemoryRouter initialEntries={['/start']}><App/></MemoryRouter>);
-    await signUp();
-    fireEvent.click(await screen.findByRole('button', { name: oj.privacy.agree }));
-    fireEvent.click(await screen.findByRole('button', { name: oj.notify.no }));
-    fireEvent.click(await screen.findByLabelText(new RegExp(oj.mode.comfort.title))); // 쾌적함 우선 모드는 목표 없이도 넘어간다
-    expect(server.consents).toContainEqual(expect.objectContaining({ kind: 'notify', agreed: false }));
-    expect(screen.queryByLabelText(oj.goal.inputLabel)).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: oj.mode.next }));
-    expect(readLocal()).toMatchObject({ notify: 'no', useMode: 'comfort', savingGoalWon: null });
-    expect(await screen.findByRole('heading', { name: oj.setup.dong.title })).toBeInTheDocument();
+  it('알림 설정은 마지막에 한 화면: 받기를 켜기 전에는 종류·방해 금지가 잠겨 있고, 켜지 않고도 홈으로 시작할 수 있다', async () => {
+    clearLocal(); writeLocal({ consentVersion: 'draft-2', consentAt: '2026-11-20T00:00:00Z', useMode: 'comfort' });
+    const calls: { path: string; method?: string; body?: unknown }[] = [];
+    vi.stubGlobal('fetch', vi.fn((p: string, init?: RequestInit) => { calls.push({ path: p, method: init?.method, body: init?.body ? JSON.parse(init.body as string) : undefined }); return Promise.resolve(
+      p.endsWith('/meta') ? response(live) : p.endsWith('/consents') ? response({ kind: 'notify', version: 'draft-2', agreed: true, created_at: '2026-11-25T00:00:00Z' })
+      : p.endsWith('/preferences') ? response({ notify: { recommendation: true, living: false, safety: true }, quiet: { enabled: true, start: '22:00', end: '07:00', is_default: true }, vent_start: { value_c: 26, recommended_c: 26, is_default: true, min_c: 24, max_c: 28, step_c: 1, suggestion: null } })
+      : response(homeWith('live', fc('live')))); }));
+    render(<MemoryRouter initialEntries={['/notifications?first=1']}><App/></MemoryRouter>);
+    const master = await screen.findByRole('switch', { name: oj.notify.master });
+    expect(master).not.toBeChecked(); // 기본은 꺼짐: 직접 켜야 수신 동의
+    expect(await screen.findByRole('switch', { name: oc.prefs.recommendation })).toBeDisabled();
+    expect(screen.getByRole('switch', { name: oc.prefs.quiet })).toBeDisabled();
+    expect(screen.queryByRole('switch', { name: '생활 정보' })).toBeNull(); // 빨래·열대야 같은 생활 안내는 하지 않는다
+    expect(screen.getByText(oc.prefs.vent)).toBeInTheDocument(); // 환기 기준 온도도 같은 화면
+    fireEvent.click(master);
+    await waitFor(() => expect(screen.getByRole('switch', { name: oj.notify.master })).toBeChecked());
+    expect(calls.some(c => c.path.endsWith('/consents') && c.method === 'POST' && (c.body as { agreed: boolean }).agreed === true)).toBe(true);
+    expect(readLocal().notify).toBe('yes');
+    expect(screen.getByRole('switch', { name: oc.prefs.recommendation })).not.toBeDisabled();
+    expect(screen.getByRole('switch', { name: oc.prefs.quiet })).toBeChecked(); // 방해 금지 시간이 같은 화면에 보인다
+    expect(screen.getByLabelText(oc.prefs.quietStart)).toHaveValue('22:00');
+    expect(screen.queryByRole('navigation', { name: '주요 메뉴' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: oc.prefs.firstDone }));
+    expect(await screen.findByText(/바깥 기온|시연 데이터/)).toBeTruthy();
   });
   it('다른 기기에서 로그인하면 서버 기록을 읽어 마친 단계를 다시 묻지 않는다', async () => {
     clearLocal(); // 새 기기
@@ -145,6 +178,7 @@ describe('시작·동의 흐름', () => {
     fakeServer(live, { household: true, consents: [agreed('privacy'), agreed('notify', false)] });
     render(<MemoryRouter initialEntries={['/start']}><App/></MemoryRouter>);
     fireEvent.click(await screen.findByRole('button', { name: oj.intro.start }));
+    fireEvent.click(await screen.findByRole('button', { name: oj.guide.skip })); // 가입 전 앱 소개는 건너뛴다
     fireEvent.click(await screen.findByRole('radio', { name: oc.account.tabLogin }));
     fireEvent.change(screen.getByLabelText(oc.account.loginId), { target: { value: 'hyunji_01' } });
     fireEvent.change(screen.getByLabelText(oc.account.password), { target: { value: 'long-enough-pw' } });
@@ -171,10 +205,20 @@ describe('시작·동의 흐름', () => {
     expect(await screen.findByText(oj.intro.title)).toBeInTheDocument();
   });
   it('동의·알림은 마쳤지만 사용 모드를 아직 안 정했다면 모드 단계부터 이어진다', async () => {
-    writeLocal({ useMode: 'saving', savingGoalWon: null });
+    clearLocal();
+    fakeServer(live, { signedIn: true, household: true, consents: [agreed('privacy'), agreed('notify')] });
+    render(<MemoryRouter initialEntries={['/start']}><App/></MemoryRouter>);
+    expect(await screen.findByRole('heading', { name: oj.mode.title }, { timeout: 4000 })).toBeInTheDocument();
+    fireEvent.change(await screen.findByLabelText(oj.goal.inputLabel), { target: { value: '65000' } });
+    fireEvent.click(await screen.findByRole('button', { name: oj.mode.next }));
+    expect(readLocal()).toMatchObject({ useMode: 'saving', savingGoalWon: 65000, lastMonthBillWon: null, goalKind: 'limit' });
+    expect(await screen.findByRole('button', { name: oc.prefs.firstDone })).toBeInTheDocument(); // 다음은 알림·개인화 설정, 그다음 홈
+  });
+  it('동의·알림은 마쳤지만 가구(주거 정보)가 아직 없으면 우리 집 정보부터 이어진다', async () => {
+    clearLocal();
     fakeServer(live, { signedIn: true, consents: [agreed('privacy'), agreed('notify')] });
     render(<MemoryRouter initialEntries={['/start']}><App/></MemoryRouter>);
-    expect(await screen.findByRole('heading', { name: oj.mode.title })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: oj.house.dong.title })).toBeInTheDocument();
   });
   it('로그인이 풀린 채 주거 정보를 저장하려 하면(401) 시작 화면으로 돌아온다', async () => {
     const region = { dong_code: '4111515000', sido: '경기도', sigungu: '수원시 팔달구', eupmyeondong: '행궁동', label: '수원시 팔달구 행궁동' };
@@ -184,11 +228,10 @@ describe('시작·동의 흐름', () => {
     fireEvent.click(screen.getByRole('button', { name: oj.setup.next }));
     fireEvent.click(await screen.findByRole('radio', { name: '아파트' }));
     fireEvent.click(screen.getByRole('button', { name: oj.setup.next }));
-    fireEvent.click(await screen.findByRole('button', { name: oj.setup.skip }));
+    await goToCooling();
     fireEvent.click(await screen.findByRole('radio', { name: ko.options.has_cooling.no }));
-    fireEvent.click(screen.getByRole('button', { name: oj.setup.next }));
-    fireEvent.click(await screen.findByRole('radio', { name: ko.options.pays_electricity_separately.unknown }));
-    fireEvent.click(screen.getByRole('button', { name: oj.setup.finish }));
+    await goToSummary();
+    fireEvent.click(screen.getByRole('button', { name: oj.house.saveAll }));
     expect(await screen.findByText(oj.intro.title)).toBeInTheDocument();
   });
   it('비밀번호를 잊었으면 아이디·이메일로 코드를 받아 다시 정한다', async () => {
@@ -203,6 +246,7 @@ describe('시작·동의 흐름', () => {
     }) as typeof fetch);
     render(<MemoryRouter initialEntries={['/start']}><App/></MemoryRouter>);
     fireEvent.click(await screen.findByRole('button', { name: oj.intro.start }));
+    fireEvent.click(await screen.findByRole('button', { name: oj.guide.skip })); // 가입 전 앱 소개는 건너뛴다
     fireEvent.click(await screen.findByRole('radio', { name: oc.account.tabLogin }));
     fireEvent.click(screen.getByRole('button', { name: oc.account.forgot }));
     fireEvent.change(screen.getByLabelText(oc.account.loginId), { target: { value: 'hyunji_01' } });
@@ -219,19 +263,73 @@ describe('시작·동의 흐름', () => {
 
 describe('이번 달 전기요금 목표', () => {
   const stub = (home = homeWith('live', fc('live'))) => vi.stubGlobal('fetch', vi.fn((p: string) => Promise.resolve(p.endsWith('/meta') ? response(live) : p.endsWith('/report') ? response({ report_version: 'v', period_days: 30, ventilation_done_count: 2, saved_cooling_minutes: 60, saved_won: 999, tariff_basis: 'assumed', protected_minutes: 0, protective_done_count: 0, comfort_total: 1, comfort_ok_rate: 1, hot_to_ok_count: 0 }) : response(home))));
-  it('/mode 화면: 비용 절감 모드에서만 목표 영역이 보이고, 칩이나 직접 입력으로 정하며 지난달 요금은 선택으로 저장한다', async () => {
+  it('/mode 화면: 비용 절감 모드에서만 목표 영역이 보이고, 직접 입력으로 정하며 지난달 요금은 안다고 답했을 때만 받아 저장한다', async () => {
     writeLocal({ useMode: 'saving', savingGoalWon: null });
     stub();
     render(<MemoryRouter initialEntries={['/mode']}><App/></MemoryRouter>);
     expect(await screen.findByRole('heading', { name: oj.mode.title })).toBeInTheDocument();
-    fireEvent.click(screen.getByLabelText(new RegExp(oj.mode.comfort.title))); // 쾌적함 우선: 목표 영역이 사라진다
+    fireEvent.click(screen.getByLabelText(new RegExp(oj.mode.comfort.title))); // 쾌적 모드: 금액 영역이 사라진다
     expect(screen.queryByLabelText(oj.goal.inputLabel)).toBeNull();
+    expect(screen.queryByText(oj.modeSetup.knowsQ)).toBeNull();
     fireEvent.click(screen.getByLabelText(new RegExp(oj.mode.saving.title))); // 다시 비용 절감: 나타난다
     expect(screen.getByLabelText(oj.goal.inputLabel)).toBeInTheDocument();
+    expect(screen.queryByLabelText(oj.goal.billLabel)).toBeNull(); // 지난달 요금을 모른다고 두면 입력칸이 없다
+    fireEvent.click(screen.getByLabelText(oj.modeSetup.knowsYes));
     fireEvent.change(screen.getByLabelText(oj.goal.inputLabel), { target: { value: '12,000원' } });
     fireEvent.change(screen.getByLabelText(oj.goal.billLabel), { target: { value: '62000' } });
     fireEvent.click(screen.getByRole('button', { name: oj.goal.save }));
-    expect(readLocal()).toMatchObject({ savingGoalWon: 12000, lastMonthBillWon: 62000 });
+    expect(readLocal()).toMatchObject({ savingGoalWon: 12000, lastMonthBillWon: 62000, goalKind: 'save' });
+  });
+  it('모드 설정: 지난달 요금을 모르면 요금칸 없이 안내하고, 정해둔 금액 넘지 않기로 저장하며, 0원이나 비교를 만들지 않는다', async () => {
+    writeLocal({ useMode: null, savingGoalWon: null, lastMonthBillWon: null, goalKind: null });
+    stub();
+    render(<MemoryRouter initialEntries={['/mode']}><App/></MemoryRouter>);
+    expect(await screen.findByText(oj.modeSetup.unknownNote)).toBeInTheDocument();
+    expect(screen.queryByLabelText(oj.goal.billLabel)).toBeNull();
+    expect(screen.getByLabelText(new RegExp(oj.modeSetup.kindLimit))).toBeChecked(); // 기본 선택
+    expect(screen.getByLabelText(new RegExp(oj.modeSetup.kindSave))).toBeDisabled();
+    expect(screen.getByRole('button', { name: oj.goal.save })).toBeDisabled(); // 목표 금액은 필수
+    fireEvent.change(screen.getByLabelText(oj.goal.inputLabel), { target: { value: '60000' } });
+    fireEvent.click(screen.getByRole('button', { name: oj.goal.save }));
+    expect(screen.queryByText(oj.modeSetup.confirmTitle)).toBeNull(); // 지난달 요금이 없으면 비교 안내를 띄우지 않는다
+    expect(readLocal()).toMatchObject({ useMode: 'saving', savingGoalWon: 60000, lastMonthBillWon: null, goalKind: 'limit' });
+  });
+  it('모드 설정: 목표가 지난달 요금보다 높으면 막지 않고 확인을 받고, 다시 설정하기/이대로 설정하기를 고른다', async () => {
+    writeLocal({ useMode: null, savingGoalWon: null, lastMonthBillWon: null, goalKind: null });
+    stub();
+    render(<MemoryRouter initialEntries={['/mode']}><App/></MemoryRouter>);
+    fireEvent.click(await screen.findByLabelText(oj.modeSetup.knowsYes));
+    fireEvent.change(screen.getByLabelText(oj.goal.billLabel), { target: { value: '45000' } });
+    expect(screen.getByLabelText(new RegExp(oj.modeSetup.kindSave))).toBeChecked(); // 요금을 알면 '아끼기'가 기본
+    fireEvent.change(screen.getByLabelText(oj.goal.inputLabel), { target: { value: '60000' } });
+    fireEvent.click(screen.getByRole('button', { name: oj.goal.save }));
+    expect(screen.getByText(oj.modeSetup.confirmTitle)).toBeInTheDocument();
+    expect(screen.getByText(oj.modeSetup.confirmHigher)).toBeInTheDocument();
+    expect(screen.getByText(oj.modeSetup.confirmLimit('60,000원'))).toBeInTheDocument();
+    expect(readLocal().savingGoalWon).toBeNull(); // 확인 전에는 저장하지 않는다
+    fireEvent.click(screen.getByRole('button', { name: oj.modeSetup.redo }));
+    expect(screen.queryByText(oj.modeSetup.confirmTitle)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: oj.goal.save }));
+    fireEvent.click(screen.getByRole('button', { name: oj.modeSetup.keep }));
+    expect(readLocal()).toMatchObject({ useMode: 'saving', savingGoalWon: 60000, lastMonthBillWon: 45000 });
+  });
+  it('모드 설정: 목표가 지난달 요금보다 낮으면 확인 없이 절약 목표로 저장한다', async () => {
+    writeLocal({ useMode: null, savingGoalWon: null, lastMonthBillWon: null, goalKind: null });
+    stub();
+    render(<MemoryRouter initialEntries={['/mode']}><App/></MemoryRouter>);
+    fireEvent.click(await screen.findByLabelText(oj.modeSetup.knowsYes));
+    fireEvent.change(screen.getByLabelText(oj.goal.billLabel), { target: { value: '45000' } });
+    fireEvent.change(screen.getByLabelText(oj.goal.inputLabel), { target: { value: '40000' } });
+    fireEvent.click(screen.getByRole('button', { name: oj.goal.save }));
+    expect(screen.queryByText(oj.modeSetup.confirmTitle)).toBeNull();
+    expect(readLocal()).toMatchObject({ savingGoalWon: 40000, lastMonthBillWon: 45000, goalKind: 'save' });
+  });
+  it('모드 설정: 같은 금액이면 아끼기가 아니므로 확인하고, 정해둔 금액 방식에서는 같은 금액은 그대로 저장한다', async () => {
+    const { needsConfirm } = await import('./onjip/ModeSetup');
+    expect(needsConfirm(45000, 45000, 'save')).toBe(true);
+    expect(needsConfirm(45000, 45000, 'limit')).toBe(false);
+    expect(needsConfirm(45000, 60000, 'limit')).toBe(true);
+    expect(needsConfirm(null, 60000, 'limit')).toBe(false); // 지난달 요금이 없으면 비교하지 않는다
   });
   it('홈: 목표 카드가 가장 크게 보이고, 받을 수 없는 요금은 지어내지도 개발용 문구로 알리지도 않는다', async () => {
     writeLocal({ savingGoalWon: 50000, lastMonthBillWon: 62000 });
@@ -257,8 +355,8 @@ describe('이번 달 전기요금 목표', () => {
     expect(await screen.findByText(oj.goal.monthTitle(new Date().getMonth() + 1))).toBeInTheDocument();
     expect(screen.queryByText(/낮은 목표|높은 목표/)).toBeNull(); // 지난달 요금을 적지 않으면 비교하지 않는다
   });
-  it('달이 바뀌면 이번 달 목표를 다시 정하도록 권한다', async () => {
-    writeLocal({ savingGoalWon: 50000, goalMonth: '2020-01' });
+  it('\'나중에\'를 고른 달에는 홈에서 예전처럼 목표 카드의 \'그대로 쓰기\'로 이어 갈 수 있다', async () => {
+    writeLocal({ useMode: 'saving', savingGoalWon: 50000, goalMonth: '2020-01', resetSkipMonth: thisMonthKey() });
     stub();
     render(<MemoryRouter initialEntries={['/home']}><App/></MemoryRouter>);
     fireEvent.click(await screen.findByRole('button', { name: oj.goal.keep('50,000원') }));
@@ -286,51 +384,80 @@ describe('이번 달 전기요금 목표', () => {
 });
 
 describe('주거 정보 입력', () => {
-  it('건축 연도·층수 구간은 이 기기에만 저장하고 서버에는 보내지 않는다', async () => {
-    const home = makeMockHome('ventilate_ok');
-    const fetcher = vi.fn((p: string, init?: RequestInit) => Promise.resolve(p.endsWith('/meta') ? response(mockMeta) : response(home.household, init?.method === 'POST' ? 201 : 200)));
-    vi.stubGlobal('fetch', fetcher);
+  const fake = () => { const home = makeMockHome('ventilate_ok'); const fetcher = vi.fn((p: string, init?: RequestInit) => Promise.resolve(p.endsWith('/meta') ? response(mockMeta) : p.includes('/buildings/dongs') ? response({ dongs: [] }) : response(home.household, init?.method === 'POST' ? 201 : 200))); vi.stubGlobal('fetch', fetcher); return fetcher; };
+  it('단계별로 하나씩 묻고(진행 표시·이전으로 돌아가기), 마지막 요약에서 서버에 저장되는 값과 이 기기에만 저장되는 값을 구분해 보여 준다', async () => {
+    clearLocal(); writeLocal({ consentVersion: 'draft-2', consentAt: '2026-11-20T00:00:00Z' }); const fetcher = fake();
     render(<MemoryRouter initialEntries={['/setup']}><App/></MemoryRouter>);
+    expect(await screen.findByText(oj.house.introTitle)).toBeInTheDocument();
+    expect(screen.getByText(oj.setup.progress(1, 9))).toBeInTheDocument();
     fireEvent.click(await screen.findByLabelText(/^잘 모르겠어요/));
     fireEvent.click(screen.getByRole('button', { name: '다음' }));
     fireEvent.click(await screen.findByLabelText('아파트'));
     fireEvent.click(screen.getByRole('button', { name: '다음' }));
+    // 준공연도(선택): 연도를 넣고 잘못된 값은 막는다
+    expect(await screen.findByRole('heading', { name: oj.house.built.title })).toBeInTheDocument();
     expect(screen.getAllByText(oj.setup.optional).length).toBeGreaterThan(0);
-    fireEvent.click(screen.getByLabelText(oj.setup.built['2010s']));
-    fireEvent.click(screen.getByLabelText(oj.setup.floor.high));
+    fireEvent.change(screen.getByLabelText(oj.house.yearLabel), { target: { value: '1900' } });
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '다음' })).toBeDisabled();
+    fireEvent.change(screen.getByLabelText(oj.house.yearLabel), { target: { value: '2008' } });
     fireEvent.click(screen.getByRole('button', { name: '다음' }));
-    fireEvent.click(screen.getByLabelText(ko.options.has_cooling.yes));
+    // 거주 층 + 최상층 여부(따로)
+    fireEvent.change(await screen.findByLabelText(oj.house.floorLabel), { target: { value: '7' } });
+    fireEvent.click(screen.getByLabelText(oj.house.top.no));
     fireEvent.click(screen.getByRole('button', { name: '다음' }));
-    expect(await screen.findByRole('heading', { name: ko.setup.electricity.title })).toBeInTheDocument(); // D-037 전기요금 제도 안내를 가르는 문항
-    fireEvent.click(screen.getByLabelText(ko.options.pays_electricity_separately.yes));
-    fireEvent.click(screen.getByRole('button', { name: '시작하기' }));
+    // 창문 방향 + 유형
+    fireEvent.click(await screen.findByRole('radio', { name: ko.sunlight.directions.S }));
+    fireEvent.click(screen.getByLabelText(oj.house.windowTypes.double));
+    fireEvent.click(screen.getByRole('button', { name: '다음' }));
+    // 냉방(필수) + 에어컨 유형
+    expect(screen.queryByRole('button', { name: oj.setup.skip })).toBeNull();
+    fireEvent.click(await screen.findByLabelText(ko.options.has_cooling.yes));
+    fireEvent.click(screen.getByLabelText(oj.house.coolingKinds.wall));
+    fireEvent.click(screen.getByRole('button', { name: '다음' }));
+    // 난방
+    fireEvent.click(await screen.findByLabelText(oj.house.heatingTypes.district));
+    fireEvent.click(screen.getByRole('button', { name: '다음' }));
+    fireEvent.click(await screen.findByLabelText(ko.options.pays_electricity_separately.yes));
+    fireEvent.click(screen.getByRole('button', { name: '다음' }));
+    // 요약
+    expect(await screen.findByRole('heading', { name: oj.house.summary.title })).toBeInTheDocument();
+    expect(screen.getByText('2008년')).toBeInTheDocument(); expect(screen.getByText('7층')).toBeInTheDocument(); expect(screen.getByText('남향')).toBeInTheDocument();
+    expect(screen.getAllByText(oj.house.whereServer).length).toBeGreaterThan(3);
+    expect(screen.getAllByText(oj.house.whereDevice).length).toBeGreaterThanOrEqual(4); // 준공연도·최상층·창문 유형·에어컨 유형
+    expect(screen.getByText(oj.house.predictNot)).toBeInTheDocument(); // 건물을 연결하지 않아서 예측에 쓰이지 않는다고 알린다
+    expect(screen.getByText(oj.house.noClaim)).toBeInTheDocument();
+    // 요약에서 고치러 돌아가기
+    fireEvent.click(screen.getAllByRole('button', { name: oj.house.edit })[4]!); // 거주 층으로
+    expect(await screen.findByRole('heading', { name: oj.house.floor.title })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '다음' }));
+    // 처음부터 끝까지 다시 요약으로
+    for (let n = 0; n < 4; n++) fireEvent.click(await screen.findByRole('button', { name: '다음' }));
+    fireEvent.click(await screen.findByRole('button', { name: oj.house.saveAll }));
     await waitFor(() => expect(fetcher.mock.calls.some(([p, i]) => p === '/api/v1/households' && i?.method === 'POST')).toBe(true));
     const post = fetcher.mock.calls.find(([, i]) => i?.method === 'POST')!;
-    // 건축 연도·층수 구간은 보내지 않는다. 시작 흐름에서 정한 이번 달 목표는 가구에 함께 저장한다(D-053).
-    expect(JSON.parse(post[1]!.body as string)).toEqual({ dong_code: null, housing_type: 'apartment', has_cooling: 'yes', pays_electricity_separately: 'yes', monthly_budget_won: 50000 });
-    expect(readLocal()).toMatchObject({ builtBand: '2010s', floorBand: 'high' });
+    // 서버에는 서버 필드만 간다(준공연도·최상층·창문 유형·에어컨 유형은 보내지 않는다). 목표 금액은 모드 선택 때 따로 저장한다.
+    expect(JSON.parse(post[1]!.body as string)).toEqual({ dong_code: null, housing_type: 'apartment', has_cooling: 'yes', heating_type: 'district', pays_electricity_separately: 'yes', floor: 7, window_direction: 'S', building_id: null });
+    expect(readLocal()).toMatchObject({ builtYear: 2008, builtBand: '2000s', topFloor: 'no', windowType: 'double', coolingKind: 'wall' });
   });
-  it('주거 형태는 서버가 받는 종류를 모두 고를 수 있고, 냉방기기 문항은 건너뛸 수 없다', async () => {
-    const home = makeMockHome('ventilate_ok');
-    const fetcher = vi.fn((p: string, init?: RequestInit) => Promise.resolve(p.endsWith('/meta') ? response(mockMeta) : response(home.household, init?.method === 'POST' ? 201 : 200)));
-    vi.stubGlobal('fetch', fetcher);
+  it('주거 형태는 서버가 받는 종류를 모두 고를 수 있고, 냉방기기 문항은 건너뛸 수 없으며, 모르는 정보는 건너뛰어도 저장된다', async () => {
+    clearLocal(); writeLocal({ consentVersion: 'draft-2', consentAt: '2026-11-20T00:00:00Z' }); const fetcher = fake();
     render(<MemoryRouter initialEntries={['/setup']}><App/></MemoryRouter>);
     fireEvent.click(await screen.findByLabelText(/^잘 모르겠어요/));
     fireEvent.click(screen.getByRole('button', { name: '다음' }));
     for (const label of Object.values(ko.options.housing_type)) expect(await screen.findByLabelText(label)).toBeInTheDocument(); // 오피스텔·그 밖의 주택 포함
     fireEvent.click(screen.getByLabelText(ko.options.housing_type.officetel));
     fireEvent.click(screen.getByRole('button', { name: '다음' }));
-    fireEvent.click(screen.getByRole('button', { name: oj.setup.skip })); // 건축 연도·층수만 건너뛸 수 있다
-    expect(await screen.findByRole('heading', { name: oj.setup.cooling.title })).toBeInTheDocument();
+    await goToCooling(true);
+    expect(await screen.findByRole('heading', { name: oj.house.cooling.title })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: oj.setup.skip })).toBeNull();
     expect(screen.getByRole('button', { name: '다음' })).toBeDisabled(); // 고르기 전에는 넘어갈 수 없다
     fireEvent.click(screen.getByLabelText(ko.options.has_cooling.unknown));
-    fireEvent.click(screen.getByRole('button', { name: '다음' }));
-    fireEvent.click(await screen.findByLabelText(ko.options.pays_electricity_separately.no));
-    fireEvent.click(screen.getByRole('button', { name: '시작하기' }));
+    await goToSummary(true);
+    fireEvent.click(await screen.findByRole('button', { name: oj.house.saveAll }));
     await waitFor(() => expect(fetcher.mock.calls.some(([p, i]) => p === '/api/v1/households' && i?.method === 'POST')).toBe(true));
     const post = fetcher.mock.calls.find(([, i]) => i?.method === 'POST')!;
-    expect(JSON.parse(post[1]!.body as string)).toMatchObject({ housing_type: 'officetel', has_cooling: 'unknown' });
+    expect(JSON.parse(post[1]!.body as string)).toMatchObject({ housing_type: 'officetel', has_cooling: 'unknown', floor: null, window_direction: null, building_id: null });
   });
 });
 
@@ -715,5 +842,232 @@ describe('데이터 신뢰성·리포트 구분·체감 안내', () => {
     stub(rep(), homeWith('live', fc('live'), 'ventilate_ok'));
     render(<MemoryRouter initialEntries={['/home']}><App/></MemoryRouter>);
     expect(await screen.findByText(oj.goal.why('바깥이 더 시원해요'))).toBeInTheDocument();
+  });
+});
+
+describe('매월 목표 다시 정하기', () => {
+  const prevKey = () => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
+  const stub = () => vi.stubGlobal('fetch', vi.fn((p: string, init?: RequestInit) => Promise.resolve(
+    p.endsWith('/meta') ? response(live) : p.includes('/households/current') && init?.method === 'PATCH' ? response({}) : response(homeWith('live', fc('live'))))));
+  const setPrev = (goal: number | null, actual: number | null) => {
+    clearLocal();
+    const k = prevKey();
+    writeLocal({ consentVersion: 'draft-2', consentAt: '2026-11-01T00:00:00Z', useMode: 'saving', savingGoalWon: goal, goalMonth: goal === null ? null : k,
+      goalHistory: goal === null ? {} : { [k]: { goal, source: 'initial', actualWon: actual, confirmedAt: '2026-10-01T00:00:00Z' } } });
+    stub();
+  };
+  const open = () => render(<MemoryRouter initialEntries={['/home']}><App/></MemoryRouter>);
+  const m = oj.monthly;
+
+  it('1. 목표 50,000원·실제 43,000원: 적게 쓴 결과를 보여 주고, 유지(추천)와 절약 제안(45,000원)을 낸다', async () => {
+    setPrev(50000, 43000); open();
+    expect(await screen.findByText(m.lower(new Date(`${prevKey()}-15`).getMonth() + 1, new Date().getMonth() + 1))).toBeInTheDocument();
+    expect(screen.getAllByText('50,000원').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('43,000원').length).toBeGreaterThan(0);
+    expect(screen.getByText('7,000원')).toBeInTheDocument();
+    expect(screen.getByText(m.lowerLine)).toBeInTheDocument();
+    expect(screen.getByText(m.recommended)).toBeInTheDocument();
+    expect(screen.getAllByText('45,000원').length).toBeGreaterThan(0); // 실제 금액을 5,000원 단위로 올린 제안
+    fireEvent.click(screen.getByRole('button', { name: m.confirm })); // 기본은 지난 목표 유지
+    expect(readLocal()).toMatchObject({ savingGoalWon: 50000, goalMonth: thisMonthKey() });
+    expect(readLocal().goalHistory[prevKey()]).toMatchObject({ goal: 50000, actualWon: 43000 }); // 이전 달 기록 보존
+    expect(readLocal().goalHistory[thisMonthKey()]).toMatchObject({ goal: 50000, source: 'keep' });
+  });
+  it('2. 목표 50,000원·실제 52,000원: 더 쓴 결과와 현실적 조정(52,000원) 제안, 절약 제안은 없다', async () => {
+    setPrev(50000, 52000); open();
+    expect(await screen.findByText(m.higherLine)).toBeInTheDocument();
+    expect(screen.getByText('2,000원')).toBeInTheDocument();
+    expect(screen.getByLabelText(new RegExp(m.adjust))).toBeInTheDocument();
+    expect(screen.queryByLabelText(new RegExp(m.save))).toBeNull();
+    expect(screen.queryByText(m.lowerLine)).toBeNull();
+    fireEvent.click(screen.getByLabelText(new RegExp(m.adjust)));
+    fireEvent.click(screen.getByRole('button', { name: m.confirm }));
+    expect(readLocal()).toMatchObject({ savingGoalWon: 52000 });
+    expect(readLocal().goalHistory[thisMonthKey()]).toMatchObject({ source: 'adjust' });
+  });
+  it('3. 목표와 실제가 비슷하면 기존 목표 유지를 권하고, 절약·조정 제안은 내지 않는다', async () => {
+    setPrev(50000, 50500); open();
+    expect(await screen.findByText(m.similarLine)).toBeInTheDocument();
+    expect(screen.getByText(m.recommended)).toBeInTheDocument();
+    expect(screen.queryByLabelText(new RegExp(m.save))).toBeNull();
+    expect(screen.queryByLabelText(new RegExp(m.adjust))).toBeNull();
+  });
+  it('4. 실제 요금을 모르면 지난 목표만 참고로 보여 주고, 사용 금액·절감액·\'적게 사용했어요\'를 만들지 않는다. 입력하면 그때부터 비교한다', async () => {
+    setPrev(50000, null); open();
+    expect(await screen.findByText(m.none)).toBeInTheDocument();
+    expect(screen.getAllByText('50,000원').length).toBeGreaterThan(0);
+    expect(screen.queryByText(m.actual)).toBeNull();
+    expect(screen.queryByText(m.lowerLine)).toBeNull();
+    expect(screen.queryByText(m.higherLine)).toBeNull();
+    expect(screen.queryByLabelText(new RegExp(m.save))).toBeNull();
+    expect(screen.getByLabelText(new RegExp(m.keep))).toBeChecked();
+    fireEvent.change(screen.getByLabelText(m.actualAsk(new Date(`${prevKey()}-15`).getMonth() + 1)), { target: { value: '43000' } }); // 직접 입력하면 그 값으로만 비교
+    expect(screen.getByText(m.lowerLine)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: m.confirm }));
+    expect(readLocal().goalHistory[prevKey()]).toMatchObject({ actualWon: 43000 });
+  });
+  it('5. 신규 사용자(지난 목표 없음)는 재설정 화면으로 보내지 않고, 직접 열어도 금액 입력만 있다', async () => {
+    setPrev(null, null); open();
+    expect(await screen.findByText(oj.goal.title)).toBeInTheDocument(); // 홈의 목표 설정 카드
+    expect(screen.queryByText(m.noPrev)).toBeNull();
+    cleanup();
+    render(<MemoryRouter initialEntries={['/goal-reset']}><App/></MemoryRouter>);
+    expect(await screen.findByText(m.noPrev)).toBeInTheDocument();
+    expect(screen.queryByLabelText(new RegExp(m.keep))).toBeNull();
+    expect(screen.getByRole('button', { name: m.confirm })).toBeDisabled();
+  });
+  it('6. 추천이 아닌 금액을 직접 입력하거나 추천 금액을 고쳐서 확정할 수 있고, 기존 목표보다 높아도 된다', async () => {
+    setPrev(50000, 43000); open();
+    fireEvent.click(await screen.findByLabelText(new RegExp(m.save)));
+    fireEvent.change(screen.getByLabelText(m.editLabel), { target: { value: '46000' } });
+    fireEvent.click(screen.getByRole('button', { name: m.confirm }));
+    expect(readLocal()).toMatchObject({ savingGoalWon: 46000 });
+    expect(readLocal().goalHistory[thisMonthKey()]).toMatchObject({ source: 'save' });
+    cleanup();
+    setPrev(50000, 43000); open();
+    fireEvent.click(await screen.findByLabelText(new RegExp(m.custom)));
+    expect(screen.getByRole('button', { name: m.confirm })).toBeDisabled(); // 금액을 넣기 전
+    fireEvent.change(screen.getByLabelText(m.customLabel), { target: { value: '65000' } });
+    fireEvent.click(screen.getByRole('button', { name: m.confirm }));
+    expect(readLocal()).toMatchObject({ savingGoalWon: 65000 });
+    expect(readLocal().goalHistory[thisMonthKey()]).toMatchObject({ goal: 65000, source: 'custom' });
+    expect(readLocal().goalHistory[prevKey()]).toMatchObject({ goal: 50000 });
+  });
+  it('7. 이번 달 목표를 이미 정한 사용자나 \'나중에\'를 고른 사용자는 다시 접속해도 재설정 화면이 반복되지 않는다', async () => {
+    clearLocal();
+    writeLocal({ consentVersion: 'draft-2', consentAt: '2026-11-01T00:00:00Z', useMode: 'saving', savingGoalWon: 50000, goalMonth: thisMonthKey() });
+    stub(); open();
+    expect(await screen.findByText(oj.goal.monthTitle(new Date().getMonth() + 1))).toBeInTheDocument(); // 홈의 목표 카드
+    expect(screen.queryByText(m.confirm)).toBeNull();
+    cleanup();
+    setPrev(50000, 43000); open();
+    fireEvent.click(await screen.findByRole('button', { name: m.later }));
+    expect(await screen.findByText(oj.goal.newMonth)).toBeInTheDocument(); // 홈으로 이동, 같은 달에는 다시 묻지 않는다
+    cleanup(); open();
+    expect(await screen.findByText(oj.goal.newMonth)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: m.confirm })).toBeNull();
+  });
+  it('쾌적 모드 사용자는 새 달이 돼도 목표 재설정 화면을 보지 않는다', async () => {
+    clearLocal();
+    writeLocal({ consentVersion: 'draft-2', consentAt: '2026-11-01T00:00:00Z', useMode: 'comfort', savingGoalWon: 50000, goalMonth: prevKey() });
+    stub(); open();
+    expect(await screen.findByText(oj.goal.comfortToday.title)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: m.confirm })).toBeNull();
+  });
+});
+
+describe('마이 탭(따뜻한 미니멀)', () => {
+  const region = { dong_code: '4111515000', sido: '경기도', sigungu: '수원시 팔달구', eupmyeondong: '행궁동', label: '수원시 팔달구 행궁동' };
+  const household = { id: 'h1', mode: 'live', dong_code: '4111515000', region, has_cooling: 'yes', heating_type: 'gas_boiler', housing_type: 'apartment', created_at: 'x', updated_at: 'x', floor: 7, window_direction: 'S' };
+  const prefs = { notify: { recommendation: true, living: false, safety: true }, quiet: { enabled: true, start: '22:00', end: '07:00', is_default: true }, vent_start: { value_c: 26, recommended_c: 26, is_default: true, min_c: 24, max_c: 28, step_c: 1, suggestion: null } };
+  const account = { login_id: 'hyunji_01', has_household: true, email_masked: 'h***@example.com', consents: [] };
+  const stub = () => vi.stubGlobal('fetch', vi.fn((p: string) => Promise.resolve(
+    p.endsWith('/meta') ? response(live) : p.endsWith('/account') ? response(account) : p.includes('/households/current') ? response(household) : p.endsWith('/preferences') ? response(prefs) : p.includes('/history') ? response({ mode: 'live', items: [], next_cursor: null }) : response(homeWith('live', fc('live'))))));
+  const ready = () => { clearLocal(); writeLocal({ consentVersion: 'draft-2', consentAt: '2026-11-20T00:00:00Z', useMode: 'saving', savingGoalWon: 50000, goalMonth: thisMonthKey(), builtBand: '2010s', notify: 'yes' }); setTheme('warm'); stub(); };
+  afterEach(() => setTheme('classic'));
+
+  it('하단 메뉴에 홈·체감·리포트·마이가 나오고, 마이를 누르면 설정이 열리며 현재 탭이 표시된다', async () => {
+    ready();
+    render(<MemoryRouter initialEntries={['/home']}><App/></MemoryRouter>);
+    await screen.findByRole('heading', { level: 1 }); // 홈이 다 뜬 뒤에 메뉴를 누른다
+    const nav = await screen.findByRole('navigation', { name: '주요 메뉴' });
+    expect(within(nav).getAllByRole('link').map(a => a.textContent)).toEqual(['홈', '체감', '리포트', '마이']);
+    await waitFor(() => expect(within(screen.getByRole('navigation', { name: '주요 메뉴' })).getByRole('link', { name: '마이' })).toBeInTheDocument());
+    fireEvent.click(within(screen.getByRole('navigation', { name: '주요 메뉴' })).getByRole('link', { name: '마이' }));
+    expect(await screen.findByRole('heading', { name: oj.my.title }, { timeout: 4000 })).toBeInTheDocument();
+    expect(within(screen.getByRole('navigation', { name: '주요 메뉴' })).getByRole('link', { name: '마이' })).toHaveAttribute('aria-current', 'page');
+  });
+  it('내 계정·이용 모드·우리 집 정보를 실제 값으로 보여 주고, 연결되지 않은 항목은 저장되는 것처럼 보이지 않는다', async () => {
+    ready();
+    render(<MemoryRouter initialEntries={['/settings']}><App/></MemoryRouter>);
+    expect(await screen.findByText('hyunji_01')).toBeInTheDocument();
+    expect(screen.getByText('h***@example.com')).toBeInTheDocument(); // 이메일은 가린 값만
+    expect(screen.getByText(oj.mode.summary('saving', 50000))).toBeInTheDocument();
+    expect(screen.getByText('수원시 팔달구 행궁동')).toBeInTheDocument();
+    expect(screen.getByText(ko.options.housing_type.apartment)).toBeInTheDocument();
+    expect(screen.getByText('7층')).toBeInTheDocument();
+    expect(screen.getByText('남향')).toBeInTheDocument();
+    expect(screen.getByText(new RegExp(oj.setup.built['2010s']))).toBeInTheDocument();
+    // 서버에 수정 API가 없는 항목
+    expect(screen.getByText(oj.my.passwordPending)).toBeInTheDocument();
+    expect(screen.getAllByText(oj.my.notConnected).length).toBeGreaterThanOrEqual(1); // 계정 정보 수정(최상층·창문 유형은 이 기기에만 저장하는 값으로 보이고 수정할 수 있다)
+    // 주거 정보 수정은 기존 수정 화면으로 이어진다
+    expect(screen.getByRole('link', { name: new RegExp(ko.settings.housing) })).toHaveAttribute('href', '/setup?edit=1&k=housing');
+    expect(screen.getByRole('link', { name: new RegExp(oj.mode.settingsLabel) })).toHaveAttribute('href', '/mode');
+    expect(screen.getByRole('link', { name: new RegExp(oj.my.goalReset) })).toHaveAttribute('href', '/goal-reset');
+  });
+  it('환기 권고 기준 온도와 방해 금지 시간은 서버에 저장된 설정값을 그대로 보여 주고, 상세 설정 화면으로 이어진다', async () => {
+    ready();
+    render(<MemoryRouter initialEntries={['/settings']}><App/></MemoryRouter>);
+    expect(await screen.findByText(oj.my.ventValue(26, 24, 28, true))).toBeInTheDocument();
+    expect(screen.getByText('22:00 ~ 07:00')).toBeInTheDocument();
+    expect(screen.getByText(oj.my.safetyText)).toBeInTheDocument(); // 위험 안내는 끌 수 없다는 안내
+    expect(screen.getByRole('link', { name: new RegExp(oj.my.vent) })).toHaveAttribute('href', '/notifications');
+    expect(screen.getByRole('link', { name: new RegExp(oj.my.quiet) })).toHaveAttribute('href', '/notifications');
+  });
+  it('알림 수신 동의 변경은 서버에 기록하고 그 결과만 반영한다(저장하지 못하면 바뀐 것처럼 보이지 않는다)', async () => {
+    ready();
+    const calls: { path: string; method?: string }[] = [];
+    vi.stubGlobal('fetch', vi.fn((p: string, init?: RequestInit) => { calls.push({ path: p, method: init?.method }); return Promise.resolve(
+      p.endsWith('/meta') ? response(live) : p.endsWith('/account') ? response(account) : p.includes('/households/current') ? response(household) : p.endsWith('/preferences') ? response(prefs)
+        : p.endsWith('/consents') ? response({ kind: 'notify', version: 'draft-2', agreed: false, created_at: '2026-11-25T00:00:00Z' }) : response(homeWith('live', fc('live')))); }));
+    render(<MemoryRouter initialEntries={['/settings']}><App/></MemoryRouter>);
+    fireEvent.click(await screen.findByRole('switch', { name: oj.settingsExtra.notify }));
+    await waitFor(() => expect(readLocal().notify).toBe('no'));
+    expect(calls.some(c => c.path.endsWith('/consents') && c.method === 'POST')).toBe(true);
+  });
+  it('마이 탭에서도 기존 홈·체감·리포트 화면으로 이동할 수 있다', async () => {
+    ready();
+    render(<MemoryRouter initialEntries={['/settings']}><App/></MemoryRouter>);
+    const nav = await screen.findByRole('navigation', { name: '주요 메뉴' });
+    fireEvent.click(within(nav).getByRole('link', { name: '체감' }));
+    expect(await screen.findByRole('heading', { name: oj.feelTab.title })).toBeInTheDocument();
+    fireEvent.click(within(screen.getByRole('navigation', { name: '주요 메뉴' })).getByRole('link', { name: '리포트' }));
+    expect(await screen.findByRole('heading', { name: oj.reportWarm.title })).toBeInTheDocument();
+  });
+});
+
+describe('목표 금액은 가입 때 정하고, 리포트는 확인·관리만 한다', () => {
+  const stub = () => vi.stubGlobal('fetch', vi.fn((p: string) => Promise.resolve(
+    p.endsWith('/meta') ? response(live) : p.includes('/report') ? response({ report_version: 'v', period_days: 7 }) : p.includes('/history') ? response({ mode: 'live', items: [], next_cursor: null })
+      : p.endsWith('/preferences') ? response({ notify: { recommendation: true, living: false, safety: true }, quiet: { enabled: false, start: '22:00', end: '07:00', is_default: true }, vent_start: { value_c: 26, recommended_c: 26, is_default: true, min_c: 24, max_c: 28, step_c: 1, suggestion: null } })
+      : response(homeWith('live', fc('live'))))));
+  const setup = (mode: 'saving' | 'comfort', goal: number | null) => { clearLocal(); writeLocal({ consentVersion: 'draft-2', consentAt: '2026-11-20T00:00:00Z', useMode: mode, savingGoalWon: goal, goalMonth: goal === null ? null : thisMonthKey() }); setTheme('warm'); stub(); };
+  afterEach(() => setTheme('classic'));
+
+  it('비용 절감 모드 리포트: 가입 때 정한 목표를 보여 주고 수정 링크만 있으며, 예상 전기요금이 없으면 지어내지 않는다', async () => {
+    setup('saving', 50000);
+    render(<MemoryRouter initialEntries={['/report']}><App/></MemoryRouter>);
+    expect(await screen.findByRole('heading', { name: oj.reportWarm.goalTitle })).toBeInTheDocument();
+    expect(screen.getByText('50,000원')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: oj.reportWarm.goalEdit })).toHaveAttribute('href', '/mode');
+    expect(screen.getByText(oj.reportWarm.expectedPending)).toBeInTheDocument(); // 실제 모드(live)에서는 예상 요금 값이 없다
+    expect(screen.getByText(oj.reportWarm.vsPending)).toBeInTheDocument();
+    expect(screen.queryByText(oj.reportWarm.goalSet ?? '___')).toBeNull(); // 최초 목표 입력 안내가 아니다
+  });
+  it('쾌적 모드 리포트: 목표·절감 현황 없이 전력 사용량과 예상 전기요금, 비용 절감 모드 전환 안내만 보인다', async () => {
+    setup('comfort', null);
+    render(<MemoryRouter initialEntries={['/report']}><App/></MemoryRouter>);
+    expect(await screen.findByRole('heading', { name: oj.reportWarm.switchTitle })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: oj.reportWarm.switchLink })).toHaveAttribute('href', '/mode');
+    expect(screen.getByRole('heading', { name: new RegExp(oj.reportWarm.kwhTitle) })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: new RegExp(oj.reportWarm.expectedTitle) })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: oj.reportWarm.goalTitle })).toBeNull();
+    expect(screen.queryByRole('heading', { name: oj.reportWarm.saveTitle })).toBeNull();
+  });
+  it('마이 탭에서 이번 달 목표를 확인하고 변경 화면으로 갈 수 있다(쾌적 모드에서는 목표 행이 없다)', async () => {
+    setup('saving', 50000);
+    vi.stubGlobal('fetch', vi.fn((p: string) => Promise.resolve(p.endsWith('/meta') ? response(live) : p.includes('/households/current') ? response({ id: 'h', mode: 'live', dong_code: null, region: null, has_cooling: 'yes', heating_type: 'unknown', housing_type: 'apartment', created_at: 'x', updated_at: 'x' }) : p.endsWith('/account') ? response({ login_id: 'u1234', has_household: true, email_masked: null, consents: [] }) : p.endsWith('/preferences') ? response({ notify: { recommendation: true, living: false }, quiet: { enabled: false, start: '22:00', end: '07:00', is_default: true }, vent_start: null }) : response(homeWith('live', fc('live'))))));
+    render(<MemoryRouter initialEntries={['/settings']}><App/></MemoryRouter>);
+    expect(await screen.findByText(new RegExp('50,000원 · '))).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: new RegExp(oj.my.goalNow) })).toHaveAttribute('href', '/mode');
+  });
+  it('가입 흐름의 마지막 단계: 알림·개인화 설정을 보고 하단 메뉴 없이 홈으로 시작한다', async () => {
+    setup('saving', 50000);
+    render(<MemoryRouter initialEntries={['/notifications?first=1']}><App/></MemoryRouter>);
+    expect(await screen.findByText(oc.prefs.vent)).toBeInTheDocument();
+    expect(screen.queryByRole('navigation', { name: '주요 메뉴' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: oc.prefs.firstDone }));
+    expect(await screen.findByText(oj.goal.monthTitle(new Date().getMonth() + 1)).catch(() => null) ?? await screen.findByText(/바깥 기온|시연 데이터/)).toBeTruthy();
   });
 });

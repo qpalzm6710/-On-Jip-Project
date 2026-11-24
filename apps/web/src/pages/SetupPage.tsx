@@ -1,35 +1,58 @@
-// /setup: 주거 정보 입력(온보딩 5단계) — 1 지역 · 2 주거 형태 · 3 건축 연도·층수(선택, 이 기기에만 저장) · 4 냉방기기 · 5 전기요금을 따로 내는지.
-// 전기요금 문항(D-037): 전기요금 제도(탄소중립포인트·에너지캐시백) 안내는 '네'라고 답한 가구에만 보인다. 가입 때 묻지 않으면 새 가구 모두에게 숨겨진다.
+// /setup: 우리 집 정보 입력(가입 흐름 3번째 단계: 동의 다음, 모드 선택 앞). 한 번에 질문 하나씩, 진행 상태 표시, 이전 단계로 돌아가 고칠 수 있고, 마지막에 요약을 확인하고 저장한다.
+//  동네 · 주거 형태 · 준공연도(건물 찾기) · 거주 층·최상층 · 창문 방향·유형 · 냉방(에어컨 유무·유형) · 난방 · 전기요금을 따로 내는지 · 확인.
+// 저장 구분(요약 화면에도 그대로 보여 준다):
+//  - 서버에 저장되는 값: 동네(dong_code), 주거 형태, 냉방기 유무, 난방 방식, 전기요금 별도 여부, 거주 층(floor), 창문 방향(window_direction), 건물(building_id).
+//  - 이 기기에만 저장되는 값(서버 필드 없음): 준공연도·최상층 여부·창문 유형·에어컨 유형. 서버로 보내지 않고 예측에도 쓰이지 않는다.
+//  - 실내 추정(서버 indoor_estimate)이 쓰는 입력: 아파트 + 건물(사용승인연도·층수는 건물에서 읽는다) + 거주 층 + 창문 방향 + 바깥 기온·하늘 상태. 이 값들로 단열 성능이나 실내 온도를 단정하지 않는다.
 // 냉방기기는 건너뛸 수 없다: 서버는 '있어요'가 아닌 집에 냉방을 권하지 않으므로(D-046) 안내를 가르는 값이다. 모르면 '잘 모르겠어요'를 고른다.
-// 주거 형태 선택지는 서버 HousingType 전체(ko.options.housing_type)를 쓴다. 오피스텔·그 밖의 주택을 빼면 그 집들이 '모름'으로 저장된다.
-// 수정: '우리 집'에서 /setup?edit=1&k=<항목>으로 들어오면 그 항목 하나만 고치고 저장 후 돌아간다.
-// 서버에 필드가 없는 건축 연도·층수 구간은 onjip/store.ts(이 기기)에만 저장한다. 임의 숫자로 바꿔 서버에 보내지 않는다.
+// 수정: 마이에서 /setup?edit=1&k=<항목>으로 들어오면 그 항목 하나만 고치고 저장 후 돌아간다.
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { api, messageOf } from '../api';
+import { BuildingFinder } from '../components/BuildingFinder';
 import { Button, ChoiceList, IconButton, ModePill, type Choice } from '../components/basics';
+import { ChipGroup } from '../components/Chip';
 import { DongPicker } from '../components/DongPicker';
-import type { HouseholdIn, HouseholdOut, HousingType, MetaOut, RegionOut, YesNoUnknown } from '../contracts';
+import type { BuildingOut, HeatingType, HouseholdIn, HouseholdOut, HousingType, MetaOut, RegionOut, WindowDirection, YesNoUnknown } from '../contracts';
 import { ko } from '../copy/ko';
 import { oj } from '../onjip/copy';
-import { readLocal, writeLocal, type BuiltBand, type FloorBand } from '../onjip/store';
+import { readLocal, writeLocal, type BuiltBand, type CoolingKind, type TopFloor, type WindowType } from '../onjip/store';
 
-type Key = 'dong' | 'housing' | 'detail' | 'cooling' | 'electricity';
-const FLOW: Key[] = ['dong', 'housing', 'detail', 'cooling', 'electricity'];
-type Form = { dong: RegionOut | 'unknown' | null; housing: HousingType | null; built: BuiltBand | null; floor: FloorBand | null; cooling: YesNoUnknown | null; electricity: YesNoUnknown | null };
+export type SetupKey = 'dong' | 'housing' | 'built' | 'floor' | 'window' | 'cooling' | 'heating' | 'electricity' | 'summary';
+const FLOW: SetupKey[] = ['dong', 'housing', 'built', 'floor', 'window', 'cooling', 'heating', 'electricity', 'summary'];
+const REQUIRED: SetupKey[] = ['dong', 'housing', 'cooling', 'electricity']; // 나머지는 건너뛸 수 있다
+const DIRECTIONS: WindowDirection[] = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+const HEATING: HeatingType[] = ['individual_gas', 'district', 'central', 'other', 'unknown'];
+const YEAR_MIN = 1950;
+
+type Form = {
+  dong: RegionOut | 'unknown' | null; housing: HousingType | null;
+  year: string; yearUnknown: boolean; building: BuildingOut | null; buildingId: string | null;
+  floor: string; top: TopFloor | null;
+  direction: WindowDirection | null; windowType: WindowType | null;
+  cooling: YesNoUnknown | null; coolingKind: CoolingKind | null; heating: HeatingType | null; electricity: YesNoUnknown | null;
+};
 const choicesOf = <T extends string>(opts: Record<T, string>): Choice<T>[] => (Object.entries(opts) as [T, string][]).map(([value, title]) => ({ value, title }));
+const bandOf = (year: number): BuiltBand => year < 1990 ? 'before_1990' : year < 2000 ? '1990s' : year < 2010 ? '2000s' : year < 2020 ? '2010s' : '2020s';
+const yearNum = (s: string) => { const n = Number(s); return Number.isInteger(n) && n >= YEAR_MIN && n <= new Date().getFullYear() ? n : null; };
+const floorNum = (s: string) => { if (!s.trim()) return null; const n = Number(s); return Number.isInteger(n) && n >= 0 && n <= 80 ? n : null; };
 
 export function SetupPage({ meta, onError }: { meta: MetaOut; onError: (e: unknown) => void }) {
   const params = useSearchParams()[0];
   const editing = params.get('edit') === '1';
   const fresh = params.get('new') === '1';
-  const only = editing ? (params.get('k') as Key | null) ?? 'dong' : null;
-  const keys: Key[] = only ? [only] : FLOW;
+  const rawKey = params.get('k');
+  const only: SetupKey | null = editing ? ((rawKey === 'detail' ? 'built' : rawKey) as SetupKey | null) ?? 'dong' : null; // 예전 링크(k=detail)는 준공연도로 연결
+  const keys: SetupKey[] = only ? [only] : FLOW;
   const navigate = useNavigate();
   const [i, setI] = useState(0);
-  const key = keys[i];
+  const key = keys[i]!;
   const local = readLocal();
-  const [form, setForm] = useState<Form>({ dong: null, housing: null, built: local.builtBand, floor: local.floorBand, cooling: null, electricity: null });
+  const t = oj.house;
+  const [form, setForm] = useState<Form>({
+    dong: null, housing: null, year: local.builtYear ? String(local.builtYear) : '', yearUnknown: local.builtBand === 'unknown', building: null, buildingId: null,
+    floor: '', top: local.topFloor, direction: null, windowType: local.windowType, cooling: null, coolingKind: local.coolingKind, heating: null, electricity: null,
+  });
   const [loaded, setLoaded] = useState(!editing);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -39,52 +62,82 @@ export function SetupPage({ meta, onError }: { meta: MetaOut; onError: (e: unkno
   async function load() {
     try {
       const h = await api<HouseholdOut>('/api/v1/households/current');
-      setForm(f => ({ ...f, dong: h.region ?? 'unknown', housing: h.housing_type, cooling: h.has_cooling, electricity: h.pays_electricity_separately ?? null }));
+      setForm(f => ({ ...f, dong: h.region ?? 'unknown', housing: h.housing_type, cooling: h.has_cooling, heating: h.heating_type, electricity: h.pays_electricity_separately ?? null,
+        floor: h.floor == null ? '' : String(h.floor), direction: h.window_direction ?? null, buildingId: h.building_id ?? null }));
       setLoaded(true); setError('');
     } catch (e) { setError(messageOf(e)); onError(e); }
   }
   useEffect(() => { if (editing) void load(); }, [editing]); // 수정 모드에서만 서버 값을 불러온다
   useEffect(() => { if (firstRender.current) { firstRender.current = false; return; } heading.current?.focus(); }, [i]);
 
-  const optional = key === 'detail'; // 서버에 없는 값(건축 연도·층수 구간)만 건너뛸 수 있다
-  const current = key === 'dong' ? form.dong : key === 'housing' ? form.housing : key === 'detail' ? 'ok' : key === 'cooling' ? form.cooling : form.electricity;
   const last = i === keys.length - 1;
+  const optional = !REQUIRED.includes(key) && key !== 'summary';
+  const yearOk = form.yearUnknown || form.year === '' || yearNum(form.year) !== null;
+  const floorOk = floorNum(form.floor) !== null || form.floor.trim() === '';
+  const current: unknown = key === 'dong' ? form.dong : key === 'housing' ? form.housing : key === 'cooling' ? form.cooling : key === 'electricity' ? form.electricity : key === 'built' ? yearOk : key === 'floor' ? floorOk : 'ok';
+  const copy = t[key === 'summary' ? 'summary' : key];
+  const label = busy ? ko.common.saving : !last ? oj.setup.next : error ? ko.common.retry : editing ? '저장' : t.saveAll;
+
+  /** 이 기기에만 저장하는 값을 쓴다(서버 필드 없음). */
+  function saveLocal() {
+    const year = form.yearUnknown ? null : yearNum(form.year);
+    writeLocal({ builtYear: year, builtBand: form.yearUnknown ? 'unknown' : year ? bandOf(year) : readLocal().builtBand, topFloor: form.top, windowType: form.windowType, coolingKind: form.cooling === 'yes' ? form.coolingKind : null });
+  }
+  function serverFields(): HouseholdIn {
+    return {
+      dong_code: form.dong && form.dong !== 'unknown' ? form.dong.dong_code : null, housing_type: form.housing ?? 'unknown', has_cooling: form.cooling ?? 'unknown', heating_type: form.heating ?? 'unknown',
+      pays_electricity_separately: form.electricity ?? 'unknown', floor: floorNum(form.floor), window_direction: form.direction, building_id: form.buildingId,
+    };
+  }
 
   async function next() {
     if (!last) { setI(i + 1); return; }
     setBusy(true); setError('');
-    writeLocal({ builtBand: form.built, floorBand: form.floor });
+    saveLocal();
     try {
       if (editing) {
-        const patch: Record<string, unknown> = key === 'dong' ? { dong_code: form.dong && form.dong !== 'unknown' ? form.dong.dong_code : null }
-          : key === 'housing' ? { housing_type: form.housing ?? 'unknown' } : key === 'cooling' ? { has_cooling: form.cooling ?? 'unknown' }
-          : key === 'electricity' ? { pays_electricity_separately: form.electricity ?? 'unknown' } : {};
+        const all = serverFields();
+        const patch: Record<string, unknown> = key === 'dong' ? { dong_code: all.dong_code } : key === 'housing' ? { housing_type: all.housing_type } : key === 'cooling' ? { has_cooling: all.has_cooling }
+          : key === 'heating' ? { heating_type: all.heating_type } : key === 'electricity' ? { pays_electricity_separately: all.pays_electricity_separately }
+          : key === 'floor' ? { floor: all.floor } : key === 'window' ? { window_direction: all.window_direction } : key === 'built' ? { building_id: all.building_id } : {};
         if (Object.keys(patch).length) await api<HouseholdOut>('/api/v1/households/current', 'PATCH', patch);
         navigate('/settings');
       } else {
-        const body: HouseholdIn = { dong_code: form.dong && form.dong !== 'unknown' ? form.dong.dong_code : null, housing_type: form.housing ?? 'unknown', has_cooling: form.cooling ?? 'unknown', pays_electricity_separately: form.electricity ?? 'unknown' };
-        // 시작 흐름에서 정한 이번 달 목표와 지난달 요금을 가구에 함께 저장한다(D-053). 비용 절감 모드일 때만.
-        const mine = readLocal();
-        if (mine.useMode === 'saving' && mine.savingGoalWon) { body.monthly_budget_won = mine.savingGoalWon; if (mine.lastMonthBillWon) body.last_bill_won = mine.lastMonthBillWon; }
-        await api<HouseholdOut>('/api/v1/households', 'POST', body);
-        navigate('/home');
+        await api<HouseholdOut>('/api/v1/households', 'POST', serverFields());
+        // 주거 정보를 저장했으면 다음은 이용 모드·목표(가입 흐름 4~5단계). 설정에서 '새로 등록'(?new=1)으로 온 경우는 홈으로 간다.
+        navigate(fresh ? '/home' : '/start?step=mode', { replace: true });
       }
     } catch (e) { setError(ko.setup.saveFailed); onError(e); } // 401(로그인 만료)이면 onError가 시작 화면으로 보낸다
     finally { setBusy(false); }
   }
-  const t = oj.setup;
-  const copy = key === 'dong' ? t.dong : key === 'housing' ? t.housing : key === 'detail' ? t.detail : key === 'cooling' ? t.cooling  : ko.setup.electricity;
-  const label = busy ? ko.common.saving : !last ? t.next : error ? ko.common.retry : editing ? '저장' : t.finish;
+
+  const yearLabel = form.yearUnknown ? ko.setup.unknown : yearNum(form.year) ? `${yearNum(form.year)}년` : t.notEntered;
+  const predictReady = form.housing === 'apartment' && !!form.buildingId && floorNum(form.floor) !== null && !!form.direction;
+  const rows: { k: SetupKey; label: string; value: string; where: 'server' | 'device' }[] = [
+    { k: 'dong', label: ko.settings.dong, value: form.dong && form.dong !== 'unknown' ? form.dong.label : ko.setup.unknown, where: 'server' },
+    { k: 'housing', label: ko.settings.housing, value: form.housing ? ko.options.housing_type[form.housing] : t.notEntered, where: 'server' },
+    { k: 'built', label: t.rowBuilt, value: yearLabel, where: 'device' },
+    { k: 'built', label: t.rowBuilding, value: form.buildingId ? (form.building?.name ?? t.buildingLinked) : t.notLinked, where: 'server' },
+    { k: 'floor', label: t.rowFloor, value: floorNum(form.floor) === null ? t.notEntered : floorNum(form.floor) === 0 ? '반지하' : `${floorNum(form.floor)}층`, where: 'server' },
+    { k: 'floor', label: t.rowTop, value: form.top ? t.top[form.top] : t.notEntered, where: 'device' },
+    { k: 'window', label: t.rowDirection, value: form.direction ? `${ko.sunlight.directions[form.direction]}향` : t.notEntered, where: 'server' },
+    { k: 'window', label: t.rowWindowType, value: form.windowType ? t.windowTypes[form.windowType] : t.notEntered, where: 'device' },
+    { k: 'cooling', label: ko.settings.cooling, value: form.cooling ? ko.options.has_cooling[form.cooling] : t.notEntered, where: 'server' },
+    ...(form.cooling === 'yes' ? [{ k: 'cooling' as SetupKey, label: t.rowCoolingKind, value: form.coolingKind ? t.coolingKinds[form.coolingKind] : t.notEntered, where: 'device' as const }] : []),
+    { k: 'heating', label: ko.settings.heating, value: form.heating ? t.heatingTypes[form.heating] ?? ko.options.heating_type[form.heating] : t.notEntered, where: 'server' },
+    { k: 'electricity', label: ko.settings.electricity, value: form.electricity ? ko.options.pays_electricity_separately[form.electricity] : t.notEntered, where: 'server' },
+  ];
 
   return <div className="v3-page setup">
     <ModePill mode={meta.mode}/>
     <header className="setup__head">
       <IconButton icon="back" label={ko.common.back} onClick={() => i > 0 ? setI(i - 1) : navigate(editing ? '/settings' : fresh ? '/home' : '/start')}/>
-      {!editing && <p className="type-body-medium text-sub"><span aria-hidden="true">{t.progress(i + 1, keys.length)}</span><span className="sr-only">{`${keys.length}단계 중 ${i + 1}단계`}</span></p>}
+      {!editing && <p className="type-body-medium text-sub"><span aria-hidden="true">{oj.setup.progress(i + 1, keys.length)}</span><span className="sr-only">{`${keys.length}단계 중 ${i + 1}단계`}</span></p>}
     </header>
     <main id="main" tabIndex={-1} className="setup__main">
       <div className="page-title">
-        {optional && <p className="type-caption text-sub"><span className="tag tag--optional">{t.optional}</span></p>}
+        {!editing && i === 0 && <p className="hs-intro"><b>{t.introTitle}</b><span>{t.introLead}</span></p>}
+        {key !== 'summary' && <p className="type-caption text-sub"><span className={`tag ${optional ? 'tag--optional' : 'tag--required'}`}>{optional ? oj.setup.optional : t.required}</span></p>}
         <h1 ref={heading} tabIndex={-1} className="type-title">{copy.title}</h1>
         <p className="type-body text-sub">{copy.lead}</p>
       </div>
@@ -93,18 +146,54 @@ export function SetupPage({ meta, onError }: { meta: MetaOut; onError: (e: unkno
       {loaded && <>
         {key === 'dong' && <DongPicker value={form.dong} onChange={dong => setForm({ ...form, dong })} onError={onError} disabled={busy}/>}
         {key === 'housing' && <ChoiceList name="housing" legend={copy.title} choices={choicesOf(ko.options.housing_type)} value={form.housing} onChange={v => setForm({ ...form, housing: v })} disabled={busy}/>}
-        {key === 'detail' && <div className="stack-lg">
-          <div className="stack compact"><p className="type-body-medium">{t.detail.builtLegend}</p><ChoiceList name="built" legend={t.detail.builtLegend} choices={choicesOf(t.built)} value={form.built} onChange={v => setForm({ ...form, built: v })} disabled={busy}/></div>
-          <div className="stack compact"><p className="type-body-medium">{t.detail.floorLegend}</p><ChoiceList name="floor" legend={t.detail.floorLegend} choices={choicesOf(t.floor)} value={form.floor} onChange={v => setForm({ ...form, floor: v })} disabled={busy}/></div>
-          <p className="type-caption text-sub">{t.detail.deviceOnly}</p>
+        {key === 'built' && <div className="stack-lg">
+          <div className="hs-field">
+            <label htmlFor="hs-year" className="type-body-medium">{t.yearLabel}</label>
+            <div className="ms-input"><input id="hs-year" type="number" inputMode="numeric" min={YEAR_MIN} max={new Date().getFullYear()} placeholder="예: 2005" value={form.yearUnknown ? '' : form.year} disabled={busy || form.yearUnknown}
+              onChange={e => setForm({ ...form, year: e.target.value, yearUnknown: false })}/><span aria-hidden="true">{t.yearUnit}</span></div>
+            {!yearOk && <p role="alert" className="status-error">{t.yearInvalid(YEAR_MIN, new Date().getFullYear())}</p>}
+            <label className="ms-radio"><input type="checkbox" checked={form.yearUnknown} disabled={busy} onChange={e => setForm({ ...form, yearUnknown: e.target.checked, year: e.target.checked ? '' : form.year })}/><span>{ko.setup.unknown}</span></label>
+          </div>
+          <details className="acc__item" open={!!form.buildingId}><summary className="type-body-medium">{t.findBuilding}</summary>
+            <p className="type-caption text-sub">{t.findBuildingLead}</p>
+            <BuildingFinder value={form.buildingId} current={form.building} onChange={b => setForm({ ...form, building: b, buildingId: b?.building_id ?? null, ...(b?.approval_year ? { year: String(b.approval_year), yearUnknown: false } : {}) })} onError={onError} disabled={busy}/>
+          </details>
+          <p className="type-caption text-sub">{t.builtNote}</p>
         </div>}
-        {key === 'cooling' && <ChoiceList name="cooling" legend={copy.title} choices={choicesOf(ko.options.has_cooling)} value={form.cooling} onChange={v => setForm({ ...form, cooling: v })} disabled={busy}/>}
+        {key === 'floor' && <div className="stack-lg">
+          <div className="hs-field">
+            <label htmlFor="hs-floor" className="type-body-medium">{t.floorLabel}</label>
+            <div className="ms-input"><input id="hs-floor" type="number" inputMode="numeric" min={0} max={80} step={1} placeholder="예: 7" value={form.floor} disabled={busy} onChange={e => setForm({ ...form, floor: e.target.value })}/><span aria-hidden="true">{t.floorUnit}</span></div>
+            {!floorOk && <p role="alert" className="status-error">{t.floorInvalid}</p>}
+            <p className="type-caption text-sub">{t.floorHint}</p>
+          </div>
+          <div className="stack compact"><p className="type-body-medium">{t.topLabel}</p><ChoiceList name="top" legend={t.topLabel} choices={choicesOf(t.top as Record<TopFloor, string>)} value={form.top} onChange={v => setForm({ ...form, top: v })} disabled={busy}/></div>
+          <p className="type-caption text-sub">{t.topNote}</p>
+        </div>}
+        {key === 'window' && <div className="stack-lg">
+          <div className="stack compact"><p id="hs-dir" className="type-body-medium">{t.directionLabel}</p>
+            <ChipGroup labelledBy="hs-dir" value={form.direction} onSelect={v => setForm({ ...form, direction: v })} selectOnArrow={false} disabled={busy} options={DIRECTIONS.map(d => ({ value: d, label: ko.sunlight.directions[d] }))}/>
+            <p className="type-caption text-sub">{t.directionNote}</p></div>
+          <div className="stack compact"><p className="type-body-medium">{t.windowTypeLabel}</p><ChoiceList name="wtype" legend={t.windowTypeLabel} choices={choicesOf(t.windowTypes as Record<WindowType, string>)} value={form.windowType} onChange={v => setForm({ ...form, windowType: v })} disabled={busy}/></div>
+        </div>}
+        {key === 'cooling' && <div className="stack-lg">
+          <ChoiceList name="cooling" legend={copy.title} choices={choicesOf(ko.options.has_cooling)} value={form.cooling} onChange={v => setForm({ ...form, cooling: v })} disabled={busy}/>
+          {form.cooling === 'yes' && <div className="stack compact"><p className="type-body-medium">{t.coolingKindLabel}</p><ChoiceList name="ckind" legend={t.coolingKindLabel} choices={choicesOf(t.coolingKinds as Record<CoolingKind, string>)} value={form.coolingKind} onChange={v => setForm({ ...form, coolingKind: v })} disabled={busy}/><p className="type-caption text-sub">{t.coolingKindNote}</p></div>}
+        </div>}
+        {key === 'heating' && <ChoiceList name="heating" legend={copy.title} choices={HEATING.map(h => ({ value: h, title: t.heatingTypes[h] ?? ko.options.heating_type[h] }))} value={form.heating} onChange={v => setForm({ ...form, heating: v })} disabled={busy}/>}
         {key === 'electricity' && <ChoiceList name="electricity" legend={copy.title} choices={choicesOf(ko.options.pays_electricity_separately)} value={form.electricity} onChange={v => setForm({ ...form, electricity: v })} disabled={busy}/>}
+        {key === 'summary' && <div className="stack-lg">
+          <ul className="hs-sum">{rows.map((r, n) => <li key={`${r.label}${n}`}>
+            <span className="hs-sum__text"><span className="type-caption text-sub">{r.label}</span><span className="type-body-medium">{r.value}</span><span className={`hs-where hs-where--${r.where}`}>{r.where === 'server' ? t.whereServer : t.whereDevice}</span></span>
+            <button type="button" className="wm-link" disabled={busy} onClick={() => setI(keys.indexOf(r.k))}>{t.edit}</button></li>)}</ul>
+          <p className="type-caption text-sub">{predictReady ? t.predictReady : t.predictNot}</p>
+          <p className="type-caption text-sub">{t.noClaim}</p>
+        </div>}
         <div className="setup__spacer"/>
         {error && <p role="alert" className="status-error">{error}</p>}
         <div className="stack">
-          <Button disabled={(!current && !optional) || busy} onClick={() => void next()}>{label}</Button>
-          {optional && !editing && !busy && <Button variant="text" onClick={() => void next()}>{t.skip}</Button>}
+          <Button disabled={(!current && !optional) || busy || (key === 'built' && !yearOk) || (key === 'floor' && !floorOk)} onClick={() => void next()}>{label}</Button>
+          {optional && !editing && !busy && !last && <Button variant="text" onClick={() => setI(i + 1)}>{oj.setup.skip}</Button>}
         </div>
       </>}
     </main>

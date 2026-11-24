@@ -20,7 +20,7 @@ import { readLocal } from '../onjip/store';
 import { useHistory } from '../onjip/useHistory';
 
 /** 데모 화면 모양용 예시. 실제 값이 아니다(화면에 '예시 데이터'로 표시). */
-const SAMPLE = { savedWon: 12400, kwh: 145, prevKwh: 160, bills: [{ m: 8, won: 41000 }, { m: 9, won: 35000 }, { m: 10, won: 31000 }, { m: 11, won: 28600 }], saved: [0, 6200, 9800, 12400] };
+const SAMPLE = { expected: 28600, savedWon: 12400, kwh: 145, prevKwh: 160, bills: [{ m: 8, won: 41000 }, { m: 9, won: 35000 }, { m: 10, won: 31000 }, { m: 11, won: 28600 }], saved: [0, 6200, 9800, 12400] };
 
 export function ReportWarm({ meta, onError }: { meta: MetaOut; onError: (e: unknown) => void }) {
   const r = oj.reportWarm;
@@ -40,7 +40,9 @@ export function ReportWarm({ meta, onError }: { meta: MetaOut; onError: (e: unkn
   const real = report ? ownHouseWon(report) : null; // 우리 집 값으로 계산된 절감 금액만
   const shown = real ?? (demo ? SAMPLE.savedWon : null);
   const isSample = real === null && demo;
-  const pct = shown !== null && goal ? Math.min(100, Math.round((shown / goal) * 1000) / 10) : null;
+  // 예상 전기요금: 입력 정보를 바탕으로 한 참고값(실제 청구 요금 아님). 서버가 주지 않으면 없다. 데모에서만 화면 모양용 예시를 쓴다.
+  const expected: number | null = demo ? SAMPLE.expected : null;
+  const expectedPct = expected !== null && goal ? Math.round((expected / goal) * 100) : null;
   const [ty, tm] = todayKey().split('-').map(Number) as [number, number];
   const monthKey = `${ty}-${String(tm).padStart(2, '0')}-`;
 
@@ -62,25 +64,55 @@ export function ReportWarm({ meta, onError }: { meta: MetaOut; onError: (e: unkn
       <header className="wm-top"><h1 className="wm-title">{r.title}</h1><span className="wm-date">{ty}년 {tm}월</span></header>
       {error && <DataStatus title={r.loadFailed} text={error}><Button variant="secondary" onClick={() => void load()}>{ko.common.retry}</Button></DataStatus>}
 
-      <section className="wm-sec wm-sec--first" aria-labelledby="rp-save">
-        <h2 id="rp-save" className="wm-sec__title">{r.saveTitle}</h2>
-        {shown !== null ? <>
-          <p className="wm-big">{won(shown)}</p>
-          <p className="wm-note">{isSample ? r.sampleTag : r.estimateTag(report?.period_days ?? 7)}</p>
-        </> : <>
-          <p className="wm-big wm-big--none">–</p>
-          <p className="wm-note">{r.needTariff} <Link to="/settings?tariff=1" className="wm-link">{r.needTariffLink}</Link></p>
-        </>}
-        {saving && (goal !== null ? <div className="wm-goal-bar">
-          <p className="wm-goal-bar__row"><span>{r.goal}</span><b>{won(goal)}</b></p>
-          {pct !== null ? <>
-            <div className="wm-progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(pct)} aria-label={r.goalRate}><i style={{ width: `${pct}%` }}/></div>
-            <p className="wm-note">{r.rate(pct)}{isSample ? ` · ${r.sampleShort}` : ` · ${r.rateBasis(report?.period_days ?? 7)}`}</p>
-          </> : <p className="wm-note">{r.rateNone}</p>}
-          <Link to="/mode" className="wm-link">{r.goalChange}</Link>
-        </div> : <p className="wm-note"><Link to="/mode" className="wm-link">{r.goalSet}</Link></p>)}
-        {!saving && <p className="wm-note">{r.comfortMode} <Link to="/mode" className="wm-link">{r.modeChange}</Link></p>}
-      </section>
+      {saving && <>
+        {/* 목표는 가입 때(시작 흐름 모드 단계) 정한다. 여기서는 정해 둔 목표를 확인하고 고치기만 한다. */}
+        <section className="wm-sec wm-sec--first" aria-labelledby="rp-goal">
+          <h2 id="rp-goal" className="wm-sec__title">{r.goalTitle}</h2>
+          {goal !== null ? <>
+            <p className="wm-big">{won(goal)}</p>
+            <p className="wm-note">{r.goalSource(tm)} <span className="wm-tag">{oj.goal.tagInput}</span></p>
+            <p className="wm-note"><Link to="/mode" className="wm-link">{r.goalEdit}</Link></p>
+            <p className="wm-note">{r.nextMonthNote}</p>
+          </> : <>
+            <p className="wm-big wm-big--none">–</p>
+            <p className="wm-note">{r.goalNone} <Link to="/mode" className="wm-link">{r.goalEdit}</Link></p>
+          </>}
+        </section>
+
+        <section className="wm-sec" aria-labelledby="rp-exp">
+          <h2 id="rp-exp" className="wm-sec__title">{r.expectedTitle}{isSampleTag(demo, r)}</h2>
+          {expected !== null ? <>
+            <p className="wm-big wm-big--ink">{won(expected)}</p>
+            <p className="wm-note">{r.expectedNote}</p>
+          </> : <p className="wm-note">{r.expectedPending}</p>}
+        </section>
+
+        <section className="wm-sec" aria-labelledby="rp-vs">
+          <h2 id="rp-vs" className="wm-sec__title">{r.vsTitle}{isSampleTag(demo, r)}</h2>
+          {expectedPct !== null && goal !== null ? <>
+            <p className="wm-goal-bar__row"><span>{r.vsLine(won(expected!), won(goal))}</span><b>{expectedPct}%</b></p>
+            <div className="wm-progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100, expectedPct)} aria-label={r.vsTitle}><i style={{ width: `${Math.min(100, expectedPct)}%` }}/></div>
+            <p className="wm-note">{expectedPct > 100 ? r.vsOver : r.vsUnder}</p>
+          </> : <p className="wm-note">{r.vsPending}</p>}
+        </section>
+
+        <section className="wm-sec" aria-labelledby="rp-save">
+          <h2 id="rp-save" className="wm-sec__title">{r.saveTitle}</h2>
+          {shown !== null ? <>
+            <p className="wm-big wm-big--ink">{won(shown)}</p>
+            <p className="wm-note">{isSample ? r.sampleTag : r.estimateTag(report?.period_days ?? 7)}</p>
+          </> : <>
+            <p className="wm-big wm-big--none">–</p>
+            <p className="wm-note">{r.needTariff} <Link to="/settings?tariff=1" className="wm-link">{r.needTariffLink}</Link></p>
+          </>}
+        </section>
+      </>}
+
+      {!saving && <section className="wm-sec wm-sec--first" aria-labelledby="rp-switch">
+        <h2 id="rp-switch" className="wm-sec__title">{r.switchTitle}</h2>
+        <p className="wm-find wm-find--wait">{r.switchText}</p>
+        <p className="wm-note"><Link to="/mode" className="wm-link">{r.switchLink}</Link></p>
+      </section>}
 
       <section className="wm-sec" aria-labelledby="rp-kwh">
         <h2 id="rp-kwh" className="wm-sec__title">{r.kwhTitle}{isSampleTag(demo, r)}</h2>
@@ -92,7 +124,12 @@ export function ReportWarm({ meta, onError }: { meta: MetaOut; onError: (e: unkn
         {report?.saved_kwh != null && real !== null && <p className="wm-note">{r.savedKwh(report.saved_kwh)}</p>}
       </section>
 
-      <section className="wm-sec" aria-labelledby="rp-bill">
+      {!saving && <section className="wm-sec" aria-labelledby="rp-exp2">
+        <h2 id="rp-exp2" className="wm-sec__title">{r.expectedTitle}{isSampleTag(demo, r)}</h2>
+        {expected !== null ? <><p className="wm-big wm-big--ink">{won(expected)}</p><p className="wm-note">{r.expectedNote}</p></> : <p className="wm-note">{r.expectedPending}</p>}
+      </section>}
+
+      {saving && <section className="wm-sec" aria-labelledby="rp-bill">
         <h2 id="rp-bill" className="wm-sec__title">{r.billTitle}{isSampleTag(demo, r)}</h2>
         {lastBill !== null && <p className="wm-line">{r.lastBill(won(lastBill))} <span className="wm-tag">{r.inputTag}</span></p>}
         {demo ? <>
@@ -104,9 +141,9 @@ export function ReportWarm({ meta, onError }: { meta: MetaOut; onError: (e: unkn
           </figure>
           <p className="wm-note">{r.billChartNote}</p>
         </> : <p className="wm-note">{r.billPending}</p>}
-      </section>
+      </section>}
 
-      <section className="wm-sec" aria-labelledby="rp-act">
+      {saving && <section className="wm-sec" aria-labelledby="rp-act">
         <h2 id="rp-act" className="wm-sec__title">{r.actTitle}</h2>
         <dl className="wm-nums">
           <div><dt>{r.guidedVent}</dt><dd>{month.guidedVent}<small>회</small></dd></div>
@@ -115,10 +152,9 @@ export function ReportWarm({ meta, onError }: { meta: MetaOut; onError: (e: unkn
           <div><dt>{r.doneCool}</dt><dd>{month.cool}<small>회</small></dd></div>
         </dl>
         <p className="wm-note">{r.actNote}</p>
-      </section>
+      </section>}
 
       <ul className="wm-list">
-        <li><Link to="/record"><span>{r.toRecord}</span><b aria-hidden="true">›</b></Link></li>
         <li><Link to="/report/cost"><span>{r.oldReport}</span><b aria-hidden="true">›</b></Link></li>
       </ul>
     </main>

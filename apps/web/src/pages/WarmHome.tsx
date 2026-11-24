@@ -66,7 +66,6 @@ function WarmView({ home, error, loading, refresh }: { home: HomeResponse; error
   const dong = home.household.region?.eupmyeondong ?? null;
   const hotText = hot ? clockShort(hot.valid_at) : null;
   const updated = clock(home.generated_at);
-  const validText = clockShort(home.recommendation.valid_until);
   const stale = tempQ === 'stale';
   const observed = clockShort(home.outdoor.values.temp_c?.observed_at);
 
@@ -90,11 +89,8 @@ function WarmView({ home, error, loading, refresh }: { home: HomeResponse; error
 
       {hours.length >= 2 ? <section className="wm-sec" aria-labelledby="wm-c">
         <h2 id="wm-c" className="wm-sec__title">{w.chartTitle}<span className="wm-tag">{w.forecastTag}</span></h2>
-        <Link to="/hourly" className="wm-chart-link" aria-label={w.chartOpen}>
-          <WarmChart hours={hours} hot={hot} nowIso={home.generated_at} validFrom={home.recommendation.created_at} validUntil={home.recommendation.valid_until} label={w.chartLabel(hotText, hot ? degrees(hot.temp_c as number) : null)} hotLabel={hot ? w.hotKey(degrees(hot.temp_c as number)) : ''} nowLabel={w.nowKey}/>
-        </Link>
-        <ul className="wm-keys"><li><i className="k-now"/>{w.nowKey}{updated ? ` ${updated}` : ''}</li>{hot && <li><i className="k-hot"/>{w.hotKeyLong(hotText ?? '')}</li>}{validText && <li><i className="k-band"/>{w.validKey(validText)}</li>}</ul>
-        <p className="wm-note"><Link to="/hourly" className="wm-link">{w.recoHourly}</Link></p>
+        <WarmChart hours={hours} hot={hot} label={w.chartLabel(hotText, hot ? degrees(hot.temp_c as number) : null)} hotLabel={hot ? w.hotKey(degrees(hot.temp_c as number)) : undefined}/>
+        <p className="wm-note">{hotText ? <>{w.recoHot(hotText)} </> : null}<Link to="/hourly" className="wm-link">{w.recoHourly}</Link></p>
         {level && <p className="wm-note wm-est">{w.thermalNow(oj.dash.thermal.levels[level] ?? '')}<br/>{prediction.kind === 'sample' ? w.estSample : prediction.kind === 'model' ? w.estModel : w.estServer}{updated ? ` · ${w.updated(updated)}` : ''}</p>}
       </section> : !holding && <p className="wm-state">{w.noForecast}</p>}
 
