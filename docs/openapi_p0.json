@@ -1368,6 +1368,37 @@
         }
       }
     },
+    "/api/v1/tariff/plan": {
+      "get": {
+        "tags": [
+          "tariff"
+        ],
+        "summary": "Get Tariff Plan",
+        "operationId": "get_tariff_plan_api_v1_tariff_plan_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TariffPlanOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/living-cards/{code}/done": {
       "post": {
         "tags": [
@@ -3511,6 +3542,58 @@
               }
             ],
             "title": "Building Id"
+          },
+          "meter_reading_day": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 31.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meter Reading Day"
+          },
+          "bill_discount_won": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 100000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bill Discount Won"
+          },
+          "last_bill_won": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 10000000.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Bill Won"
+          },
+          "monthly_budget_won": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 10000000.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Monthly Budget Won"
           }
         },
         "type": "object",
@@ -3644,6 +3727,50 @@
               }
             ],
             "title": "Building Id"
+          },
+          "meter_reading_day": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meter Reading Day"
+          },
+          "bill_discount_won": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bill Discount Won"
+          },
+          "last_bill_won": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Bill Won"
+          },
+          "monthly_budget_won": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Monthly Budget Won"
           }
         },
         "type": "object",
@@ -3788,6 +3915,58 @@
               }
             ],
             "title": "Building Id"
+          },
+          "meter_reading_day": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 31.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meter Reading Day"
+          },
+          "bill_discount_won": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 100000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bill Discount Won"
+          },
+          "last_bill_won": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 10000000.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Bill Won"
+          },
+          "monthly_budget_won": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 10000000.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Monthly Budget Won"
           }
         },
         "type": "object",
@@ -5322,6 +5501,160 @@
         ],
         "title": "SunlightOut",
         "description": "맑은 날 건물 그림자만 본 우리 집 창 일조 (수원 장안구 시범)."
+      },
+      "TariffPlanOut": {
+        "properties": {
+          "tariff_source": {
+            "type": "string",
+            "title": "Tariff Source"
+          },
+          "tariff_effective_from": {
+            "type": "string",
+            "title": "Tariff Effective From"
+          },
+          "period_start": {
+            "type": "string",
+            "format": "date",
+            "title": "Period Start"
+          },
+          "period_end": {
+            "type": "string",
+            "format": "date",
+            "title": "Period End"
+          },
+          "period_basis": {
+            "type": "string",
+            "enum": [
+              "meter_day",
+              "calendar_month"
+            ],
+            "title": "Period Basis"
+          },
+          "prorated": {
+            "type": "boolean",
+            "title": "Prorated"
+          },
+          "contract_type": {
+            "type": "string",
+            "enum": [
+              "low_voltage",
+              "high_voltage"
+            ],
+            "title": "Contract Type"
+          },
+          "contract_basis": {
+            "type": "string",
+            "enum": [
+              "household",
+              "assumed"
+            ],
+            "title": "Contract Basis"
+          },
+          "discount_won": {
+            "type": "integer",
+            "title": "Discount Won"
+          },
+          "last_usage_kwh": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Usage Kwh"
+          },
+          "last_usage_basis": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "entered_kwh",
+                  "from_bill"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Usage Basis"
+          },
+          "budget_won": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Budget Won"
+          },
+          "budget_kwh": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Budget Kwh"
+          },
+          "budget_too_low": {
+            "type": "boolean",
+            "title": "Budget Too Low",
+            "default": false
+          },
+          "delta_kwh": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delta Kwh"
+          },
+          "delta_cooling_hours": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delta Cooling Hours"
+          },
+          "delta_cooling_hours_per_day": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delta Cooling Hours Per Day"
+          }
+        },
+        "type": "object",
+        "required": [
+          "tariff_source",
+          "tariff_effective_from",
+          "period_start",
+          "period_end",
+          "period_basis",
+          "prorated",
+          "contract_type",
+          "contract_basis",
+          "discount_won"
+        ],
+        "title": "TariffPlanOut",
+        "description": "이번 사용 기간의 요금 계산 기준과, 목표 금액으로 쓸 수 있는 사용량.\n\n검침값을 받지 않으므로 '이번 달에 지금까지 쓴 요금'은 계산하지 않는다(값을 지어내지 않는다).\n모든 금액·사용량은 입력값과 요금표로 계산한 추정이다."
       },
       "ThermalLevel": {
         "type": "string",

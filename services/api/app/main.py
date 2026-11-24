@@ -39,6 +39,7 @@ from app.routers import (
     participation,
     preferences,
     push,
+    tariff,
 )
 from app.rules import engine as rule_engine
 from app.settings import Settings, SettingsError, load_settings
@@ -323,6 +324,7 @@ def create_app(settings: Settings | None = None, *, deps_overrides=None) -> Fast
         admin,
         push,
         preferences,
+        tariff,
         living_cards,
         guide,
     ):
@@ -372,6 +374,7 @@ def build_contract_app() -> FastAPI:
         admin,
         push,
         preferences,
+        tariff,
         living_cards,
         guide,
         demo,

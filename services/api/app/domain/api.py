@@ -85,6 +85,12 @@ TariffBasis = Literal["household", "partial", "assumed"]
 Floor = Annotated[int, Field(ge=0, le=80)]
 
 
+# D-053: 오입력을 거르는 범위다(판단 기준이 아니다).
+MeterDay = Annotated[int, Field(ge=1, le=31)]
+BillDiscountWon = Annotated[int, Field(ge=0, le=100_000)]
+BillWon = Annotated[int, Field(gt=0, le=10_000_000)]
+
+
 class HouseholdIn(BaseModel):
     """POST /api/v1/households. dong_code=None means 모름. All fields accept 'unknown'."""
 
@@ -101,6 +107,11 @@ class HouseholdIn(BaseModel):
     floor: Floor | None = None  # 0 = 반지하
     window_direction: WindowDirection | None = None
     building_id: str | None = Field(default=None, max_length=40)  # 수원 장안구 시범 건물
+    # D-053 요금 계산 입력. 모두 선택이며 null=모름.
+    meter_reading_day: MeterDay | None = None  # 검침일
+    bill_discount_won: BillDiscountWon | None = None  # 고지서에 찍힌 복지할인 금액(원)
+    last_bill_won: BillWon | None = None  # 지난달 전기요금(원)
+    monthly_budget_won: BillWon | None = None  # 이번 달 전기요금 목표(원)
 
 
 class HouseholdPatch(BaseModel):
@@ -120,6 +131,10 @@ class HouseholdPatch(BaseModel):
     floor: Floor | None = None
     window_direction: WindowDirection | None = None
     building_id: str | None = Field(default=None, max_length=40)
+    meter_reading_day: MeterDay | None = None
+    bill_discount_won: BillDiscountWon | None = None
+    last_bill_won: BillWon | None = None
+    monthly_budget_won: BillWon | None = None
 
 
 class HouseholdOut(BaseModel):
@@ -139,6 +154,10 @@ class HouseholdOut(BaseModel):
     floor: int | None = None  # D-038, 0 = 반지하
     window_direction: WindowDirection | None = None
     building_id: str | None = None
+    meter_reading_day: int | None = None  # D-053, null=모름
+    bill_discount_won: int | None = None
+    last_bill_won: int | None = None
+    monthly_budget_won: int | None = None
 
 
 # ---------- home ----------
@@ -493,6 +512,39 @@ class IndoorThermalOut(BaseModel):
     inputs_used: list[str] = Field(default_factory=list)
     # 이 추정이 지금 안내(환기·열기 차단)에 쓰였는가. 직접 입력한 집 안 온도가 있으면 false다.
     used_for_advice: bool = False
+
+
+# ---------- tariff plan (D-053) ----------
+
+
+class TariffPlanOut(BaseModel):
+    """이번 사용 기간의 요금 계산 기준과, 목표 금액으로 쓸 수 있는 사용량.
+
+    검침값을 받지 않으므로 '이번 달에 지금까지 쓴 요금'은 계산하지 않는다(값을 지어내지 않는다).
+    모든 금액·사용량은 입력값과 요금표로 계산한 추정이다.
+    """
+
+    tariff_source: str
+    tariff_effective_from: str
+    period_start: date  # 오늘이 들어 있는 사용 기간 (한국 날짜)
+    period_end: date
+    period_basis: Literal["meter_day", "calendar_month"]  # 검침일을 모르면 달력의 한 달
+    prorated: bool  # 하계(7~8월)와 그 밖의 달에 걸쳐 일수 비율로 나눠 계산했는가
+    contract_type: TariffContract
+    contract_basis: Literal["household", "assumed"]
+    discount_won: int  # 계산에 넣은 복지할인 금액 (입력하지 않았으면 0)
+    # 지난달 사용량: 직접 입력한 kWh 가 먼저, 없으면 지난달 요금에서 거꾸로 계산한 값
+    last_usage_kwh: float | None = None
+    last_usage_basis: Literal["entered_kwh", "from_bill"] | None = None
+    # 이번 달 목표 금액으로 쓸 수 있는 사용량
+    budget_won: int | None = None
+    budget_kwh: float | None = None
+    budget_too_low: bool = False  # 목표가 기본요금보다 적어 계산할 수 없다
+    # 지난달 사용량과의 차이. 양수면 지난달보다 더 쓸 수 있고, 음수면 줄여야 한다.
+    delta_kwh: float | None = None
+    # 그 차이를 냉방 시간으로 바꾼 값. 에어컨 소비전력을 입력한 가구에만 준다.
+    delta_cooling_hours: float | None = None
+    delta_cooling_hours_per_day: float | None = None
 
 
 # ---------- household preferences (D-052) ----------

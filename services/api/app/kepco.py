@@ -12,10 +12,12 @@
 계산 순서 (명세 2.1절):
     전기요금계 = 기본요금 + 전력량요금 + 기후환경요금 + 연료비조정요금
     부가가치세 = 전기요금계 × 10%        (원 단위 반올림)
-    전력산업기반기금 = 전기요금계 × 3.7%  (10원 미만 절사)
+    전력산업기반기금 = 전기요금계 × 기금률 (10원 미만 절사, 기금률은 설정값)
     청구금액 = (전기요금계 + 부가세 + 기금)  (10원 미만 절사)
 """
 
+from calendar import monthrange
+from datetime import date, timedelta
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -58,9 +60,7 @@ class SeasonTariff(BaseModel):
 
     def base_fee(self, contract: ContractType, total_kwh: float) -> int:
         fees = (
-            self.base_fee_low_voltage
-            if contract == "low_voltage"
-            else self.base_fee_high_voltage
+            self.base_fee_low_voltage if contract == "low_voltage" else self.base_fee_high_voltage
         )
         for index, step in enumerate(self.steps):
             if step.limit_kwh is None or total_kwh <= step.limit_kwh:
@@ -107,17 +107,51 @@ class KepcoTariff(BaseModel):
         return self.summer if month in self.summer_months else self.other
 
     def bill(self, total_kwh: float, *, month: int, contract: ContractType) -> int:
-        """청구금액(원). 명세 2.1절의 반올림·절사 규칙을 그대로 따른다."""
+        """한 달이 한 계절에 모두 들어가는 경우의 청구금액(원)."""
+        return self.bill_for_parts(total_kwh, [(month, 1)], contract=contract)
+
+    def bill_for_parts(
+        self,
+        total_kwh: float,
+        parts: list[tuple[int, int]],
+        *,
+        contract: ContractType,
+        discount_won: int = 0,
+    ) -> int:
+        """청구금액(원). `parts` 는 사용 기간을 달별로 나눈 [(달, 일수)] 다 (D-053).
+
+        사용 기간이 하계(7~8월)와 그 밖의 달에 걸치면 일수 비율로 나눠 계산한다(일할 계산):
+        사용량과 누진 구간, 기본요금을 각 계절의 일수 비율만큼 적용한다.
+        `discount_won` 은 고지서에 찍힌 복지할인 금액이다. 전기요금계에서 빼고(0원 아래로는 내려가지
+        않는다) 부가세와 기금을 계산한다.
+        !! 일할 계산 방식과 할인 적용 순서는 한전 요금계산기·실제 고지서로 대조하기 전이다.
+        """
         if total_kwh < 0:
             raise ValueError("total_kwh must be >= 0")
-        season = self.season(month)
-        charge = (
-            season.base_fee(contract, total_kwh)
-            + season.energy_fee(contract, total_kwh)
-            + total_kwh * self.climate_won_per_kwh
-            + total_kwh * self.fuel_adj_won_per_kwh
-        )
-        vat = round(charge * self.vat_rate)  # 부가세: 원 단위 반올림
+        if discount_won < 0:
+            raise ValueError("discount_won must be >= 0")
+        total_days = sum(days for _, days in parts)
+        if total_days <= 0 or any(days < 0 for _, days in parts):
+            raise ValueError("parts must cover at least one day")
+        by_season: dict[bool, int] = {}
+        for month, days in parts:
+            summer = month in self.summer_months
+            by_season[summer] = by_season.get(summer, 0) + days
+        charge = total_kwh * (self.climate_won_per_kwh + self.fuel_adj_won_per_kwh)
+        for summer, days in by_season.items():
+            if days == 0:
+                continue
+            season = self.summer if summer else self.other
+            share = days / total_days
+            # 구간을 일수 비율로 줄여 적용하는 것은, 전체 사용량에 구간을 그대로 적용한 요금에
+            # 비율을 곱하는 것과 같다.
+            charge += share * (
+                season.base_fee(contract, total_kwh) + season.energy_fee(contract, total_kwh)
+            )
+        charge = max(0.0, charge - discount_won)
+        vat = int(
+            charge * self.vat_rate + 0.5
+        )  # 부가세: 원 미만 4사5입 (round()는 0.5에서 짝수로 간다)
         fund = int(charge * self.fund_rate / 10) * 10  # 기금: 10원 미만 절사
         return int((charge + vat + fund) / 10) * 10  # 청구금액: 10원 미만 절사
 
@@ -134,6 +168,37 @@ class KepcoTariff(BaseModel):
         without = self.bill(baseline_kwh, month=month, contract=contract)
         return max(0, with_extra - without)
 
+    def kwh_for_bill(
+        self,
+        target_won: int,
+        parts: list[tuple[int, int]],
+        *,
+        contract: ContractType,
+        discount_won: int = 0,
+        max_kwh: float = 3000.0,
+    ) -> float | None:
+        """청구금액이 `target_won` 을 넘지 않는 가장 큰 사용량(kWh, 0.1 단위) (D-053).
+
+        청구금액은 사용량에 대해 줄어들지 않으므로 이분 탐색으로 거꾸로 구한다.
+        0kWh 의 청구금액(기본요금)보다 적은 금액이면 None 이다.
+        """
+
+        def bill(kwh: float) -> int:
+            return self.bill_for_parts(kwh, parts, contract=contract, discount_won=discount_won)
+
+        if target_won < bill(0.0):
+            return None
+        if bill(max_kwh) <= target_won:
+            return max_kwh
+        low, high = 0, round(max_kwh * 10)  # 0.1kWh 단위의 정수로 탐색한다
+        while high - low > 1:
+            mid = (low + high) // 2
+            if bill(mid / 10) <= target_won:
+                low = mid
+            else:
+                high = mid
+        return low / 10
+
     def step_index(self, total_kwh: float, month: int) -> int:
         """1부터 세는 누진 단계. 화면에서 '지금 ○단계'를 보여 줄 때 쓴다."""
         steps = self.season(month).steps
@@ -148,3 +213,35 @@ class KepcoTariff(BaseModel):
             if step.limit_kwh is not None and total_kwh <= step.limit_kwh:
                 return step.limit_kwh - total_kwh
         return None
+
+
+def billing_period(meter_day: int | None, today: date) -> tuple[date, date]:
+    """오늘이 들어 있는 사용 기간 (시작일, 끝일). 검침일을 모르면 그 달 1일~말일이다 (D-053).
+
+    검침일이 d 이면 사용 기간은 d일부터 다음 달 d-1일까지다.
+    그 달에 없는 날(예: 31일)은 말일로 본다.
+    """
+    if meter_day is None:
+        return today.replace(day=1), today.replace(day=monthrange(today.year, today.month)[1])
+
+    def anchor(year: int, month: int) -> date:
+        return date(year, month, min(meter_day, monthrange(year, month)[1]))
+
+    start = anchor(today.year, today.month)
+    if today < start:
+        previous = today.replace(day=1) - timedelta(days=1)
+        start = anchor(previous.year, previous.month)
+    following = (start.replace(day=1) + timedelta(days=32)).replace(day=1)
+    return start, anchor(following.year, following.month) - timedelta(days=1)
+
+
+def month_parts(start: date, end: date) -> list[tuple[int, int]]:
+    """사용 기간을 달별 일수로 나눈다. [(달, 일수)]"""
+    if end < start:
+        raise ValueError("end must not be before start")
+    parts: dict[int, int] = {}
+    day = start
+    while day <= end:
+        parts[day.month] = parts.get(day.month, 0) + 1
+        day += timedelta(days=1)
+    return list(parts.items())

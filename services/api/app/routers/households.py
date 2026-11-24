@@ -54,6 +54,10 @@ def household_out(household, request):
         floor=household.floor,
         window_direction=household.window_direction,
         building_id=household.building_id,
+        meter_reading_day=household.meter_reading_day,
+        bill_discount_won=household.bill_discount_won,
+        last_bill_won=household.last_bill_won,
+        monthly_budget_won=household.monthly_budget_won,
     )
 
 
@@ -68,6 +72,10 @@ NULLABLE_FIELDS = (
     "floor",
     "window_direction",
     "building_id",
+    "meter_reading_day",
+    "bill_discount_won",
+    "last_bill_won",
+    "monthly_budget_won",
 )
 
 

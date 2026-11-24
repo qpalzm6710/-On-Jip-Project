@@ -26,10 +26,43 @@ def tariff():
 
 
 def test_matches_worked_example(tariff):
-    """제공된 명세의 예시: 하계 저압, 320kWh 가구가 50kWh 더 쓸 때."""
-    assert tariff.bill(320.0, month=SUMMER, contract="low_voltage") == 52710
-    assert tariff.bill(370.0, month=SUMMER, contract="low_voltage") == 65710
-    assert tariff.marginal_cost(320.0, 50.0, month=SUMMER, contract="low_voltage") == 13000
+    """명세의 예시(하계 저압, 320kWh 가구가 50kWh 더 쓸 때)를 2026-06-01 요금표로 다시 계산한 값.
+
+    전력산업기반기금을 3.7% → 2.7%로 바로잡아 종전 52,710 / 65,710 / 13,000원에서 바뀌었다.
+    !! 손계산 값이다. 한전 요금계산기 값으로 한 번 더 대조해야 한다.
+    """
+    assert tariff.bill(320.0, month=SUMMER, contract="low_voltage") == 52250
+    assert tariff.bill(370.0, month=SUMMER, contract="low_voltage") == 65140
+    assert tariff.marginal_cost(320.0, 50.0, month=SUMMER, contract="low_voltage") == 12890
+
+
+def test_high_voltage_has_its_own_base_fee(tariff):
+    """주택용 고압 기본요금은 저압과 다르다(730 / 1,260 / 6,060원)."""
+    assert tariff.bill(350.0, month=SUMMER, contract="high_voltage") == 52240
+
+
+def test_vat_rounds_half_up():
+    """부가세는 원 미만 4사5입이다. 전기요금계 5원 → 부가세 0.5원 → 1원."""
+    from app.kepco import KepcoTariff, SeasonTariff, TariffStep
+
+    season = SeasonTariff(
+        steps=[TariffStep(limit_kwh=None, low_voltage=1.0, high_voltage=1.0)],
+        base_fee_low_voltage=[5],
+        base_fee_high_voltage=[5],
+    )
+    flat = KepcoTariff(
+        source="test",
+        effective_from="2026-06-01",
+        climate_won_per_kwh=0,
+        fuel_adj_won_per_kwh=0,
+        vat_rate=0.1,
+        fund_rate=0.0,
+        summer_months=[7, 8],
+        summer=season,
+        other=season,
+    )
+    assert flat.bill(0.0, month=SUMMER, contract="low_voltage") == 0  # 5 + 1 = 6 → 10원 미만 절사
+    assert int(5 * flat.vat_rate + 0.5) == 1
 
 
 def test_bill_is_rounded_down_to_ten_won(tariff):

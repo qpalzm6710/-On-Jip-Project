@@ -325,6 +325,10 @@ export type HouseholdIn = {
   floor?: number | null;
   window_direction?: WindowDirection | null;
   building_id?: string | null;
+  meter_reading_day?: number | null;
+  bill_discount_won?: number | null;
+  last_bill_won?: number | null;
+  monthly_budget_won?: number | null;
 };
 
 export type HouseholdOut = {
@@ -344,6 +348,10 @@ export type HouseholdOut = {
   floor?: number | null;
   window_direction?: WindowDirection | null;
   building_id?: string | null;
+  meter_reading_day?: number | null;
+  bill_discount_won?: number | null;
+  last_bill_won?: number | null;
+  monthly_budget_won?: number | null;
 };
 
 export type HouseholdPatch = {
@@ -358,6 +366,10 @@ export type HouseholdPatch = {
   floor?: number | null;
   window_direction?: WindowDirection | null;
   building_id?: string | null;
+  meter_reading_day?: number | null;
+  bill_discount_won?: number | null;
+  last_bill_won?: number | null;
+  monthly_budget_won?: number | null;
 };
 
 export type HousingType = "apartment" | "row_multiplex" | "detached" | "officetel" | "other" | "unknown";
@@ -632,6 +644,26 @@ export type SunlightOut = {
   floor?: number | null;
   window_direction?: WindowDirection | null;
   days?: Array<SunDayOut>;
+};
+
+export type TariffPlanOut = {
+  tariff_source: string;
+  tariff_effective_from: string;
+  period_start: string;
+  period_end: string;
+  period_basis: "meter_day" | "calendar_month";
+  prorated: boolean;
+  contract_type: "low_voltage" | "high_voltage";
+  contract_basis: "household" | "assumed";
+  discount_won: number;
+  last_usage_kwh?: number | null;
+  last_usage_basis?: "entered_kwh" | "from_bill" | null;
+  budget_won?: number | null;
+  budget_kwh?: number | null;
+  budget_too_low?: boolean;
+  delta_kwh?: number | null;
+  delta_cooling_hours?: number | null;
+  delta_cooling_hours_per_day?: number | null;
 };
 
 export type ThermalLevel = "low" | "mid" | "high";

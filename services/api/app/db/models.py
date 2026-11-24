@@ -41,6 +41,11 @@ class Household(Base):
     floor: Mapped[int | None] = mapped_column(Integer)
     window_direction: Mapped[str | None] = mapped_column(String(2))
     building_id: Mapped[str | None] = mapped_column(String(40))
+    # D-053 요금 계산 입력. 모두 선택이며 NULL = 모름.
+    meter_reading_day: Mapped[int | None] = mapped_column(Integer)  # 검침일(1~31)
+    bill_discount_won: Mapped[int | None] = mapped_column(Integer)  # 고지서의 복지할인 금액
+    last_bill_won: Mapped[int | None] = mapped_column(Integer)  # 지난달 전기요금
+    monthly_budget_won: Mapped[int | None] = mapped_column(Integer)  # 이번 달 전기요금 목표
     # D-052 가구별 알림·환기 설정. NULL = 기본값(config)을 쓴다.
     notify_recommendation: Mapped[bool | None] = mapped_column(Boolean)  # 행동 권고 알림
     notify_living: Mapped[bool | None] = mapped_column(Boolean)  # 생활 카드 알림
