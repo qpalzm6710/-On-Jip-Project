@@ -176,6 +176,23 @@ class BuildingIndex:
                     seen[b.id] = b
         return list(seen.values())
 
+    def dongs(self) -> list[str]:
+        """건물 자료가 있는 동 이름(가나다순)."""
+        return sorted({b.dong for b in self._by_id.values() if b.dong})
+
+    def search(self, dong: str, query: str, limit: int) -> list[Building]:
+        """D-060: 위치 없이 찾기. 그 동에서 이름에 검색어가 들어간 건물(이름순)."""
+        needle = query.strip().casefold().replace(" ", "")
+        if not needle:
+            return []
+        found = [
+            b
+            for b in self._by_id.values()
+            if b.dong == dong and b.name and needle in b.name.casefold().replace(" ", "")
+        ]
+        found.sort(key=lambda b: (b.name, b.id))
+        return found[:limit]
+
     def candidates(self, lon: float, lat: float, radius_m: float, limit: int) -> list[Building]:
         """이 점을 품은 건물을 먼저, 그다음 가까운 순으로 돌려준다 (가입 때 고르게 한다)."""
         frame = LocalFrame(lon, lat)

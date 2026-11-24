@@ -81,6 +81,9 @@ class Settings(BaseSettings):
         default=REPO_ROOT / "config" / "living_v1.yaml", validation_alias="LIVING_PATH"
     )
     # D-037 제도 안내, D-038 우리 집 창 일조
+    consent_path: Path = Field(
+        default=REPO_ROOT / "config" / "consent_v1.yaml", validation_alias="CONSENT_PATH"
+    )
     benefits_path: Path = Field(
         default=REPO_ROOT / "config" / "benefits_v1.yaml", validation_alias="BENEFITS_PATH"
     )

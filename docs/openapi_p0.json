@@ -354,6 +354,73 @@
         }
       }
     },
+    "/api/v1/consent-document": {
+      "get": {
+        "tags": [
+          "accounts"
+        ],
+        "summary": "Get Consent Document",
+        "description": "동의 화면에 보일 내용(목적, 항목, 보유 기간, 거부 권리)과 버전. 로그인 전에도 볼 수 있다.",
+        "operationId": "get_consent_document_api_v1_consent_document_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsentDocument"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/account/delete": {
+      "post": {
+        "tags": [
+          "accounts"
+        ],
+        "summary": "Delete Account",
+        "description": "회원 탈퇴. 현재 비밀번호를 다시 확인한 뒤 계정·가구 정보·이용 기록을 바로 지운다.\n\n되돌릴 수 없다. 동의 문서의 '보유 기간: 탈퇴 시까지, 탈퇴하면 바로 지움'을 지키는 경로다.",
+        "operationId": "delete_account_api_v1_account_delete_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccountDeleteIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/consents": {
       "post": {
         "tags": [
@@ -1689,6 +1756,117 @@
         }
       }
     },
+    "/api/v1/buildings/dongs": {
+      "get": {
+        "tags": [
+          "guide"
+        ],
+        "summary": "List Building Dongs",
+        "description": "D-060: 건물 자료가 있는 동 목록. 위치 없이 건물을 찾을 때 먼저 동을 고른다.",
+        "operationId": "list_building_dongs_api_v1_buildings_dongs_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuildingDongsOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      }
+    },
+    "/api/v1/buildings/search": {
+      "get": {
+        "tags": [
+          "guide"
+        ],
+        "summary": "Search Buildings",
+        "description": "D-060: 위치를 쓰지 않고 동과 건물 이름으로 우리 건물 후보를 찾는다.",
+        "operationId": "search_buildings_api_v1_buildings_search_get",
+        "parameters": [
+          {
+            "name": "dong",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 20,
+              "title": "Dong"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 40,
+              "title": "Q"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuildingLookupOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/sunlight": {
       "get": {
         "tags": [
@@ -1806,6 +1984,21 @@
   },
   "components": {
     "schemas": {
+      "AccountDeleteIn": {
+        "properties": {
+          "password": {
+            "type": "string",
+            "maxLength": 72,
+            "minLength": 1,
+            "title": "Password"
+          }
+        },
+        "type": "object",
+        "required": [
+          "password"
+        ],
+        "title": "AccountDeleteIn"
+      },
       "AccountIn": {
         "properties": {
           "login_id": {
@@ -2562,6 +2755,27 @@
         ],
         "title": "BenefitsOut"
       },
+      "BuildingDongsOut": {
+        "properties": {
+          "pilot_area": {
+            "type": "string",
+            "title": "Pilot Area"
+          },
+          "dongs": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Dongs"
+          }
+        },
+        "type": "object",
+        "required": [
+          "pilot_area",
+          "dongs"
+        ],
+        "title": "BuildingDongsOut"
+      },
       "BuildingLookupIn": {
         "properties": {
           "lat": {
@@ -2863,6 +3077,110 @@
         ],
         "title": "ComfortOut"
       },
+      "ConsentDocument": {
+        "properties": {
+          "version": {
+            "type": "string",
+            "maxLength": 32,
+            "minLength": 1,
+            "title": "Version"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "final"
+            ],
+            "title": "Status"
+          },
+          "purposes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Purposes"
+          },
+          "required_items": {
+            "items": {
+              "$ref": "#/components/schemas/ConsentItem"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Required Items"
+          },
+          "optional_items": {
+            "items": {
+              "$ref": "#/components/schemas/ConsentItem"
+            },
+            "type": "array",
+            "title": "Optional Items",
+            "default": []
+          },
+          "not_collected": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Not Collected",
+            "default": []
+          },
+          "location_use": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LocationUse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "retention": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Retention"
+          },
+          "refusal": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Refusal"
+          },
+          "controller": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Controller"
+          },
+          "privacy_officer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Privacy Officer"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "version",
+          "status",
+          "purposes",
+          "required_items",
+          "retention",
+          "refusal"
+        ],
+        "title": "ConsentDocument",
+        "description": "동의를 받을 때 알려야 하는 네 가지(목적, 항목, 보유 기간, 거부 권리)와 버전."
+      },
       "ConsentIn": {
         "properties": {
           "kind": {
@@ -2886,6 +3204,32 @@
           "agreed"
         ],
         "title": "ConsentIn"
+      },
+      "ConsentItem": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Name"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "ConsentItem"
       },
       "ConsentKind": {
         "type": "string",
@@ -4535,6 +4879,35 @@
         ],
         "title": "LivingCardOut",
         "description": "생활 카드 (D-033). 4단계 권고와 별개인 참고 안내다.\n\n기준이 확정본에 없는 가정값이므로 화면은 카드마다 '시범 기준'을 밝힌다."
+      },
+      "LocationUse": {
+        "properties": {
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Description"
+          },
+          "stored": {
+            "type": "boolean",
+            "title": "Stored"
+          },
+          "legal_review": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "done"
+            ],
+            "title": "Legal Review"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "description",
+          "stored",
+          "legal_review"
+        ],
+        "title": "LocationUse"
       },
       "MetaOut": {
         "properties": {

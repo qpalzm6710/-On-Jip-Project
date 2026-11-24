@@ -663,6 +663,10 @@ class PasswordResetConfirmIn(BaseModel):
     new_password: str = Field(min_length=1, max_length=72)
 
 
+class AccountDeleteIn(BaseModel):
+    password: str = Field(min_length=1, max_length=72)  # 본인 확인용 현재 비밀번호
+
+
 class ConsentKind(StrEnum):
     PRIVACY = "privacy"  # 개인정보 수집·이용
     NOTIFY = "notify"  # 알림 수신
@@ -898,6 +902,11 @@ class BuildingLookupIn(BaseModel):
 class BuildingLookupOut(BaseModel):
     pilot_area: str  # 건물 자료가 있는 시범 범위
     items: list[BuildingOut]  # 이 점을 품은 건물 먼저, 그다음 가까운 순
+
+
+class BuildingDongsOut(BaseModel):
+    pilot_area: str
+    dongs: list[str]
 
 
 class SunIntervalOut(BaseModel):

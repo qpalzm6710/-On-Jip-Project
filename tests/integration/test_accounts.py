@@ -67,7 +67,8 @@ def sign_up(client, body=None, email=EMAIL):
     return body
 
 
-def agree(client, kind="privacy", agreed=True, version="v1"):
+def agree(client, kind="privacy", agreed=True, version=None):
+    version = version or client.get("/api/v1/consent-document").json()["version"]
     result = client.post(
         "/api/v1/consents", json={"kind": kind, "version": version, "agreed": agreed}
     )
@@ -383,3 +384,115 @@ def test_email_can_be_changed_with_the_current_password(harness):
         == 401
     )
     assert client.put("/api/v1/account/email", json={**change, "email": "nope"}).status_code == 422
+
+
+# ---------- D-060 동의 문서, 탈퇴, 위치 없이 건물 찾기 ----------
+
+
+def test_consent_document_states_the_four_required_notices(harness):
+    make, _ = harness
+    client, app = make()
+    document = client.get("/api/v1/consent-document")  # 로그인 전에도 볼 수 있다
+    assert document.status_code == 200
+    body = document.json()
+    assert body["version"] == app.state.consent_document.version
+    assert body["purposes"] and body["required_items"] and body["retention"] and body["refusal"]
+    names = " ".join(item["name"] for item in body["required_items"])
+    assert "이메일" in names and "아이디" in names  # 서버가 실제로 받는 항목이 빠지지 않는다
+    # 정해지지 않은 값은 지어내지 않는다.
+    assert body["status"] == "draft"
+    assert body["controller"] is None and body["privacy_officer"] is None
+    assert body["location_use"]["stored"] is False
+
+
+def test_privacy_consent_must_be_for_the_current_document(harness):
+    make, now = harness
+    client, _ = make()
+    sign_up(client)
+    stale = {"kind": "privacy", "version": "draft-0", "agreed": True}
+    assert client.post("/api/v1/consents", json=stale).status_code == 409
+    assert client.post("/api/v1/households", json=HOUSEHOLD).status_code == 403
+    # 철회와 알림 선택은 문서 버전과 상관없이 기록한다.
+    assert client.post("/api/v1/consents", json={**stale, "agreed": False}).status_code == 201
+    assert client.post("/api/v1/consents", json={**stale, "kind": "notify"}).status_code == 201
+    now[0] += timedelta(minutes=1)  # 철회 뒤에 다시 동의한다
+    agree(client)
+    assert client.post("/api/v1/households", json=HOUSEHOLD).status_code == 201
+
+
+def test_deleting_the_account_erases_everything_of_that_household_only(harness):
+    from app.db import models
+
+    make, _ = harness
+    client, app = make()
+    body = sign_up(client)
+    agree(client)
+    agree(client, kind="notify")
+    client.post("/api/v1/households", json=HOUSEHOLD)
+    assert (
+        client.post("/api/v1/indoor-observations", json={"temperature_c": 27.0}).status_code == 201
+    )
+    recommendation = client.get("/api/v1/home").json()["recommendation"]["recommendation_id"]
+    feedback = {
+        "feeling": "hot",
+        "recommendation_id": recommendation,
+        "idempotency_key": f"{recommendation}:comfort:hot",
+    }
+    assert client.post("/api/v1/comfort-feedback", json=feedback).status_code == 201
+    client.patch("/api/v1/preferences", json={"vent_start_c": 25.5})
+
+    neighbour, _ = make()  # 지우면 안 되는 다른 가구
+    sign_up(neighbour, credentials("neighbour_1"))
+    agree(neighbour)
+    neighbour.post("/api/v1/households", json=HOUSEHOLD)
+    neighbour.post("/api/v1/indoor-observations", json={"temperature_c": 26.0})
+    neighbour.get("/api/v1/home")
+
+    wrong = client.post("/api/v1/account/delete", json={"password": "x" * 12})
+    assert wrong.status_code == 401
+    assert (
+        client.post("/api/v1/account/delete", json={"password": body["password"]}).status_code
+        == 204
+    )
+    assert client.get("/api/v1/account").status_code == 401
+    assert client.get("/api/v1/households/current").status_code == 401
+    assert client.post("/api/v1/login", json=body).status_code == 401  # 계정이 없다
+    with app.state.session_factory() as db:
+        counts = {
+            model.__tablename__: len(db.scalars(select(model)).all())
+            for model in (
+                models.Account,
+                models.Household,
+                models.ConsentRecord,
+                models.IndoorObservation,
+                models.RecommendationRow,
+                models.EnvironmentSnapshotRow,
+                models.ComfortFeedback,
+                models.PreferenceEvent,
+            )
+        }
+    # 남은 것은 이웃 가구의 것뿐이다.
+    assert counts == {
+        "accounts": 1,
+        "households": 1,
+        "consent_records": 1,
+        "indoor_observations": 1,
+        "recommendations": 1,
+        "environment_snapshots": 1,
+        "comfort_feedback": 0,
+        "preference_events": 0,
+    }
+    assert neighbour.get("/api/v1/households/current").status_code == 200
+    # 같은 아이디로 다시 가입할 수 있다.
+    assert client.post("/api/v1/accounts", json={**body, "email": EMAIL}).status_code == 201
+
+
+def test_account_without_a_household_can_be_deleted(harness):
+    make, _ = harness
+    client, _ = make()
+    body = sign_up(client)
+    assert (
+        client.post("/api/v1/account/delete", json={"password": body["password"]}).status_code
+        == 204
+    )
+    assert client.post("/api/v1/login", json=body).status_code == 401

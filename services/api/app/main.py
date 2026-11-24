@@ -15,6 +15,7 @@ from starlette.exceptions import HTTPException
 
 from app import indoor_estimate
 from app.benefits import load_benefits_config
+from app.consent import load_consent_document
 from app.db.recorder import DatabaseCallRecorder
 from app.db.session import create_database
 from app.domain.enums import Mode
@@ -202,6 +203,7 @@ def create_app(settings: Settings | None = None, *, deps_overrides=None) -> Fast
     state.notify_config = notify_config
     state.living_config = living_config
     state.benefits_config = benefits_config
+    state.consent_document = load_consent_document(settings.consent_path)
     state.sunlight_config = sunlight_config
     state.building_index = building_index
     # D-051: 실내온도 예측식. 파일이 없으면 추정 기능만 꺼지고 서버는 그대로 동작한다.

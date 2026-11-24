@@ -9,14 +9,31 @@ from datetime import timedelta
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, Request, Response, status
-from sqlalchemy import select
+from sqlalchemy import delete, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app import accounts, participation
-from app.db.models import Account, ConsentRecord, PasswordReset
+from app.consent import ConsentDocument
+from app.db.models import (
+    Account,
+    ActionEvent,
+    ComfortFeedback,
+    ConsentRecord,
+    EnvironmentSnapshotRow,
+    Household,
+    IndoorObservation,
+    LivingCardEvent,
+    NotificationEvent,
+    ParticipationCode,
+    PasswordReset,
+    PreferenceEvent,
+    PushSubscription,
+    RecommendationRow,
+)
 from app.db.models import Session as SessionRow
 from app.domain.api import (
+    AccountDeleteIn,
     AccountIn,
     AccountOut,
     ConsentIn,
@@ -289,6 +306,59 @@ def confirm_password_reset(body: PasswordResetConfirmIn, request: Request, db: S
     db.commit()
 
 
+@router.get("/consent-document", response_model=ConsentDocument)
+def get_consent_document(request: Request):
+    """동의 화면에 보일 내용(목적, 항목, 보유 기간, 거부 권리)과 버전. 로그인 전에도 볼 수 있다."""
+    return request.app.state.consent_document
+
+
+def erase_account(db, account) -> None:
+    """D-060 탈퇴: 계정과 그 가구의 기록을 모두 지운다. 다른 가구의 기록은 건드리지 않는다."""
+    household_id = account.household_id
+    if household_id is not None:
+        for model in (ActionEvent, ComfortFeedback, NotificationEvent):
+            db.execute(delete(model).where(model.household_id == household_id))
+        for model in (
+            RecommendationRow,
+            IndoorObservation,
+            EnvironmentSnapshotRow,
+            PushSubscription,
+            LivingCardEvent,
+            PreferenceEvent,
+        ):
+            db.execute(delete(model).where(model.household_id == household_id))
+        db.execute(delete(SessionRow).where(SessionRow.household_id == household_id))
+        db.execute(delete(ParticipationCode).where(ParticipationCode.household_id == household_id))
+    db.execute(delete(SessionRow).where(SessionRow.account_id == account.id))
+    db.execute(delete(PasswordReset).where(PasswordReset.account_id == account.id))
+    db.execute(delete(ConsentRecord).where(ConsentRecord.account_id == account.id))
+    db.execute(update(Account).where(Account.id == account.id).values(household_id=None))
+    db.execute(delete(Account).where(Account.id == account.id))
+    if household_id is not None:
+        db.execute(delete(Household).where(Household.id == household_id))
+
+
+@router.post(
+    "/account/delete",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses={401: {"model": ErrorResponse}},
+)
+def delete_account(
+    body: AccountDeleteIn, request: Request, response: Response, db: Session = DB_DEP
+):
+    """회원 탈퇴. 현재 비밀번호를 다시 확인한 뒤 계정·가구 정보·이용 기록을 바로 지운다.
+
+    되돌릴 수 없다. 동의 문서의 '보유 기간: 탈퇴 시까지, 탈퇴하면 바로 지움'을 지키는 경로다.
+    """
+    account = _require_account(request, db)
+    if not accounts.verify_password(body.password, account.password_hash):
+        fail(401, "비밀번호가 맞지 않아요.")
+    erase_account(db, account)
+    db.commit()
+    response.delete_cookie(HOUSEHOLD_COOKIE)
+    response.delete_cookie(ACCOUNT_COOKIE)
+
+
 @router.post(
     "/consents",
     response_model=ConsentOut,
@@ -298,6 +368,10 @@ def confirm_password_reset(body: PasswordResetConfirmIn, request: Request, db: S
 def record_consent(body: ConsentIn, request: Request, db: Session = DB_DEP):
     """동의·철회를 한 줄씩 쌓는다. 응답의 created_at이 화면에 보일 처리 일시다."""
     account = _require_account(request, db)
+    current = request.app.state.consent_document.version
+    if body.kind.value == "privacy" and body.agreed and body.version != current:
+        # 화면이 옛 문서를 보여 주고 받은 동의다. 지금 문서를 다시 보여 주고 받아야 한다.
+        fail(409, "동의 내용이 바뀌었어요. 다시 확인해 주세요.")
     row = ConsentRecord(
         id=str(uuid4()),
         account_id=account.id,

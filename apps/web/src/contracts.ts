@@ -1,4 +1,8 @@
 // Generated from docs/openapi_p0.json. Run npm run types.
+export type AccountDeleteIn = {
+  password: string;
+};
+
 export type AccountIn = {
   login_id: string;
   password: string;
@@ -136,6 +140,11 @@ export type BenefitsOut = {
   items: Array<BenefitOut>;
 };
 
+export type BuildingDongsOut = {
+  pilot_area: string;
+  dongs: Array<string>;
+};
+
 export type BuildingLookupIn = {
   lat: number;
   lon: number;
@@ -186,10 +195,29 @@ export type ComfortOut = {
   duplicate: boolean;
 };
 
+export type ConsentDocument = {
+  version: string;
+  status: "draft" | "final";
+  purposes: Array<string>;
+  required_items: Array<ConsentItem>;
+  optional_items?: Array<ConsentItem>;
+  not_collected?: Array<string>;
+  location_use?: LocationUse | null;
+  retention: string;
+  refusal: string;
+  controller?: string | null;
+  privacy_officer?: string | null;
+};
+
 export type ConsentIn = {
   kind: ConsentKind;
   version: string;
   agreed: boolean;
+};
+
+export type ConsentItem = {
+  name: string;
+  note?: string | null;
 };
 
 export type ConsentKind = "privacy" | "notify";
@@ -443,6 +471,12 @@ export type LivingCardOut = {
   basis: Array<string>;
   respondable?: boolean;
   done_today?: boolean;
+};
+
+export type LocationUse = {
+  description: string;
+  stored: boolean;
+  legal_review: "pending" | "done";
 };
 
 export type MetaOut = {
