@@ -130,6 +130,7 @@ def evaluate(
     now: datetime,
     demo_flags: DemoFlags | None = None,
     comfort: ComfortContext | None = None,
+    estimate=None,
 ) -> RecommendationDraft:
     """Only valid observations confirm conditions, except the [4단계] life-safety guardrail.
 
@@ -298,6 +299,43 @@ def evaluate(
         elif valid[K.TEMP_C] <= indoor_c - rules.ventilate_temp_margin_c:
             can_ventilate = True
 
+    # ── D-051 추정 실내온도로 보는 [1단계] 환기·[2단계] 열기 차단 ─────────────────
+    # 직접 입력한 집 안 온도가 없을 때만 쓴다. 추정의 낮은 쪽으로 환기 필요를, 높은 쪽으로 열기
+    # 차단을 봐서 틀리더라도 권하지 않는 쪽으로 틀린다. [3·4단계]는 추정으로 판단하지 않는다.
+    # 집 안 습도를 모르므로 습도 조건은 확정본의 외기 습도 상한을 쓴다.
+    est_cfg = rules.indoor_estimate
+    est_ventilate = est_block_heat = False
+    if (
+        estimate is not None
+        and est_cfg is not None
+        and est_cfg.enabled
+        and not indoor_ok
+        and outdoor_complete
+        and not hazards
+    ):
+        low = estimate.low(est_cfg.extra_margin_c)
+        high = estimate.high(est_cfg.extra_margin_c)
+        outdoor_c = valid[K.TEMP_C]
+        if (
+            low >= vent_start_c
+            and humidity is not None
+            and 0 < humidity < rules.ventilate_humidity_max_pct
+            and outdoor_c <= low - rules.ventilate_temp_margin_c
+        ):
+            est_ventilate = True
+        elif (
+            low >= rules.ventilate_indoor_min_c and outdoor_c >= high + rules.heat_ingress_margin_c
+        ):
+            est_block_heat = True
+
+    def estimated(action_withheld: bool):
+        """추정으로 안내할 때: '집 안 상태 모름' 사유를 '추정으로 판단'으로 바꾼다."""
+        for code in (R.INDOOR_STATE_UNKNOWN, R.INDOOR_STALE, R.REQUIRED_DATA_STALE):
+            while code in reasons:
+                reasons.remove(code)
+        if not action_withheld and A.VENTILATE in withheld:
+            withheld.remove(A.VENTILATE)
+
     # [3단계] 필수 냉방: 자연 환기로 해결되지 않고 주의 임계선에 도달한 경우.
     # 환기 가능 여부를 확인하려면 외기 자료가 있어야 한다(D-012: 환기 가능하면 환기 우선).
     cooling_required = (
@@ -361,6 +399,19 @@ def evaluate(
             (R.OUTDOOR_COOLER,),
         )
 
+    if est_ventilate:
+        estimated(action_withheld=False)
+        return draft(
+            A.VENTILATE,
+            O.ADVICE,
+            "창문을 열어 환기해 보세요",
+            "지금은 바깥이 집 안보다 시원할 것으로 보여요. 비·먼지·바람 조건도 괜찮아요. "
+            "창문을 열어 요금 걱정 없이 열기를 식혀 보세요. "
+            "집 안 온도는 재지 않고 추정한 값이라, 온도를 입력하면 더 정확하게 안내해요.",
+            (R.OUTDOOR_COOLER, R.INDOOR_ESTIMATED),
+            ("집 안 온도를 입력하면 더 정확해요.",),
+        )
+
     # ── [3단계] 필수 냉방 가동 (주의 임계선) ────────────────────────────────
     if cooling_required:
         if no_cooling:
@@ -402,6 +453,20 @@ def evaluate(
             "창문을 닫고 커튼을 쳐서 열기를 막아 주세요.",
             (R.HEAT_INGRESS,),
             ("집 안이 더워지면 알려 주세요.",),
+        )
+
+    # 체감 '더워요'가 있으면 그 답을 따르는 안내가 먼저다(추정보다 거주자의 답이 앞선다).
+    if est_block_heat and not hvac:
+        estimated(action_withheld=True)
+        return draft(
+            A.BLOCK_HEAT,
+            O.ADVICE,
+            "창문을 닫고 햇빛을 가려 주세요",
+            "지금은 바깥이 집 안보다 더울 것으로 보여요. 창문을 열면 열기가 들어와요. "
+            "창문을 닫고 커튼을 쳐서 열기를 막아 주세요. "
+            "집 안 온도는 재지 않고 추정한 값이에요.",
+            (R.HEAT_INGRESS, R.INDOOR_ESTIMATED),
+            ("집 안이 더워지면 알려 주세요.", "집 안 온도를 입력하면 더 정확해요."),
         )
 
     if hvac:

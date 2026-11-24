@@ -176,6 +176,7 @@ class ForecastHourOut(BaseModel):
     humidity_pct: float | None = None
     pty: float | None = None
     wind_ms: float | None = None
+    sky: float | None = None  # 하늘상태 코드 (1 맑음, 3 구름많음, 4 흐림)
 
 
 class ForecastOut(BaseModel):
@@ -348,6 +349,8 @@ class HomeResponse(BaseModel):
     region_context: RegionContextOut
     # D-048: 계절별 환기 시작 온도의 근거. 자료가 없거나 이 동네에 지점이 없으면 null.
     comfort_band: ComfortBandOut | None = None
+    # D-051: 추정 실내 열환경 수준. 추정 온도 숫자는 싣지 않는다. 기능이 꺼져 있으면 null.
+    indoor_thermal: "IndoorThermalOut | None" = None
     notices: list[Notice]
     rule_version: str
     my_responses: MyResponses  # this household's answers to the current recommendation
@@ -466,6 +469,30 @@ class ParticipationCodeIn(BaseModel):
     """6 letters/digits. Lower case, spaces and hyphens are accepted and normalised."""
 
     code: str = Field(max_length=32)
+
+
+# ---------- indoor thermal level (D-051, F-013) ----------
+
+
+class ThermalLevel(StrEnum):
+    LOW = "low"
+    MID = "mid"
+    HIGH = "high"
+
+
+class IndoorThermalOut(BaseModel):
+    """EnergyPlus 예측식으로 추정한 집 안 열환경 수준. 추정 온도는 숫자로 내보내지 않는다."""
+
+    valid: bool
+    model_version: str
+    scenario: str  # 추정이 가정한 생활 조건 (예: NOAC_NIGHTVENT = 냉방 없음·밤에 창 열기)
+    current: ThermalLevel | None = None
+    # 계산하지 못한 사유: OUT_OF_SEASON | INSUFFICIENT_HISTORY | UNSUPPORTED_BUILDING |
+    # INPUT_MISSING | UNSUPPORTED_REGION
+    reason: str | None = None
+    inputs_used: list[str] = Field(default_factory=list)
+    # 이 추정이 지금 안내(환기·열기 차단)에 쓰였는가. 직접 입력한 집 안 온도가 있으면 false다.
+    used_for_advice: bool = False
 
 
 # ---------- accounts and consent (D-050) ----------

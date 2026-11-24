@@ -4,9 +4,10 @@ from uuid import uuid4
 
 from fastapi import APIRouter, Depends, Request
 from sqlalchemy import exists, or_, select
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from app import benefits, living
+from app import benefits, indoor_estimate, living
 from app.context import builder
 from app.db.models import (
     ActionEvent,
@@ -23,6 +24,7 @@ from app.domain.api import (
     ForecastOut,
     HomeResponse,
     IndoorOut,
+    IndoorThermalOut,
     LivingCardOut,
     MetaOut,
     MyResponses,
@@ -176,6 +178,22 @@ def comfort_band_out(snapshot, rules):
     )
 
 
+def indoor_thermal_out(thermal, recommendation, rules):
+    """D-051: 추정 실내 열환경 수준. 추정 온도 숫자는 내보내지 않는다."""
+    if thermal is None:
+        return None
+    estimate = thermal.estimate
+    return IndoorThermalOut(
+        valid=estimate is not None,
+        model_version=indoor_estimate.MODEL_VERSION,
+        scenario=rules.indoor_estimate.scenario,
+        current=indoor_estimate.level(estimate, rules) if estimate else None,
+        reason=thermal.reason,
+        inputs_used=indoor_estimate.INPUTS_USED if estimate else [],
+        used_for_advice="INDOOR_ESTIMATED" in (recommendation.reason_codes or []),
+    )
+
+
 def observation_signature(values):
     return sorted((key, item.get("observed_at"), item["quality"]) for key, item in values.items())
 
@@ -266,13 +284,37 @@ async def resolve_recommendation(state, db, household, now, *, persist=True):
     stored_values = dict(values)
     if snapshot.outdoor_mean_7d is not None:
         stored_values["outdoor_mean_7d_c"] = snapshot.outdoor_mean_7d.model_dump(mode="json")
+    # D-051: 외기 시간 기록을 쌓고, 직접 입력한 집 안 온도가 없을 때 쓸 추정값을 계산한다.
+    thermal = None
+    try:
+        indoor_estimate.record_outdoor(db, snapshot, region, now)
+        db.commit()
+    except SQLAlchemyError:  # 같은 시간을 두 요청이 동시에 쓴 경우 등. 기록은 다음 기회에 쌓인다.
+        db.rollback()
+    if mode == Mode.LIVE:
+        thermal = indoor_estimate.estimate_now(db, state, household, region, now)
+    estimate = thermal.estimate if thermal else None
+    if estimate is not None:
+        # 권고가 참조하는 스냅숏에 판단 근거로 남긴다(AGENTS.md 5). 화면의 바깥 값에는 넣지 않는다.
+        stored_values["indoor_estimate"] = {
+            "value": estimate.value_c,
+            "plus_minus": estimate.plus_minus_c,
+            "unit": "℃",
+            "source": f"onjip.indoor_model.{indoor_estimate.MODEL_VERSION}",
+            "scenario": estimate.scenario,
+            "observed_at": estimate.hour_utc.isoformat(),
+            "quality": "valid",
+            "mode": mode,
+        }
     comfort_ctx = comfort_context(db, household, state.rules, now)
     comfort_json = comfort_ctx.model_dump(mode="json")
     previous = latest(db, RecommendationRow, household, RecommendationRow.created_at)
 
     def evaluate():
         flags = scenario.flags if mode == Mode.DEMO else None
-        return engine.evaluate(snapshot, indoor, state.rules, now, flags, comfort=comfort_ctx)
+        return engine.evaluate(
+            snapshot, indoor, state.rules, now, flags, comfort=comfort_ctx, estimate=estimate
+        )
 
     draft = None
     reuse = False
@@ -359,6 +401,7 @@ async def resolve_recommendation(state, db, household, now, *, persist=True):
         indoor=indoor,
         comfort=comfort_ctx,
         scenario=scenario,
+        thermal=thermal,
     )
 
 
@@ -469,6 +512,7 @@ async def get_home(request: Request, household: Household = HOUSEHOLD_DEP, db: S
         ),
         indoor=indoor_out,
         comfort_band=comfort_band_out(snapshot, state.rules),
+        indoor_thermal=indoor_thermal_out(resolved.thermal, recommendation, state.rules),
         region_context=RegionContextOut(
             status=region_status,
             display_text="지역 열환경 자료 준비 중" if not context else "우리 동네 더위 강도",

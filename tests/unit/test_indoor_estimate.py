@@ -1,0 +1,244 @@
+"""D-051: 추정 실내온도로 보는 환기·열기 차단 판단, 외기 시간 기록, 가구 → 모델 조건."""
+
+from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
+
+import pytest
+from app import indoor_estimate as ie
+from app.db.models import Base, OutdoorHourly
+from app.domain.enums import ActionCode as A
+from app.domain.enums import EnvKey as K
+from app.domain.enums import Mode
+from app.domain.enums import ReasonCode as R
+from app.domain.recommendation import ComfortContext
+from app.rules.engine import evaluate
+from sqlalchemy import create_engine, select
+from sqlalchemy.orm import sessionmaker
+from test_rules_wp4 import NOW, change, indoor, rules, snapshot  # noqa: F401
+
+HOUR = datetime(2026, 8, 5, 12, 0, tzinfo=UTC)  # 한국 시간 8월 5일 21시
+GRID = SimpleNamespace(nx=60, ny=121)
+
+
+def est(value, plus_minus=0.5):
+    return ie.IndoorEstimate(value, plus_minus, "NOAC_NIGHTVENT", HOUR)
+
+
+def outdoor(snapshot, temp, humidity=60.0):  # noqa: F811
+    change(snapshot, K.TEMP_C, value=temp)
+    change(snapshot, K.HUMIDITY_PCT, value=humidity)
+
+
+# ---------- 판단 ----------
+
+
+def test_estimate_ventilates_without_showing_a_number(snapshot, rules):  # noqa: F811
+    """추정 29℃(낮은 쪽 27.5℃), 바깥 24℃ → 환기. 문구에 추정 온도 숫자가 없다."""
+    outdoor(snapshot, 24.0)
+    result = evaluate(snapshot, None, rules, NOW, estimate=est(29.0))
+    assert result.action_code == A.VENTILATE
+    assert R.INDOOR_ESTIMATED in result.reason_codes and R.OUTDOOR_COOLER in result.reason_codes
+    assert R.INDOOR_STATE_UNKNOWN not in result.reason_codes
+    assert A.VENTILATE not in result.withheld
+    assert "29" not in result.message and "27.5" not in result.message
+    assert "추정" in result.message
+
+
+def test_uncertainty_margin_is_applied_to_the_safe_side(snapshot, rules):  # noqa: F811
+    """추정 27℃는 낮은 쪽이 25.5℃라 환기 시작 온도(26℃)에 못 미친다 → 환기를 권하지 않는다."""
+    outdoor(snapshot, 22.0)
+    result = evaluate(snapshot, None, rules, NOW, estimate=est(27.0))
+    assert result.action_code != A.VENTILATE
+    assert R.INDOOR_ESTIMATED not in result.reason_codes
+
+
+def test_outdoor_must_be_cooler_than_the_low_side(snapshot, rules):  # noqa: F811
+    """낮은 쪽 27.5℃에서 1.5℃ 이상 시원해야 한다. 바깥 26.5℃는 모자란다."""
+    outdoor(snapshot, 26.5)
+    assert evaluate(snapshot, None, rules, NOW, estimate=est(29.0)).action_code != A.VENTILATE
+
+
+def test_humid_outdoor_air_blocks_estimated_ventilation(snapshot, rules):  # noqa: F811
+    outdoor(snapshot, 24.0, humidity=rules.ventilate_humidity_max_pct)
+    assert evaluate(snapshot, None, rules, NOW, estimate=est(29.0)).action_code != A.VENTILATE
+
+
+def test_rain_blocks_estimated_ventilation(snapshot, rules):  # noqa: F811
+    outdoor(snapshot, 24.0)
+    change(snapshot, K.PTY, value=1)
+    result = evaluate(snapshot, None, rules, NOW, estimate=est(29.0))
+    assert result.action_code != A.VENTILATE and R.INDOOR_ESTIMATED not in result.reason_codes
+
+
+def test_estimate_blocks_heat_when_outdoor_is_hotter(snapshot, rules):  # noqa: F811
+    """추정 29℃(높은 쪽 30.5℃), 바깥 32℃ → 열기 차단."""
+    outdoor(snapshot, 32.0)
+    result = evaluate(snapshot, None, rules, NOW, estimate=est(29.0))
+    assert result.action_code == A.BLOCK_HEAT
+    assert R.INDOOR_ESTIMATED in result.reason_codes
+    assert A.VENTILATE in result.withheld
+
+
+@pytest.mark.parametrize("value", [31.0, 36.0])
+def test_estimate_never_triggers_cooling_or_the_guardrail(snapshot, rules, value):  # noqa: F811
+    """추정이 28℃·30℃를 넘어도 냉방·위험 안내는 하지 않는다(직접 입력한 온도로만 한다)."""
+    outdoor(snapshot, value)  # 바깥과 비슷해 환기도 열기 차단도 성립하지 않는다
+    result = evaluate(snapshot, None, rules, NOW, estimate=est(value))
+    assert result.action_code not in (A.USE_COOLING, A.HEAT_WARNING)
+    assert R.HEAT_RISK_GUARDRAIL not in result.reason_codes
+    assert R.COOLING_REQUIRED not in result.reason_codes
+
+
+def test_measured_indoor_wins_over_the_estimate(snapshot, indoor, rules):  # noqa: F811
+    """직접 입력한 온도가 있으면 추정은 쓰지 않는다."""
+    indoor.temperature_c = 24.0  # 실측은 선선하다
+    outdoor(snapshot, 20.0)
+    result = evaluate(snapshot, indoor, rules, NOW, estimate=est(30.0))
+    assert result.action_code != A.VENTILATE
+    assert R.INDOOR_ESTIMATED not in result.reason_codes
+
+
+def test_hot_answer_comes_before_estimated_block_heat(snapshot, rules):  # noqa: F811
+    outdoor(snapshot, 32.0)
+    comfort = ComfortContext(feeling="hot", has_cooling="yes", heating_type="unknown")
+    result = evaluate(snapshot, None, rules, NOW, comfort=comfort, estimate=est(29.0))
+    assert result.action_code == A.USE_COOLING and R.COMFORT_HOT in result.reason_codes
+
+
+def test_disabled_config_ignores_the_estimate(snapshot, rules):  # noqa: F811
+    outdoor(snapshot, 24.0)
+    off = rules.model_copy(
+        update={"indoor_estimate": rules.indoor_estimate.model_copy(update={"enabled": False})}
+    )
+    assert evaluate(snapshot, None, off, NOW, estimate=est(29.0)).action_code != A.VENTILATE
+
+
+def test_level_uses_existing_thresholds(rules):  # noqa: F811
+    assert [ie.level(est(v), rules) for v in (25.9, 26.0, 27.9, 28.0)] == [
+        "low",
+        "mid",
+        "mid",
+        "high",
+    ]
+
+
+# ---------- 가구 정보 → 모델 조건 ----------
+
+
+def building(floors=15, year=1998):
+    return SimpleNamespace(get=lambda _id: SimpleNamespace(floors=floors, approval_year=year))
+
+
+def home(**over):
+    base = dict(housing_type="apartment", floor=8, window_direction="SE", building_id="B1")
+    return SimpleNamespace(**{**base, **over})
+
+
+def test_model_inputs():
+    assert ie.model_inputs(home(), building()) == (("B", "middle", "S"), None)
+    assert ie.model_inputs(home(floor=15, window_direction="NW"), building()) == (
+        ("B", "top", "W"),
+        None,
+    )
+
+
+@pytest.mark.parametrize(
+    ("over", "reason"),
+    [
+        ({"housing_type": "row_multiplex"}, "UNSUPPORTED_BUILDING"),
+        ({"floor": 1}, "UNSUPPORTED_BUILDING"),
+        ({"floor": 0}, "UNSUPPORTED_BUILDING"),
+        ({"floor": 16}, "UNSUPPORTED_BUILDING"),
+        ({"floor": None}, "INPUT_MISSING"),
+        ({"window_direction": None}, "INPUT_MISSING"),
+        ({"building_id": None}, "INPUT_MISSING"),
+    ],
+)
+def test_model_inputs_refuses(over, reason):
+    assert ie.model_inputs(home(**over), building()) == (None, reason)
+
+
+def test_building_without_year_is_input_missing():
+    assert ie.model_inputs(home(), building(year=None)) == (None, "INPUT_MISSING")
+
+
+# ---------- 외기 시간 기록 ----------
+
+
+@pytest.fixture
+def db():
+    engine = create_engine("sqlite://")
+    Base.metadata.create_all(engine)
+    with sessionmaker(engine)() as session:
+        yield session
+    engine.dispose()
+
+
+def fill(db, start, count, *, skip=(), sky=1):
+    for k in range(count):
+        if k in skip:
+            continue
+        db.add(
+            OutdoorHourly(
+                id=f"h{k}",
+                mode="live",
+                nx=60,
+                ny=121,
+                hour_utc=start + timedelta(hours=k),
+                temp_c=25.0 + (k % 24) * 0.2,
+                sky=sky,
+                updated_at=start,
+            )
+        )
+    db.commit()
+
+
+def test_history_needs_73_hours(db):
+    start = HOUR - timedelta(hours=72)
+    fill(db, start, 73)
+    history = ie.load_history(db, "live", 60, 121, HOUR + timedelta(minutes=30), max_gap_h=3)
+    assert len(history) == 73
+    assert (history[-1].month, history[-1].day, history[-1].hour) == (8, 5, 21)  # 한국 시간
+    assert history[0].cloud_tenths == 1.0
+    assert ie.load_history(db, "live", 61, 121, HOUR, max_gap_h=3) is None  # 다른 격자
+
+
+def test_short_gaps_are_filled_long_gaps_are_not(db):
+    start = HOUR - timedelta(hours=72)
+    fill(db, start, 73, skip=(10, 11, 12))
+    history = ie.load_history(db, "live", 60, 121, HOUR, max_gap_h=3)
+    assert history is not None and history[11].temp_c == pytest.approx(27.2)  # 양옆 값 사이
+    assert ie.load_history(db, "live", 60, 121, HOUR, max_gap_h=2) is None
+
+
+def test_missing_latest_hour_is_not_extrapolated(db):
+    fill(db, HOUR - timedelta(hours=72), 72)  # 지금 시각의 값이 없다
+    assert ie.load_history(db, "live", 60, 121, HOUR, max_gap_h=3) is None
+
+
+def test_record_outdoor_upserts_temp_and_forecast_sky(db, snapshot):  # noqa: F811
+    from app.domain.env import ForecastHour, ForecastResult
+
+    observed = snapshot.values[K.TEMP_C].observed_at
+    snapshot.forecast = ForecastResult(
+        hours=[ForecastHour(valid_at=observed + timedelta(hours=1), temp_c=30.0, sky=3.0)],
+        source="kma.getUltraSrtFcst",
+        issued_at=observed,
+        fetched_at=observed,
+        quality="valid",
+        mode=Mode.LIVE,
+    )
+    ie.record_outdoor(db, snapshot, GRID, NOW)
+    ie.record_outdoor(db, snapshot, GRID, NOW)  # 같은 시간을 다시 써도 행이 늘지 않는다
+    db.commit()
+    rows = db.scalars(select(OutdoorHourly).order_by(OutdoorHourly.hour_utc)).all()
+    assert len(rows) == 2
+    assert rows[0].temp_c == snapshot.values[K.TEMP_C].value and rows[0].sky is None
+    assert rows[1].temp_c is None and rows[1].sky == 3  # 예보 기온은 관측으로 쌓지 않는다
+
+
+def test_demo_values_are_not_recorded(db, snapshot):  # noqa: F811
+    snapshot.mode = Mode.DEMO
+    ie.record_outdoor(db, snapshot, GRID, NOW)
+    db.commit()
+    assert db.scalars(select(OutdoorHourly)).all() == []

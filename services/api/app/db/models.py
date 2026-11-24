@@ -253,6 +253,22 @@ class LivingCardEvent(Base):
     created_at: Mapped[datetime]
 
 
+class OutdoorHourly(Base):
+    """D-051 격자별 시간 외기 기록. 실내온도 추정에 최근 72시간이 필요해서 쌓는다.
+    기온은 초단기실황 관측값, 하늘상태는 그 시각을 가리킨 초단기예보 값이다. 없는 값은 NULL이다."""
+
+    __tablename__ = "outdoor_hourly"
+    __table_args__ = (UniqueConstraint("mode", "nx", "ny", "hour_utc"),)
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    mode: Mapped[str] = mapped_column(String(8), index=True)
+    nx: Mapped[int] = mapped_column(Integer)
+    ny: Mapped[int] = mapped_column(Integer)
+    hour_utc: Mapped[datetime]  # 그 시간의 시작 시각
+    temp_c: Mapped[float | None] = mapped_column(Float)
+    sky: Mapped[int | None] = mapped_column(Integer)  # 1 맑음, 3 구름많음, 4 흐림
+    updated_at: Mapped[datetime]
+
+
 class RegionContextRow(Base):
     __tablename__ = "region_contexts"
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)

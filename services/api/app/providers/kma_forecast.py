@@ -4,7 +4,8 @@
   - 요청: base_date, base_time(30분 단위, 매시각 45분 이후 호출), nx, ny
   - 응답 항목: baseDate, baseTime, category, fcstDate, fcstTime, fcstValue, nx, ny
   - 사용 category: T1H(기온), REH(습도), PTY(강수형태), WSD(풍속). 초단기실황과 같은 코드다.
-RN1(강수량, 범주 문자열)·POP·SKY·LGT 는 쓰지 않는다.
+  - SKY(하늘상태 코드: 맑음 1, 구름많음 3, 흐림 4)는 실내온도 추정의 운량 입력으로만 쓴다(D-051).
+RN1(강수량, 범주 문자열)·POP·LGT 는 쓰지 않는다.
 
 TODO(확인 필요): 이 환경에는 실제 키가 없어 **실제 응답으로는 확인하지 못했다**(AGENTS.md 9).
 명세의 필드명만 썼고, 실제 응답이 명세와 다르면 parse_error 로 떨어져 예보 없이 동작한다.
@@ -33,7 +34,8 @@ from .kma import BASE_URL, ERROR_CODES, KST, PTY_CODES, _code, _private_call
 
 SOURCE = "kma.getUltraSrtFcst"
 OPERATION = "getUltraSrtFcst"
-FIELDS = {"T1H": "temp_c", "REH": "humidity_pct", "PTY": "pty", "WSD": "wind_ms"}
+FIELDS = {"T1H": "temp_c", "REH": "humidity_pct", "PTY": "pty", "WSD": "wind_ms", "SKY": "sky"}
+SKY_CODES = (1.0, 3.0, 4.0)
 
 
 def forecast_base_time(now: datetime, available_after_min: int) -> datetime:
@@ -70,6 +72,7 @@ def _checked(field: str, value: float | None) -> float | None:
         "humidity_pct": 0 <= value <= 100,
         "pty": value in PTY_CODES,
         "wind_ms": value >= 0,
+        "sky": value in SKY_CODES,
     }[field]
     return value if ok else None
 

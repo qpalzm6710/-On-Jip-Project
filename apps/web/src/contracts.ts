@@ -252,6 +252,7 @@ export type ForecastHourOut = {
   humidity_pct?: number | null;
   pty?: number | null;
   wind_ms?: number | null;
+  sky?: number | null;
 };
 
 export type ForecastOut = {
@@ -301,6 +302,7 @@ export type HomeResponse = {
   indoor: IndoorOut | null;
   region_context: RegionContextOut;
   comfort_band?: ComfortBandOut | null;
+  indoor_thermal?: IndoorThermalOut | null;
   notices: Array<Notice>;
   rule_version: string;
   my_responses: MyResponses;
@@ -390,6 +392,16 @@ export type IndoorOut = {
   quality: Quality;
   humidity_pct?: number | null;
   stickiness?: Stickiness | null;
+};
+
+export type IndoorThermalOut = {
+  valid: boolean;
+  model_version: string;
+  scenario: string;
+  current?: ThermalLevel | null;
+  reason?: string | null;
+  inputs_used?: Array<string>;
+  used_for_advice?: boolean;
 };
 
 export type LivingCardCode = "LAUNDRY_OK" | "LAUNDRY_HOLD" | "NIGHT_SETPOINT" | "NIGHT_TROPICAL" | "NIGHT_VENT_LATER" | "DEHUMIDIFY" | "DEHUMIDIFIER_NOT_AT_NIGHT" | "CONDENSATION_VENT";
@@ -592,6 +604,8 @@ export type SunlightOut = {
   window_direction?: WindowDirection | null;
   days?: Array<SunDayOut>;
 };
+
+export type ThermalLevel = "low" | "mid" | "high";
 
 export type ValidationError = {
   loc: Array<string | number>;

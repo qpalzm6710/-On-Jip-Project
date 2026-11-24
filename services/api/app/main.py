@@ -18,6 +18,7 @@ from app.db.recorder import DatabaseCallRecorder
 from app.db.session import create_database
 from app.domain.enums import Mode
 from app.domain.regions import RegionRegistry
+from app.indoor_model import IndoorModel
 from app.living import load_living_config
 from app.notify import load_notify_config, send_webpush
 from app.participation import LoginLimiter
@@ -200,6 +201,13 @@ def create_app(settings: Settings | None = None, *, deps_overrides=None) -> Fast
     state.benefits_config = benefits_config
     state.sunlight_config = sunlight_config
     state.building_index = building_index
+    # D-051: 실내온도 예측식. 파일이 없으면 추정 기능만 꺼지고 서버는 그대로 동작한다.
+    model_dir = settings.indoor_model_path
+    state.indoor_model = (
+        IndoorModel(model_dir / "model.json", model_dir / "solar_table.json")
+        if (model_dir / "model.json").is_file() and (model_dir / "solar_table.json").is_file()
+        else None
+    )
     # 테스트는 push_sender 를 바꿔 끼워 외부 호출 없이 돈다.
     state.push_sender = overrides.get("push_sender") or (
         lambda subscription, payload: send_webpush(

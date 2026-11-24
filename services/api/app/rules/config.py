@@ -38,6 +38,22 @@ class AdaptiveVentilation(BaseModel):
     stations: dict[str, int] = Field(default_factory=dict)  # 시군구 이름 앞부분 → ASOS 지점번호
 
 
+class IndoorEstimateRules(BaseModel):
+    """D-051: 추정 실내온도(EnergyPlus 예측식)를 환기·열기 차단 판단에 쓰는 기준."""
+
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+
+    enabled: bool = False
+    # 추정이 가정하는 생활 조건. 모델 문서가 실측 세대와 가장 가깝다고 본 조건이다.
+    scenario: str = "NOAC_NIGHTVENT"
+    # 예측식 오차(±1.96×RMSE)에 더하는 여유(℃). 실제 집과의 오차를 모르기 때문에 둔다(가정값).
+    extra_margin_c: float = Field(ge=0)
+    # 외기 이력의 빈 시간을 이웃 값으로 메울 수 있는 최대 길이(시간). 넘으면 계산하지 않는다.
+    max_gap_h: int = Field(ge=0)
+    # 예측식은 수원 기상으로 만들었다. 이 시군구로 시작하는 동네에만 쓴다.
+    sigungu_prefixes: list[str] = Field(min_length=1)
+
+
 class RulesConfig(BaseModel):
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
 
@@ -70,6 +86,8 @@ class RulesConfig(BaseModel):
     heating_is_phase2: bool = True
     # D-048: 계절별 환기 시작 온도. 없으면 고정 기준(ventilate_indoor_min_c)만 쓴다.
     adaptive_ventilation: AdaptiveVentilation | None = None
+    # D-051: 추정 실내온도로 환기·열기 차단을 판단한다. 없으면 직접 입력한 온도로만 판단한다.
+    indoor_estimate: IndoorEstimateRules | None = None
 
     def model_post_init(self, _context: object) -> None:
         if not (

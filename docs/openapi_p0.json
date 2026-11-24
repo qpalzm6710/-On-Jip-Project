@@ -2916,6 +2916,17 @@
               }
             ],
             "title": "Wind Ms"
+          },
+          "sky": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sky"
           }
         },
         "type": "object",
@@ -3182,6 +3193,16 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/ComfortBandOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "indoor_thermal": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/IndoorThermalOut"
               },
               {
                 "type": "null"
@@ -3868,6 +3889,63 @@
         ],
         "title": "IndoorOut",
         "description": "Present only when an effective indoor reading exists; otherwise HomeResponse.indoor=null."
+      },
+      "IndoorThermalOut": {
+        "properties": {
+          "valid": {
+            "type": "boolean",
+            "title": "Valid"
+          },
+          "model_version": {
+            "type": "string",
+            "title": "Model Version"
+          },
+          "scenario": {
+            "type": "string",
+            "title": "Scenario"
+          },
+          "current": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ThermalLevel"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "inputs_used": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Inputs Used"
+          },
+          "used_for_advice": {
+            "type": "boolean",
+            "title": "Used For Advice",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "valid",
+          "model_version",
+          "scenario"
+        ],
+        "title": "IndoorThermalOut",
+        "description": "EnergyPlus 예측식으로 추정한 집 안 열환경 수준. 추정 온도는 숫자로 내보내지 않는다."
       },
       "LivingCardCode": {
         "type": "string",
@@ -4969,6 +5047,15 @@
         ],
         "title": "SunlightOut",
         "description": "맑은 날 건물 그림자만 본 우리 집 창 일조 (수원 장안구 시범)."
+      },
+      "ThermalLevel": {
+        "type": "string",
+        "enum": [
+          "low",
+          "mid",
+          "high"
+        ],
+        "title": "ThermalLevel"
       },
       "ValidationError": {
         "properties": {
