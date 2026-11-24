@@ -6,7 +6,7 @@
   "regions": ["icn1"],
   "functions": {
     "api/index.py": {
-      "includeFiles": "{apps/web/dist/**,services/api/**,config/**,data/reference/gyeonggi_dong_grid.csv,migrations/**,alembic.ini}",
+      "includeFiles": "{apps/web/dist/**,services/api/**,config/**,data/reference/gyeonggi_dong_grid.csv,data/reference/suwon_jangan_buildings.json.gz,data/reference/indoor_model/**,migrations/**,alembic.ini}",
       "excludeFiles": "{tests/**,docs/**,data/raw/**,**/*.xlsx,**/*.xls,apps/web/node_modules/**,node_modules/**,.venv/**,**/*.db,**/*.db-*,.env,.env.*,notices/**,.git/**,.agents/**}"
     }
   },
