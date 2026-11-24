@@ -16,6 +16,7 @@
     청구금액 = (전기요금계 + 부가세 + 기금)  (10원 미만 절사)
 """
 
+import math
 from calendar import monthrange
 from datetime import date, timedelta
 from typing import Literal
@@ -67,6 +68,18 @@ class SeasonTariff(BaseModel):
                 return fees[index]
         return fees[-1]
 
+    def scaled(self, days: int, total_days: int) -> "SeasonTariff":
+        """누진 구간을 일수 비율로 줄인 요금표(일할 계산용). 구간은 kWh 단위로 반올림한다."""
+        steps = [
+            step
+            if step.limit_kwh is None
+            else step.model_copy(
+                update={"limit_kwh": float(_round_half_up(step.limit_kwh * days / total_days))}
+            )
+            for step in self.steps
+        ]
+        return self.model_copy(update={"steps": steps})
+
     def energy_fee(self, contract: ContractType, total_kwh: float) -> float:
         remaining = max(0.0, total_kwh)
         previous = 0.0
@@ -80,6 +93,10 @@ class SeasonTariff(BaseModel):
             remaining -= segment
             previous = step.limit_kwh if step.limit_kwh is not None else previous
         return total
+
+
+def _round_half_up(value: float) -> int:
+    return math.floor(value + 0.5)
 
 
 class KepcoTariff(BaseModel):
@@ -118,13 +135,35 @@ class KepcoTariff(BaseModel):
         contract: ContractType,
         discount_won: int = 0,
     ) -> int:
-        """청구금액(원). `parts` 는 사용 기간을 달별로 나눈 [(달, 일수)] 다 (D-053).
+        """청구금액(원). `parts` 는 사용 기간을 달별로 나눈 [(달, 일수)] 다 (D-053)."""
+        return self.breakdown(total_kwh, parts, contract=contract, discount_won=discount_won)[
+            "bill"
+        ]
 
-        사용 기간이 하계(7~8월)와 그 밖의 달에 걸치면 일수 비율로 나눠 계산한다(일할 계산):
-        사용량과 누진 구간, 기본요금을 각 계절의 일수 비율만큼 적용한다.
-        `discount_won` 은 고지서에 찍힌 복지할인 금액이다. 전기요금계에서 빼고(0원 아래로는 내려가지
-        않는다) 부가세와 기금을 계산한다.
-        !! 일할 계산 방식과 할인 적용 순서는 한전 요금계산기·실제 고지서로 대조하기 전이다.
+    def breakdown(
+        self,
+        total_kwh: float,
+        parts: list[tuple[int, int]],
+        *,
+        contract: ContractType,
+        discount_won: int = 0,
+    ) -> dict[str, int]:
+        """요금 항목별 금액(원). 한전 계산 방식을 따른다 (D-053, D-058).
+
+        항목별 끝수 처리 — 한전 「주택용 사용량별 요금표」와 요금계산기 출력으로 확인:
+          기본요금·전력량요금·기후환경요금·연료비조정요금: 각각 원 미만 절사
+          전기요금계 = 기본요금 + 전력량요금 + 기후환경요금 + 연료비조정요금 − 복지할인
+          부가가치세 = 전기요금계 × 10% (원 미만 4사5입)
+          전력산업기반기금 = 전기요금계 × 기금률 (10원 미만 절사)
+          청구금액 = 전기요금계 + 부가세 + 기금 (10원 미만 절사)
+
+        사용 기간이 하계(7~8월)와 그 밖의 달에 걸치면 일할 계산한다 — 요금계산기 출력으로 확인:
+          사용량을 일수 비율로 나눈다(kWh 단위로 반올림, 나머지는 뒤 계절에).
+          각 계절의 누진 구간도 일수 비율로 줄인다(kWh 단위로 반올림).
+          기본요금은 '그 달 전체 사용량이 그 계절에서 해당하는 구간'의 기본요금 × 일수 비율이다.
+
+        `discount_won` 은 고지서에 찍힌 복지할인 금액이다.
+        전기요금계에서 뺀다(0원 아래로는 내려가지 않는다).
         """
         if total_kwh < 0:
             raise ValueError("total_kwh must be >= 0")
@@ -137,23 +176,40 @@ class KepcoTariff(BaseModel):
         for month, days in parts:
             summer = month in self.summer_months
             by_season[summer] = by_season.get(summer, 0) + days
-        charge = total_kwh * (self.climate_won_per_kwh + self.fuel_adj_won_per_kwh)
-        for summer, days in by_season.items():
-            if days == 0:
-                continue
-            season = self.summer if summer else self.other
-            share = days / total_days
-            # 구간을 일수 비율로 줄여 적용하는 것은, 전체 사용량에 구간을 그대로 적용한 요금에
-            # 비율을 곱하는 것과 같다.
-            charge += share * (
-                season.base_fee(contract, total_kwh) + season.energy_fee(contract, total_kwh)
-            )
-        charge = max(0.0, charge - discount_won)
-        vat = int(
-            charge * self.vat_rate + 0.5
-        )  # 부가세: 원 미만 4사5입 (round()는 0.5에서 짝수로 간다)
-        fund = int(charge * self.fund_rate / 10) * 10  # 기금: 10원 미만 절사
-        return int((charge + vat + fund) / 10) * 10  # 청구금액: 10원 미만 절사
+        seasons = [(summer, days) for summer, days in by_season.items() if days > 0]
+        base = energy = 0.0
+        if len(seasons) == 1:
+            season = self.summer if seasons[0][0] else self.other
+            base = season.base_fee(contract, total_kwh)
+            energy = season.energy_fee(contract, total_kwh)
+        else:
+            remaining = total_kwh
+            for index, (summer, days) in enumerate(seasons):
+                season = self.summer if summer else self.other
+                last = index == len(seasons) - 1
+                usage = remaining if last else float(_round_half_up(total_kwh * days / total_days))
+                usage = min(usage, remaining)
+                remaining -= usage
+                base += int(season.base_fee(contract, total_kwh) * days / total_days)
+                energy += season.scaled(days, total_days).energy_fee(contract, usage)
+        base = int(base)
+        energy = int(energy)
+        climate = int(total_kwh * self.climate_won_per_kwh)
+        fuel = math.floor(total_kwh * self.fuel_adj_won_per_kwh)  # 음수 단가도 원 미만 절사
+        charge = max(0, base + energy + climate + fuel - discount_won)
+        vat = int(charge * self.vat_rate + 0.5)  # 원 미만 4사5입
+        fund = int(charge * self.fund_rate / 10) * 10  # 10원 미만 절사
+        return {
+            "base": base,
+            "energy": energy,
+            "climate": climate,
+            "fuel": fuel,
+            "discount": min(discount_won, base + energy + climate + fuel),
+            "charge": charge,
+            "vat": vat,
+            "fund": fund,
+            "bill": (charge + vat + fund) // 10 * 10,  # 10원 미만 절사
+        }
 
     def marginal_cost(
         self, baseline_kwh: float, extra_kwh: float, *, month: int, contract: ContractType

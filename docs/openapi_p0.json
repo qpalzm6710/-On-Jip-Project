@@ -71,7 +71,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/AccountIn"
+                "$ref": "#/components/schemas/SignUpIn"
               }
             }
           },
@@ -208,6 +208,141 @@
           },
           "401": {
             "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/account/email": {
+      "put": {
+        "tags": [
+          "accounts"
+        ],
+        "summary": "Change Email",
+        "description": "이메일을 넣거나 바꾼다. 로그인한 상태에서도 현재 비밀번호를 다시 확인한다.",
+        "operationId": "change_email_api_v1_account_email_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailChangeIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/password-reset": {
+      "post": {
+        "tags": [
+          "accounts"
+        ],
+        "summary": "Request Password Reset",
+        "description": "아이디와 이메일이 맞으면 재설정 안내를 메일로 보낸다.\n\n맞든 틀리든 응답은 같다(아이디·이메일이 등록돼 있는지 알려 주지 않는다).\n요청 횟수는 로그인 실패와 같은 방식으로 기기·IP별로 센다.",
+        "operationId": "request_password_reset_api_v1_password_reset_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordResetRequestIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "429": {
+            "description": "Too Many Requests"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/password-reset/confirm": {
+      "post": {
+        "tags": [
+          "accounts"
+        ],
+        "summary": "Confirm Password Reset",
+        "description": "메일로 받은 코드로 새 비밀번호를 정한다.\n\n코드는 한 번만 쓸 수 있고, 쓰면 기존 로그인은 모두 끊긴다.",
+        "operationId": "confirm_password_reset_api_v1_password_reset_confirm_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordResetConfirmIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
             "content": {
               "application/json": {
                 "schema": {
@@ -1703,6 +1838,17 @@
             "type": "boolean",
             "title": "Has Household"
           },
+          "email_masked": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email Masked"
+          },
           "consents": {
             "items": {
               "$ref": "#/components/schemas/ConsentOut"
@@ -2882,6 +3028,27 @@
         ],
         "title": "DifficultReason",
         "description": "Optional (design 19.6)."
+      },
+      "EmailChangeIn": {
+        "properties": {
+          "email": {
+            "type": "string",
+            "maxLength": 254,
+            "title": "Email"
+          },
+          "password": {
+            "type": "string",
+            "maxLength": 72,
+            "minLength": 1,
+            "title": "Password"
+          }
+        },
+        "type": "object",
+        "required": [
+          "email",
+          "password"
+        ],
+        "title": "EmailChangeIn"
       },
       "EnvKey": {
         "type": "string",
@@ -4243,6 +4410,32 @@
             },
             "type": "array",
             "title": "Periods"
+          },
+          "current_relative": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ThermalLevel"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "peak_period": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "morning",
+                  "afternoon",
+                  "evening"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Peak Period"
           }
         },
         "type": "object",
@@ -4555,6 +4748,48 @@
         ],
         "title": "ParticipationCodeIn",
         "description": "6 letters/digits. Lower case, spaces and hyphens are accepted and normalised."
+      },
+      "PasswordResetConfirmIn": {
+        "properties": {
+          "token": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Token"
+          },
+          "new_password": {
+            "type": "string",
+            "maxLength": 72,
+            "minLength": 1,
+            "title": "New Password"
+          }
+        },
+        "type": "object",
+        "required": [
+          "token",
+          "new_password"
+        ],
+        "title": "PasswordResetConfirmIn"
+      },
+      "PasswordResetRequestIn": {
+        "properties": {
+          "login_id": {
+            "type": "string",
+            "maxLength": 32,
+            "title": "Login Id"
+          },
+          "email": {
+            "type": "string",
+            "maxLength": 254,
+            "title": "Email"
+          }
+        },
+        "type": "object",
+        "required": [
+          "login_id",
+          "email"
+        ],
+        "title": "PasswordResetRequestIn"
       },
       "PreferencesOut": {
         "properties": {
@@ -5294,6 +5529,34 @@
         "title": "ReportOut",
         "description": "체감형 '안심·절약 기록' 리포트 (D-026). 확정본 0.7절의 세 가지 체감 지표.\n\n모든 수치는 거주자의 자기보고('했어요')에 기반한 추정이다. 실제 냉방 가동 여부나 실내\n온도 변화를 측정하지 않는다. 요금 환산 근거가 확정되기 전에는 saved_won 이 None 이고\n화면은 금액 대신 '요금 환산 기준 확인 중'을 보여 준다."
       },
+      "SignUpIn": {
+        "properties": {
+          "login_id": {
+            "type": "string",
+            "maxLength": 32,
+            "title": "Login Id"
+          },
+          "password": {
+            "type": "string",
+            "maxLength": 72,
+            "minLength": 1,
+            "title": "Password"
+          },
+          "email": {
+            "type": "string",
+            "maxLength": 254,
+            "title": "Email"
+          }
+        },
+        "type": "object",
+        "required": [
+          "login_id",
+          "password",
+          "email"
+        ],
+        "title": "SignUpIn",
+        "description": "회원가입. 이메일은 비밀번호를 잊었을 때 재설정 안내를 보내는 데만 쓴다 (D-059)."
+      },
       "StationOut": {
         "properties": {
           "station_name": {
@@ -5690,6 +5953,16 @@
             "title": "Key"
           },
           "level": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ThermalLevel"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "relative": {
             "anyOf": [
               {
                 "$ref": "#/components/schemas/ThermalLevel"

@@ -224,6 +224,10 @@ def create_app(settings: Settings | None = None, *, deps_overrides=None) -> Fast
         )
     )
     state.login_limiter = LoginLimiter(settings)
+    # D-059: 비밀번호 재설정 메일을 보내는 함수(to, subject, body).
+    # 메일 서비스가 정해지기 전에는 없다.
+    # 없으면 재설정 요청은 받되 메일을 보내지 않는다.
+    state.mailer = overrides.get("mailer")
     state.registry = RegionRegistry.from_csv(settings.region_csv_path)
     state.weather_provider = overrides.get("weather_provider")
     state.air_provider = overrides.get("air_provider")

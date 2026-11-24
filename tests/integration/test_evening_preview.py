@@ -65,7 +65,7 @@ def test_no_preview_when_the_night_stays_warm_wet_or_humid(push, monkeypatch):  
     for forecast in (
         Forecast(temp_c=25.0),  # 26 − 1.5 = 24.5℃ 보다 높다
         Forecast(temp_c=23.0, pty=1.0),
-        Forecast(temp_c=23.0, humidity_pct=85.0),
+        Forecast(temp_c=23.0, humidity_pct=97.0),  # 이슬점 22.5℃ — 상한 22℃ 를 넘는다
         Forecast(temp_c=23.0, humidity_pct=None),  # 확인되지 않은 값으로는 성립시키지 않는다
     ):
         client, _, sender, secret = start(push, forecast)
@@ -104,3 +104,11 @@ def test_preview_respects_household_quiet_hours(push, monkeypatch):  # noqa: F81
     client.patch("/api/v1/preferences", json={"quiet_start": "20:00", "quiet_end": "07:00"})
     assert tick(client, secret)["outcomes"] == {"preview_quiet_hours": 1}
     assert preview_pushes(sender) == [] and previews(client) == []
+
+
+def test_cool_but_relatively_humid_night_still_gets_a_preview(push, monkeypatch):  # noqa: F811
+    """D-058: 23℃·습도 85%는 상대습도는 높지만 이슬점이 20.3℃ 라 바깥 공기가 더 습하지 않다."""
+    hot_now(monkeypatch)
+    client, _, sender, secret = start(push, Forecast(temp_c=23.0, humidity_pct=85.0))
+    assert tick(client, secret)["outcomes"] == {"preview": 1}
+    assert len(preview_pushes(sender)) == 1

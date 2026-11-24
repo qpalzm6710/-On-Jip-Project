@@ -374,7 +374,7 @@ async def _check_preview(state, db, household, resolved, now, sent_today, config
     preview = notify.find_preview(
         forecast_hours=forecast.hours,
         threshold_c=start_c - rules.ventilate_temp_margin_c,
-        humidity_max_pct=rules.ventilate_humidity_max_pct,
+        dry_enough=lambda temp, humidity: rule_engine.outdoor_air_dry_enough(temp, humidity, rules),
         now=now,
     )
     if preview is None:

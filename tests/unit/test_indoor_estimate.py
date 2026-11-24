@@ -59,8 +59,29 @@ def test_outdoor_must_be_cooler_than_the_low_side(snapshot, rules):  # noqa: F81
 
 
 def test_humid_outdoor_air_blocks_estimated_ventilation(snapshot, rules):  # noqa: F811
-    outdoor(snapshot, 24.0, humidity=rules.ventilate_humidity_max_pct)
+    """D-058: 바깥 이슬점이 상한(22℃)을 넘으면 권하지 않는다. 24℃·95% 는 이슬점 23.2℃ 다."""
+    outdoor(snapshot, 24.0, humidity=95.0)
     assert evaluate(snapshot, None, rules, NOW, estimate=est(29.0)).action_code != A.VENTILATE
+
+
+def test_high_relative_humidity_alone_does_not_block(snapshot, rules):  # noqa: F811
+    """24℃·85% 는 상대습도는 70%를 넘지만 이슬점이 21.3℃ 라 환기를 권한다."""
+    outdoor(snapshot, 24.0, humidity=85.0)
+    assert evaluate(snapshot, None, rules, NOW, estimate=est(29.0)).action_code == A.VENTILATE
+
+
+def test_without_a_dewpoint_cap_the_relative_humidity_limit_applies(snapshot, rules):  # noqa: F811
+    old = rules.model_copy(update={"ventilate_outdoor_dewpoint_max_c": None})
+    outdoor(snapshot, 24.0, humidity=85.0)
+    assert evaluate(snapshot, None, old, NOW, estimate=est(29.0)).action_code != A.VENTILATE
+
+
+@pytest.mark.parametrize("humidity", [None, 0.0, -1.0, 120.0])
+def test_unconfirmed_humidity_never_passes(rules, humidity):  # noqa: F811
+    from app.rules.engine import outdoor_air_dry_enough
+
+    assert outdoor_air_dry_enough(24.0, humidity, rules) is False
+    assert outdoor_air_dry_enough(None, 60.0, rules) is False
 
 
 def test_rain_blocks_estimated_ventilation(snapshot, rules):  # noqa: F811
@@ -120,6 +141,20 @@ def test_level_uses_existing_thresholds(rules):  # noqa: F811
         "mid",
         "high",
     ]
+
+
+def test_relative_level_within_the_day():
+    day = (29.0, 35.0)
+    assert [ie.relative_level(v, day) for v in (29.0, 30.9, 31.0, 32.9, 33.0, 35.0)] == [
+        "low",
+        "low",
+        "mid",
+        "mid",
+        "high",
+        "high",
+    ]
+    assert ie.relative_level(30.0, (30.0, 30.3)) == "mid"  # 하루 변화가 거의 없으면 보통
+    assert ie.relative_level(30.0, None) is None
 
 
 # ---------- 가구 정보 → 모델 조건 ----------

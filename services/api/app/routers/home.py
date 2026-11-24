@@ -197,9 +197,20 @@ def indoor_thermal_out(thermal, recommendation, rules):
             ThermalPeriodOut(
                 key=key,
                 level=indoor_estimate.level_of(value, rules) if value is not None else None,
+                relative=indoor_estimate.relative_level(value, thermal.day_range)
+                if value is not None
+                else None,
             )
             for key, value in thermal.periods
         ],
+        current_relative=indoor_estimate.relative_level(estimate.value_c, thermal.day_range)
+        if estimate
+        else None,
+        peak_period=max(
+            ((key, value) for key, value in thermal.periods if value is not None),
+            key=lambda item: item[1],
+            default=(None, None),
+        )[0],
     )
 
 

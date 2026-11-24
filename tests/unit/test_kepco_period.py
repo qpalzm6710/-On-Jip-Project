@@ -62,10 +62,10 @@ def test_proration_lies_between_the_two_seasons(tariff):
     july = tariff.bill(250, month=7, contract=LOW)
     mixed = tariff.bill_for_parts(250, [(6, 16), (7, 14)], contract=LOW)
     assert july < mixed < june
-    # 손계산: 6월분(16/30) 기본 1,600 + 전력량 34,730, 7월분(14/30) 기본 910 + 전력량 30,000
-    # = 19,376 + 14,424.67 = 33,800.67, 기후·연료 250×14 = 3,500 → 전기요금계 37,300.67
-    # 부가세 3,730, 기금 1,000 → 42,030
-    assert mixed == 42030
+    # 한전 계산기 방식(D-058): 사용량 133 + 117kWh, 6월분 1단계 107kWh·2단계 26kWh
+    # 전력량 32,459 + 기본 853 + 424 + 기후·연료 3,500 = 전기요금계 37,236
+    # 부가세 3,724, 기금 1,000 → 41,960
+    assert mixed == 41960
 
 
 def test_usage_is_not_double_counted_when_prorated(tariff):

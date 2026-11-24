@@ -53,6 +53,7 @@ class EstimateResult:
     sample: bool = False  # 시연용 예시인가 (D-055)
     periods: tuple[tuple[str, float | None], ...] = ()  # (시간대, 그 시간대 최고 추정 온도)
     for_advice: bool = True  # 이 추정을 판단(환기·열기 차단)에 써도 되는가
+    day_range: tuple[float, float] | None = None  # 그날 추정 온도의 (최저, 최고). 상대 비교용
 
 
 def _hour(value: datetime) -> datetime:
@@ -220,6 +221,23 @@ def level(estimate: IndoorEstimate, rules) -> str:
     return level_of(estimate.value_c, rules)
 
 
+# D-058: 그날 안에서의 상대 수준.
+# 폭염일에는 절대 수준이 종일 '높음'이라 시간대 차이가 보이지 않는다.
+# 그날 추정 온도의 최저~최고를 셋으로 나눠 어느 구간인지 본다.
+# 판단 기준이 아니라 표시용이다.
+RELATIVE_MIN_RANGE_C = 0.5  # 하루 변화가 이보다 작으면 모두 '보통'으로 본다
+
+
+def relative_level(value_c: float, day_range: tuple[float, float] | None) -> str | None:
+    if day_range is None:
+        return None
+    low, high = day_range
+    if high - low < RELATIVE_MIN_RANGE_C:
+        return "mid"
+    position = (value_c - low) / (high - low)
+    return "low" if position < 1 / 3 else "mid" if position < 2 / 3 else "high"
+
+
 # ── 시연(demo) ────────────────────────────────────────────────────────────────
 # 시연은 실제 날씨가 아니라 2026년 8월 폭염 기간의 수원 기상으로 계산한다(D-055).
 # 모델이 여름만 계산하고 발표는 12월이기 때문이다. 결과에는 항상 sample=True 를 붙인다.
@@ -274,4 +292,5 @@ def demo_estimate(state, household, scenario, now: datetime) -> EstimateResult |
         sample=True,
         periods=periods,
         for_advice=bool(scenario and scenario.use_estimate),
+        day_range=(min(today.values()), max(today.values())),
     )

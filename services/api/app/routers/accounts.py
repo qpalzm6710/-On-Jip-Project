@@ -4,6 +4,8 @@
 받는 것은 아이디와 비밀번호뿐이다. 이름·전화번호·이메일은 받지 않는다.
 """
 
+import hmac
+from datetime import timedelta
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, Request, Response, status
@@ -12,9 +14,19 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app import accounts, participation
-from app.db.models import Account, ConsentRecord
+from app.db.models import Account, ConsentRecord, PasswordReset
 from app.db.models import Session as SessionRow
-from app.domain.api import AccountIn, AccountOut, ConsentIn, ConsentOut, ErrorResponse
+from app.domain.api import (
+    AccountIn,
+    AccountOut,
+    ConsentIn,
+    ConsentOut,
+    EmailChangeIn,
+    ErrorResponse,
+    PasswordResetConfirmIn,
+    PasswordResetRequestIn,
+    SignUpIn,
+)
 from app.routers.deps import (
     ACCOUNT_COOKIE,
     HOUSEHOLD_COOKIE,
@@ -48,6 +60,7 @@ def _account_out(db, account):
     return AccountOut(
         login_id=account.login_id,
         has_household=account.household_id is not None,
+        email_masked=accounts.mask_email(account.email) if account.email else None,
         consents=[_consent_out(consents[kind]) for kind in sorted(consents)],
     )
 
@@ -63,7 +76,7 @@ def _sign_in(db, request, response, account):
     """계정 쿠키를 심고, 가구가 이미 있으면 가구 세션도 연다."""
     account.last_login_at = request.app.state.now()
     response.delete_cookie(PENDING_CODE_COOKIE)
-    set_account_cookie(request, response, account.id)
+    set_account_cookie(request, response, account)
     if account.household_id:
         open_session(db, request, response, account.household_id, account_id=account.id)
     else:
@@ -77,13 +90,16 @@ def _sign_in(db, request, response, account):
     status_code=status.HTTP_201_CREATED,
     responses={409: {"model": ErrorResponse}, 422: {"model": ErrorResponse}},
 )
-def sign_up(body: AccountIn, request: Request, response: Response, db: Session = DB_DEP):
+def sign_up(body: SignUpIn, request: Request, response: Response, db: Session = DB_DEP):
     settings = request.app.state.settings
     login_id = accounts.normalize_login_id(body.login_id)
     if login_id is None:
         fail(422, "아이디는 영문 소문자·숫자·밑줄로 4~20자여야 해요.")
     if len(body.password) < accounts.PASSWORD_MIN:
         fail(422, f"비밀번호는 {accounts.PASSWORD_MIN}자 이상이어야 해요.")
+    email = accounts.normalize_email(body.email)
+    if email is None:
+        fail(422, "이메일 주소를 다시 확인해 주세요.")
     exists = db.scalar(
         select(Account.id).where(Account.mode == settings.app_mode, Account.login_id == login_id)
     )
@@ -94,6 +110,7 @@ def sign_up(body: AccountIn, request: Request, response: Response, db: Session =
         mode=settings.app_mode,
         login_id=login_id,
         password_hash=accounts.hash_password(body.password),
+        email=email,
         created_at=request.app.state.now(),
     )
     db.add(account)
@@ -156,6 +173,120 @@ def log_out(request: Request, response: Response, db: Session = DB_DEP):
 @router.get("/account", response_model=AccountOut, responses={401: {"model": ErrorResponse}})
 def get_account(request: Request, db: Session = DB_DEP):
     return _account_out(db, _require_account(request, db))
+
+
+@router.put(
+    "/account/email",
+    response_model=AccountOut,
+    responses={401: {"model": ErrorResponse}, 422: {"model": ErrorResponse}},
+)
+def change_email(body: EmailChangeIn, request: Request, db: Session = DB_DEP):
+    """이메일을 넣거나 바꾼다. 로그인한 상태에서도 현재 비밀번호를 다시 확인한다."""
+    account = _require_account(request, db)
+    if not accounts.verify_password(body.password, account.password_hash):
+        fail(401, "비밀번호가 맞지 않아요.")
+    email = accounts.normalize_email(body.email)
+    if email is None:
+        fail(422, "이메일 주소를 다시 확인해 주세요.")
+    account.email = email
+    db.commit()
+    return _account_out(db, account)
+
+
+@router.post("/password-reset", status_code=status.HTTP_204_NO_CONTENT, responses={429: {}})
+def request_password_reset(
+    body: PasswordResetRequestIn, request: Request, response: Response, db: Session = DB_DEP
+):
+    """아이디와 이메일이 맞으면 재설정 안내를 메일로 보낸다.
+
+    맞든 틀리든 응답은 같다(아이디·이메일이 등록돼 있는지 알려 주지 않는다).
+    요청 횟수는 로그인 실패와 같은 방식으로 기기·IP별로 센다.
+    """
+    state = request.app.state
+    settings = state.settings
+    now = state.now()
+    limiter = state.login_limiter
+    ip = participation.client_ip(request, settings.forwarded_hops)
+    keys = limiter.keys(_device(request, response), ip)
+    if limiter.locked(db, keys, now):
+        fail(429, "잠시 후 다시 시도해 주세요.", headers=_cookies(response))
+    limiter.fail(db, keys, now)  # 요청 자체를 센다. 성공해도 지우지 않는다
+    login_id = accounts.normalize_login_id(body.login_id)
+    email = accounts.normalize_email(body.email)
+    mailer = getattr(state, "mailer", None)
+    if login_id is None or email is None or mailer is None:
+        return
+    account = db.scalar(
+        select(Account).where(Account.mode == settings.app_mode, Account.login_id == login_id)
+    )
+    if account is None or account.email is None:
+        return
+    if not hmac.compare_digest(account.email, email):
+        return
+    token = accounts.new_reset_token()
+    db.add(
+        PasswordReset(
+            id=str(uuid4()),
+            account_id=account.id,
+            mode=account.mode,
+            token_hash=accounts.reset_token_hash(settings, token),
+            created_at=now,
+            expires_at=now + timedelta(minutes=accounts.RESET_TTL_MIN),
+        )
+    )
+    db.commit()
+    mailer(
+        to=account.email,
+        subject="[온집] 비밀번호 재설정 안내",
+        body=(
+            "온집 비밀번호 재설정을 요청하셨어요.\n"
+            "아래 코드를 재설정 화면에 입력해 주세요. "
+            f"{accounts.RESET_TTL_MIN}분 동안만 쓸 수 있어요.\n\n"
+            f"{token}\n\n"
+            "요청하신 적이 없다면 이 메일을 무시해 주세요. 비밀번호는 바뀌지 않아요."
+        ),
+    )
+
+
+@router.post(
+    "/password-reset/confirm",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses={400: {"model": ErrorResponse}, 422: {"model": ErrorResponse}},
+)
+def confirm_password_reset(body: PasswordResetConfirmIn, request: Request, db: Session = DB_DEP):
+    """메일로 받은 코드로 새 비밀번호를 정한다.
+
+    코드는 한 번만 쓸 수 있고, 쓰면 기존 로그인은 모두 끊긴다.
+    """
+    state = request.app.state
+    now = state.now()
+    if len(body.new_password) < accounts.PASSWORD_MIN:
+        fail(422, f"비밀번호는 {accounts.PASSWORD_MIN}자 이상이어야 해요.")
+    row = db.scalar(
+        select(PasswordReset).where(
+            PasswordReset.token_hash == accounts.reset_token_hash(state.settings, body.token),
+            PasswordReset.mode == state.settings.app_mode,
+        )
+    )
+    if row is None or row.used_at is not None or utc(row.expires_at) <= now:
+        fail(400, "재설정 코드가 맞지 않거나 시간이 지났어요. 다시 요청해 주세요.")
+    account = db.get(Account, row.account_id)
+    account.password_hash = accounts.hash_password(body.new_password)
+    row.used_at = now
+    # 이 계정으로 열린 세션을 모두 끊고, 아직 쓰지 않은 다른 재설정 코드도 못 쓰게 한다.
+    for session in db.scalars(
+        select(SessionRow).where(
+            SessionRow.account_id == account.id, SessionRow.revoked_at.is_(None)
+        )
+    ):
+        session.revoked_at = now
+    for other in db.scalars(
+        select(PasswordReset).where(
+            PasswordReset.account_id == account.id, PasswordReset.used_at.is_(None)
+        )
+    ):
+        other.used_at = now
+    db.commit()
 
 
 @router.post(

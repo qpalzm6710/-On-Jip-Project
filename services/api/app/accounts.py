@@ -15,6 +15,9 @@ SCRYPT_P = 1
 _KEY_LEN = 32
 _LOGIN_ID = re.compile(r"[a-z0-9_]{4,20}")
 
+_EMAIL = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
+RESET_TTL_MIN = 30  # 재설정 링크가 살아 있는 시간(분)
+
 PASSWORD_MIN = 8
 PASSWORD_MAX = 72
 
@@ -23,6 +26,27 @@ def normalize_login_id(raw: str) -> str | None:
     """영문 소문자·숫자·밑줄 4~20자. 대문자는 소문자로 바꾼다. 맞지 않으면 None."""
     value = raw.strip().lower()
     return value if _LOGIN_ID.fullmatch(value) else None
+
+
+def normalize_email(raw: str) -> str | None:
+    """모양만 확인한다(실제로 받는 주소인지는 재설정 메일이 도착하는지로 알 수 있다)."""
+    value = raw.strip().lower()
+    return value if len(value) <= 254 and _EMAIL.fullmatch(value) else None
+
+
+def mask_email(email: str) -> str:
+    """화면에 보일 때 가린 주소. 예: hy***@example.com"""
+    name, _, domain = email.partition("@")
+    return f"{name[:2]}***@{domain}"
+
+
+def new_reset_token() -> str:
+    return secrets.token_urlsafe(32)
+
+
+def reset_token_hash(settings, token: str) -> str:
+    key = settings.session_secret.get_secret_value().encode()
+    return hmac.new(key, f"{settings.app_mode}:reset:{token}".encode(), hashlib.sha256).hexdigest()
 
 
 def _derive(password: str, salt: bytes, n: int, r: int, p: int) -> bytes:

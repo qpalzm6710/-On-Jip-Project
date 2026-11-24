@@ -272,7 +272,7 @@ class Preview:
     temp_c: float
 
 
-def find_preview(*, forecast_hours, threshold_c: float, humidity_max_pct: float, now: datetime):
+def find_preview(*, forecast_hours, threshold_c: float, dry_enough, now: datetime):
     """예보에서 '바깥이 충분히 시원하고 비가 없고 습하지 않은' 첫 시각을 찾는다. 없으면 None.
 
     기온·강수·습도 가운데 하나라도 확인되지 않은 시각은 조건이 성립한 것으로 보지 않는다.
@@ -285,7 +285,7 @@ def find_preview(*, forecast_hours, threshold_c: float, humidity_max_pct: float,
         if (
             hour.temp_c <= threshold_c
             and hour.pty == 0
-            and 0 < hour.humidity_pct < humidity_max_pct
+            and dry_enough(hour.temp_c, hour.humidity_pct)
         ):
             return Preview(hour.valid_at, hour.temp_c)
     return None

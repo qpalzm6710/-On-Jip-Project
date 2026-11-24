@@ -84,9 +84,24 @@ class Account(Base):
     mode: Mapped[str] = mapped_column(String(8), index=True)
     login_id: Mapped[str] = mapped_column(String(32))
     password_hash: Mapped[str] = mapped_column(String(200))
+    # D-059: 비밀번호를 잊었을 때 재설정 안내를 보낼 주소. 그 밖의 용도로 쓰지 않는다.
+    email: Mapped[str | None] = mapped_column(String(254))
     household_id: Mapped[str | None] = mapped_column(ForeignKey("households.id"), index=True)
     created_at: Mapped[datetime]
     last_login_at: Mapped[datetime | None]
+
+
+class PasswordReset(Base):
+    """D-059 비밀번호 재설정 요청. 토큰 원문은 저장하지 않고 HMAC 만 둔다. 한 번 쓰면 끝이다."""
+
+    __tablename__ = "password_resets"
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    account_id: Mapped[str] = mapped_column(ForeignKey("accounts.id"), index=True)
+    mode: Mapped[str] = mapped_column(String(8), index=True)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    created_at: Mapped[datetime]
+    expires_at: Mapped[datetime]
+    used_at: Mapped[datetime | None]
 
 
 class ConsentRecord(Base):

@@ -1,5 +1,6 @@
 """Shared request dependencies and signed session helpers."""
 
+import hashlib
 from collections.abc import Iterator
 from datetime import UTC, timedelta
 from uuid import uuid4
@@ -96,11 +97,16 @@ def current_household(request: Request) -> Household:
         return household
 
 
-def set_account_cookie(request, response, account_id):
+def _password_stamp(account) -> str:
+    """비밀번호가 바뀌면 달라지는 값. 계정 쿠키에 넣어, 비밀번호를 바꾸면 옛 쿠키가 죽게 한다."""
+    return hashlib.sha256(account.password_hash.encode()).hexdigest()[:16]
+
+
+def set_account_cookie(request, response, account):
     settings = request.app.state.settings
     response.set_cookie(
         ACCOUNT_COOKIE,
-        signer(request, "account").dumps(account_id),
+        signer(request, "account").dumps({"id": account.id, "v": _password_stamp(account)}),
         httponly=True,
         samesite="lax",
         secure=settings.cookie_secure,
@@ -112,13 +118,17 @@ def account_from_cookie(request, db) -> Account | None:
     """이 기기에 로그인한 계정. 없거나 만료됐거나 다른 모드의 계정이면 None."""
     settings = request.app.state.settings
     try:
-        account_id = signer(request, "account").loads(
+        data = signer(request, "account").loads(
             request.cookies.get(ACCOUNT_COOKIE, ""), max_age=settings.session_ttl_s
         )
     except BadSignature:
         return None
-    account = db.get(Account, account_id) if isinstance(account_id, str) else None
+    if not isinstance(data, dict) or not isinstance(data.get("id"), str):
+        return None
+    account = db.get(Account, data["id"])
     if account is None or account.mode != settings.app_mode:
+        return None
+    if data.get("v") != _password_stamp(account):  # 비밀번호가 바뀐 뒤의 옛 쿠키
         return None
     return account
 

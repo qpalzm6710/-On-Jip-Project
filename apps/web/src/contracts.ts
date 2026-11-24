@@ -7,6 +7,7 @@ export type AccountIn = {
 export type AccountOut = {
   login_id: string;
   has_household: boolean;
+  email_masked?: string | null;
   consents: Array<ConsentOut>;
 };
 
@@ -221,6 +222,11 @@ export type DemoScenarioSelect = {
 
 export type DifficultReason = "no_device" | "cost_concern" | "window_hard" | "device_broken" | "heating_unavailable" | "other";
 
+export type EmailChangeIn = {
+  email: string;
+  password: string;
+};
+
 export type EnvKey = "temp_c" | "humidity_pct" | "pty" | "wind_ms" | "pm10" | "pm25" | "pm10_grade" | "pm25_grade";
 
 export type EnvValueOut = {
@@ -416,6 +422,8 @@ export type IndoorThermalOut = {
   used_for_advice?: boolean;
   sample?: boolean;
   periods?: Array<ThermalPeriodOut>;
+  current_relative?: ThermalLevel | null;
+  peak_period?: "morning" | "afternoon" | "evening" | null;
 };
 
 export type LivingCardCode = "LAUNDRY_OK" | "LAUNDRY_HOLD" | "NIGHT_SETPOINT" | "NIGHT_TROPICAL" | "NIGHT_VENT_LATER" | "DEHUMIDIFY" | "DEHUMIDIFIER_NOT_AT_NIGHT" | "CONDENSATION_VENT";
@@ -477,6 +485,16 @@ export type OutdoorOut = {
 
 export type ParticipationCodeIn = {
   code: string;
+};
+
+export type PasswordResetConfirmIn = {
+  token: string;
+  new_password: string;
+};
+
+export type PasswordResetRequestIn = {
+  login_id: string;
+  email: string;
 };
 
 export type PreferencesOut = {
@@ -611,6 +629,12 @@ export type ReportOut = {
   hot_to_ok_count?: number;
 };
 
+export type SignUpIn = {
+  login_id: string;
+  password: string;
+  email: string;
+};
+
 export type StationOut = {
   station_name: string;
   addr?: string | null;
@@ -673,6 +697,7 @@ export type ThermalLevel = "low" | "mid" | "high";
 export type ThermalPeriodOut = {
   key: "morning" | "afternoon" | "evening";
   level?: ThermalLevel | null;
+  relative?: ThermalLevel | null;
 };
 
 export type ValidationError = {

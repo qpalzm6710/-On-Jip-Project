@@ -120,6 +120,11 @@ def test_demo_shows_a_labelled_sample_with_periods(harness):  # noqa: F811
     assert [p["key"] for p in thermal["periods"]] == ["morning", "afternoon", "evening"]
     assert all(p["level"] in ("low", "mid", "high") for p in thermal["periods"])
     assert thermal["used_for_advice"] is False  # 기본 장면은 시연용 집 안 온도로 판단한다
+    # D-058: 절대 수준은 폭염일이라 종일 '높음'이지만, 그날 안에서의 상대 수준은 시간대마다 다르다.
+    assert {p["level"] for p in thermal["periods"]} == {"high"}
+    assert thermal["peak_period"] == "afternoon"
+    relative = {p["key"]: p["relative"] for p in thermal["periods"]}
+    assert relative["afternoon"] == "high" and thermal["current_relative"] in ("low", "mid", "high")
     assert not any(key in thermal for key in ("value", "value_c", "temp_c"))
 
 

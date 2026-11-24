@@ -52,13 +52,17 @@ def harness(tmp_path, monkeypatch):
         app.state.engine.dispose()
 
 
+EMAIL = "resident@example.invalid"
+
+
 def credentials(login_id="hyunji_01"):
     return {"login_id": login_id, "password": secrets.token_urlsafe(12)}
 
 
-def sign_up(client, body=None):
+def sign_up(client, body=None, email=EMAIL):
+    """가입하고 로그인에 쓸 아이디·비밀번호를 돌려준다."""
     body = body or credentials()
-    result = client.post("/api/v1/accounts", json=body)
+    result = client.post("/api/v1/accounts", json={**body, "email": email})
     assert result.status_code == 201, result.text
     return body
 
@@ -84,7 +88,12 @@ def test_full_flow_signup_consent_household(harness):
     client, app = make()
     body = sign_up(client)
     account = client.get("/api/v1/account").json()
-    assert account == {"login_id": body["login_id"], "has_household": False, "consents": []}
+    assert account == {
+        "login_id": body["login_id"],
+        "has_household": False,
+        "email_masked": "re***@example.invalid",
+        "consents": [],
+    }
     assert client.get("/api/v1/households/current").status_code == 401
 
     # 동의 전에는 가구를 등록할 수 없다
@@ -162,7 +171,8 @@ def test_invalid_login_id_is_rejected(harness, login_id):
     make, _ = harness
     client, _ = make()
     result = client.post(
-        "/api/v1/accounts", json={"login_id": login_id, "password": secrets.token_urlsafe(12)}
+        "/api/v1/accounts",
+        json={"login_id": login_id, "password": secrets.token_urlsafe(12), "email": EMAIL},
     )
     assert result.status_code == 422
 
@@ -171,13 +181,20 @@ def test_short_password_and_duplicate_id(harness):
     make, _ = harness
     client, _ = make()
     assert (
-        client.post("/api/v1/accounts", json={"login_id": "hyunji_01", "password": "short"})
+        client.post(
+            "/api/v1/accounts",
+            json={"login_id": "hyunji_01", "password": "short", "email": EMAIL},
+        )
     ).status_code == 422
     body = sign_up(client)
     other, _ = make()
     again = other.post(
         "/api/v1/accounts",
-        json={"login_id": body["login_id"].upper(), "password": secrets.token_urlsafe(12)},
+        json={
+            "login_id": body["login_id"].upper(),
+            "password": secrets.token_urlsafe(12),
+            "email": EMAIL,
+        },
     )
     assert again.status_code == 409
 
@@ -221,3 +238,148 @@ def test_participation_code_flow_still_works(harness):
     enter_code(client)
     assert client.post("/api/v1/households", json=HOUSEHOLD).status_code == 201
     assert client.get("/api/v1/households/current").status_code == 200
+
+
+# ---------- D-059 이메일과 비밀번호 재설정 ----------
+
+
+class Mailbox:
+    def __init__(self):
+        self.sent = []
+
+    def __call__(self, *, to, subject, body):
+        self.sent.append({"to": to, "subject": subject, "body": body})
+
+    def token(self):
+        """메일 본문에서 재설정 코드를 꺼낸다(빈 줄 사이의 한 줄)."""
+        return self.sent[-1]["body"].split("\n\n")[1].strip()
+
+
+def with_mail(make):
+    client, app = make()
+    app.state.mailer = Mailbox()
+    return client, app
+
+
+def new_password():
+    return secrets.token_urlsafe(12)
+
+
+@pytest.mark.parametrize("email", ["", "no-at-sign", "two@@example.com", "a@b", "has space@x.com"])
+def test_signup_requires_a_plausible_email(harness, email):
+    make, _ = harness
+    client, _ = make()
+    result = client.post("/api/v1/accounts", json={**credentials(), "email": email})
+    assert result.status_code == 422
+
+
+def test_signup_without_email_is_rejected(harness):
+    make, _ = harness
+    client, _ = make()
+    assert client.post("/api/v1/accounts", json=credentials()).status_code == 422
+
+
+def test_reset_flow_changes_the_password_and_ends_old_sessions(harness):
+    make, _ = harness
+    client, app = with_mail(make)
+    body = sign_up(client)
+    agree(client)
+    client.post("/api/v1/households", json=HOUSEHOLD)
+    other, _ = make()  # 다른 기기에서도 로그인해 둔다
+    assert other.post("/api/v1/login", json=body).status_code == 200
+
+    request = {"login_id": body["login_id"], "email": EMAIL.upper()}  # 대소문자는 가리지 않는다
+    assert client.post("/api/v1/password-reset", json=request).status_code == 204
+    (mail,) = app.state.mailer.sent
+    assert mail["to"] == EMAIL and body["password"] not in mail["body"]
+    token = app.state.mailer.token()
+    with app.state.session_factory() as db:
+        from app.db.models import PasswordReset
+
+        stored = db.scalar(select(PasswordReset))
+        assert token not in stored.token_hash  # 코드 원문은 저장하지 않는다
+
+    fresh = new_password()
+    confirm = {"token": token, "new_password": fresh}
+    assert client.post("/api/v1/password-reset/confirm", json=confirm).status_code == 204
+    assert client.post("/api/v1/password-reset/confirm", json=confirm).status_code == 400  # 한 번만
+    # 기존 로그인은 모두 끊긴다(가구 세션과 계정 쿠키 둘 다).
+    assert other.get("/api/v1/households/current").status_code == 401
+    assert other.get("/api/v1/account").status_code == 401
+    assert client.post("/api/v1/login", json=body).status_code == 401  # 옛 비밀번호
+    relogin = client.post("/api/v1/login", json={**body, "password": fresh})
+    assert relogin.status_code == 200 and relogin.json()["has_household"] is True
+
+
+def test_reset_request_never_reveals_whether_the_account_exists(harness):
+    make, _ = harness
+    client, app = with_mail(make)
+    body = sign_up(client)
+    for request in (
+        {"login_id": "nobody_1", "email": EMAIL},
+        {"login_id": body["login_id"], "email": "other@example.invalid"},
+        {"login_id": "bad id", "email": "not-an-email"},
+    ):
+        assert client.post("/api/v1/password-reset", json=request).status_code == 204
+    assert app.state.mailer.sent == []
+
+
+def test_reset_code_expires(harness):
+    make, now = harness
+    client, app = with_mail(make)
+    body = sign_up(client)
+    client.post("/api/v1/password-reset", json={"login_id": body["login_id"], "email": EMAIL})
+    now[0] += timedelta(minutes=accounts.RESET_TTL_MIN + 1)
+    result = client.post(
+        "/api/v1/password-reset/confirm",
+        json={"token": app.state.mailer.token(), "new_password": new_password()},
+    )
+    assert result.status_code == 400
+    assert client.post("/api/v1/login", json=body).status_code == 200  # 비밀번호는 그대로다
+
+
+def test_reset_rejects_wrong_code_and_short_password(harness):
+    make, _ = harness
+    client, app = with_mail(make)
+    body = sign_up(client)
+    client.post("/api/v1/password-reset", json={"login_id": body["login_id"], "email": EMAIL})
+    wrong = {"token": secrets.token_urlsafe(32), "new_password": new_password()}
+    assert client.post("/api/v1/password-reset/confirm", json=wrong).status_code == 400
+    short = {"token": app.state.mailer.token(), "new_password": "short"}
+    assert client.post("/api/v1/password-reset/confirm", json=short).status_code == 422
+
+
+def test_reset_requests_are_throttled(harness):
+    make, _ = harness
+    client, app = with_mail(make)
+    body = sign_up(client)
+    request = {"login_id": body["login_id"], "email": EMAIL}
+    for _ in range(app.state.settings.login_max_failures):
+        assert client.post("/api/v1/password-reset", json=request).status_code == 204
+    assert client.post("/api/v1/password-reset", json=request).status_code == 429
+
+
+def test_without_a_mail_service_no_code_is_created(harness):
+    make, _ = harness
+    client, app = make()  # 메일 서비스가 연결되지 않은 기본 상태
+    body = sign_up(client)
+    request = {"login_id": body["login_id"], "email": EMAIL}
+    assert client.post("/api/v1/password-reset", json=request).status_code == 204
+    with app.state.session_factory() as db:
+        from app.db.models import PasswordReset
+
+        assert db.scalars(select(PasswordReset)).all() == []
+
+
+def test_email_can_be_changed_with_the_current_password(harness):
+    make, _ = harness
+    client, _ = make()
+    body = sign_up(client)
+    change = {"email": "new.address@example.invalid", "password": body["password"]}
+    result = client.put("/api/v1/account/email", json=change)
+    assert result.status_code == 200 and result.json()["email_masked"] == "ne***@example.invalid"
+    assert (
+        client.put("/api/v1/account/email", json={**change, "password": "x" * 12}).status_code
+        == 401
+    )
+    assert client.put("/api/v1/account/email", json={**change, "email": "nope"}).status_code == 422

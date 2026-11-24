@@ -91,6 +91,19 @@ def ventilation_start_c(
     return start, start < base
 
 
+def outdoor_air_dry_enough(temp_c, humidity_pct, rules: RulesConfig) -> bool:
+    """집 안 습도를 모를 때의 습도 조건 (D-058). 확인되지 않은 값으로는 성립시키지 않는다.
+
+    바깥 이슬점 상한이 설정돼 있으면 절대 수분량으로, 없으면 종전의 외기 상대습도 상한으로 본다.
+    """
+    if temp_c is None or humidity_pct is None or not 0 < humidity_pct <= 100:
+        return False
+    cap = rules.ventilate_outdoor_dewpoint_max_c
+    if cap is not None:
+        return dew_point_c(temp_c, humidity_pct) <= cap
+    return humidity_pct < rules.ventilate_humidity_max_pct
+
+
 def comfort_hvac(comfort: ComfortContext | None, rules: RulesConfig):
     """Secondary rule: follow the resident's answer. Returns (action, reasons, title, message).
 
@@ -312,7 +325,7 @@ def evaluate(
     # ── D-051 추정 실내온도로 보는 [1단계] 환기·[2단계] 열기 차단 ─────────────────
     # 직접 입력한 집 안 온도가 없을 때만 쓴다. 추정의 낮은 쪽으로 환기 필요를, 높은 쪽으로 열기
     # 차단을 봐서 틀리더라도 권하지 않는 쪽으로 틀린다. [3·4단계]는 추정으로 판단하지 않는다.
-    # 집 안 습도를 모르므로 습도 조건은 확정본의 외기 습도 상한을 쓴다.
+    # 집 안 습도를 모르므로 습도 조건은 바깥 이슬점 상한으로 본다(D-058).
     est_cfg = rules.indoor_estimate
     est_ventilate = est_block_heat = False
     if (
@@ -328,8 +341,7 @@ def evaluate(
         outdoor_c = valid[K.TEMP_C]
         if (
             low >= vent_start_c
-            and humidity is not None
-            and 0 < humidity < rules.ventilate_humidity_max_pct
+            and outdoor_air_dry_enough(outdoor_c, humidity, rules)
             and outdoor_c <= low - rules.ventilate_temp_margin_c
         ):
             est_ventilate = True

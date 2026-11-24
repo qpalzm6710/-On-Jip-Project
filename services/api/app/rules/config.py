@@ -91,6 +91,9 @@ class RulesConfig(BaseModel):
     # D-036: true면 실내 습도를 모르는 가구에는 환기를 권하지 않고 판단을 보류한다
     # (외기 습도 상한만으로 대신 판단하지 않는다). false면 D-029의 종전 기준을 쓴다.
     ventilate_requires_indoor_humidity: bool = False
+    # D-058: 집 안 습도를 모른 채 판단할 때(추정 실내온도, 저녁 예고) 쓰는 바깥 이슬점 상한(℃).
+    # 없으면 종전대로 외기 상대습도 상한(ventilate_humidity_max_pct)을 쓴다.
+    ventilate_outdoor_dewpoint_max_c: float | None = None
     # [2단계] 열기 유입 사전 차단
     heat_ingress_margin_c: float = Field(gt=0)
     # [3단계] 필수 냉방 가동 (주의 임계선)

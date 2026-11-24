@@ -502,6 +502,9 @@ class ThermalLevel(StrEnum):
 class ThermalPeriodOut(BaseModel):
     key: Literal["morning", "afternoon", "evening"]  # 오전 5~12시, 오후 12~18시, 저녁 18시 이후
     level: ThermalLevel | None = None  # 그 시간대에서 가장 높은 수준
+    # D-058: 그날 안에서의 상대 수준(그날 최저~최고를 셋으로 나눈 위치).
+    # 표시용이며 판단에 쓰지 않는다.
+    relative: ThermalLevel | None = None
 
 
 class IndoorThermalOut(BaseModel):
@@ -522,6 +525,10 @@ class IndoorThermalOut(BaseModel):
     sample: bool = False
     # 시간대별 수준. 지금은 시연에서만 채운다(운영은 예보 연결 뒤).
     periods: list[ThermalPeriodOut] = Field(default_factory=list)
+    # D-058: 지금이 그날 안에서 어느 정도인가, 그날 가장 더운 시간대는 언제인가.
+    # 계산할 수 없으면 null.
+    current_relative: ThermalLevel | None = None
+    peak_period: Literal["morning", "afternoon", "evening"] | None = None
 
 
 # ---------- tariff plan (D-053) ----------
@@ -635,6 +642,27 @@ class AccountIn(BaseModel):
     password: str = Field(min_length=1, max_length=72)
 
 
+class SignUpIn(AccountIn):
+    """회원가입. 이메일은 비밀번호를 잊었을 때 재설정 안내를 보내는 데만 쓴다 (D-059)."""
+
+    email: str = Field(max_length=254)
+
+
+class EmailChangeIn(BaseModel):
+    email: str = Field(max_length=254)
+    password: str = Field(min_length=1, max_length=72)  # 본인 확인용 현재 비밀번호
+
+
+class PasswordResetRequestIn(BaseModel):
+    login_id: str = Field(max_length=32)
+    email: str = Field(max_length=254)
+
+
+class PasswordResetConfirmIn(BaseModel):
+    token: str = Field(min_length=1, max_length=128)
+    new_password: str = Field(min_length=1, max_length=72)
+
+
 class ConsentKind(StrEnum):
     PRIVACY = "privacy"  # 개인정보 수집·이용
     NOTIFY = "notify"  # 알림 수신
@@ -656,6 +684,7 @@ class ConsentOut(BaseModel):
 class AccountOut(BaseModel):
     login_id: str
     has_household: bool
+    email_masked: str | None = None  # 가린 이메일(예: hy***@example.com). 없으면 null
     consents: list[ConsentOut]  # 종류별 가장 최근 기록. 없으면 그 종류는 빠진다
 
 
