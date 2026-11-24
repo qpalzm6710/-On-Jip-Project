@@ -1,4 +1,15 @@
 // Generated from docs/openapi_p0.json. Run npm run types.
+export type AccountIn = {
+  login_id: string;
+  password: string;
+};
+
+export type AccountOut = {
+  login_id: string;
+  has_household: boolean;
+  consents: Array<ConsentOut>;
+};
+
 export type ActionCode = "VENTILATE" | "BLOCK_HEAT" | "CLOSE_WINDOW" | "USE_COOLING" | "GO_SHELTER" | "HEAT_WARNING" | "USE_HEATING" | "CHECK_COMFORT" | "KEEP_SETTING" | "HOLD_DATA_MISSING";
 
 export type ActionIn = {
@@ -172,6 +183,21 @@ export type ComfortOut = {
   feeling: ComfortFeeling;
   created_at: string;
   duplicate: boolean;
+};
+
+export type ConsentIn = {
+  kind: ConsentKind;
+  version: string;
+  agreed: boolean;
+};
+
+export type ConsentKind = "privacy" | "notify";
+
+export type ConsentOut = {
+  kind: ConsentKind;
+  version: string;
+  agreed: boolean;
+  created_at: string;
 };
 
 export type DataStatus = "ok" | "partial" | "insufficient";

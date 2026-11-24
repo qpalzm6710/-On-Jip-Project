@@ -57,6 +57,37 @@ class Session(Base):
     revoked_at: Mapped[datetime | None]
     # Participation code this session was opened with (live requires one).
     code_id: Mapped[str | None] = mapped_column(ForeignKey("participation_codes.id"))
+    # D-050: 아이디·비밀번호로 연 세션이면 그 계정. live는 code_id 또는 account_id가 있어야 한다.
+    account_id: Mapped[str | None] = mapped_column(ForeignKey("accounts.id"))
+
+
+class Account(Base):
+    """D-050 회원 계정. 아이디와 비밀번호 해시만 둔다(이름·전화번호·이메일은 받지 않는다).
+    한 계정 = 한 가구. 가구 정보를 넣기 전에는 household_id가 비어 있다."""
+
+    __tablename__ = "accounts"
+    __table_args__ = (UniqueConstraint("mode", "login_id"),)
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    mode: Mapped[str] = mapped_column(String(8), index=True)
+    login_id: Mapped[str] = mapped_column(String(32))
+    password_hash: Mapped[str] = mapped_column(String(200))
+    household_id: Mapped[str | None] = mapped_column(ForeignKey("households.id"), index=True)
+    created_at: Mapped[datetime]
+    last_login_at: Mapped[datetime | None]
+
+
+class ConsentRecord(Base):
+    """D-050 동의·철회 기록. 고치지 않고 쌓기만 한다. 종류별 가장 최근 행이 지금 상태다."""
+
+    __tablename__ = "consent_records"
+    __table_args__ = (Index("ix_consent_records_account_kind", "account_id", "kind", "created_at"),)
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    account_id: Mapped[str] = mapped_column(ForeignKey("accounts.id"))
+    mode: Mapped[str] = mapped_column(String(8), index=True)
+    kind: Mapped[str] = mapped_column(String(16))  # privacy | notify
+    version: Mapped[str] = mapped_column(String(32))  # 동의한 문구의 버전
+    agreed: Mapped[bool] = mapped_column(Boolean)
+    created_at: Mapped[datetime]
 
 
 class ParticipationCode(Base):

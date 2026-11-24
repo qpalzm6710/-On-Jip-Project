@@ -8,7 +8,7 @@ from fastapi import HTTPException, Request
 from itsdangerous import BadSignature, URLSafeTimedSerializer
 from sqlalchemy.orm import Session
 
-from app.db.models import Household
+from app.db.models import Account, ConsentRecord, Household
 from app.db.models import Session as SessionRow
 from app.domain.enums import Mode
 from app.settings import Settings
@@ -17,6 +17,8 @@ HOUSEHOLD_COOKIE = "onjip_session"
 PENDING_CODE_COOKIE = "onjip_code"
 # Random id per browser, only used to count wrong participation codes per device.
 DEVICE_COOKIE = "onjip_device"
+# D-050: 로그인한 계정. 가구 정보를 넣기 전에도, 동의를 기록할 때도 이 쿠키로 계정을 안다.
+ACCOUNT_COOKIE = "onjip_account"
 
 
 def utc(value):
@@ -42,7 +44,7 @@ def get_db(request: Request) -> Iterator[Session]:
         yield db
 
 
-def open_session(db, request, response, household_id, code_id=None):
+def open_session(db, request, response, household_id, code_id=None, account_id=None):
     """Store a new household session, commit, and set its signed cookie."""
     settings = request.app.state.settings
     now = request.app.state.now()
@@ -51,6 +53,7 @@ def open_session(db, request, response, household_id, code_id=None):
         household_id=household_id,
         mode=settings.app_mode,
         code_id=code_id,
+        account_id=account_id,
         created_at=now,
         expires_at=now + timedelta(seconds=settings.session_ttl_s),
     )
@@ -79,14 +82,54 @@ def current_household(request: Request) -> Household:
             or session.revoked_at
             or session.mode != settings.app_mode
             or utc(session.expires_at) <= request.app.state.now()
-            # live: only sessions opened with a participation code
-            or (settings.app_mode == Mode.LIVE and session.code_id is None)
+            # live: only sessions opened with a participation code or an account (D-050)
+            or (
+                settings.app_mode == Mode.LIVE
+                and session.code_id is None
+                and session.account_id is None
+            )
         ):
             fail(401, "가구 세션이 만료되었습니다.")
         household = db.get(Household, session.household_id)
         if not household or household.mode != settings.app_mode:
             fail(401, "가구 세션을 확인할 수 없습니다.")
         return household
+
+
+def set_account_cookie(request, response, account_id):
+    settings = request.app.state.settings
+    response.set_cookie(
+        ACCOUNT_COOKIE,
+        signer(request, "account").dumps(account_id),
+        httponly=True,
+        samesite="lax",
+        secure=settings.cookie_secure,
+        max_age=settings.session_ttl_s,
+    )
+
+
+def account_from_cookie(request, db) -> Account | None:
+    """이 기기에 로그인한 계정. 없거나 만료됐거나 다른 모드의 계정이면 None."""
+    settings = request.app.state.settings
+    try:
+        account_id = signer(request, "account").loads(
+            request.cookies.get(ACCOUNT_COOKIE, ""), max_age=settings.session_ttl_s
+        )
+    except BadSignature:
+        return None
+    account = db.get(Account, account_id) if isinstance(account_id, str) else None
+    if account is None or account.mode != settings.app_mode:
+        return None
+    return account
+
+
+def latest_consents(db, account_id) -> dict[str, ConsentRecord]:
+    """종류별 가장 최근 동의 기록."""
+    rows = db.query(ConsentRecord).filter(ConsentRecord.account_id == account_id)
+    latest: dict[str, ConsentRecord] = {}
+    for row in rows.order_by(ConsentRecord.created_at.asc(), ConsentRecord.id.asc()):
+        latest[row.kind] = row
+    return latest
 
 
 def require_admin(request: Request) -> None:

@@ -25,6 +25,7 @@ from app.providers.ggclimate import GgClimateRegionProvider, NullRegionProvider
 from app.report import load_report_config
 from app.routers import (
     access,
+    accounts,
     actions,
     admin,
     feedback,
@@ -303,6 +304,7 @@ def create_app(settings: Settings | None = None, *, deps_overrides=None) -> Fast
 
     for router in (
         participation,
+        accounts,
         households,
         home,
         indoor,
@@ -350,6 +352,7 @@ def build_contract_app() -> FastAPI:
     app = FastAPI(title="On-Jip P0 internal API", version="0.1.0")
     for router in (
         participation,
+        accounts,
         households,
         home,
         indoor,

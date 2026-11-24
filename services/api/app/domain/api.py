@@ -468,6 +468,40 @@ class ParticipationCodeIn(BaseModel):
     code: str = Field(max_length=32)
 
 
+# ---------- accounts and consent (D-050) ----------
+
+
+class AccountIn(BaseModel):
+    """회원가입·로그인. 아이디는 영문 소문자·숫자·밑줄 4~20자, 비밀번호는 8~72자."""
+
+    login_id: str = Field(max_length=32)
+    password: str = Field(min_length=1, max_length=72)
+
+
+class ConsentKind(StrEnum):
+    PRIVACY = "privacy"  # 개인정보 수집·이용
+    NOTIFY = "notify"  # 알림 수신
+
+
+class ConsentIn(BaseModel):
+    kind: ConsentKind
+    version: str = Field(min_length=1, max_length=32)  # 동의한 문구의 버전
+    agreed: bool  # false = 철회(또는 받지 않음)
+
+
+class ConsentOut(BaseModel):
+    kind: ConsentKind
+    version: str
+    agreed: bool
+    created_at: UtcDatetime  # 화면의 "○월 ○일 동의/철회하셨습니다"에 쓴다
+
+
+class AccountOut(BaseModel):
+    login_id: str
+    has_household: bool
+    consents: list[ConsentOut]  # 종류별 가장 최근 기록. 없으면 그 종류는 빠진다
+
+
 class AdminCodeIn(BaseModel):
     """Issue a code. `household` (pseudonym) re-issues for that household; `replaces` swaps an
     unused code. Neither = a new code for a household that has not registered yet."""
