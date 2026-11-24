@@ -1,8 +1,9 @@
 // 이 기기(브라우저)에만 저장하는 온집 화면 상태: 개인정보 동의·알림 수신 선택·서버에 아직 필드가 없는 주거 정보.
-// [중요] 서버에는 아무것도 보내지 않는다. 동의 기록의 서버 저장은 백엔드 확정(P3) 뒤에 연결한다.
+// 동의·알림 선택은 서버에도 기록한다(POST /api/v1/consents, D-050). 여기 값은 화면 전환을 빠르게 하려는 사본이다.
 // localStorage는 막혀 있을 수 있으므로 모든 읽기·쓰기를 try/catch로 감싸고, 실패하면 메모리 값만 쓴다.
 import type { InfoKey } from './info';
-export const CONSENT_VERSION = 'draft-0'; // 동의 문구가 확정되면 올린다. 올리면 다시 동의를 받는다.
+// 동의 문서와 그 버전은 서버가 준다(GET /api/v1/consent-document, D-060). 이 값은 시험과 표시용 기본값이다.
+export const CONSENT_VERSION = 'draft-2';
 export type NotifyChoice = 'yes' | 'no';
 export type UseMode = 'comfort' | 'saving';
 export type BuiltBand = 'before_1990' | '1990s' | '2000s' | '2010s' | '2020s' | 'unknown';
@@ -38,4 +39,5 @@ export function writeLocal(patch: Partial<OnjipLocal>): OnjipLocal {
   return memory;
 }
 export const clearLocal = () => { memory = empty; try { window.localStorage.removeItem(KEY); } catch { /* 무시 */ } };
-export const hasConsent = (s: OnjipLocal = readLocal()) => s.consentVersion === CONSENT_VERSION && !!s.consentAt;
+// 이 기기에 동의 기록이 있는가. 지금 문서의 버전과 맞는지는 시작 화면이 서버 기록과 대조한다(D-050·D-060).
+export const hasConsent = (s: OnjipLocal = readLocal()) => !!s.consentVersion && !!s.consentAt;

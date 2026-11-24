@@ -10,7 +10,7 @@ from datetime import date
 from enum import StrEnum
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from .enums import (
     ActionCode,
@@ -85,6 +85,12 @@ TariffBasis = Literal["household", "partial", "assumed"]
 Floor = Annotated[int, Field(ge=0, le=80)]
 
 
+# D-053: 오입력을 거르는 범위다(판단 기준이 아니다).
+MeterDay = Annotated[int, Field(ge=1, le=31)]
+BillDiscountWon = Annotated[int, Field(ge=0, le=100_000)]
+BillWon = Annotated[int, Field(gt=0, le=10_000_000)]
+
+
 class HouseholdIn(BaseModel):
     """POST /api/v1/households. dong_code=None means 모름. All fields accept 'unknown'."""
 
@@ -101,6 +107,11 @@ class HouseholdIn(BaseModel):
     floor: Floor | None = None  # 0 = 반지하
     window_direction: WindowDirection | None = None
     building_id: str | None = Field(default=None, max_length=40)  # 수원 장안구 시범 건물
+    # D-053 요금 계산 입력. 모두 선택이며 null=모름.
+    meter_reading_day: MeterDay | None = None  # 검침일
+    bill_discount_won: BillDiscountWon | None = None  # 고지서에 찍힌 복지할인 금액(원)
+    last_bill_won: BillWon | None = None  # 지난달 전기요금(원)
+    monthly_budget_won: BillWon | None = None  # 이번 달 전기요금 목표(원)
 
 
 class HouseholdPatch(BaseModel):
@@ -120,6 +131,10 @@ class HouseholdPatch(BaseModel):
     floor: Floor | None = None
     window_direction: WindowDirection | None = None
     building_id: str | None = Field(default=None, max_length=40)
+    meter_reading_day: MeterDay | None = None
+    bill_discount_won: BillDiscountWon | None = None
+    last_bill_won: BillWon | None = None
+    monthly_budget_won: BillWon | None = None
 
 
 class HouseholdOut(BaseModel):
@@ -139,6 +154,10 @@ class HouseholdOut(BaseModel):
     floor: int | None = None  # D-038, 0 = 반지하
     window_direction: WindowDirection | None = None
     building_id: str | None = None
+    meter_reading_day: int | None = None  # D-053, null=모름
+    bill_discount_won: int | None = None
+    last_bill_won: int | None = None
+    monthly_budget_won: int | None = None
 
 
 # ---------- home ----------
@@ -176,6 +195,7 @@ class ForecastHourOut(BaseModel):
     humidity_pct: float | None = None
     pty: float | None = None
     wind_ms: float | None = None
+    sky: float | None = None  # 하늘상태 코드 (1 맑음, 3 구름많음, 4 흐림)
 
 
 class ForecastOut(BaseModel):
@@ -348,6 +368,8 @@ class HomeResponse(BaseModel):
     region_context: RegionContextOut
     # D-048: 계절별 환기 시작 온도의 근거. 자료가 없거나 이 동네에 지점이 없으면 null.
     comfort_band: ComfortBandOut | None = None
+    # D-051: 추정 실내 열환경 수준. 추정 온도 숫자는 싣지 않는다. 기능이 꺼져 있으면 null.
+    indoor_thermal: "IndoorThermalOut | None" = None
     notices: list[Notice]
     rule_version: str
     my_responses: MyResponses  # this household's answers to the current recommendation
@@ -466,6 +488,208 @@ class ParticipationCodeIn(BaseModel):
     """6 letters/digits. Lower case, spaces and hyphens are accepted and normalised."""
 
     code: str = Field(max_length=32)
+
+
+# ---------- indoor thermal level (D-051, F-013) ----------
+
+
+class ThermalLevel(StrEnum):
+    LOW = "low"
+    MID = "mid"
+    HIGH = "high"
+
+
+class ThermalPeriodOut(BaseModel):
+    key: Literal["morning", "afternoon", "evening"]  # 오전 5~12시, 오후 12~18시, 저녁 18시 이후
+    level: ThermalLevel | None = None  # 그 시간대에서 가장 높은 수준
+    # D-058: 그날 안에서의 상대 수준(그날 최저~최고를 셋으로 나눈 위치).
+    # 표시용이며 판단에 쓰지 않는다.
+    relative: ThermalLevel | None = None
+
+
+class IndoorThermalOut(BaseModel):
+    """EnergyPlus 예측식으로 추정한 집 안 열환경 수준. 추정 온도는 숫자로 내보내지 않는다."""
+
+    valid: bool
+    model_version: str
+    scenario: str  # 추정이 가정한 생활 조건 (예: NOAC_NIGHTVENT = 냉방 없음·밤에 창 열기)
+    current: ThermalLevel | None = None
+    # 계산하지 못한 사유: OUT_OF_SEASON | INSUFFICIENT_HISTORY | UNSUPPORTED_BUILDING |
+    # INPUT_MISSING | UNSUPPORTED_REGION
+    reason: str | None = None
+    inputs_used: list[str] = Field(default_factory=list)
+    # 이 추정이 지금 안내(환기·열기 차단)에 쓰였는가. 직접 입력한 집 안 온도가 있으면 false다.
+    used_for_advice: bool = False
+    # D-055: 시연용 예시인가. true 면 화면에 '예시 데이터'를 반드시 붙인다.
+    # 시연은 2026년 8월 폭염 기간의 기상으로 계산하며, 가구 정보가 모자라면 예시 집 조건을 쓴다.
+    sample: bool = False
+    # 시간대별 수준. 지금은 시연에서만 채운다(운영은 예보 연결 뒤).
+    periods: list[ThermalPeriodOut] = Field(default_factory=list)
+    # D-058: 지금이 그날 안에서 어느 정도인가, 그날 가장 더운 시간대는 언제인가.
+    # 계산할 수 없으면 null.
+    current_relative: ThermalLevel | None = None
+    peak_period: Literal["morning", "afternoon", "evening"] | None = None
+
+
+# ---------- tariff plan (D-053) ----------
+
+
+class TariffPlanOut(BaseModel):
+    """이번 사용 기간의 요금 계산 기준과, 목표 금액으로 쓸 수 있는 사용량.
+
+    검침값을 받지 않으므로 '이번 달에 지금까지 쓴 요금'은 계산하지 않는다(값을 지어내지 않는다).
+    모든 금액·사용량은 입력값과 요금표로 계산한 추정이다.
+    """
+
+    tariff_source: str
+    tariff_effective_from: str
+    period_start: date  # 오늘이 들어 있는 사용 기간 (한국 날짜)
+    period_end: date
+    period_basis: Literal["meter_day", "calendar_month"]  # 검침일을 모르면 달력의 한 달
+    prorated: bool  # 하계(7~8월)와 그 밖의 달에 걸쳐 일수 비율로 나눠 계산했는가
+    contract_type: TariffContract
+    contract_basis: Literal["household", "assumed"]
+    discount_won: int  # 계산에 넣은 복지할인 금액 (입력하지 않았으면 0)
+    # 지난달 사용량: 직접 입력한 kWh 가 먼저, 없으면 지난달 요금에서 거꾸로 계산한 값
+    last_usage_kwh: float | None = None
+    last_usage_basis: Literal["entered_kwh", "from_bill"] | None = None
+    # 이번 달 목표 금액으로 쓸 수 있는 사용량
+    budget_won: int | None = None
+    budget_kwh: float | None = None
+    budget_too_low: bool = False  # 목표가 기본요금보다 적어 계산할 수 없다
+    # 지난달 사용량과의 차이. 양수면 지난달보다 더 쓸 수 있고, 음수면 줄여야 한다.
+    delta_kwh: float | None = None
+    # 그 차이를 냉방 시간으로 바꾼 값. 에어컨 소비전력을 입력한 가구에만 준다.
+    delta_cooling_hours: float | None = None
+    delta_cooling_hours_per_day: float | None = None
+
+
+# ---------- household preferences (D-052) ----------
+
+
+class NotifyPrefsOut(BaseModel):
+    safety: Literal[True] = True  # [4단계] 안전 알림은 끌 수 없다
+    recommendation: bool  # 행동 권고(환기·열기 차단·창문 닫기·냉방)
+    living: bool  # 생활 카드(빨래·열대야 등)
+
+
+class QuietPrefsOut(BaseModel):
+    enabled: bool
+    start: str  # "HH:MM" 한국 시간. 가구가 정하지 않았으면 기본값
+    end: str
+    is_default: bool  # 시작·끝이 서비스 기본값 그대로인가
+
+
+class VentSuggestionOut(BaseModel):
+    """체감 응답을 근거로 한 조정 제안. 가구가 수락해야 바뀐다."""
+
+    suggested_c: float
+    direction: Literal["lower", "raise"]
+    # 근거: 최근 window_days 일, from_c 이상 to_c 미만의 집 안 온도에서 남긴 체감 answers 건 중
+    # matching 건이 같은 방향이었다(lower = '더워요', raise = '괜찮아요·추워요').
+    window_days: int
+    from_c: float
+    to_c: float
+    answers: int
+    matching: int
+
+
+class VentStartPrefsOut(BaseModel):
+    value_c: float  # 지금 쓰는 값(고르지 않았으면 추천값)
+    recommended_c: float
+    is_default: bool
+    min_c: float
+    max_c: float
+    step_c: float
+    suggestion: VentSuggestionOut | None = None
+
+
+class PreferencesOut(BaseModel):
+    notify: NotifyPrefsOut
+    quiet: QuietPrefsOut
+    vent_start: VentStartPrefsOut | None  # 환기 시작 온도를 고를 수 없는 설정이면 null
+
+
+ClockText = Annotated[str, Field(pattern=r"^([01]\d|2[0-3]):[0-5]\d$")]
+
+
+class PreferencesPatch(BaseModel):
+    """보낸 항목만 바꾼다.
+
+    quiet_start·quiet_end·vent_start_c 의 null 은 '기본값으로 되돌리기'다.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    notify_recommendation: bool | None = None
+    notify_living: bool | None = None
+    quiet_enabled: bool | None = None
+    quiet_start: ClockText | None = None
+    quiet_end: ClockText | None = None
+    vent_start_c: float | None = None
+    # vent_start_c 를 제안대로 바꾸는 경우 true.
+    # 서버가 지금의 제안과 같은지 확인하고 근거를 기록한다.
+    accept_suggestion: bool = False
+
+
+# ---------- accounts and consent (D-050) ----------
+
+
+class AccountIn(BaseModel):
+    """회원가입·로그인. 아이디는 영문 소문자·숫자·밑줄 4~20자, 비밀번호는 8~72자."""
+
+    login_id: str = Field(max_length=32)
+    password: str = Field(min_length=1, max_length=72)
+
+
+class SignUpIn(AccountIn):
+    """회원가입. 이메일은 비밀번호를 잊었을 때 재설정 안내를 보내는 데만 쓴다 (D-059)."""
+
+    email: str = Field(max_length=254)
+
+
+class EmailChangeIn(BaseModel):
+    email: str = Field(max_length=254)
+    password: str = Field(min_length=1, max_length=72)  # 본인 확인용 현재 비밀번호
+
+
+class PasswordResetRequestIn(BaseModel):
+    login_id: str = Field(max_length=32)
+    email: str = Field(max_length=254)
+
+
+class PasswordResetConfirmIn(BaseModel):
+    token: str = Field(min_length=1, max_length=128)
+    new_password: str = Field(min_length=1, max_length=72)
+
+
+class AccountDeleteIn(BaseModel):
+    password: str = Field(min_length=1, max_length=72)  # 본인 확인용 현재 비밀번호
+
+
+class ConsentKind(StrEnum):
+    PRIVACY = "privacy"  # 개인정보 수집·이용
+    NOTIFY = "notify"  # 알림 수신
+
+
+class ConsentIn(BaseModel):
+    kind: ConsentKind
+    version: str = Field(min_length=1, max_length=32)  # 동의한 문구의 버전
+    agreed: bool  # false = 철회(또는 받지 않음)
+
+
+class ConsentOut(BaseModel):
+    kind: ConsentKind
+    version: str
+    agreed: bool
+    created_at: UtcDatetime  # 화면의 "○월 ○일 동의/철회하셨습니다"에 쓴다
+
+
+class AccountOut(BaseModel):
+    login_id: str
+    has_household: bool
+    email_masked: str | None = None  # 가린 이메일(예: hy***@example.com). 없으면 null
+    consents: list[ConsentOut]  # 종류별 가장 최근 기록. 없으면 그 종류는 빠진다
 
 
 class AdminCodeIn(BaseModel):
@@ -678,6 +902,11 @@ class BuildingLookupIn(BaseModel):
 class BuildingLookupOut(BaseModel):
     pilot_area: str  # 건물 자료가 있는 시범 범위
     items: list[BuildingOut]  # 이 점을 품은 건물 먼저, 그다음 가까운 순
+
+
+class BuildingDongsOut(BaseModel):
+    pilot_area: str
+    dongs: list[str]
 
 
 class SunIntervalOut(BaseModel):

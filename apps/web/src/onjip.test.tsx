@@ -6,6 +6,7 @@ import { App } from './App';
 import type { HomeResponse } from './contracts';
 import { ko } from './copy/ko';
 import { makeMockHome, mockMeta } from './mock';
+import { oc } from './onjip/connect-copy';
 import { oj } from './onjip/copy';
 import { activePredictor, hottestHour, usableHours } from './onjip/predict';
 import { clearLocal, hasConsent, readLocal, writeLocal } from './onjip/store';
@@ -29,124 +30,190 @@ function noCoolingDanger(mode: 'demo' | 'live') {
   return h;
 }
 
+/** 계정·동의가 있는 서버를 흉내 낸다(D-050·D-060). 상태는 시험이 바꿀 수 있다. */
+const consentDocument = {
+  version: 'draft-2', status: 'draft' as const, purposes: ['집 안 더위 안내를 위해'],
+  required_items: [{ name: '아이디, 비밀번호', note: '' }, { name: '이메일', note: '비밀번호를 다시 정할 때만 씁니다' }],
+  optional_items: [{ name: '집 안 온도·습도', note: '' }], not_collected: ['이름, 전화번호, 상세 주소'],
+  location_use: { description: '위치는 저장하지 않습니다.', stored: false, legal_review: 'pending' as const },
+  retention: '회원 탈퇴 시까지 보관합니다.', refusal: '동의하지 않으면 이용할 수 없습니다.', controller: null, privacy_officer: null,
+};
+type Fake = { signedIn: boolean; household: boolean; consents: { kind: 'privacy' | 'notify'; version: string; agreed: boolean; created_at: string }[]; calls: { path: string; method: string; body: unknown }[] };
+function fakeServer(meta: typeof live | typeof mockMeta, start: Partial<Fake> = {}) {
+  const state: Fake = { signedIn: false, household: false, consents: [], calls: [], ...start };
+  const account = () => ({ login_id: 'hyunji_01', has_household: state.household, email_masked: 're***@example.invalid', consents: state.consents });
+  const fetcher = vi.fn((p: string, init?: RequestInit) => {
+    const method = init?.method ?? 'GET', body = init?.body ? JSON.parse(init.body as string) : undefined;
+    state.calls.push({ path: p, method, body });
+    const ok = (data: unknown, status = 200) => Promise.resolve(response(data, status));
+    if (p.endsWith('/meta')) return ok(meta);
+    if (p.endsWith('/consent-document')) return ok(consentDocument);
+    if (p.endsWith('/accounts') || p.endsWith('/login')) { state.signedIn = true; return ok(account(), p.endsWith('/accounts') ? 201 : 200); }
+    if (!state.signedIn) return ok(noSession, 401);
+    if (p.endsWith('/account')) return ok(account());
+    if (p.endsWith('/consents')) {
+      const row = { ...(body as { kind: 'privacy' | 'notify'; version: string; agreed: boolean }), created_at: '2026-11-24T03:00:00Z' };
+      state.consents = [...state.consents.filter(c => c.kind !== row.kind), row];
+      return ok(row, 201);
+    }
+    if (p.endsWith('/households') && method === 'POST') { state.household = true; return ok({ ...makeMockHome('ventilate_ok').household, mode: meta.mode }, 201); }
+    if (!state.household) return ok(noSession, 401);
+    if (p.endsWith('/households/current')) return ok({ ...makeMockHome('ventilate_ok').household, mode: meta.mode });
+    return ok(homeWith(meta.mode, fc(meta.mode)));
+  });
+  vi.stubGlobal('fetch', fetcher);
+  return state;
+}
+const agreed = (kind: 'privacy' | 'notify', yes = true, version = 'draft-2') => ({ kind, version, agreed: yes, created_at: '2026-11-20T00:00:00Z' });
+async function signUp() {
+  fireEvent.click(await screen.findByRole('button', { name: oj.intro.start }));
+  fireEvent.change(await screen.findByLabelText(oc.account.loginId), { target: { value: 'hyunji_01' } });
+  fireEvent.change(screen.getByLabelText(oc.account.password), { target: { value: 'long-enough-pw' } });
+  fireEvent.change(screen.getByLabelText(oc.account.email), { target: { value: 'resident@example.invalid' } });
+  fireEvent.click(screen.getByRole('button', { name: oc.account.signup }));
+}
+
 describe('시작·동의 흐름', () => {
-  it('처음 접속하면 소개부터 보이고, 동의 전에는 코드 시트가 없다', async () => {
+  it('처음 접속하면 소개부터 보이고, 다음은 계정 만들기다(참여 코드는 없다)', async () => {
     clearLocal();
-    vi.stubGlobal('fetch', vi.fn((p: string) => Promise.resolve(p.endsWith('/meta') ? response(live) : response(noSession, 401))));
+    fakeServer(live);
     render(<MemoryRouter initialEntries={['/start']}><App/></MemoryRouter>);
     expect(await screen.findByText(oj.intro.title)).toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: ko.login.title })).not.toBeInTheDocument();
     expect(oj.slogan).toBe('밖의 날씨를 넘어, 우리 집의 온도를 생각하다.');
+    fireEvent.click(screen.getByRole('button', { name: oj.intro.start }));
+    expect(await screen.findByRole('heading', { name: oc.account.signupTitle })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: ko.login.title })).toBeNull();
+    expect(screen.getByRole('button', { name: oc.account.signup })).toBeDisabled(); // 아이디·비밀번호·이메일을 넣기 전
   });
-  it('동의 전에는 세션이 이미 있어도(주소를 직접 열어도) 시작 화면의 동의부터 거친다', async () => {
+  it('가입하면 서버의 동의 문서를 그대로 보여 주고, 동의·알림 선택을 서버에 기록한다', async () => {
     clearLocal();
-    vi.stubGlobal('fetch', vi.fn((p: string) => Promise.resolve(p.endsWith('/meta') ? response(live) : response(homeWith('live', fc('live'))))));
-    render(<MemoryRouter initialEntries={['/home']}><App/></MemoryRouter>);
-    fireEvent.click(await screen.findByRole('button', { name: oj.intro.start }));
-    expect(screen.getByRole('heading', { name: oj.privacy.title })).toBeInTheDocument();
+    const ask = vi.fn(); vi.stubGlobal('Notification', { permission: 'default', requestPermission: ask });
+    const server = fakeServer(live);
+    render(<MemoryRouter initialEntries={['/start']}><App/></MemoryRouter>);
+    await signUp();
+    expect(server.calls.find(c => c.path.endsWith('/accounts'))?.body).toEqual({ login_id: 'hyunji_01', password: 'long-enough-pw', email: 'resident@example.invalid' });
+    expect(await screen.findByRole('heading', { name: oj.privacy.title })).toBeInTheDocument();
+    expect(screen.getByText('이메일')).toBeInTheDocument(); // 서버 문서의 항목
+    expect(screen.getByText(consentDocument.retention)).toBeInTheDocument();
+    expect(screen.getAllByText(oc.consent.pending).length).toBe(2); // 정해지지 않은 책임자는 지어내지 않는다
+    expect(screen.getByText(oc.consent.draftTitle)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: oj.privacy.agree }));
+    expect(await screen.findByRole('heading', { name: oj.notify.title })).toBeInTheDocument();
+    expect(server.consents).toEqual([expect.objectContaining({ kind: 'privacy', version: 'draft-2', agreed: true })]);
+    expect(hasConsent()).toBe(true);
+    expect(readLocal().notify).toBeNull(); // 알림은 개인정보 동의와 분리
+    fireEvent.click(screen.getByRole('button', { name: oj.notify.yes }));
+    expect(await screen.findByRole('heading', { name: oj.mode.title })).toBeInTheDocument();
+    expect(server.consents).toContainEqual(expect.objectContaining({ kind: 'notify', agreed: true }));
+    expect(readLocal().notify).toBe('yes');
+    expect(ask).not.toHaveBeenCalled(); // 이 단계에서 브라우저 권한을 묻지 않는다
+    const next = screen.getByRole('button', { name: oj.mode.next });
+    expect(next).toBeDisabled(); // 비용 절감 모드(기본)에서는 목표를 정하기 전에는 넘어갈 수 없다
+    fireEvent.change(screen.getByLabelText(oj.goal.inputLabel), { target: { value: '65000' } });
+    expect(screen.getByLabelText(oj.goal.inputLabel)).toHaveValue('65,000');
+    fireEvent.click(next);
+    expect(readLocal()).toMatchObject({ useMode: 'saving', savingGoalWon: 65000, lastMonthBillWon: null, interests: null });
+    expect(await screen.findByRole('heading', { name: oj.setup.dong.title })).toBeInTheDocument(); // 가구가 없으면 다음은 주거 정보
   });
-  it('동의·알림은 마쳤지만 사용 모드(비용 절감이면 목표까지)를 아직 안 정했다면 모드 단계부터 이어진다', async () => {
+  it('동의하지 않으면 서버에 기록하지 않고 시작할 수 없다', async () => {
+    clearLocal();
+    const server = fakeServer(live);
+    render(<MemoryRouter initialEntries={['/start']}><App/></MemoryRouter>);
+    await signUp();
+    fireEvent.click(await screen.findByRole('button', { name: oj.privacy.decline }));
+    expect(screen.getByRole('heading', { name: oj.privacy.declinedTitle })).toBeInTheDocument();
+    expect(hasConsent()).toBe(false);
+    expect(server.consents).toEqual([]);
+  });
+  it('알림을 원하지 않아도 계속 쓸 수 있다', async () => {
+    clearLocal();
+    const server = fakeServer(live);
+    render(<MemoryRouter initialEntries={['/start']}><App/></MemoryRouter>);
+    await signUp();
+    fireEvent.click(await screen.findByRole('button', { name: oj.privacy.agree }));
+    fireEvent.click(await screen.findByRole('button', { name: oj.notify.no }));
+    fireEvent.click(await screen.findByLabelText(new RegExp(oj.mode.comfort.title))); // 쾌적함 우선 모드는 목표 없이도 넘어간다
+    expect(server.consents).toContainEqual(expect.objectContaining({ kind: 'notify', agreed: false }));
+    expect(screen.queryByLabelText(oj.goal.inputLabel)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: oj.mode.next }));
+    expect(readLocal()).toMatchObject({ notify: 'no', useMode: 'comfort', savingGoalWon: null });
+    expect(await screen.findByRole('heading', { name: oj.setup.dong.title })).toBeInTheDocument();
+  });
+  it('다른 기기에서 로그인하면 서버 기록을 읽어 마친 단계를 다시 묻지 않는다', async () => {
+    clearLocal(); // 새 기기
+    writeLocal({ useMode: 'comfort' });
+    fakeServer(live, { household: true, consents: [agreed('privacy'), agreed('notify', false)] });
+    render(<MemoryRouter initialEntries={['/start']}><App/></MemoryRouter>);
+    fireEvent.click(await screen.findByRole('button', { name: oj.intro.start }));
+    fireEvent.click(await screen.findByRole('radio', { name: oc.account.tabLogin }));
+    fireEvent.change(screen.getByLabelText(oc.account.loginId), { target: { value: 'hyunji_01' } });
+    fireEvent.change(screen.getByLabelText(oc.account.password), { target: { value: 'long-enough-pw' } });
+    expect(screen.queryByLabelText(oc.account.email)).toBeNull(); // 로그인에는 이메일을 묻지 않는다
+    fireEvent.click(screen.getByRole('button', { name: oc.account.login }));
+    expect(await screen.findByRole('heading', { name: oj.home.title })).toBeInTheDocument();
+    expect(readLocal()).toMatchObject({ consentVersion: 'draft-2', notify: 'no' });
+  });
+  it('이미 로그인돼 있고 모두 마쳤으면 /start는 바로 홈으로 보낸다', async () => {
+    fakeServer(live, { signedIn: true, household: true, consents: [agreed('privacy'), agreed('notify')] });
+    render(<MemoryRouter initialEntries={['/start']}><App/></MemoryRouter>);
+    expect(await screen.findByRole('heading', { name: oj.home.title })).toBeInTheDocument();
+  });
+  it('동의 문서가 바뀌었으면 로그인한 사람도 다시 동의를 받는다', async () => {
+    fakeServer(live, { signedIn: true, household: true, consents: [agreed('privacy', true, 'draft-1'), agreed('notify')] });
+    render(<MemoryRouter initialEntries={['/start']}><App/></MemoryRouter>);
+    expect(await screen.findByRole('heading', { name: oj.privacy.title })).toBeInTheDocument();
+    expect(hasConsent()).toBe(false);
+  });
+  it('동의 전에는 주소를 직접 열어도 시작 화면부터 거친다', async () => {
+    clearLocal();
+    fakeServer(live);
+    render(<MemoryRouter initialEntries={['/home']}><App/></MemoryRouter>);
+    expect(await screen.findByText(oj.intro.title)).toBeInTheDocument();
+  });
+  it('동의·알림은 마쳤지만 사용 모드를 아직 안 정했다면 모드 단계부터 이어진다', async () => {
     writeLocal({ useMode: 'saving', savingGoalWon: null });
-    vi.stubGlobal('fetch', vi.fn((p: string) => Promise.resolve(p.endsWith('/meta') ? response(live) : response(noSession, 401))));
+    fakeServer(live, { signedIn: true, consents: [agreed('privacy'), agreed('notify')] });
     render(<MemoryRouter initialEntries={['/start']}><App/></MemoryRouter>);
     expect(await screen.findByRole('heading', { name: oj.mode.title })).toBeInTheDocument();
   });
-  it('이 기기에서 동의·알림 선택을 마쳤으면 세션이 사라져도 동의를 다시 묻지 않고 참여 코드부터 받는다', async () => {
-    vi.stubGlobal('fetch', vi.fn((p: string) => Promise.resolve(p.endsWith('/meta') ? response(live) : response(noSession, 401))));
-    render(<MemoryRouter initialEntries={['/start']}><App/></MemoryRouter>); // test-setup이 동의·알림 선택을 미리 저장해 둔 상태
-    expect(await screen.findByRole('heading', { name: ko.login.title })).toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: oj.privacy.title })).toBeNull();
-    expect(screen.queryByRole('heading', { name: oj.setup.dong.title })).toBeNull(); // live는 코드 없이 가구를 만들 수 없다
-    expect(screen.queryByRole('link', { name: ko.login.demo })).toBeNull(); // 코드 없이 넘어가는 길은 demo에만 있다
-  });
-  it('live: 참여 코드가 맞고 아직 등록 전이면 주거 정보로, 등록된 가구면 홈으로 간다', async () => {
-    let entered = false, registered = false;
-    const fetcher = vi.fn((p: string, init?: RequestInit) => {
-      if (p.endsWith('/meta')) return Promise.resolve(response(live));
-      if (p.endsWith('/session') && init?.method === 'POST') { entered = true; return Promise.resolve(response(undefined, 204)); }
-      if (p.endsWith('/households/current')) return Promise.resolve(entered && registered ? response({ ...makeMockHome('ventilate_ok').household, mode: 'live' }) : response(noSession, 401));
-      return Promise.resolve(response(homeWith('live', fc('live'))));
-    });
-    vi.stubGlobal('fetch', fetcher);
-    const first = render(<MemoryRouter initialEntries={['/start']}><App/></MemoryRouter>);
-    fireEvent.change(await screen.findByLabelText(ko.login.inputLabel), { target: { value: 'new234' } });
-    fireEvent.click(screen.getByRole('button', { name: ko.login.submit }));
-    expect(await screen.findByRole('heading', { name: oj.setup.dong.title })).toBeInTheDocument();
-    expect(fetcher).toHaveBeenCalledWith('/api/v1/session', expect.objectContaining({ method: 'POST', body: JSON.stringify({ code: 'NEW234' }) }));
-    first.unmount();
-    entered = false; registered = true;
-    render(<MemoryRouter initialEntries={['/start']}><App/></MemoryRouter>);
-    fireEvent.change(await screen.findByLabelText(ko.login.inputLabel), { target: { value: 'HJK247' } });
-    fireEvent.click(screen.getByRole('button', { name: ko.login.submit }));
-    expect(await screen.findByRole('heading', { name: oj.home.title })).toBeInTheDocument();
-  });
-  it('demo: 참여 코드 화면에서 코드 없이 시연으로 넘어갈 수 있다', async () => {
-    vi.stubGlobal('fetch', vi.fn((p: string) => Promise.resolve(p.endsWith('/meta') ? response(mockMeta) : response(noSession, 401))));
-    render(<MemoryRouter initialEntries={['/start']}><App/></MemoryRouter>);
-    fireEvent.click(await screen.findByRole('link', { name: ko.login.demo }));
-    expect(await screen.findByRole('heading', { name: oj.setup.dong.title })).toBeInTheDocument();
-  });
-  it('live: 참여 코드 없이 주거 정보를 저장하려 하면(401) 참여 코드 화면으로 돌아온다', async () => {
+  it('로그인이 풀린 채 주거 정보를 저장하려 하면(401) 시작 화면으로 돌아온다', async () => {
     const region = { dong_code: '4111515000', sido: '경기도', sigungu: '수원시 팔달구', eupmyeondong: '행궁동', label: '수원시 팔달구 행궁동' };
-    vi.stubGlobal('fetch', vi.fn((p: string) => Promise.resolve(p.endsWith('/meta') ? response(live) : p.includes('/regions') ? response({ items: [region] }) : response(noSession, 401))));
-    render(<MemoryRouter initialEntries={['/setup']}><App/></MemoryRouter>); // 주소를 직접 열어 코드 단계를 건너뛴 경우
-    fireEvent.click(await screen.findByRole('radio', { name: new RegExp(ko.setup.unknown) })); // 동네: 잘 모르겠어요
+    vi.stubGlobal('fetch', vi.fn((p: string) => Promise.resolve(p.endsWith('/meta') ? response(live) : p.endsWith('/consent-document') ? response(consentDocument) : p.includes('/regions') ? response({ items: [region] }) : response(noSession, 401))));
+    render(<MemoryRouter initialEntries={['/setup']}><App/></MemoryRouter>);
+    fireEvent.click(await screen.findByRole('radio', { name: new RegExp(ko.setup.unknown) }));
     fireEvent.click(screen.getByRole('button', { name: oj.setup.next }));
     fireEvent.click(await screen.findByRole('radio', { name: '아파트' }));
     fireEvent.click(screen.getByRole('button', { name: oj.setup.next }));
-    fireEvent.click(await screen.findByRole('button', { name: oj.setup.skip })); // 건축 연도·층수는 선택
+    fireEvent.click(await screen.findByRole('button', { name: oj.setup.skip }));
     fireEvent.click(await screen.findByRole('radio', { name: ko.options.has_cooling.no }));
     fireEvent.click(screen.getByRole('button', { name: oj.setup.next }));
     fireEvent.click(await screen.findByRole('radio', { name: ko.options.pays_electricity_separately.unknown }));
     fireEvent.click(screen.getByRole('button', { name: oj.setup.finish }));
-    expect(await screen.findByRole('heading', { name: ko.login.title })).toBeInTheDocument();
+    expect(await screen.findByText(oj.intro.title)).toBeInTheDocument();
   });
-  it('동의하지 않으면 아무것도 저장하지 않고 시작할 수 없다', async () => {
+  it('비밀번호를 잊었으면 아이디·이메일로 코드를 받아 다시 정한다', async () => {
     clearLocal();
-    vi.stubGlobal('fetch', vi.fn((p: string) => Promise.resolve(p.endsWith('/meta') ? response(live) : response(noSession, 401))));
+    const server = fakeServer(live);
+    vi.mocked(fetch).mockImplementation(((p: string, init?: RequestInit) => {
+      server.calls.push({ path: p, method: init?.method ?? 'GET', body: init?.body ? JSON.parse(init.body as string) : undefined });
+      if (p.endsWith('/meta')) return Promise.resolve(response(live));
+      if (p.endsWith('/consent-document')) return Promise.resolve(response(consentDocument));
+      if (p.includes('/password-reset')) return Promise.resolve(response(undefined, 204));
+      return Promise.resolve(response(noSession, 401));
+    }) as typeof fetch);
     render(<MemoryRouter initialEntries={['/start']}><App/></MemoryRouter>);
     fireEvent.click(await screen.findByRole('button', { name: oj.intro.start }));
-    expect(screen.getByRole('heading', { name: oj.privacy.title })).toBeInTheDocument();
-    expect(screen.getAllByText(oj.privacy.pending).length).toBeGreaterThan(0); // 확정 전 항목 표시
-    fireEvent.click(screen.getByRole('button', { name: oj.privacy.decline }));
-    expect(screen.getByRole('heading', { name: oj.privacy.declinedTitle })).toBeInTheDocument();
-    expect(hasConsent()).toBe(false);
-  });
-  it('동의 → 알림 선택은 따로 저장되고, 이 단계에서 브라우저 권한을 묻지 않는다', async () => {
-    clearLocal();
-    const ask = vi.fn(); vi.stubGlobal('Notification', { permission: 'default', requestPermission: ask });
-    vi.stubGlobal('fetch', vi.fn((p: string) => Promise.resolve(p.endsWith('/meta') ? response(live) : response(noSession, 401))));
-    render(<MemoryRouter initialEntries={['/start']}><App/></MemoryRouter>);
-    fireEvent.click(await screen.findByRole('button', { name: oj.intro.start }));
-    fireEvent.click(screen.getByRole('button', { name: oj.privacy.agree }));
-    expect(hasConsent()).toBe(true);
-    expect(readLocal().notify).toBeNull(); // 알림은 개인정보 동의와 분리
-    fireEvent.click(screen.getByRole('button', { name: oj.notify.yes }));
-    expect(readLocal().notify).toBe('yes');
-    expect(ask).not.toHaveBeenCalled();
-    expect(await screen.findByRole('heading', { name: oj.mode.title })).toBeInTheDocument(); // 다음은 사용 모드
-    const next = screen.getByRole('button', { name: oj.mode.next });
-    expect(next).toBeDisabled(); // 비용 절감 모드(기본)에서는 목표를 정하기 전에는 넘어갈 수 없다
-    expect(screen.queryByRole('button', { name: /^d{1,3}(,d{3})*원$/ })).toBeNull(); // 금액 선택 버튼은 없다
-    fireEvent.change(screen.getByLabelText(oj.goal.inputLabel), { target: { value: '65000' } }); // 직접 입력
-    expect(screen.getByLabelText(oj.goal.inputLabel)).toHaveValue('65,000'); // 천 단위 쉼표로 보여 준다
-    fireEvent.click(next);
-    expect(readLocal()).toMatchObject({ useMode: 'saving', savingGoalWon: 65000, lastMonthBillWon: null, interests: null }); // 지난달 요금은 선택, 관심 정보는 나중에
-    expect(await screen.findByRole('heading', { name: ko.login.title })).toBeInTheDocument(); // 세션이 없으면 다음은 참여 코드
-  });
-  it('알림을 원하지 않아도 계속 쓸 수 있다', async () => {
-    clearLocal();
-    vi.stubGlobal('fetch', vi.fn((p: string) => Promise.resolve(p.endsWith('/meta') ? response(live) : response(noSession, 401))));
-    render(<MemoryRouter initialEntries={['/start']}><App/></MemoryRouter>);
-    fireEvent.click(await screen.findByRole('button', { name: oj.intro.start }));
-    fireEvent.click(screen.getByRole('button', { name: oj.privacy.agree }));
-    fireEvent.click(screen.getByRole('button', { name: oj.notify.no }));
-    expect(readLocal().notify).toBe('no');
-    fireEvent.click(await screen.findByLabelText(new RegExp(oj.mode.comfort.title))); // 쾌적함 우선 모드는 목표 없이도 넘어간다
-    expect(screen.queryByLabelText(oj.goal.inputLabel)).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: oj.mode.next }));
-    expect(readLocal()).toMatchObject({ useMode: 'comfort', savingGoalWon: null }); // 처음부터 쾌적함 우선을 고르면 목표는 없다
-    expect(await screen.findByRole('heading', { name: ko.login.title })).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole('radio', { name: oc.account.tabLogin }));
+    fireEvent.click(screen.getByRole('button', { name: oc.account.forgot }));
+    fireEvent.change(screen.getByLabelText(oc.account.loginId), { target: { value: 'hyunji_01' } });
+    fireEvent.change(screen.getByLabelText(oc.account.email), { target: { value: 'resident@example.invalid' } });
+    fireEvent.click(screen.getByRole('button', { name: oc.reset.request }));
+    fireEvent.change(await screen.findByLabelText(oc.reset.code), { target: { value: ' the-code ' } });
+    fireEvent.change(screen.getByLabelText(oc.reset.newPassword), { target: { value: 'brand-new-pw' } });
+    fireEvent.click(screen.getByRole('button', { name: oc.reset.confirm }));
+    expect(await screen.findByText(oc.reset.done)).toBeInTheDocument();
+    expect(server.calls.find(c => c.path.endsWith('/password-reset/confirm'))?.body).toEqual({ token: 'the-code', new_password: 'brand-new-pw' });
+    expect(screen.getByRole('heading', { name: oc.account.loginTitle })).toBeInTheDocument();
   });
 });
 
@@ -239,7 +306,8 @@ describe('주거 정보 입력', () => {
     fireEvent.click(screen.getByRole('button', { name: '시작하기' }));
     await waitFor(() => expect(fetcher.mock.calls.some(([p, i]) => p === '/api/v1/households' && i?.method === 'POST')).toBe(true));
     const post = fetcher.mock.calls.find(([, i]) => i?.method === 'POST')!;
-    expect(JSON.parse(post[1]!.body as string)).toEqual({ dong_code: null, housing_type: 'apartment', has_cooling: 'yes', pays_electricity_separately: 'yes' });
+    // 건축 연도·층수 구간은 보내지 않는다. 시작 흐름에서 정한 이번 달 목표는 가구에 함께 저장한다(D-053).
+    expect(JSON.parse(post[1]!.body as string)).toEqual({ dong_code: null, housing_type: 'apartment', has_cooling: 'yes', pays_electricity_separately: 'yes', monthly_budget_won: 50000 });
     expect(readLocal()).toMatchObject({ builtBand: '2010s', floorBand: 'high' });
   });
   it('주거 형태는 서버가 받는 종류를 모두 고를 수 있고, 냉방기기 문항은 건너뛸 수 없다', async () => {

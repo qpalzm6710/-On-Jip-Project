@@ -221,6 +221,26 @@ def test_household_inputs_accept_null_and_validate(client_now):
 # ---------- D-038 우리 집 창 일조 ----------
 
 
+def test_building_search_without_location(client_now):
+    """D-060: 위치를 보내지 않고 동과 건물 이름으로 찾는다."""
+    client, _ = client_now
+    dongs = client.get("/api/v1/buildings/dongs").json()
+    assert dongs["pilot_area"] == "수원시 장안구" and "정자2동" in dongs["dongs"]
+    found = client.get("/api/v1/buildings/search", params={"dong": "정자2동", "q": "대진"}).json()
+    assert PILOT_BUILDING in [item["building_id"] for item in found["items"]]
+    assert all(item["dong"] == "정자2동" for item in found["items"])
+    other_dong = client.get("/api/v1/buildings/search", params={"dong": "연무동", "q": "대진맨션"})
+    assert PILOT_BUILDING not in [item["building_id"] for item in other_dong.json()["items"]]
+    assert (
+        client.get("/api/v1/buildings/search", params={"dong": "정자2동", "q": "대"}).status_code
+        == 422
+    )
+    nothing = client.get(
+        "/api/v1/buildings/search", params={"dong": "정자2동", "q": "없는건물이름"}
+    )
+    assert nothing.json()["items"] == []
+
+
 def test_building_lookup_returns_the_building_under_the_point(client_now):
     client, _ = client_now
     building = client.app.state.building_index.get(PILOT_BUILDING)

@@ -12,8 +12,11 @@ export type PeriodKey = 'morning' | 'afternoon' | 'evening';
 export type ThermalView = {
   source: 'sample' | 'model' | 'server' | 'none';
   current: Level | null;
-  periods: { key: PeriodKey; level: Level | null }[];
-  peak: PeriodKey | null; // 열환경이 '높음'인 첫 시간대
+  periods: { key: PeriodKey; level: Level | null; relative?: Level | null }[];
+  peak: PeriodKey | null; // 열환경이 '높음'인 첫 시간대(서버 값이 있으면 그날 가장 더운 시간대)
+  currentRelative?: Level | null; // 그날 안에서 지금이 어느 정도인가(D-058). 표시용
+  reason?: string | null; // 서버가 계산하지 못한 사유 코드(D-051)
+  fromServer?: boolean; // 서버의 추정(D-051·D-055)인가. 화면이 만든 예시와 설명 문구가 다르다
 };
 
 const kstHour = (iso: string) => (new Date(iso).getUTCHours() + 9) % 24;
@@ -38,6 +41,23 @@ function serverLevel(home: HomeResponse): Level | null {
 }
 
 export function thermalView(home: HomeResponse, prediction: IndoorPrediction): ThermalView {
+  // 서버가 추정 열환경을 주면 그것이 먼저다(D-051·D-055·D-058). 추정 온도 숫자는 응답에 없다.
+  const server = home.indoor_thermal;
+  if (server?.valid && server.current) {
+    const byKey = new Map((server.periods ?? []).map(p => [p.key, p]));
+    return {
+      source: server.sample ? 'sample' : 'model',
+      current: server.current,
+      periods: ORDER.map(key => ({ key, level: byKey.get(key)?.level ?? null, relative: byKey.get(key)?.relative ?? null })),
+      peak: server.peak_period ?? null,
+      currentRelative: server.current_relative ?? null,
+      fromServer: true,
+    };
+  }
+  if (server && !server.valid) {
+    const current = serverLevel(home);
+    return { source: current ? 'server' : 'none', current, periods: ORDER.map(key => ({ key, level: null })), peak: null, reason: server.reason ?? null };
+  }
   if (prediction.kind !== 'unavailable' && prediction.points.length > 0) {
     const pts = prediction.points;
     const temps = pts.map(p => p.tempC), min = Math.min(...temps), max = Math.max(...temps);

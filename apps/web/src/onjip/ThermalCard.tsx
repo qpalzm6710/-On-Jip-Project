@@ -4,17 +4,23 @@
 import { Link } from 'react-router-dom';
 import { Icon } from '../components/basics';
 import { degrees } from '../format';
+import { oc } from './connect-copy';
 import { oj } from './copy';
-import { periodOf, type ThermalView } from './thermal';
+import type { ThermalView } from './thermal';
 import { WeatherIcon, type WeatherKind } from './WeatherIcon';
 
-function Periods({ view }: { view: ThermalView }) {
+function Periods({ view, relative = false }: { view: ThermalView; relative?: boolean }) {
   const t = oj.dash.thermal;
-  const now = periodOf(new Date().toISOString()); // 지금이 속한 시간대를 표시해 현재 열환경과 시간대별 변화를 이어 준다
-  return <ul className="tc-periods" aria-label={t.periodsTitle}>
-    {view.periods.map(p => <li key={p.key} className={p.key === now ? 'is-now' : undefined}><span>{t.periods[p.key]}{p.key === now && <small> {t.now}</small>}</span><b className={`tc-lv tc-lv--${p.level ?? 'none'}`}>{p.level ? t.levels[p.level] : '–'}</b></li>)}
+  // relative: 그날 안에서의 상대 수준(D-058). 폭염일처럼 절대 수준이 종일 같을 때 시간대 차이를 보여 준다.
+  return <ul className="tc-periods" aria-label={relative ? oc.thermal.relativeTitle : t.periodsTitle}>
+    {view.periods.map(p => {
+      const lv = relative ? p.relative ?? null : p.level;
+      return <li key={p.key}><span>{t.periods[p.key]}</span><b className={`tc-lv tc-lv--${lv ?? 'none'}`}>{lv ? (relative ? oc.thermal.relative[lv] : t.levels[lv]) : '–'}</b></li>;
+    })}
   </ul>;
 }
+/** 절대 수준이 시간대마다 같고 상대 수준이 있으면, 상대 수준으로 차이를 보여 준다. */
+const showRelative = (view: ThermalView) => view.periods.some(p => p.relative) && new Set(view.periods.map(p => p.level)).size <= 1;
 
 type Props = { view: ThermalView; outdoor: number | null; icon?: WeatherKind; variant?: 'home' | 'detail'; detailTo?: string };
 
@@ -30,14 +36,15 @@ export function ThermalCard({ view, outdoor, icon = 'cloud', variant = 'home', d
     return <section className={`tc tc--detail tc--${lv ?? 'none'}`} aria-labelledby="tc-title">
       {head}
       <div className="tc__row"><span className="tc__cap">{t.current}</span>{level}</div>
-      <p className="tc__desc">{lv ? t.desc[lv] : t.pendingText}</p>
+      <p className="tc__desc">{lv ? t.desc[lv] : view.reason ? oc.thermal.reasons[view.reason] ?? t.pendingText : t.pendingText}</p>
       <div className="tc-scale" role="img" aria-label={lv ? `${t.scaleLabel} ${t.levels[lv]}` : t.pending}>
         <span className={`tc-scale__fill tc-scale__fill--${lv ?? 'none'}`}/>
         <ol><li>{t.levels.low}</li><li>{t.levels.mid}</li><li>{t.levels.high}</li></ol>
       </div>
       {hasPeriods && <><h3 className="tc__sub">{t.periodsTitle}</h3><Periods view={view}/></>}
+      {view.periods.some(p => p.relative) && <><h3 className="tc__sub">{oc.thermal.relativeTitle}</h3><Periods view={view} relative/></>}
       {tip && <><h3 className="tc__sub">{t.tipTitle}</h3><p className="tc__tip">{tip}</p></>}
-      <p className="gl-hint">{sample ? t.sampleNote : view.source === 'server' ? t.serverNote : ''}</p>
+      <p className="gl-hint">{sample ? (view.fromServer ? oc.thermal.sampleNote : t.sampleNote) : view.source === 'model' ? oc.thermal.modelNote : view.reason ? oc.thermal.reasons[view.reason] ?? t.pendingText : view.source === 'server' ? t.serverNote : t.pendingText}</p>
     </section>;
   }
   return <section className={`tc tc--${lv ?? 'none'}`} aria-labelledby="tc-title">
@@ -46,7 +53,7 @@ export function ThermalCard({ view, outdoor, icon = 'cloud', variant = 'home', d
       <div className="tc__lv"><span className="tc__cap">{t.current}</span>{level}</div>
       <div className="tc__wx"><WeatherIcon kind={icon} size={104}/><span className="tc__out"><small>{t.outdoor}</small><b>{outdoor !== null ? degrees(outdoor) : '–'}</b></span></div>
     </div>
-    {hasPeriods && <Periods view={view}/>}
+    {hasPeriods && <Periods view={view} relative={showRelative(view)}/>}
     {detailTo && <Link to={detailTo} className="tc__link"><span><b>{t.detail}</b><small>{t.detailSub}</small></span><Icon name="chevronRight" size={18}/></Link>}
   </section>;
 }

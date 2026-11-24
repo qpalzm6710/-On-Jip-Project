@@ -14,6 +14,7 @@ const scenarioItems: DemoScenarioInfo[] = [
   { id: 'heat_alert', label: '폭염 주의', description: '실제 기상특보가 아니에요.' },
   { id: 'cold_alert', label: '한파 주의', description: '실제 기상특보가 아니에요.' },
   { id: 'no_indoor', label: '실내 정보 없음', description: '집 안 온도를 표시하지 않는 상황이에요.' },
+  { id: 'estimate_night', label: '추정으로 환기 안내', description: '집 안 온도를 입력하지 않은 집에 추정으로 환기를 안내해요.' },
   // [D-041] 생활 카드 장면. 모의 서버는 생활 카드를 만들지 않는다(실제 서버만 판단한다).
   { id: 'laundry_ok', label: '생활: 빨래 널기 좋은 날', description: '아침 장면이에요.' },
   { id: 'laundry_rain', label: '생활: 비 예보가 있는 날', description: '아침 장면이에요.' },
@@ -54,6 +55,8 @@ const fixtures: Record<DemoScenario, { values: Values; indoor: number | null; ac
   night_vent_later: { values: { temp_c: 27, humidity_pct: 60, pty: 0, wind_ms: 1.0, pm10_grade: 1, pm25_grade: 1 }, indoor: 27, action: 'KEEP_SETTING', reasons: ['NO_CONDITION_MATCHED'], withheld: [] },
   humid_day: { values: { temp_c: 25, humidity_pct: 92, pty: 0, wind_ms: 1.0, pm10_grade: 1, pm25_grade: 1 }, indoor: 26.5, action: 'KEEP_SETTING', reasons: ['NO_CONDITION_MATCHED'], withheld: [] },
   winter_condensation: { values: { temp_c: -5, humidity_pct: 50, pty: 0, wind_ms: 1.0, pm10_grade: 1, pm25_grade: 1 }, indoor: 20, action: 'KEEP_SETTING', reasons: ['NO_CONDITION_MATCHED'], withheld: [] },
+  // D-055: 집 안 온도 입력 없이 추정 실내온도로 환기를 권하는 장면(실제 서버 값과 같은 입력).
+  estimate_night: { values: { temp_c: 26, humidity_pct: 65, pty: 0, wind_ms: 1.0, pm10_grade: 1, pm25_grade: 1 }, indoor: null, action: 'VENTILATE', reasons: ['OUTDOOR_COOLER', 'INDOOR_ESTIMATED'], withheld: [] },
 };
 
 // [D-037] 화면 확인용 제도 안내. 실제 내용은 서버 config/benefits_v1.yaml 에 있다.

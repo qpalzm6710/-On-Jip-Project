@@ -141,6 +141,7 @@ class ForecastHour(BaseModel):
     humidity_pct: float | None = None  # REH
     pty: float | None = None  # PTY 강수형태 코드 (0 = 없음)
     wind_ms: float | None = None  # WSD
+    sky: float | None = None  # SKY 하늘상태 코드 (1 맑음, 3 구름많음, 4 흐림). D-051
 
 
 class ForecastResult(BaseModel):

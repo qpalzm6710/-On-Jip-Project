@@ -41,6 +41,19 @@ class Household(Base):
     floor: Mapped[int | None] = mapped_column(Integer)
     window_direction: Mapped[str | None] = mapped_column(String(2))
     building_id: Mapped[str | None] = mapped_column(String(40))
+    # D-053 요금 계산 입력. 모두 선택이며 NULL = 모름.
+    meter_reading_day: Mapped[int | None] = mapped_column(Integer)  # 검침일(1~31)
+    bill_discount_won: Mapped[int | None] = mapped_column(Integer)  # 고지서의 복지할인 금액
+    last_bill_won: Mapped[int | None] = mapped_column(Integer)  # 지난달 전기요금
+    monthly_budget_won: Mapped[int | None] = mapped_column(Integer)  # 이번 달 전기요금 목표
+    # D-052 가구별 알림·환기 설정. NULL = 기본값(config)을 쓴다.
+    notify_recommendation: Mapped[bool | None] = mapped_column(Boolean)  # 행동 권고 알림
+    notify_living: Mapped[bool | None] = mapped_column(Boolean)  # 생활 카드 알림
+    quiet_enabled: Mapped[bool | None] = mapped_column(Boolean)  # 방해 금지 시간을 쓸지
+    quiet_start: Mapped[str | None] = mapped_column(String(5))  # "HH:MM" 한국 시간
+    quiet_end: Mapped[str | None] = mapped_column(String(5))
+    vent_start_c: Mapped[float | None] = mapped_column(Float)  # 직접 고른 환기 시작 온도
+    vent_suggestion_dismissed_at: Mapped[datetime | None]
     demo_scenario: Mapped[str | None] = mapped_column(String(32))  # demo mode only
     demo_scenario_set_at: Mapped[datetime | None]
     created_at: Mapped[datetime]
@@ -57,6 +70,52 @@ class Session(Base):
     revoked_at: Mapped[datetime | None]
     # Participation code this session was opened with (live requires one).
     code_id: Mapped[str | None] = mapped_column(ForeignKey("participation_codes.id"))
+    # D-050: 아이디·비밀번호로 연 세션이면 그 계정. live는 code_id 또는 account_id가 있어야 한다.
+    account_id: Mapped[str | None] = mapped_column(ForeignKey("accounts.id"))
+
+
+class Account(Base):
+    """D-050 회원 계정. 아이디와 비밀번호 해시만 둔다(이름·전화번호·이메일은 받지 않는다).
+    한 계정 = 한 가구. 가구 정보를 넣기 전에는 household_id가 비어 있다."""
+
+    __tablename__ = "accounts"
+    __table_args__ = (UniqueConstraint("mode", "login_id"),)
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    mode: Mapped[str] = mapped_column(String(8), index=True)
+    login_id: Mapped[str] = mapped_column(String(32))
+    password_hash: Mapped[str] = mapped_column(String(200))
+    # D-059: 비밀번호를 잊었을 때 재설정 안내를 보낼 주소. 그 밖의 용도로 쓰지 않는다.
+    email: Mapped[str | None] = mapped_column(String(254))
+    household_id: Mapped[str | None] = mapped_column(ForeignKey("households.id"), index=True)
+    created_at: Mapped[datetime]
+    last_login_at: Mapped[datetime | None]
+
+
+class PasswordReset(Base):
+    """D-059 비밀번호 재설정 요청. 토큰 원문은 저장하지 않고 HMAC 만 둔다. 한 번 쓰면 끝이다."""
+
+    __tablename__ = "password_resets"
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    account_id: Mapped[str] = mapped_column(ForeignKey("accounts.id"), index=True)
+    mode: Mapped[str] = mapped_column(String(8), index=True)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    created_at: Mapped[datetime]
+    expires_at: Mapped[datetime]
+    used_at: Mapped[datetime | None]
+
+
+class ConsentRecord(Base):
+    """D-050 동의·철회 기록. 고치지 않고 쌓기만 한다. 종류별 가장 최근 행이 지금 상태다."""
+
+    __tablename__ = "consent_records"
+    __table_args__ = (Index("ix_consent_records_account_kind", "account_id", "kind", "created_at"),)
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    account_id: Mapped[str] = mapped_column(ForeignKey("accounts.id"))
+    mode: Mapped[str] = mapped_column(String(8), index=True)
+    kind: Mapped[str] = mapped_column(String(16))  # privacy | notify
+    version: Mapped[str] = mapped_column(String(32))  # 동의한 문구의 버전
+    agreed: Mapped[bool] = mapped_column(Boolean)
+    created_at: Mapped[datetime]
 
 
 class ParticipationCode(Base):
@@ -220,6 +279,37 @@ class LivingCardEvent(Base):
     kst_date: Mapped[str] = mapped_column(String(10))  # YYYY-MM-DD (한국 날짜)
     living_version: Mapped[str] = mapped_column(String(64))
     created_at: Mapped[datetime]
+
+
+class PreferenceEvent(Base):
+    """D-052 설정 변경 기록. 누가(직접/제안 수락) 무엇을 어떤 근거로 바꿨는지 쌓는다."""
+
+    __tablename__ = "preference_events"
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    household_id: Mapped[str] = mapped_column(ForeignKey("households.id"), index=True)
+    mode: Mapped[str] = mapped_column(String(8), index=True)
+    field: Mapped[str] = mapped_column(String(32))
+    old_value: Mapped[str | None] = mapped_column(String(32))
+    new_value: Mapped[str | None] = mapped_column(String(32))
+    source: Mapped[str] = mapped_column(String(16))  # user | suggestion
+    basis_json: Mapped[dict | None] = mapped_column(JSON)  # 제안을 수락했을 때 그 근거
+    created_at: Mapped[datetime]
+
+
+class OutdoorHourly(Base):
+    """D-051 격자별 시간 외기 기록. 실내온도 추정에 최근 72시간이 필요해서 쌓는다.
+    기온은 초단기실황 관측값, 하늘상태는 그 시각을 가리킨 초단기예보 값이다. 없는 값은 NULL이다."""
+
+    __tablename__ = "outdoor_hourly"
+    __table_args__ = (UniqueConstraint("mode", "nx", "ny", "hour_utc"),)
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    mode: Mapped[str] = mapped_column(String(8), index=True)
+    nx: Mapped[int] = mapped_column(Integer)
+    ny: Mapped[int] = mapped_column(Integer)
+    hour_utc: Mapped[datetime]  # 그 시간의 시작 시각
+    temp_c: Mapped[float | None] = mapped_column(Float)
+    sky: Mapped[int | None] = mapped_column(Integer)  # 1 맑음, 3 구름많음, 4 흐림
+    updated_at: Mapped[datetime]
 
 
 class RegionContextRow(Base):

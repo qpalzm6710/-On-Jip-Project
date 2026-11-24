@@ -1,0 +1,182 @@
+// 서버 연결 화면(D-052·D-053·D-055·D-058·D-060): 알림 설정, 계정, 목표 환산, 열환경의 상대 수준, 위치 없이 건물 찾기
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import { MemoryRouter } from 'react-router-dom';
+import { App } from './App';
+import { SunlightSheet } from './components/SunlightSheet';
+import type { MetaOut, PreferencesOut, TariffPlanOut } from './contracts';
+import { makeMockHome, mockMeta } from './mock';
+import { oc } from './onjip/connect-copy';
+import { oj } from './onjip/copy';
+import { readLocal } from './onjip/store';
+import { setTheme } from './onjip/theme';
+
+function response(data: unknown, status = 200) { return { ok: status >= 200 && status < 300, status, json: async () => data } as Response; }
+const live = { ...mockMeta, mode: 'live' as const, demo_scenarios_enabled: false };
+const prefs = (over: Partial<PreferencesOut> = {}): PreferencesOut => ({
+  notify: { safety: true, recommendation: true, living: true },
+  quiet: { enabled: true, start: '22:30', end: '07:00', is_default: true },
+  vent_start: { value_c: 26, recommended_c: 26, is_default: true, min_c: 25, max_c: 27, step_c: 0.5, suggestion: null },
+  ...over,
+});
+type Call = { path: string; method: string; body: unknown };
+/** 경로별 응답을 주는 가짜 서버. 정해 주지 않은 경로는 홈 응답을 준다. */
+function stub(routes: Record<string, (call: Call) => unknown>, meta: MetaOut = live) {
+  const calls: Call[] = [];
+  vi.stubGlobal('fetch', vi.fn((p: string, init?: RequestInit) => {
+    const call = { path: p, method: init?.method ?? 'GET', body: init?.body ? JSON.parse(init.body as string) : undefined };
+    calls.push(call);
+    if (p.endsWith('/meta')) return Promise.resolve(response(meta));
+    const key = Object.keys(routes).find(k => p.split('?')[0].endsWith(k));
+    if (key) { const out = routes[key](call); return Promise.resolve(out instanceof Response || (out as Response)?.json ? out as Response : response(out)); }
+    return Promise.resolve(response({ ...makeMockHome('ventilate_ok'), mode: meta.mode }));
+  }));
+  return calls;
+}
+
+describe('알림 설정', () => {
+  it('위험 안내는 끌 수 없고, 종류별로 켜고 끄면 날짜와 함께 확인 문구가 나온다', async () => {
+    let state = prefs();
+    const calls = stub({ '/preferences': c => { if (c.method === 'PATCH') state = { ...state, notify: { ...state.notify, recommendation: (c.body as { notify_recommendation: boolean }).notify_recommendation } }; return state; } });
+    render(<MemoryRouter initialEntries={['/notifications']}><App/></MemoryRouter>);
+    expect(await screen.findByText(oc.prefs.safetyText)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: new RegExp(oc.prefs.safety) })).toBeNull(); // 위험 안내에는 누를 것이 없다
+    const row = screen.getByRole('button', { name: new RegExp(`^${oc.prefs.recommendation}`) });
+    expect(row).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(row);
+    await waitFor(() => expect(screen.getByRole('button', { name: new RegExp(`^${oc.prefs.recommendation}`) })).toHaveAttribute('aria-pressed', 'false'));
+    expect(calls.find(c => c.method === 'PATCH')?.body).toEqual({ notify_recommendation: false });
+    expect(screen.getByRole('status').textContent).toMatch(/\d+년 \d+월 \d+일 지금 할 일 알림을 껐습니다\./);
+  });
+  it('창문 열기 온도는 서버가 준 범위에서만 고르고, 추천값을 고르면 기본값으로 되돌린다', async () => {
+    let state = prefs();
+    const calls = stub({ '/preferences': c => { if (c.method === 'PATCH') { const v = (c.body as { vent_start_c: number | null }).vent_start_c; state = { ...state, vent_start: { ...state.vent_start!, value_c: v ?? 26, is_default: v === null } }; } return state; } });
+    render(<MemoryRouter initialEntries={['/notifications']}><App/></MemoryRouter>);
+    const group = await screen.findByRole('radiogroup', { name: oc.prefs.vent });
+    expect(within(group).getAllByRole('radio').map(r => r.textContent)).toEqual(['25°', '25.5°', '26°', '26.5°', '27°']);
+    expect(within(group).getByRole('radio', { name: '26°' })).toHaveAttribute('aria-checked', 'true');
+    fireEvent.click(within(group).getByRole('radio', { name: '25.5°' }));
+    await waitFor(() => expect(within(screen.getByRole('radiogroup', { name: oc.prefs.vent })).getByRole('radio', { name: '25.5°' })).toHaveAttribute('aria-checked', 'true'));
+    fireEvent.click(within(screen.getByRole('radiogroup', { name: oc.prefs.vent })).getByRole('radio', { name: '26°' }));
+    await waitFor(() => expect(calls.filter(c => c.method === 'PATCH').map(c => c.body)).toEqual([{ vent_start_c: 25.5 }, { vent_start_c: null }]));
+  });
+  it('조정 제안은 근거와 함께 보이고, 수락해야 바뀐다. 그대로 두면 제안을 닫는다', async () => {
+    const suggestion = { suggested_c: 25.5, direction: 'lower' as const, window_days: 14, from_c: 25, to_c: 26, answers: 4, matching: 3 };
+    let state = prefs({ vent_start: { ...prefs().vent_start!, suggestion } });
+    const calls = stub({
+      '/preferences': c => { if (c.method === 'PATCH') state = prefs({ vent_start: { ...prefs().vent_start!, value_c: 25.5, is_default: false } }); return state; },
+      '/vent-suggestion/dismiss': () => { state = prefs(); return response(undefined, 204); },
+    });
+    const first = render(<MemoryRouter initialEntries={['/notifications']}><App/></MemoryRouter>);
+    expect(await screen.findByText(oc.prefs.suggestLower(14, '25°', '26°', 4, 3, '25.5°'))).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: oc.prefs.accept }));
+    await waitFor(() => expect(screen.queryByText(oc.prefs.suggestTitle)).toBeNull());
+    expect(calls.find(c => c.method === 'PATCH')?.body).toEqual({ vent_start_c: 25.5, accept_suggestion: true });
+    first.unmount();
+    state = prefs({ vent_start: { ...prefs().vent_start!, suggestion } });
+    render(<MemoryRouter initialEntries={['/notifications']}><App/></MemoryRouter>);
+    fireEvent.click(await screen.findByRole('button', { name: oc.prefs.keep }));
+    await waitFor(() => expect(screen.queryByText(oc.prefs.suggestTitle)).toBeNull());
+    expect(calls.some(c => c.path.endsWith('/vent-suggestion/dismiss') && c.method === 'POST')).toBe(true);
+  });
+});
+
+describe('계정', () => {
+  const account = { login_id: 'hyunji_01', has_household: true, email_masked: 're***@example.invalid', consents: [] };
+  const household = { ...makeMockHome('ventilate_ok').household, mode: 'live' as const };
+  it('우리 집에서 로그아웃하면 이 기기의 사본을 지우고 시작 화면으로 간다', async () => {
+    let signedIn = true;
+    const calls = stub({ '/account': () => (signedIn ? account : response({ error: { code: 'AUTH_REQUIRED', message: 'x' } }, 401)), '/households/current': () => household, '/logout': () => { signedIn = false; return response(undefined, 204); },
+      '/consent-document': () => ({ version: 'draft-2', status: 'draft', purposes: ['x'], required_items: [{ name: 'x' }], retention: 'x', refusal: 'x' }) });
+    render(<MemoryRouter initialEntries={['/settings']}><App/></MemoryRouter>);
+    expect(await screen.findByText(/hyunji_01 · re\*\*\*@example\.invalid/)).toBeInTheDocument(); // 이메일은 가린 채로만 보인다
+    fireEvent.click(screen.getByRole('button', { name: oc.me.logout }));
+    expect(await screen.findByText(oj.intro.title)).toBeInTheDocument();
+    expect(calls.some(c => c.path.endsWith('/logout') && c.method === 'POST')).toBe(true);
+    expect(readLocal().consentVersion).toBeNull();
+  });
+  it('탈퇴는 비밀번호를 다시 받고, 틀리면 서버 문구를 보여 준다', async () => {
+    let tries = 0;
+    const calls = stub({ '/account/delete': () => (++tries === 1 ? response({ error: { code: 'AUTH_REQUIRED', message: '비밀번호가 맞지 않아요.' } }, 401) : response(undefined, 204)),
+      '/account': () => (tries >= 2 ? response({ error: { code: 'AUTH_REQUIRED', message: 'x' } }, 401) : account), '/households/current': () => household,
+      '/consent-document': () => ({ version: 'draft-2', status: 'draft', purposes: ['x'], required_items: [{ name: 'x' }], retention: 'x', refusal: 'x' }) });
+    render(<MemoryRouter initialEntries={['/settings']}><App/></MemoryRouter>);
+    fireEvent.click(await screen.findByRole('button', { name: oc.me.remove }));
+    const dialog = screen.getByRole('dialog', { name: oc.me.removeTitle });
+    expect(within(dialog).getByText(oc.me.removeText)).toBeInTheDocument();
+    const confirm = within(dialog).getByRole('button', { name: oc.me.removeConfirm });
+    expect(confirm).toBeDisabled(); // 비밀번호를 넣기 전
+    fireEvent.change(within(dialog).getByLabelText(oc.me.removePassword), { target: { value: 'wrong-password' } });
+    fireEvent.click(confirm);
+    expect(await within(dialog).findByText('비밀번호가 맞지 않아요.')).toBeInTheDocument();
+    fireEvent.change(within(dialog).getByLabelText(oc.me.removePassword), { target: { value: 'right-password' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: oc.me.removeConfirm }));
+    expect(await screen.findByText(oj.intro.title)).toBeInTheDocument();
+    expect(calls.filter(c => c.path.endsWith('/account/delete')).map(c => c.body)).toEqual([{ password: 'wrong-password' }, { password: 'right-password' }]);
+  });
+});
+
+describe('목표로 쓸 수 있는 전기', () => {
+  const report = { report_version: 'r', period_days: 30, ventilation_done_count: 0, saved_cooling_minutes: 0, tariff_confirmed: true, protected_minutes: 0, protective_done_count: 0, comfort_total: 0, comfort_ok_count: 0, hot_to_ok_count: 0 };
+  const plan = (over: Partial<TariffPlanOut> = {}): TariffPlanOut => ({
+    tariff_source: 's', tariff_effective_from: '2026-06-01', period_start: '2026-08-15', period_end: '2026-09-14', period_basis: 'meter_day', prorated: true,
+    contract_type: 'low_voltage', contract_basis: 'assumed', discount_won: 0, budget_won: 50000, budget_kwh: 350.2, budget_too_low: false, ...over,
+  });
+  it('서버가 계산한 값만 보여 주고, 지난달 값이 없으면 비교를 지어내지 않는다', async () => {
+    stub({ '/report': () => report, '/tariff/plan': () => plan() });
+    render(<MemoryRouter initialEntries={['/report']}><App/></MemoryRouter>);
+    const card = (await screen.findByRole('heading', { name: oc.plan.title })).closest('section') as HTMLElement;
+    expect(within(card).getByText(oc.plan.budgetKwh('350kWh'))).toBeInTheDocument();
+    expect(within(card).getByText(oc.plan.needLast)).toBeInTheDocument();
+    expect(card.textContent).not.toMatch(/시간\(하루/); // 소비전력을 모르면 냉방 시간으로 바꾸지 않는다
+  });
+  it('지난달보다 줄여야 하면 그렇게 말하고, 냉방 시간으로도 보여 준다', async () => {
+    stub({ '/report': () => report, '/tariff/plan': () => plan({ last_usage_kwh: 400, last_usage_basis: 'entered_kwh', delta_kwh: -49.8, delta_cooling_hours: -71.1, delta_cooling_hours_per_day: -2.3 }) });
+    render(<MemoryRouter initialEntries={['/report']}><App/></MemoryRouter>);
+    expect(await screen.findByText(oc.plan.less('50kWh'))).toBeInTheDocument();
+    expect(screen.getByText(oc.plan.hoursLess('71시간', '2.3시간'))).toBeInTheDocument();
+  });
+  it('목표가 없거나 계산을 못 받으면 카드를 그리지 않는다', async () => {
+    stub({ '/report': () => report, '/tariff/plan': () => plan({ budget_won: null, budget_kwh: null }) });
+    render(<MemoryRouter initialEntries={['/report']}><App/></MemoryRouter>);
+    expect(await screen.findByRole('heading', { name: oj.report.title })).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('heading', { name: oc.plan.title })).toBeNull());
+  });
+});
+
+describe('열환경: 그날 안에서의 상대 수준', () => {
+  it('절대 수준이 종일 같으면 홈 카드는 상대 수준으로 시간대 차이를 보여 주고, 예시임을 밝힌다', async () => {
+    setTheme('dash');
+    const home = { ...makeMockHome('ventilate_ok') };
+    home.indoor_thermal = { valid: true, model_version: '2026-11-18', scenario: 'NOAC_NIGHTVENT', current: 'high', reason: null, inputs_used: [], used_for_advice: false, sample: true,
+      periods: [{ key: 'morning', level: 'high', relative: 'low' }, { key: 'afternoon', level: 'high', relative: 'high' }, { key: 'evening', level: 'high', relative: 'mid' }], current_relative: 'mid', peak_period: 'afternoon' };
+    stub({ '/home': () => home }, mockMeta);
+    const { container } = render(<MemoryRouter initialEntries={['/home']}><App/></MemoryRouter>);
+    const list = await screen.findByRole('list', { name: oc.thermal.relativeTitle });
+    expect(within(list).getAllByRole('listitem').map(li => li.textContent)).toEqual([
+      `${oj.dash.thermal.periods.morning}${oc.thermal.relative.low}`, `${oj.dash.thermal.periods.afternoon}${oc.thermal.relative.high}`, `${oj.dash.thermal.periods.evening}${oc.thermal.relative.mid}`,
+    ]);
+    const card = container.querySelector('.tc') as HTMLElement;
+    expect(within(card).getByText(oj.dash.sample)).toBeInTheDocument();
+    expect(card.textContent).not.toMatch(/3\d(\.\d)?°/); // 추정 온도 숫자는 없다(바깥 기온 20°만 숫자)
+    setTheme('classic');
+  });
+});
+
+describe('위치 없이 건물 찾기', () => {
+  it('동과 건물 이름으로 찾고, 위치는 요청하지 않는다', async () => {
+    const ask = vi.fn(); vi.stubGlobal('navigator', { ...navigator, geolocation: { getCurrentPosition: ask } });
+    const building = { building_id: 'B1', dong: '정자2동', name: '대진맨션', floors: 5, height_m: 14.5, approval_year: 2004 };
+    const calls = stub({ '/sunlight': () => ({ status: 'needs_input', missing: ['building'] }), '/buildings/dongs': () => ({ pilot_area: '수원시 장안구', dongs: ['연무동', '정자2동'] }), '/buildings/search': () => ({ pilot_area: '수원시 장안구', items: [building] }) });
+    render(<SunlightSheet household={makeMockHome('ventilate_ok').household} onSaved={() => {}} onError={() => {}} onClose={() => {}}/>);
+    fireEvent.change(await screen.findByLabelText(oc.building.dong), { target: { value: '정자2동' } });
+    const find = screen.getByRole('button', { name: oc.building.search });
+    expect(find).toBeDisabled(); // 이름을 두 글자 이상 넣기 전
+    fireEvent.change(screen.getByLabelText(oc.building.name), { target: { value: '대진' } });
+    fireEvent.click(find);
+    expect(await screen.findByRole('radio', { name: /대진맨션/ })).toBeChecked();
+    expect(calls.find(c => c.path.includes('/buildings/search'))?.path).toBe(`/api/v1/buildings/search?dong=${encodeURIComponent('정자2동')}&q=${encodeURIComponent('대진')}`);
+    expect(ask).not.toHaveBeenCalled();
+    expect(calls.some(c => c.path.endsWith('/buildings/lookup'))).toBe(false);
+  });
+});

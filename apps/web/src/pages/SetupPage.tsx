@@ -63,10 +63,13 @@ export function SetupPage({ meta, onError }: { meta: MetaOut; onError: (e: unkno
         navigate('/settings');
       } else {
         const body: HouseholdIn = { dong_code: form.dong && form.dong !== 'unknown' ? form.dong.dong_code : null, housing_type: form.housing ?? 'unknown', has_cooling: form.cooling ?? 'unknown', pays_electricity_separately: form.electricity ?? 'unknown' };
+        // 시작 흐름에서 정한 이번 달 목표와 지난달 요금을 가구에 함께 저장한다(D-053). 비용 절감 모드일 때만.
+        const mine = readLocal();
+        if (mine.useMode === 'saving' && mine.savingGoalWon) { body.monthly_budget_won = mine.savingGoalWon; if (mine.lastMonthBillWon) body.last_bill_won = mine.lastMonthBillWon; }
         await api<HouseholdOut>('/api/v1/households', 'POST', body);
         navigate('/home');
       }
-    } catch (e) { setError(ko.setup.saveFailed); onError(e); } // 401(참여 코드 없음·세션 만료)이면 onError가 시작 화면의 참여 코드 단계로 보낸다
+    } catch (e) { setError(ko.setup.saveFailed); onError(e); } // 401(로그인 만료)이면 onError가 시작 화면으로 보낸다
     finally { setBusy(false); }
   }
   const t = oj.setup;

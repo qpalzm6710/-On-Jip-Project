@@ -47,7 +47,9 @@ function HomeView({ home, error, loading, refresh }: { home: HomeResponse; error
   const hot = hottestHour(hours);
   const prediction = activePredictor({ home, hours, mode: home.mode });
   const predicted = prediction.kind === 'unavailable' ? null : prediction.points[0] ?? null;
-  const level = thermalView(home, prediction).current; // 추정 실내 온도는 숫자로 보여 주지 않고 수준으로 보여 준다
+  const view = thermalView(home, prediction);
+  const level = view.current; // 추정 실내 온도는 숫자로 보여 주지 않고 수준으로 보여 준다
+  const hasLevel = view.source === 'sample' || view.source === 'model'; // 서버의 추정(D-051·D-055)이나 화면 예시가 있을 때
   const out = outdoorTemp(home), inn = indoorTemp(home);
   const { title } = headline(home);
   const alert = heatAlert(home);
@@ -76,10 +78,10 @@ function HomeView({ home, error, loading, refresh }: { home: HomeResponse; error
       <section className="oj-hero" data-mood={mood} aria-labelledby="oj-q">
         <Mascot mood={mood} size={116} className="oj-hero__mascot"/>
         <h2 id="oj-q" className="oj-hero__q">{h.question}</h2>
-        {predicted ? <>
+        {predicted || hasLevel ? <>
           <p className="oj-hero__label">{h.predLabel}</p>
           <p className="oj-hero__temp oj-hero__temp--level">{level ? oj.dash.thermal.levels[level] : '–'}</p>
-          {prediction.kind === 'sample' && <p className="oj-tag">{h.predSample}</p>}
+          {view.source === 'sample' && <p className="oj-tag">{h.predSample}</p>}
         </> : <>
           <p className="oj-hero__label">{h.outdoorNow}</p>
           <p className="oj-hero__temp">{out !== null ? degrees(out).replace('°', '') : '–'}{out !== null && <small>°</small>}</p>

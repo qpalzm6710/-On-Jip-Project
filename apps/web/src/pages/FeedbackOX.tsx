@@ -35,7 +35,7 @@ function OXView({ home, mode, onError }: { home: HomeResponse; mode: MetaOut['mo
   const pick = params.get('from') === 'push' ? params.get('pick') as ComfortFeeling | null : null;
   const sent = useRef(false);
   useEffect(() => {
-    if (pick && (pick === 'hot' || pick === 'ok') && !sent.current && home.my_responses?.comfort == null) { sent.current = true; void res.comfort(pick); }
+    if (pick && (pick === 'hot' || pick === 'ok' || pick === 'cold') && !sent.current && home.my_responses?.comfort == null) { sent.current = true; void res.comfort(pick); }
   }, [pick, home.my_responses, res]);
   const answer = (f: ComfortFeeling) => void res.comfort(f);
   return <div className="v3-page has-nav warm">

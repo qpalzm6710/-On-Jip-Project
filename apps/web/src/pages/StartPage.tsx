@@ -1,63 +1,112 @@
-// /start: 시작 흐름. 소개 → 1 개인정보 동의 → 2 알림 수신 선택 → 3 사용 모드 → 참여 코드 → 주거 정보(/setup).
-// 동의·알림 선택은 이 기기에만 저장한다(onjip/store.ts).
-// [QA X2] 유효한 가구 세션이 있고 동의를 마쳤으면 바로 /home으로 보낸다.
-// 참여 코드(D-018~D-020): live 서버는 코드 없이 가구를 만들 수 없다(POST /households → 401). 그래서 주거 정보 앞에서 코드를 받는다.
-// 코드가 맞으면 LoginSheet가 등록된 가구는 /home, 등록 전이면 /setup으로 보낸다. demo에서는 시트의 '코드 없이 시연 보기'로 넘어간다.
+// /start: 시작 흐름. 소개 → 계정(가입·로그인) → 1 개인정보 동의 → 2 알림 수신 선택 → 3 사용 모드 → 주거 정보(/setup).
+// 계정·동의·알림 선택은 서버에 기록한다(D-050, D-059, D-060). 이 기기의 저장소(onjip/store.ts)는 화면 전환을 빠르게 하려는 사본이다.
+// 동의 화면의 내용은 서버의 동의 문서(GET /api/v1/consent-document)를 그대로 보여 준다. 화면이 항목을 따로 적지 않는다.
+// 다른 기기에서 로그인하면 서버의 동의·알림 기록을 읽어 이미 마친 단계는 다시 묻지 않는다. 동의 문서가 바뀌었으면 다시 받는다.
+// 참여 코드 단계는 없앴다(계정이 가구를 구분한다).
 import { useEffect, useState } from 'react';
-import { Navigate, useLocation, useNavigate } from 'react-router-dom';
-import { api } from '../api';
+import { useNavigate } from 'react-router-dom';
+import { api, messageOf } from '../api';
 import { Button, Icon, IconButton, ModePill } from '../components/basics';
-import { LoginSheet } from '../components/LoginSheet';
-import type { MetaOut } from '../contracts';
+import type { AccountOut, ConsentDocument, ConsentOut, HouseholdOut, MetaOut } from '../contracts';
 import { ko } from '../copy/ko';
+import { AccountStep } from '../onjip/Account';
+import { oc } from '../onjip/connect-copy';
 import { oj } from '../onjip/copy';
 import { Mascot } from '../onjip/Mascot';
 import { useTheme } from '../onjip/theme';
 import { WeatherIcon } from '../onjip/WeatherIcon';
 import { ModeGoalForm, parseGoal, saveMode } from '../onjip/Goal';
-import { hasConsent, readLocal, writeLocal, CONSENT_VERSION, type NotifyChoice, type UseMode } from '../onjip/store';
+import { hasConsent, readLocal, writeLocal, type NotifyChoice, type UseMode } from '../onjip/store';
 
 /** 사용 모드를 정했는가: 쾌적함 우선이면 끝, 비용 절감이면 목표 금액까지 있어야 한다. */
 const modeDone = () => { const l = readLocal(); return l.useMode === 'comfort' || (l.useMode === 'saving' && l.savingGoalWon !== null); };
 
-type Step = 'intro' | 'privacy' | 'declined' | 'notify' | 'mode' | 'code';
+type Step = 'intro' | 'account' | 'privacy' | 'declined' | 'notify' | 'mode';
+
+/** 서버의 동의·알림 기록을 이 기기의 사본에 맞춘다. 동의 문서의 버전이 다르면 동의하지 않은 것으로 본다. */
+function syncLocal(account: AccountOut, document: ConsentDocument | null) {
+  const of = (kind: ConsentOut['kind']) => account.consents.find(c => c.kind === kind);
+  const privacy = of('privacy'), notify = of('notify');
+  const agreed = !!privacy && privacy.agreed && (!document || privacy.version === document.version);
+  writeLocal({
+    consentVersion: agreed ? privacy.version : null, consentAt: agreed ? privacy.created_at : null,
+    notify: notify ? (notify.agreed ? 'yes' : 'no') : null, notifyAt: notify ? notify.created_at : null,
+  });
+}
 
 export function StartPage({ meta }: { meta: MetaOut }) {
   const navigate = useNavigate();
   const theme = useTheme();
-  const expired = !!(useLocation().state as { expired?: boolean } | null)?.expired;
-  const [session, setSession] = useState<'checking' | 'none' | 'valid'>(expired ? 'none' : 'checking');
-  // 동의·알림은 마쳤는데 사용 모드(비용 절감이면 목표 금액까지)를 아직 안 정했다면 모드 단계부터 이어서 한다.
-  const [step, setStep] = useState<Step>(() => (hasConsent() && !!readLocal().notify && !modeDone() ? 'mode' : 'intro'));
+  const [account, setAccount] = useState<AccountOut | null | 'checking'>('checking');
+  const [document, setDocument] = useState<ConsentDocument | null>(null);
+  const [step, setStep] = useState<Step>('intro');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
   useEffect(() => { window.scrollTo(0, 0); }, [step]); // 단계가 바뀌면 맨 위에서 시작
-  useEffect(() => { if (!expired) api('/api/v1/households/current').then(() => setSession('valid'), () => setSession('none')); }, [expired]);
 
-  function agree() { writeLocal({ consentVersion: CONSENT_VERSION, consentAt: new Date().toISOString() }); setStep('notify'); }
-  function chooseNotify(choice: NotifyChoice) {
-    writeLocal({ notify: choice, notifyAt: new Date().toISOString() });
-    setStep('mode');
+  /** 로그인한 계정이 다음에 갈 곳. 마친 단계는 건너뛴다. */
+  async function advance(current: AccountOut) {
+    if (!hasConsent()) { setStep('privacy'); return; }
+    if (!readLocal().notify) { setStep('notify'); return; }
+    if (!modeDone() && current.has_household) {
+      // 다른 기기에서 정한 사용 모드를 서버의 목표 금액으로 되살린다(D-053). 목표가 있으면 비용 절감, 없으면 쾌적함 우선이다.
+      const mine = await api<HouseholdOut>('/api/v1/households/current').catch(() => null);
+      if (mine) saveMode(mine.monthly_budget_won ? 'saving' : 'comfort', mine.monthly_budget_won ?? null, mine.last_bill_won ?? null);
+    }
+    if (!modeDone()) { setStep('mode'); return; }
+    navigate(current.has_household ? '/home' : '/setup', { replace: true });
   }
-  // 사용 모드. 비용 절감 모드일 때만 이번 달 목표(필수)와 지난달 요금(선택)을 받는다. 관심 정보는 홈의 안내에서 나중에 고른다.
-  function chooseMode(mode: UseMode, goal: number | null, bill: number | null) {
+  async function loadDocument() {
+    try { const d = await api<ConsentDocument>('/api/v1/consent-document'); setDocument(d); setError(''); return d; }
+    catch (e) { setError(messageOf(e)); return null; }
+  }
+  useEffect(() => {
+    let alive = true;
+    void (async () => {
+      const d = await loadDocument();
+      const me = await api<AccountOut>('/api/v1/account').catch(() => null);
+      if (!alive) return;
+      setAccount(me);
+      if (me) { syncLocal(me, d); await advance(me); }
+    })();
+    return () => { alive = false; };
+  }, []); // 처음 한 번
+
+  function signedIn(me: AccountOut) { setAccount(me); syncLocal(me, document); void advance(me); }
+  async function record(kind: ConsentOut['kind'], agreed: boolean) {
+    return api<ConsentOut>('/api/v1/consents', 'POST', { kind, version: document?.version ?? 'unknown', agreed });
+  }
+  async function agree() {
+    if (!document || account === 'checking' || !account || busy) return;
+    setBusy(true); setError('');
+    try {
+      const saved = await record('privacy', true);
+      writeLocal({ consentVersion: saved.version, consentAt: saved.created_at });
+      setStep('notify');
+    } catch (e) { setError(messageOf(e) || oc.consent.saveFailed); }
+    finally { setBusy(false); }
+  }
+  async function chooseNotify(choice: NotifyChoice) {
+    if (busy) return;
+    setBusy(true); setError('');
+    try {
+      const saved = await record('notify', choice === 'yes');
+      writeLocal({ notify: choice, notifyAt: saved.created_at });
+      setStep('mode');
+    } catch (e) { setError(messageOf(e) || oc.consent.saveFailed); }
+    finally { setBusy(false); }
+  }
+  // 사용 모드. 비용 절감 모드일 때만 이번 달 목표(필수)와 지난달 요금(선택)을 받는다. 가구가 이미 있으면 서버에도 저장한다(D-053).
+  async function chooseMode(mode: UseMode, goal: number | null, bill: number | null) {
     saveMode(mode, goal, bill);
-    if (session === 'valid') navigate('/home', { replace: true }); else setStep('code'); // 세션이 없으면 참여 코드부터
+    const me = account === 'checking' ? null : account;
+    if (me?.has_household) {
+      if (mode === 'saving') await api('/api/v1/households/current', 'PATCH', { monthly_budget_won: goal, last_bill_won: bill }).catch(() => undefined);
+      navigate('/home', { replace: true });
+    } else navigate('/setup', { replace: true });
   }
-  const doneHere = step === 'intro' && hasConsent() && !!readLocal().notify && modeDone(); // 이 기기에서 동의·알림 선택을 이미 마쳤다
-  if (session === 'valid' && doneHere) return <Navigate to="/home" replace/>;
-  if (session === 'checking') return <div className="start start--ivory"><main id="main" tabIndex={-1} className="start__main"><p role="status" className="type-body text-sub">{ko.common.loading}</p></main></div>;
 
-  // 세션만 사라진 기기(동의·알림·모드는 마침)도 동의를 다시 받지 않고 참여 코드부터 받는다.
-  if (step === 'code' || (session === 'none' && doneHere)) return <div className="start">
-    <ModePill mode={meta.mode}/>
-    <main id="main" tabIndex={-1} className="start__main">
-      <div className="start__brand">
-        {theme === 'dash' ? <WeatherIcon kind="part" size={120} className="start__mascot"/> : <Mascot mood="cool" size={120} className="start__mascot"/>}
-        <h1 className="start__wordmark"><span className="logo" aria-hidden="true"/><span className="type-display">{ko.brand}</span></h1>
-        <p className="type-caption start__slogan">{oj.slogan}</p>
-      </div>
-      <LoginSheet mode={meta.mode}/>
-    </main>
-  </div>;
+  if (account === 'checking') return <div className="start start--ivory"><main id="main" tabIndex={-1} className="start__main"><p role="status" className="type-body text-sub">{ko.common.loading}</p></main></div>;
 
   if (step === 'intro') return <div className="start">
     <ModePill mode={meta.mode}/>
@@ -72,8 +121,14 @@ export function StartPage({ meta }: { meta: MetaOut }) {
         </ul>
         <p className="type-caption start__slogan">{oj.slogan}</p>
       </div>
-      <section className="start__cta"><Button onClick={() => setStep('privacy')}>{oj.intro.start}</Button></section>
+      <section className="start__cta"><Button onClick={() => (account ? void advance(account) : setStep('account'))}>{oj.intro.start}</Button></section>
     </main>
+  </div>;
+
+  if (step === 'account' || !account) return <div className="v3-page onb">
+    <ModePill mode={meta.mode}/>
+    <header className="setup__head"><IconButton icon="back" label={ko.common.back} onClick={() => setStep('intro')}/></header>
+    <AccountStep onSignedIn={signedIn}/>
   </div>;
 
   const total = 3;
@@ -84,7 +139,10 @@ export function StartPage({ meta }: { meta: MetaOut }) {
       <IconButton icon="back" label={ko.common.back} onClick={() => setStep(step === 'mode' ? 'notify' : step === 'notify' ? 'privacy' : 'intro')}/>
       <p className="type-body-medium text-sub" aria-label={`${total}단계 중 ${n}단계`}>{oj.steps(n, total)}</p>
     </header>
-    {step === 'mode' ? <ModeStep onDone={chooseMode}/> : step === 'notify' ? <NotifyStep onChoose={chooseNotify}/> : step === 'declined' ? <Declined onBack={() => setStep('privacy')}/> : <PrivacyStep onAgree={agree} onDecline={() => setStep('declined')}/>}
+    {step === 'mode' ? <ModeStep onDone={(m, g, b) => void chooseMode(m, g, b)}/>
+      : step === 'notify' ? <NotifyStep busy={busy} error={error} onChoose={c => void chooseNotify(c)}/>
+      : step === 'declined' ? <Declined onBack={() => setStep('privacy')}/>
+      : <PrivacyStep document={document} busy={busy} error={error} onRetry={() => void loadDocument()} onAgree={() => void agree()} onDecline={() => setStep('declined')}/>}
   </div>;
 }
 
@@ -111,34 +169,44 @@ function Declined({ onBack }: { onBack: () => void }) {
   </main>;
 }
 
-function PrivacyStep({ onAgree, onDecline }: { onAgree: () => void; onDecline: () => void }) {
-  const p = oj.privacy, s = p.sections;
+function PrivacyStep({ document, busy, error, onRetry, onAgree, onDecline }: { document: ConsentDocument | null; busy: boolean; error: string; onRetry: () => void; onAgree: () => void; onDecline: () => void }) {
+  const p = oj.privacy, c = oc.consent;
+  if (!document) return <main id="main" tabIndex={-1} className="setup__main">
+    <div className="page-title"><h1 className="type-title">{p.title}</h1><p role="alert" className="type-body text-sub">{error || c.loadFailed}</p></div>
+    <div className="setup__spacer"/>
+    <Button variant="secondary" onClick={onRetry}>{ko.common.retry}</Button>
+  </main>;
+  const pending = <span className="tag tag--pending">{c.pending}</span>;
   return <main id="main" tabIndex={-1} className="setup__main">
     <div className="page-title"><h1 className="type-title">{p.title}</h1><p className="type-body text-sub">{p.lead}</p></div>
-    <aside className="draft-note"><p className="type-body-medium">{p.draftTitle}</p><p className="type-caption">{p.draftText}</p></aside>
+    {document.status === 'draft' && <aside className="draft-note"><p className="type-body-medium">{c.draftTitle}</p><p className="type-caption">{c.draftText}</p></aside>}
     <div className="acc">
       <details className="acc__item" open>
-        <summary className="type-body-medium">{s.items.title}<Icon name="chevronDown" size={20}/></summary>
+        <summary className="type-body-medium">{c.items}<Icon name="chevronDown" size={20}/></summary>
         <ul className="acc__rows">
-          {s.items.rows.map(r => <li key={r.name}><span className={`tag tag--${r.kind}`}>{r.kind === 'required' ? s.items.required : s.items.optional}</span><span className="type-body-medium">{r.name}</span><span className="type-caption text-sub">{r.note}</span></li>)}
+          {document.required_items.map(r => <li key={r.name}><span className="tag tag--required">{c.required}</span><span className="type-body-medium">{r.name}</span><span className="type-caption text-sub">{r.note}</span></li>)}
+          {(document.optional_items ?? []).map(r => <li key={r.name}><span className="tag tag--optional">{c.optional}</span><span className="type-body-medium">{r.name}</span><span className="type-caption text-sub">{r.note}</span></li>)}
         </ul>
-        <div className="acc__device"><p className="type-body-medium">{s.items.deviceOnly}</p><p className="type-caption text-body">{s.items.deviceRows.join(' · ')}</p><p className="type-caption text-sub">{s.items.deviceNote}</p></div>
-        <p className="type-caption text-body"><b>{s.items.never}</b> · {s.items.neverText}</p>
-        <p className="type-caption text-sub">{s.items.locationNote}</p>
+        {(document.not_collected ?? []).length > 0 && <p className="type-caption text-body"><b>{c.notCollected}</b> · {(document.not_collected ?? []).join(' · ')}</p>}
+        {document.location_use && <p className="type-caption text-sub"><b>{c.location}</b> · {document.location_use.description}</p>}
       </details>
-      <details className="acc__item"><summary className="type-body-medium">{s.purpose.title}<Icon name="chevronDown" size={20}/></summary><p className="type-body text-body">{s.purpose.text}</p></details>
-      <details className="acc__item"><summary className="type-body-medium">{s.period.title}<Icon name="chevronDown" size={20}/></summary>
-        <p className="type-body text-body">{s.period.text}</p><p className="type-caption"><span className="tag tag--pending">{p.pending}</span> {s.period.pending}</p></details>
-      <details className="acc__item"><summary className="type-body-medium">{s.refuse.title}<Icon name="chevronDown" size={20}/></summary><p className="type-body text-body">{s.refuse.text}</p></details>
-      <details className="acc__item"><summary className="type-body-medium">{s.todo.title}<Icon name="chevronDown" size={20}/></summary>
-        <ul className="acc__rows">{s.todo.rows.map(r => <li key={r}><span className="tag tag--pending">{p.pending}</span><span className="type-caption text-body">{r}</span></li>)}</ul></details>
+      <details className="acc__item"><summary className="type-body-medium">{c.purposes}<Icon name="chevronDown" size={20}/></summary>
+        <ul className="acc__rows">{document.purposes.map(x => <li key={x}><span className="type-body text-body">{x}</span></li>)}</ul></details>
+      <details className="acc__item"><summary className="type-body-medium">{c.retention}<Icon name="chevronDown" size={20}/></summary><p className="type-body text-body">{document.retention}</p></details>
+      <details className="acc__item"><summary className="type-body-medium">{c.refusal}<Icon name="chevronDown" size={20}/></summary><p className="type-body text-body">{document.refusal}</p></details>
+      <details className="acc__item"><summary className="type-body-medium">{c.controller}<Icon name="chevronDown" size={20}/></summary>
+        <ul className="acc__rows">
+          <li><span className="type-caption text-body">{c.controller}</span>{document.controller ? <span className="type-body">{document.controller}</span> : pending}</li>
+          <li><span className="type-caption text-body">{c.officer}</span>{document.privacy_officer ? <span className="type-body">{document.privacy_officer}</span> : pending}</li>
+        </ul></details>
     </div>
     <div className="setup__spacer"/>
-    <div className="stack"><Button onClick={onAgree}>{p.agree}</Button><Button variant="secondary" onClick={onDecline}>{p.decline}</Button></div>
+    {error && <p role="alert" className="status-error">{error}</p>}
+    <div className="stack"><Button disabled={busy} onClick={onAgree}>{p.agree}</Button><Button variant="secondary" disabled={busy} onClick={onDecline}>{p.decline}</Button></div>
   </main>;
 }
 
-function NotifyStep({ onChoose }: { onChoose: (c: NotifyChoice) => void }) {
+function NotifyStep({ busy, error, onChoose }: { busy: boolean; error: string; onChoose: (c: NotifyChoice) => void }) {
   const n = oj.notify;
   return <main id="main" tabIndex={-1} className="setup__main">
     <div className="page-title"><h1 className="type-title">{n.title}</h1><p className="type-body text-sub">{n.lead}</p></div>
@@ -148,6 +216,7 @@ function NotifyStep({ onChoose }: { onChoose: (c: NotifyChoice) => void }) {
     <p className="type-caption text-sub">{n.soon}</p>
     <p className="type-caption text-sub">{n.permissionNote}</p>
     <div className="setup__spacer"/>
-    <div className="stack"><Button onClick={() => onChoose('yes')}>{n.yes}</Button><Button variant="secondary" onClick={() => onChoose('no')}>{n.no}</Button><p className="type-caption text-sub" style={{ textAlign: 'center' }}>{n.nextHint}</p></div>
+    {error && <p role="alert" className="status-error">{error}</p>}
+    <div className="stack"><Button disabled={busy} onClick={() => onChoose('yes')}>{n.yes}</Button><Button variant="secondary" disabled={busy} onClick={() => onChoose('no')}>{n.no}</Button><p className="type-caption text-sub" style={{ textAlign: 'center' }}>{n.nextHint}</p></div>
   </main>;
 }

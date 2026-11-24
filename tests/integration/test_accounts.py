@@ -1,0 +1,498 @@
+"""회원가입·로그인·동의 기록 (D-050): 가입 → 동의 → 알림 선택 → 가구 등록."""
+
+import secrets
+from datetime import UTC, datetime, timedelta
+
+import pytest
+from app import accounts
+from app.db.models import Account, ConsentRecord
+from app.main import create_app
+from app.settings import Settings
+from fastapi.testclient import TestClient
+from sqlalchemy import select
+
+DONG = "4111574000"
+HOUSEHOLD = {
+    "dong_code": DONG,
+    "has_cooling": "yes",
+    "heating_type": "individual_gas",
+    "housing_type": "apartment",
+}
+
+
+@pytest.fixture
+def harness(tmp_path, monkeypatch):
+    for name in ("KMA_SERVICE_KEY", "AIRKOREA_SERVICE_KEY", "GGCLIMATE_API_KEY"):
+        monkeypatch.delenv(name, raising=False)
+    registry = tmp_path / "regions.csv"
+    registry.write_text(
+        "dong_code,sido,sigungu,eupmyeondong,nx,ny,lon,lat\n"
+        f"{DONG},경기도,수원시팔달구,행궁동,61,121,127.0147,37.2812\n",
+        encoding="utf-8",
+    )
+    now = [datetime(2026, 11, 24, 4, 0, tzinfo=UTC)]
+    secret = secrets.token_urlsafe(32)
+    apps = []
+
+    def make(mode="live"):
+        settings = Settings(
+            _env_file=None,
+            APP_MODE=mode,
+            SESSION_SECRET=secret,
+            DATABASE_URL=f"sqlite:///{tmp_path / 'db.sqlite'}",
+            REGION_CSV_PATH=registry,
+            WEB_DIST_PATH=tmp_path / "dist",
+        )
+        app = create_app(settings, deps_overrides={"clock": lambda: now[0]})
+        apps.append(app)
+        return TestClient(app), app
+
+    yield make, now
+    for app in apps:
+        app.state.engine.dispose()
+
+
+EMAIL = "resident@example.invalid"
+
+
+def credentials(login_id="hyunji_01"):
+    return {"login_id": login_id, "password": secrets.token_urlsafe(12)}
+
+
+def sign_up(client, body=None, email=EMAIL):
+    """가입하고 로그인에 쓸 아이디·비밀번호를 돌려준다."""
+    body = body or credentials()
+    result = client.post("/api/v1/accounts", json={**body, "email": email})
+    assert result.status_code == 201, result.text
+    return body
+
+
+def agree(client, kind="privacy", agreed=True, version=None):
+    version = version or client.get("/api/v1/consent-document").json()["version"]
+    result = client.post(
+        "/api/v1/consents", json={"kind": kind, "version": version, "agreed": agreed}
+    )
+    assert result.status_code == 201, result.text
+    return result.json()
+
+
+def test_password_hash_roundtrip_and_format():
+    stored = accounts.hash_password("correct horse")
+    assert stored.startswith("scrypt$") and "correct horse" not in stored
+    assert accounts.verify_password("correct horse", stored)
+    assert not accounts.verify_password("wrong horse", stored)
+    assert not accounts.verify_password("correct horse", "not-a-hash")
+
+
+def test_full_flow_signup_consent_household(harness):
+    make, _ = harness
+    client, app = make()
+    body = sign_up(client)
+    account = client.get("/api/v1/account").json()
+    assert account == {
+        "login_id": body["login_id"],
+        "has_household": False,
+        "email_masked": "re***@example.invalid",
+        "consents": [],
+    }
+    assert client.get("/api/v1/households/current").status_code == 401
+
+    # 동의 전에는 가구를 등록할 수 없다
+    assert client.post("/api/v1/households", json=HOUSEHOLD).status_code == 403
+    consent = agree(client)
+    assert consent["agreed"] is True and consent["created_at"].startswith("2026-11-24")
+    agree(client, kind="notify", agreed=False)
+
+    created = client.post("/api/v1/households", json=HOUSEHOLD)
+    assert created.status_code == 201, created.text
+    assert client.get("/api/v1/households/current").json()["id"] == created.json()["id"]
+    account = client.get("/api/v1/account").json()
+    assert account["has_household"] is True
+    assert {c["kind"]: c["agreed"] for c in account["consents"]} == {
+        "notify": False,
+        "privacy": True,
+    }
+    # 한 계정 = 한 가구
+    assert client.post("/api/v1/households", json=HOUSEHOLD).status_code == 409
+    with app.state.session_factory() as db:
+        row = db.scalar(select(Account))
+        assert row.password_hash.startswith("scrypt$") and body["password"] not in row.password_hash
+
+
+def test_login_on_another_device_restores_household(harness):
+    make, _ = harness
+    first, _ = make()
+    body = sign_up(first)
+    agree(first)
+    household_id = first.post("/api/v1/households", json=HOUSEHOLD).json()["id"]
+
+    second, _ = make()
+    assert second.get("/api/v1/households/current").status_code == 401
+    result = second.post("/api/v1/login", json=body)
+    assert result.status_code == 200 and result.json()["has_household"] is True
+    assert second.get("/api/v1/households/current").json()["id"] == household_id
+
+
+def test_logout_ends_session(harness):
+    make, _ = harness
+    client, _ = make()
+    sign_up(client)
+    agree(client)
+    client.post("/api/v1/households", json=HOUSEHOLD)
+    assert client.post("/api/v1/logout").status_code == 204
+    assert client.get("/api/v1/account").status_code == 401
+    assert client.get("/api/v1/households/current").status_code == 401
+
+
+def test_wrong_password_and_unknown_id_look_the_same(harness):
+    make, _ = harness
+    client, _ = make()
+    body = sign_up(client)
+    client.post("/api/v1/logout")
+    wrong = client.post("/api/v1/login", json={**body, "password": "x" * 12})
+    unknown = client.post("/api/v1/login", json={"login_id": "nobody_1", "password": "x" * 12})
+    assert wrong.status_code == unknown.status_code == 401
+    assert wrong.json() == unknown.json()
+
+
+def test_repeated_wrong_passwords_lock_the_device(harness):
+    make, now = harness
+    client, app = make()
+    body = sign_up(client)
+    client.post("/api/v1/logout")
+    for _ in range(app.state.settings.login_max_failures):
+        assert client.post("/api/v1/login", json={**body, "password": "x" * 12}).status_code == 401
+    assert client.post("/api/v1/login", json=body).status_code == 429
+    now[0] += timedelta(seconds=app.state.settings.login_lock_s + 1)
+    assert client.post("/api/v1/login", json=body).status_code == 200
+
+
+@pytest.mark.parametrize("login_id", ["abc", "한글아이디", "has space", "a" * 21, "bad-dash"])
+def test_invalid_login_id_is_rejected(harness, login_id):
+    make, _ = harness
+    client, _ = make()
+    result = client.post(
+        "/api/v1/accounts",
+        json={"login_id": login_id, "password": secrets.token_urlsafe(12), "email": EMAIL},
+    )
+    assert result.status_code == 422
+
+
+def test_short_password_and_duplicate_id(harness):
+    make, _ = harness
+    client, _ = make()
+    assert (
+        client.post(
+            "/api/v1/accounts",
+            json={"login_id": "hyunji_01", "password": "short", "email": EMAIL},
+        )
+    ).status_code == 422
+    body = sign_up(client)
+    other, _ = make()
+    again = other.post(
+        "/api/v1/accounts",
+        json={
+            "login_id": body["login_id"].upper(),
+            "password": secrets.token_urlsafe(12),
+            "email": EMAIL,
+        },
+    )
+    assert again.status_code == 409
+
+
+def test_consent_withdrawal_is_appended_not_overwritten(harness):
+    make, now = harness
+    client, app = make()
+    sign_up(client)
+    agree(client, kind="notify", agreed=True)
+    now[0] += timedelta(days=1)
+    withdrawn = agree(client, kind="notify", agreed=False)
+    assert withdrawn["agreed"] is False and withdrawn["created_at"].startswith("2026-11-25")
+    latest = client.get("/api/v1/account").json()["consents"]
+    assert latest == [withdrawn]
+    with app.state.session_factory() as db:
+        assert len(db.scalars(select(ConsentRecord)).all()) == 2
+
+
+def test_consent_requires_login_and_known_kind(harness):
+    make, _ = harness
+    client, _ = make()
+    body = {"kind": "privacy", "version": "v1", "agreed": True}
+    assert client.post("/api/v1/consents", json=body).status_code == 401
+    sign_up(client)
+    assert client.post("/api/v1/consents", json={**body, "kind": "marketing"}).status_code == 422
+
+
+def test_accounts_are_separate_per_mode(harness):
+    make, _ = harness
+    live, _ = make("live")
+    body = sign_up(live)
+    demo, _ = make("demo")
+    assert demo.post("/api/v1/login", json=body).status_code == 401
+
+
+def test_participation_code_flow_still_works(harness):
+    from conftest import enter_code
+
+    make, _ = harness
+    client, _ = make()
+    enter_code(client)
+    assert client.post("/api/v1/households", json=HOUSEHOLD).status_code == 201
+    assert client.get("/api/v1/households/current").status_code == 200
+
+
+# ---------- D-059 이메일과 비밀번호 재설정 ----------
+
+
+class Mailbox:
+    def __init__(self):
+        self.sent = []
+
+    def __call__(self, *, to, subject, body):
+        self.sent.append({"to": to, "subject": subject, "body": body})
+
+    def token(self):
+        """메일 본문에서 재설정 코드를 꺼낸다(빈 줄 사이의 한 줄)."""
+        return self.sent[-1]["body"].split("\n\n")[1].strip()
+
+
+def with_mail(make):
+    client, app = make()
+    app.state.mailer = Mailbox()
+    return client, app
+
+
+def new_password():
+    return secrets.token_urlsafe(12)
+
+
+@pytest.mark.parametrize("email", ["", "no-at-sign", "two@@example.com", "a@b", "has space@x.com"])
+def test_signup_requires_a_plausible_email(harness, email):
+    make, _ = harness
+    client, _ = make()
+    result = client.post("/api/v1/accounts", json={**credentials(), "email": email})
+    assert result.status_code == 422
+
+
+def test_signup_without_email_is_rejected(harness):
+    make, _ = harness
+    client, _ = make()
+    assert client.post("/api/v1/accounts", json=credentials()).status_code == 422
+
+
+def test_reset_flow_changes_the_password_and_ends_old_sessions(harness):
+    make, _ = harness
+    client, app = with_mail(make)
+    body = sign_up(client)
+    agree(client)
+    client.post("/api/v1/households", json=HOUSEHOLD)
+    other, _ = make()  # 다른 기기에서도 로그인해 둔다
+    assert other.post("/api/v1/login", json=body).status_code == 200
+
+    request = {"login_id": body["login_id"], "email": EMAIL.upper()}  # 대소문자는 가리지 않는다
+    assert client.post("/api/v1/password-reset", json=request).status_code == 204
+    (mail,) = app.state.mailer.sent
+    assert mail["to"] == EMAIL and body["password"] not in mail["body"]
+    token = app.state.mailer.token()
+    with app.state.session_factory() as db:
+        from app.db.models import PasswordReset
+
+        stored = db.scalar(select(PasswordReset))
+        assert token not in stored.token_hash  # 코드 원문은 저장하지 않는다
+
+    fresh = new_password()
+    confirm = {"token": token, "new_password": fresh}
+    assert client.post("/api/v1/password-reset/confirm", json=confirm).status_code == 204
+    assert client.post("/api/v1/password-reset/confirm", json=confirm).status_code == 400  # 한 번만
+    # 기존 로그인은 모두 끊긴다(가구 세션과 계정 쿠키 둘 다).
+    assert other.get("/api/v1/households/current").status_code == 401
+    assert other.get("/api/v1/account").status_code == 401
+    assert client.post("/api/v1/login", json=body).status_code == 401  # 옛 비밀번호
+    relogin = client.post("/api/v1/login", json={**body, "password": fresh})
+    assert relogin.status_code == 200 and relogin.json()["has_household"] is True
+
+
+def test_reset_request_never_reveals_whether_the_account_exists(harness):
+    make, _ = harness
+    client, app = with_mail(make)
+    body = sign_up(client)
+    for request in (
+        {"login_id": "nobody_1", "email": EMAIL},
+        {"login_id": body["login_id"], "email": "other@example.invalid"},
+        {"login_id": "bad id", "email": "not-an-email"},
+    ):
+        assert client.post("/api/v1/password-reset", json=request).status_code == 204
+    assert app.state.mailer.sent == []
+
+
+def test_reset_code_expires(harness):
+    make, now = harness
+    client, app = with_mail(make)
+    body = sign_up(client)
+    client.post("/api/v1/password-reset", json={"login_id": body["login_id"], "email": EMAIL})
+    now[0] += timedelta(minutes=accounts.RESET_TTL_MIN + 1)
+    result = client.post(
+        "/api/v1/password-reset/confirm",
+        json={"token": app.state.mailer.token(), "new_password": new_password()},
+    )
+    assert result.status_code == 400
+    assert client.post("/api/v1/login", json=body).status_code == 200  # 비밀번호는 그대로다
+
+
+def test_reset_rejects_wrong_code_and_short_password(harness):
+    make, _ = harness
+    client, app = with_mail(make)
+    body = sign_up(client)
+    client.post("/api/v1/password-reset", json={"login_id": body["login_id"], "email": EMAIL})
+    wrong = {"token": secrets.token_urlsafe(32), "new_password": new_password()}
+    assert client.post("/api/v1/password-reset/confirm", json=wrong).status_code == 400
+    short = {"token": app.state.mailer.token(), "new_password": "short"}
+    assert client.post("/api/v1/password-reset/confirm", json=short).status_code == 422
+
+
+def test_reset_requests_are_throttled(harness):
+    make, _ = harness
+    client, app = with_mail(make)
+    body = sign_up(client)
+    request = {"login_id": body["login_id"], "email": EMAIL}
+    for _ in range(app.state.settings.login_max_failures):
+        assert client.post("/api/v1/password-reset", json=request).status_code == 204
+    assert client.post("/api/v1/password-reset", json=request).status_code == 429
+
+
+def test_without_a_mail_service_no_code_is_created(harness):
+    make, _ = harness
+    client, app = make()  # 메일 서비스가 연결되지 않은 기본 상태
+    body = sign_up(client)
+    request = {"login_id": body["login_id"], "email": EMAIL}
+    assert client.post("/api/v1/password-reset", json=request).status_code == 204
+    with app.state.session_factory() as db:
+        from app.db.models import PasswordReset
+
+        assert db.scalars(select(PasswordReset)).all() == []
+
+
+def test_email_can_be_changed_with_the_current_password(harness):
+    make, _ = harness
+    client, _ = make()
+    body = sign_up(client)
+    change = {"email": "new.address@example.invalid", "password": body["password"]}
+    result = client.put("/api/v1/account/email", json=change)
+    assert result.status_code == 200 and result.json()["email_masked"] == "ne***@example.invalid"
+    assert (
+        client.put("/api/v1/account/email", json={**change, "password": "x" * 12}).status_code
+        == 401
+    )
+    assert client.put("/api/v1/account/email", json={**change, "email": "nope"}).status_code == 422
+
+
+# ---------- D-060 동의 문서, 탈퇴, 위치 없이 건물 찾기 ----------
+
+
+def test_consent_document_states_the_four_required_notices(harness):
+    make, _ = harness
+    client, app = make()
+    document = client.get("/api/v1/consent-document")  # 로그인 전에도 볼 수 있다
+    assert document.status_code == 200
+    body = document.json()
+    assert body["version"] == app.state.consent_document.version
+    assert body["purposes"] and body["required_items"] and body["retention"] and body["refusal"]
+    names = " ".join(item["name"] for item in body["required_items"])
+    assert "이메일" in names and "아이디" in names  # 서버가 실제로 받는 항목이 빠지지 않는다
+    # 정해지지 않은 값은 지어내지 않는다.
+    assert body["status"] == "draft"
+    assert body["controller"] is None and body["privacy_officer"] is None
+    assert body["location_use"]["stored"] is False
+
+
+def test_privacy_consent_must_be_for_the_current_document(harness):
+    make, now = harness
+    client, _ = make()
+    sign_up(client)
+    stale = {"kind": "privacy", "version": "draft-0", "agreed": True}
+    assert client.post("/api/v1/consents", json=stale).status_code == 409
+    assert client.post("/api/v1/households", json=HOUSEHOLD).status_code == 403
+    # 철회와 알림 선택은 문서 버전과 상관없이 기록한다.
+    assert client.post("/api/v1/consents", json={**stale, "agreed": False}).status_code == 201
+    assert client.post("/api/v1/consents", json={**stale, "kind": "notify"}).status_code == 201
+    now[0] += timedelta(minutes=1)  # 철회 뒤에 다시 동의한다
+    agree(client)
+    assert client.post("/api/v1/households", json=HOUSEHOLD).status_code == 201
+
+
+def test_deleting_the_account_erases_everything_of_that_household_only(harness):
+    from app.db import models
+
+    make, _ = harness
+    client, app = make()
+    body = sign_up(client)
+    agree(client)
+    agree(client, kind="notify")
+    client.post("/api/v1/households", json=HOUSEHOLD)
+    assert (
+        client.post("/api/v1/indoor-observations", json={"temperature_c": 27.0}).status_code == 201
+    )
+    recommendation = client.get("/api/v1/home").json()["recommendation"]["recommendation_id"]
+    feedback = {
+        "feeling": "hot",
+        "recommendation_id": recommendation,
+        "idempotency_key": f"{recommendation}:comfort:hot",
+    }
+    assert client.post("/api/v1/comfort-feedback", json=feedback).status_code == 201
+    client.patch("/api/v1/preferences", json={"vent_start_c": 25.5})
+
+    neighbour, _ = make()  # 지우면 안 되는 다른 가구
+    sign_up(neighbour, credentials("neighbour_1"))
+    agree(neighbour)
+    neighbour.post("/api/v1/households", json=HOUSEHOLD)
+    neighbour.post("/api/v1/indoor-observations", json={"temperature_c": 26.0})
+    neighbour.get("/api/v1/home")
+
+    wrong = client.post("/api/v1/account/delete", json={"password": "x" * 12})
+    assert wrong.status_code == 401
+    assert (
+        client.post("/api/v1/account/delete", json={"password": body["password"]}).status_code
+        == 204
+    )
+    assert client.get("/api/v1/account").status_code == 401
+    assert client.get("/api/v1/households/current").status_code == 401
+    assert client.post("/api/v1/login", json=body).status_code == 401  # 계정이 없다
+    with app.state.session_factory() as db:
+        counts = {
+            model.__tablename__: len(db.scalars(select(model)).all())
+            for model in (
+                models.Account,
+                models.Household,
+                models.ConsentRecord,
+                models.IndoorObservation,
+                models.RecommendationRow,
+                models.EnvironmentSnapshotRow,
+                models.ComfortFeedback,
+                models.PreferenceEvent,
+            )
+        }
+    # 남은 것은 이웃 가구의 것뿐이다.
+    assert counts == {
+        "accounts": 1,
+        "households": 1,
+        "consent_records": 1,
+        "indoor_observations": 1,
+        "recommendations": 1,
+        "environment_snapshots": 1,
+        "comfort_feedback": 0,
+        "preference_events": 0,
+    }
+    assert neighbour.get("/api/v1/households/current").status_code == 200
+    # 같은 아이디로 다시 가입할 수 있다.
+    assert client.post("/api/v1/accounts", json={**body, "email": EMAIL}).status_code == 201
+
+
+def test_account_without_a_household_can_be_deleted(harness):
+    make, _ = harness
+    client, _ = make()
+    body = sign_up(client)
+    assert (
+        client.post("/api/v1/account/delete", json={"password": body["password"]}).status_code
+        == 204
+    )
+    assert client.post("/api/v1/login", json=body).status_code == 401

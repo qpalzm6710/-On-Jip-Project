@@ -183,7 +183,12 @@ describe('X7 문구', () => {
 describe('X2 시작·새로 등록', () => {
   it('유효한 세션이 있으면 /start는 /home으로 보낸다', async () => {
     const home = makeMockHome('ventilate_ok');
-    vi.stubGlobal('fetch', vi.fn((path: string) => Promise.resolve(path.endsWith('/meta') ? response(mockMeta) : path.endsWith('/home') ? response(home) : path.endsWith('/demo/scenarios') ? response({ current: 'ventilate_ok', items: [] }) : response(home.household))));
+    // 로그인돼 있고 동의·알림 선택·가구 등록을 마친 계정(D-050). 서버 기록으로 판단한다.
+    const consent = (kind: string) => ({ kind, version: 'draft-2', agreed: true, created_at: '2026-11-20T00:00:00Z' });
+    const account = { login_id: 'hyunji_01', has_household: true, email_masked: null, consents: [consent('privacy'), consent('notify')] };
+    vi.stubGlobal('fetch', vi.fn((path: string) => Promise.resolve(path.endsWith('/meta') ? response(mockMeta) : path.endsWith('/home') ? response(home) : path.endsWith('/account') ? response(account)
+      : path.endsWith('/consent-document') ? response({ version: 'draft-2', status: 'draft', purposes: ['x'], required_items: [{ name: 'x' }], retention: 'x', refusal: 'x' })
+      : path.endsWith('/demo/scenarios') ? response({ current: 'ventilate_ok', items: [] }) : response(home.household))));
     render(<MemoryRouter initialEntries={['/start']}><App/></MemoryRouter>);
     expect((await screen.findAllByText('창문을 열어 환기해 보세요')).length).toBeGreaterThan(0);
     expect(screen.queryByRole('heading', { name: ko.login.title })).not.toBeInTheDocument();
