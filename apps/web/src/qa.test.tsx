@@ -212,7 +212,10 @@ describe('X2 시작·새로 등록', () => {
     fireEvent.click(screen.getByRole('button', { name: '다음' })); // 지역 → 주거 형태
     fireEvent.click(await screen.findByLabelText(/^잘 모르겠어요/));
     fireEvent.click(screen.getByRole('button', { name: '다음' })); // 주거 형태 → 건축 연도·층수(선택)
-    fireEvent.click(screen.getByRole('button', { name: '다음' })); // → 냉방기기(선택)
+    fireEvent.click(screen.getByRole('button', { name: '다음' })); // → 냉방기기(건너뛸 수 없다. 모르면 '잘 모르겠어요')
+    fireEvent.click(await screen.findByLabelText(ko.options.has_cooling.unknown));
+    fireEvent.click(screen.getByRole('button', { name: '다음' })); // → 전기요금을 따로 내는지
+    fireEvent.click(await screen.findByLabelText(ko.options.pays_electricity_separately.unknown));
     fireEvent.click(screen.getByRole('button', { name: '시작하기' }));
     await waitFor(() => expect(fetcher.mock.calls.some(([p, init]) => p === '/api/v1/households' && init?.method === 'POST')).toBe(true));
     expect(fetcher.mock.calls.some(([, init]) => init?.method === 'PATCH' || init?.method === 'DELETE')).toBe(false);

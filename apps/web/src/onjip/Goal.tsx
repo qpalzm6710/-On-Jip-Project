@@ -8,7 +8,7 @@ import { ClayHouse } from './ClayHouse';
 import type { HomeResponse } from '../contracts';
 import { headline } from '../home-model';
 import { oj } from './copy';
-import { heatAlert } from './heat';
+import { coolingAdvised, heatAlert } from './heat';
 import { Mascot } from './Mascot';
 import { moodOf, weatherKindOf } from './mood';
 import { reasonOf } from './reason';
@@ -143,6 +143,8 @@ export function CoolingToday({ home, mode = 'saving' }: { home: HomeResponse; mo
   const code = home.recommendation.action_code ?? 'KEEP_SETTING';
   const tips = t.byAction[code] ?? t.byAction.KEEP_SETTING!;
   const mood = moodOf(home);
+  // 건강 한 줄: 서버가 냉방을 권할 때는 냉방을, 위험 단계인데 냉방을 권하지 않는 집(냉방기 없음·모름)에는 물과 도움 요청을 말한다.
+  const health = coolingAdvised(home) ? oj.goal.healthFirst : heatAlert(home) ? oj.goal.healthFirstNoCooling : null;
   return <section className="gl-today" aria-labelledby="gl-today-title">
     <span className="gl-today__art" aria-hidden="true">{theme === 'dash' ? <WeatherIcon kind={weatherKindOf(home)} size={68}/> : <Mascot mood={mood} size={68} decorative/>}</span>
     <div className="gl-today__body">
@@ -151,7 +153,7 @@ export function CoolingToday({ home, mode = 'saving' }: { home: HomeResponse; mo
       {reasonOf(home) && <p className="gl-today__why">{oj.goal.why(reasonOf(home)!)}</p>}
       <ul className="gl-chipsrow">{tips.map(x => <li key={x}><Icon name="check" size={14}/>{x}</li>)}</ul>
     </div>
-    {heatAlert(home) && <p className="gl-health" role="note"><Icon name="flame" size={18}/>{oj.goal.healthFirst}</p>}
+    {health && <p className="gl-health" role="note"><Icon name="flame" size={18}/>{health}</p>}
   </section>;
 }
 
@@ -164,11 +166,15 @@ export function ModeToggle({ mode, onChange }: { mode: UseMode; onChange: (m: Us
   </div>;
 }
 
-/** 홈 맨 위 묶음. 비용 절감 모드: 목표 카드(없으면 목표 설정) → 오늘의 냉방 상태. 쾌적함 우선 모드: 목표 영역 없이 오늘의 실내 쾌적함만. */
+/**
+ * 홈 맨 위 묶음. 비용 절감 모드: 목표 카드(없으면 목표 설정) → 오늘의 냉방 상태. 쾌적함 우선 모드: 목표 영역 없이 오늘의 실내 쾌적함만.
+ * 위험 단계(heatAlert)에서는 모드와 상관없이 모드 전환·목표·요금을 보이지 않고 건강 안내만 남긴다. 저장해 둔 모드와 목표는 지우지 않는다.
+ */
 export function GoalSection({ home }: { home: HomeResponse }) {
   const [local, setLocal] = useState(readLocal);
   const goal = local.savingGoalWon;
   const mode = modeOf(local);
+  if (heatAlert(home)) return <div className="gl-section"><CoolingToday home={home} mode="comfort"/></div>;
   return <div className="gl-section">
     <ModeToggle mode={mode} onChange={m => setLocal(writeLocal({ useMode: m }))}/>
     {mode === 'saving' && (goal === null ? <GoalSetup onSaved={setLocal}/> : <GoalCard goal={goal} month={local.goalMonth} bill={local.lastMonthBillWon} onKeep={setLocal}/>)}

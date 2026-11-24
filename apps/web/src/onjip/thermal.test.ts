@@ -54,4 +54,8 @@ describe('thermalView', () => {
   it('예측도 서버 신호도 없으면 아무것도 지어내지 않는다', () => {
     expect(thermalView(makeMockHome('ventilate_ok'), { kind: 'unavailable' })).toMatchObject({ source: 'none', current: null });
   });
+  it('유지 권고(KEEP_SETTING)는 쾌적 판정이 아니므로 수준을 만들지 않는다', () => {
+    expect(thermalView(makeMockHome('laundry_ok'), { kind: 'unavailable' })).toMatchObject({ source: 'none', current: null });
+    expect(thermalView(makeMockHome('tropical_night'), { kind: 'unavailable' })).toMatchObject({ source: 'none', current: null });
+  });
 });

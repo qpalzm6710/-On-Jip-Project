@@ -19,6 +19,15 @@ const fc = (mode: 'demo' | 'live' = 'live', quality: 'valid' | 'missing' = 'vali
 function homeWith(mode: 'demo' | 'live', forecast: HomeResponse['outdoor']['forecast'], scenario: Parameters<typeof makeMockHome>[0] = 'ventilate_ok') {
   const h = makeMockHome(scenario); h.mode = mode; h.outdoor.forecast = forecast; return h;
 }
+/** 냉방기가 '있어요'가 아닌 집이 [4단계]에서 받는 권고(D-046, rules/engine.py): 냉방 대신 더위 주의. */
+function noCoolingDanger(mode: 'demo' | 'live') {
+  const h = homeWith(mode, fc(mode), 'heat_guardrail');
+  h.household.has_cooling = 'no';
+  h.recommendation.action_code = 'HEAT_WARNING';
+  h.recommendation.reason_codes = ['HEAT_RISK_GUARDRAIL', 'COOLING_UNAVAILABLE'];
+  h.recommendation.message = '집 안이 30.5℃까지 올랐어요. 참으면 위험한 온도예요. 물을 자주 드시고, 어지럽거나 몸이 안 좋으면 주변에 도움을 요청하거나 119에 연락해 주세요.';
+  return h;
+}
 
 describe('시작·동의 흐름', () => {
   it('처음 접속하면 소개부터 보이고, 동의 전에는 코드 시트가 없다', async () => {
@@ -42,11 +51,55 @@ describe('시작·동의 흐름', () => {
     render(<MemoryRouter initialEntries={['/start']}><App/></MemoryRouter>);
     expect(await screen.findByRole('heading', { name: oj.mode.title })).toBeInTheDocument();
   });
-  it('이 기기에서 동의·알림 선택을 마쳤으면 세션이 사라져도 동의를 다시 묻지 않고 주거 정보부터 받는다', async () => {
+  it('이 기기에서 동의·알림 선택을 마쳤으면 세션이 사라져도 동의를 다시 묻지 않고 참여 코드부터 받는다', async () => {
     vi.stubGlobal('fetch', vi.fn((p: string) => Promise.resolve(p.endsWith('/meta') ? response(live) : response(noSession, 401))));
     render(<MemoryRouter initialEntries={['/start']}><App/></MemoryRouter>); // test-setup이 동의·알림 선택을 미리 저장해 둔 상태
-    expect(await screen.findByRole('heading', { name: oj.setup.dong.title })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: ko.login.title })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: oj.privacy.title })).toBeNull();
+    expect(screen.queryByRole('heading', { name: oj.setup.dong.title })).toBeNull(); // live는 코드 없이 가구를 만들 수 없다
+    expect(screen.queryByRole('link', { name: ko.login.demo })).toBeNull(); // 코드 없이 넘어가는 길은 demo에만 있다
+  });
+  it('live: 참여 코드가 맞고 아직 등록 전이면 주거 정보로, 등록된 가구면 홈으로 간다', async () => {
+    let entered = false, registered = false;
+    const fetcher = vi.fn((p: string, init?: RequestInit) => {
+      if (p.endsWith('/meta')) return Promise.resolve(response(live));
+      if (p.endsWith('/session') && init?.method === 'POST') { entered = true; return Promise.resolve(response(undefined, 204)); }
+      if (p.endsWith('/households/current')) return Promise.resolve(entered && registered ? response({ ...makeMockHome('ventilate_ok').household, mode: 'live' }) : response(noSession, 401));
+      return Promise.resolve(response(homeWith('live', fc('live'))));
+    });
+    vi.stubGlobal('fetch', fetcher);
+    const first = render(<MemoryRouter initialEntries={['/start']}><App/></MemoryRouter>);
+    fireEvent.change(await screen.findByLabelText(ko.login.inputLabel), { target: { value: 'new234' } });
+    fireEvent.click(screen.getByRole('button', { name: ko.login.submit }));
+    expect(await screen.findByRole('heading', { name: oj.setup.dong.title })).toBeInTheDocument();
+    expect(fetcher).toHaveBeenCalledWith('/api/v1/session', expect.objectContaining({ method: 'POST', body: JSON.stringify({ code: 'NEW234' }) }));
+    first.unmount();
+    entered = false; registered = true;
+    render(<MemoryRouter initialEntries={['/start']}><App/></MemoryRouter>);
+    fireEvent.change(await screen.findByLabelText(ko.login.inputLabel), { target: { value: 'HJK247' } });
+    fireEvent.click(screen.getByRole('button', { name: ko.login.submit }));
+    expect(await screen.findByRole('heading', { name: oj.home.title })).toBeInTheDocument();
+  });
+  it('demo: 참여 코드 화면에서 코드 없이 시연으로 넘어갈 수 있다', async () => {
+    vi.stubGlobal('fetch', vi.fn((p: string) => Promise.resolve(p.endsWith('/meta') ? response(mockMeta) : response(noSession, 401))));
+    render(<MemoryRouter initialEntries={['/start']}><App/></MemoryRouter>);
+    fireEvent.click(await screen.findByRole('link', { name: ko.login.demo }));
+    expect(await screen.findByRole('heading', { name: oj.setup.dong.title })).toBeInTheDocument();
+  });
+  it('live: 참여 코드 없이 주거 정보를 저장하려 하면(401) 참여 코드 화면으로 돌아온다', async () => {
+    const region = { dong_code: '4111515000', sido: '경기도', sigungu: '수원시 팔달구', eupmyeondong: '행궁동', label: '수원시 팔달구 행궁동' };
+    vi.stubGlobal('fetch', vi.fn((p: string) => Promise.resolve(p.endsWith('/meta') ? response(live) : p.includes('/regions') ? response({ items: [region] }) : response(noSession, 401))));
+    render(<MemoryRouter initialEntries={['/setup']}><App/></MemoryRouter>); // 주소를 직접 열어 코드 단계를 건너뛴 경우
+    fireEvent.click(await screen.findByRole('radio', { name: new RegExp(ko.setup.unknown) })); // 동네: 잘 모르겠어요
+    fireEvent.click(screen.getByRole('button', { name: oj.setup.next }));
+    fireEvent.click(await screen.findByRole('radio', { name: '아파트' }));
+    fireEvent.click(screen.getByRole('button', { name: oj.setup.next }));
+    fireEvent.click(await screen.findByRole('button', { name: oj.setup.skip })); // 건축 연도·층수는 선택
+    fireEvent.click(await screen.findByRole('radio', { name: ko.options.has_cooling.no }));
+    fireEvent.click(screen.getByRole('button', { name: oj.setup.next }));
+    fireEvent.click(await screen.findByRole('radio', { name: ko.options.pays_electricity_separately.unknown }));
+    fireEvent.click(screen.getByRole('button', { name: oj.setup.finish }));
+    expect(await screen.findByRole('heading', { name: ko.login.title })).toBeInTheDocument();
   });
   it('동의하지 않으면 아무것도 저장하지 않고 시작할 수 없다', async () => {
     clearLocal();
@@ -79,7 +132,7 @@ describe('시작·동의 흐름', () => {
     expect(screen.getByLabelText(oj.goal.inputLabel)).toHaveValue('65,000'); // 천 단위 쉼표로 보여 준다
     fireEvent.click(next);
     expect(readLocal()).toMatchObject({ useMode: 'saving', savingGoalWon: 65000, lastMonthBillWon: null, interests: null }); // 지난달 요금은 선택, 관심 정보는 나중에
-    expect(await screen.findByRole('heading', { name: oj.setup.dong.title })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: ko.login.title })).toBeInTheDocument(); // 세션이 없으면 다음은 참여 코드
   });
   it('알림을 원하지 않아도 계속 쓸 수 있다', async () => {
     clearLocal();
@@ -93,7 +146,7 @@ describe('시작·동의 흐름', () => {
     expect(screen.queryByLabelText(oj.goal.inputLabel)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: oj.mode.next }));
     expect(readLocal()).toMatchObject({ useMode: 'comfort', savingGoalWon: null }); // 처음부터 쾌적함 우선을 고르면 목표는 없다
-    expect(await screen.findByRole('heading', { name: oj.setup.dong.title })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: ko.login.title })).toBeInTheDocument();
   });
 });
 
@@ -180,11 +233,36 @@ describe('주거 정보 입력', () => {
     fireEvent.click(screen.getByLabelText(oj.setup.floor.high));
     fireEvent.click(screen.getByRole('button', { name: '다음' }));
     fireEvent.click(screen.getByLabelText(ko.options.has_cooling.yes));
+    fireEvent.click(screen.getByRole('button', { name: '다음' }));
+    expect(await screen.findByRole('heading', { name: ko.setup.electricity.title })).toBeInTheDocument(); // D-037 전기요금 제도 안내를 가르는 문항
+    fireEvent.click(screen.getByLabelText(ko.options.pays_electricity_separately.yes));
     fireEvent.click(screen.getByRole('button', { name: '시작하기' }));
     await waitFor(() => expect(fetcher.mock.calls.some(([p, i]) => p === '/api/v1/households' && i?.method === 'POST')).toBe(true));
     const post = fetcher.mock.calls.find(([, i]) => i?.method === 'POST')!;
-    expect(JSON.parse(post[1]!.body as string)).toEqual({ dong_code: null, housing_type: 'apartment', has_cooling: 'yes' });
+    expect(JSON.parse(post[1]!.body as string)).toEqual({ dong_code: null, housing_type: 'apartment', has_cooling: 'yes', pays_electricity_separately: 'yes' });
     expect(readLocal()).toMatchObject({ builtBand: '2010s', floorBand: 'high' });
+  });
+  it('주거 형태는 서버가 받는 종류를 모두 고를 수 있고, 냉방기기 문항은 건너뛸 수 없다', async () => {
+    const home = makeMockHome('ventilate_ok');
+    const fetcher = vi.fn((p: string, init?: RequestInit) => Promise.resolve(p.endsWith('/meta') ? response(mockMeta) : response(home.household, init?.method === 'POST' ? 201 : 200)));
+    vi.stubGlobal('fetch', fetcher);
+    render(<MemoryRouter initialEntries={['/setup']}><App/></MemoryRouter>);
+    fireEvent.click(await screen.findByLabelText(/^잘 모르겠어요/));
+    fireEvent.click(screen.getByRole('button', { name: '다음' }));
+    for (const label of Object.values(ko.options.housing_type)) expect(await screen.findByLabelText(label)).toBeInTheDocument(); // 오피스텔·그 밖의 주택 포함
+    fireEvent.click(screen.getByLabelText(ko.options.housing_type.officetel));
+    fireEvent.click(screen.getByRole('button', { name: '다음' }));
+    fireEvent.click(screen.getByRole('button', { name: oj.setup.skip })); // 건축 연도·층수만 건너뛸 수 있다
+    expect(await screen.findByRole('heading', { name: oj.setup.cooling.title })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: oj.setup.skip })).toBeNull();
+    expect(screen.getByRole('button', { name: '다음' })).toBeDisabled(); // 고르기 전에는 넘어갈 수 없다
+    fireEvent.click(screen.getByLabelText(ko.options.has_cooling.unknown));
+    fireEvent.click(screen.getByRole('button', { name: '다음' }));
+    fireEvent.click(await screen.findByLabelText(ko.options.pays_electricity_separately.no));
+    fireEvent.click(screen.getByRole('button', { name: '시작하기' }));
+    await waitFor(() => expect(fetcher.mock.calls.some(([p, i]) => p === '/api/v1/households' && i?.method === 'POST')).toBe(true));
+    const post = fetcher.mock.calls.find(([, i]) => i?.method === 'POST')!;
+    expect(JSON.parse(post[1]!.body as string)).toMatchObject({ housing_type: 'officetel', has_cooling: 'unknown' });
   });
 });
 
@@ -256,14 +334,48 @@ describe('홈·정보 화면', () => {
     expect(within(pills).queryByRole('link', { name: '실내 온도' })).not.toBeInTheDocument();
     expect(within(screen.getByRole('list', { name: oj.home.moreLabel })).getByRole('link', { name: '실내 온도' })).toHaveAttribute('href', '/info/indoor');
   });
-  it('폭염 권고가 있을 때만 배너가 나타나고, 누르면 안내가 열린다. 안전 탭은 없다', async () => {
-    const hot = homeWith('live', fc('live'), 'cooling_required');
+  it('위험 단계(폭염 안전 가드레일)일 때만 배너가 나타나고, 누르면 안내가 열린다. 안전 탭은 없다', async () => {
+    const hot = homeWith('live', fc('live'), 'heat_guardrail');
     vi.stubGlobal('fetch', vi.fn((p: string) => Promise.resolve(p.endsWith('/meta') ? response(live) : response(hot))));
     render(<MemoryRouter initialEntries={['/home']}><App/></MemoryRouter>);
     fireEvent.click(await screen.findByRole('button', { name: new RegExp(oj.home.alertTitle) }));
-    expect(screen.getByRole('dialog', { name: oj.heat.title })).toBeInTheDocument();
+    const sheet = screen.getByRole('dialog', { name: oj.heat.title });
+    expect(within(sheet).getByText(oj.heat.doCooling)).toBeInTheDocument(); // 서버가 냉방을 권한 집에는 냉방 안내가 맨 앞에 나온다
     expect(screen.getByText(oj.heat.noAlert)).toBeInTheDocument(); // 특보 미연결 고지 유지
     expect(screen.queryByRole('link', { name: '안전' })).not.toBeInTheDocument();
+  });
+  it('[3단계] 냉방 권고는 위험 단계가 아니다: 배너와 폭염 색은 없고, 건강이 먼저라는 한 줄은 나온다', async () => {
+    const warm = homeWith('live', fc('live'), 'cooling_required');
+    vi.stubGlobal('fetch', vi.fn((p: string) => Promise.resolve(p.endsWith('/meta') ? response(live) : response(warm))));
+    const view = render(<MemoryRouter initialEntries={['/home']}><App/></MemoryRouter>);
+    expect(await screen.findByText(oj.goal.healthFirst)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: new RegExp(oj.home.alertTitle) })).toBeNull();
+    expect(view.container.querySelector('[data-heat="on"]')).toBeNull();
+  });
+  it('냉방기가 없는 집의 위험 단계(HEAT_WARNING): 배너가 나타나고, 에어컨을 켜라는 말 없이 물·119와 기후보험 안내가 나온다', async () => {
+    const danger = noCoolingDanger('live');
+    vi.stubGlobal('fetch', vi.fn((p: string) => Promise.resolve(p.endsWith('/meta') ? response(live) : response(danger))));
+    const view = render(<MemoryRouter initialEntries={['/home']}><App/></MemoryRouter>);
+    expect(await screen.findByText(oj.goal.healthFirstNoCooling)).toBeInTheDocument();
+    expect(screen.queryByText(oj.goal.healthFirst)).toBeNull();
+    expect(view.container.querySelector('[data-heat="on"]')).not.toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(oj.home.alertTitle) }));
+    const sheet = screen.getByRole('dialog', { name: oj.heat.title });
+    expect(within(sheet).getByText(danger.recommendation.message)).toBeInTheDocument(); // 서버 문구(물·도움 요청·119)를 그대로 보인다
+    expect(within(sheet).queryByText(oj.heat.doCooling)).toBeNull();
+    expect(within(sheet).queryByText(/에어컨/)).toBeNull();
+    expect(within(sheet).getByText(danger.safety_benefit!.safety_notice!)).toBeInTheDocument();
+  });
+  it('시연 폭염 상황에서도 냉방기가 없는 집에는 에어컨 문구가 나오지 않는다', async () => {
+    const demoHot = homeWith('demo', fc('demo'), 'heat_alert');
+    demoHot.recommendation.action_code = 'HEAT_WARNING';
+    demoHot.recommendation.reason_codes = ['DEMO_HEAT_ALERT', 'COOLING_UNAVAILABLE'];
+    demoHot.household.has_cooling = 'no';
+    vi.stubGlobal('fetch', vi.fn((p: string) => Promise.resolve(p.endsWith('/meta') ? response(mockMeta) : response(demoHot))));
+    render(<MemoryRouter initialEntries={['/home']}><App/></MemoryRouter>);
+    expect(await screen.findByText(oj.goal.healthFirstNoCooling)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(oj.home.alertTitle) }));
+    expect(within(screen.getByRole('dialog', { name: oj.heat.title })).queryByText(/에어컨/)).toBeNull();
   });
   it('정보 상세: 날씨는 기온·습도, 실내 온도는 live에서 준비 중', async () => {
     const home = homeWith('live', fc('live'));
@@ -432,12 +544,16 @@ describe('사용 모드와 목표 연결', () => {
     fireEvent.click(within(group).getByRole('button', { name: oj.mode.toggle.saving }));
     expect(screen.getByRole('button', { name: oj.goal.start })).toBeDisabled();
   });
-  it('폭염 권고일 때만 홈이 폭염 색(data-heat)으로 바뀐다', async () => {
+  it('위험 단계일 때만 홈이 폭염 색(data-heat)으로 바뀌고, 그동안에는 목표·요금과 모드 전환을 보이지 않는다', async () => {
     writeLocal({ useMode: 'saving', savingGoalWon: 50000 });
     vi.stubGlobal('fetch', vi.fn((p: string) => Promise.resolve(p.endsWith('/meta') ? response(mockMeta) : response(homeWith('demo', fc('demo'), 'heat_alert')))));
     const hot = render(<MemoryRouter initialEntries={['/home']}><App/></MemoryRouter>);
-    await screen.findByText(oj.goal.monthTitle(new Date().getMonth() + 1));
+    await screen.findByText(oj.goal.healthFirst);
     expect(hot.container.querySelector('[data-heat="on"]')).not.toBeNull();
+    expect(screen.queryByText(oj.goal.meter.title)).toBeNull(); // 건강 안내보다 요금이 먼저 보이지 않게
+    expect(screen.queryByRole('group', { name: oj.mode.toggle.label })).toBeNull();
+    expect(screen.getByText(oj.goal.comfortToday.title)).toBeInTheDocument(); // 비용 절감 모드여도 위험 단계에는 쾌적함 기준 문구
+    expect(readLocal()).toMatchObject({ useMode: 'saving', savingGoalWon: 50000 }); // 저장해 둔 모드와 목표는 그대로
     hot.unmount();
     vi.stubGlobal('fetch', vi.fn((p: string) => Promise.resolve(p.endsWith('/meta') ? response(live) : response(homeWith('live', fc('live'))))));
     const calm = render(<MemoryRouter initialEntries={['/home']}><App/></MemoryRouter>);
