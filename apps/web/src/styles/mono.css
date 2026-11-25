@@ -1,0 +1,65 @@
+/* 새 디자인(스마트홈): 따뜻한 미니멀과 같은 화면·같은 데이터에 '회색 바탕 · 흰색 둥근 카드 · 검정 포인트 · 토글' 스킨을 입힌다.
+   <html data-theme="warm" data-skin="mono"> 일 때만 적용된다(theme.ts 의 'mono'). 기존·대시보드·따뜻한 미니멀에는 영향이 없다. */
+html[data-skin='mono'], html[data-skin='mono'] .warm {
+  --wm-bg: #eceef1; --wm-ink: #111111; --wm-sub: #8b9099; --wm-line: #e4e6ea; --wm-sage: #111111; --wm-sage-soft: #e3e5e9; --wm-sand: #c9ccd2; --wm-warn: #d9534f;
+}
+html[data-skin='mono'] body, html[data-skin='mono'] .resident { background: #eceef1; }
+html[data-skin='mono'] .resident__column { background: #eceef1; }
+
+/* 카드: 화면의 각 묶음을 흰색 둥근 카드로 */
+html[data-skin='mono'] .warm__main { gap: 12px; }
+html[data-skin='mono'] .warm__main > section, html[data-skin='mono'] .warm__main > ul.wm-list, html[data-skin='mono'] .warm__main > .my-sec { background: #fff; border: 0; border-radius: 28px; padding: 20px 18px; margin: 0; }
+html[data-skin='mono'] .warm__main > section.wm-sec--first { padding-top: 20px; }
+html[data-skin='mono'] .warm__main > .wm-hero { padding-bottom: 20px; }
+html[data-skin='mono'] .warm__main > .wm-state, html[data-skin='mono'] .warm__main > .data-status { background: #fff; border-radius: 20px; padding: 14px 16px; }
+html[data-skin='mono'] .wm-top { padding-bottom: 14px; }
+html[data-skin='mono'] .wm-logo, html[data-skin='mono'] .wm-title { font-weight: 800; }
+html[data-skin='mono'] .wm-headline { font-weight: 800; }
+html[data-skin='mono'] .wm-action { color: #111; font-weight: 600; }
+html[data-skin='mono'] .wm-sec__title { font-weight: 700; }
+html[data-skin='mono'] .wm-big { color: #111; }
+html[data-skin='mono'] .wm-list li, html[data-skin='mono'] .my .list > li { border-color: #eceef1; }
+html[data-skin='mono'] .wm-foot { padding: 8px 6px 0; }
+html[data-skin='mono'] .wm-cal__day.is-sel { background: #111; color: #fff; }
+html[data-skin='mono'] .wm-chip[aria-pressed='true'] { background: #111; color: #fff; border-color: #111; }
+html[data-skin='mono'] .ox__btn { background: #fff; border: 0; box-shadow: 0 1px 2px rgb(20 24 40 / 0.05); }
+html[data-skin='mono'] .ox__btn:active, html[data-skin='mono'] .ox__btn:hover { background: #111; color: #fff; }
+
+/* 하단 메뉴: 떠 있는 흰색 알약 */
+html[data-skin='mono'] .bottom-nav { left: 50%; bottom: 10px; width: calc(100% - 24px); max-width: calc(var(--v3-content-max, 480px) - 24px); min-height: 68px; padding: 8px 12px; border: 0; border-radius: 30px; background: #fff; box-shadow: 0 8px 24px rgb(20 24 40 / 0.1); align-items: center; }
+html[data-skin='mono'] .bottom-nav__item { color: #9aa0a8; }
+html[data-skin='mono'] .bottom-nav__item[aria-current='page'] { color: #111; }
+html[data-skin='mono'] .bottom-nav__dot { display: none; }
+
+/* 토글: 검정 알약 + On/Off 글자 */
+html[data-skin='mono'] .sw { width: 66px; height: 36px; border-radius: 18px; background: #d9dce1; }
+html[data-skin='mono'] .sw[aria-checked='true'] { background: #111; }
+html[data-skin='mono'] .sw::before { content: 'Off'; position: absolute; right: 11px; top: 50%; transform: translateY(-50%); font: 600 11px/1 var(--v3-font); color: #8b9099; }
+html[data-skin='mono'] .sw[aria-checked='true']::before { content: 'On'; left: 12px; right: auto; color: #fff; }
+html[data-skin='mono'] .sw__thumb { top: 4px; left: 4px; width: 28px; height: 28px; }
+html[data-skin='mono'] .sw[aria-checked='true'] .sw__thumb { transform: translateX(30px); }
+html[data-skin='mono'] .sw-row { border-bottom: 1px solid #eceef1; }
+
+/* 진행 막대: 굵은 검정 알약 + 흰 눈금 */
+html[data-skin='mono'] .wm-progress { height: 30px !important; border-radius: 15px !important; background: #eceef1 !important; }
+html[data-skin='mono'] .wm-progress i { position: relative; height: 100% !important; border-radius: 15px !important; background: #111 !important; }
+html[data-skin='mono'] .wm-progress i::after { content: ''; position: absolute; right: 12px; top: 50%; width: 2px; height: 14px; background: #fff; transform: translateY(-50%); }
+html[data-skin='mono'] .ms-progress, html[data-skin='mono'] .gl-meter__bar { background: #eceef1; }
+
+/* 그래프: 검정 선, 막대는 연한 회색 + 마지막 달 검정 */
+html[data-skin='mono'] .wm-chart__line { stroke: #111; }
+html[data-skin='mono'] .wm-vbars-svg rect { fill: #e3e5e9; }
+html[data-skin='mono'] .wm-vbars-svg rect.wm-bar--on { fill: #111; }
+html[data-skin='mono'] .wm-vbars-svg text { fill: #8b9099; }
+html[data-skin='mono'] .wm-vbars-svg text.wm-bar-save { fill: #111; }
+
+/* 체감 색: 흑백에서도 글자와 아이콘으로 구분한다 */
+html[data-skin='mono'] .ft-tag[data-f='hot'] { color: #111; }
+html[data-skin='mono'] .ft-tag[data-f='ok'] { color: #5b616b; }
+html[data-skin='mono'] .ft-tag[data-f='cold'] { color: #8b9099; }
+html[data-skin='mono'] .ft-bars i[data-f='hot'] { background: #111 !important; }
+html[data-skin='mono'] .ft-bars i[data-f='ok'] { background: #8b9099 !important; }
+html[data-skin='mono'] .ft-bars i[data-f='cold'] { background: #cdd0d6 !important; }
+html[data-skin='mono'] .ft-dots i[data-f='hot'] { background: #111; }
+html[data-skin='mono'] .ft-dots i[data-f='ok'] { background: #8b9099; }
+html[data-skin='mono'] .ft-dots i[data-f='cold'] { background: #cdd0d6; }

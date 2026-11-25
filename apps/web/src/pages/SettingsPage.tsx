@@ -15,7 +15,7 @@ import { ko } from '../copy/ko';
 import { regionLabel } from '../format';
 import { oc } from '../onjip/connect-copy';
 import { oj } from '../onjip/copy';
-import { setTheme, THEMES, useTheme } from '../onjip/theme';
+import { isWarmFamily, setTheme, THEMES, useTheme } from '../onjip/theme';
 import { clearLocal, hasConsent, readLocal, writeLocal, type NotifyChoice } from '../onjip/store';
 import { Sheet } from '../components/DifficultySheet';
 import { koreanDate } from '../format';
@@ -49,7 +49,7 @@ export function SettingsPage({ meta, onError }: { meta: MetaOut; onError: (e: un
     clearLocal(); navigate('/start', { replace: true });
   }
   const [prefs, setPrefs] = useState<PreferencesOut | null>(null); // 마이에서 환기 기준 온도·방해 금지 시간을 보여 주려고 읽는다(저장은 /notifications 화면이 한다)
-  useEffect(() => { if (theme === 'warm') api<PreferencesOut>('/api/v1/preferences').then(setPrefs, () => setPrefs(null)); }, [theme]);
+  useEffect(() => { if (isWarmFamily(theme)) api<PreferencesOut>('/api/v1/preferences').then(setPrefs, () => setPrefs(null)); }, [theme]);
   const [pushOpen, setPushOpen] = useState(false);
   const [sunlightOpen, setSunlightOpen] = useState(false); // [D-038]
   async function load() {
@@ -61,7 +61,7 @@ export function SettingsPage({ meta, onError }: { meta: MetaOut; onError: (e: un
   const h = household;
   return <div className="v3-page has-nav">
     <ModePill mode={h?.mode ?? meta.mode}/>
-    {theme === 'warm' && h ? <MyView meta={meta} household={h} account={account} local={local} prefs={prefs} theme={theme} pushSummary={ko.push.summary[push.status]} notifyNote={notifyNote}
+    {isWarmFamily(theme) && h ? <MyView meta={meta} household={h} account={account} local={local} prefs={prefs} theme={theme} pushSummary={ko.push.summary[push.status]} notifyNote={notifyNote}
       onToggleNotify={() => void setNotify(local.notify === 'yes' ? 'no' : 'yes')} onLogout={() => void logout()} onRemove={() => setRemoving(true)} onTariff={() => setTariffOpen(true)}
       onSunlight={() => setSunlightOpen(true)} onPush={() => setPushOpen(true)} onNewRegistration={() => setConfirmNew(true)} onError={onError}/> : (
       <main id="main" tabIndex={-1} className="page-main">
@@ -83,7 +83,7 @@ export function SettingsPage({ meta, onError }: { meta: MetaOut; onError: (e: un
           <li><ListRow label={oj.settingsExtra.floor} value={`${local.floorBand ? oj.setup.floor[local.floorBand] : ko.setup.unknown} · ${oj.settingsExtra.deviceOnly}`} to="/setup?edit=1&k=detail"/></li>
           <li><ListRow label={oj.settingsExtra.notify} value={local.notify === 'yes' ? oj.settingsExtra.notifyYes : local.notify === 'no' ? oj.settingsExtra.notifyNo : oj.settingsExtra.notifyNone} onClick={() => setNotify(local.notify === 'yes' ? 'no' : 'yes')}/></li>
           <li><div className="list-row"><span className="list-row__text"><span className="type-body-medium">{oj.settingsExtra.consent}</span><span className="type-caption text-sub">{hasConsent(local) ? oj.settingsExtra.consentOn : oj.settingsExtra.consentOff}</span></span></div></li>
-          <li><ListRow label={oj.settingsExtra.themeLabel} value={theme === 'dash' ? oj.settingsExtra.themeDash : theme === 'warm' ? oj.settingsExtra.themeWarm : oj.settingsExtra.themeClassic} onClick={() => setTheme(THEMES[(THEMES.indexOf(theme) + 1) % THEMES.length]!)}/></li>
+          <li><ListRow label={oj.settingsExtra.themeLabel} value={theme === 'dash' ? oj.settingsExtra.themeDash : theme === 'warm' ? oj.settingsExtra.themeWarm : theme === 'mono' ? oj.settingsExtra.themeMono : oj.settingsExtra.themeClassic} onClick={() => setTheme(THEMES[(THEMES.indexOf(theme) + 1) % THEMES.length]!)}/></li>
           <li><ListRow label={ko.nav.history} to="/history"/></li>
           <li><ListRow label={ko.nav.benefits} to="/benefits"/></li>
           <li><ListRow label={ko.settings.tariff} value={tariffSummary(h)} onClick={() => setTariffOpen(true)} aria-haspopup="dialog"/></li>
@@ -104,7 +104,7 @@ export function SettingsPage({ meta, onError }: { meta: MetaOut; onError: (e: un
     {tariffOpen && h && <TariffSheet household={h} onSaved={setHousehold} onError={onError} onClose={() => setTariffOpen(false)}/>}
     {pushOpen && <PushSheet push={push} onClose={() => setPushOpen(false)}/>}
     {sunlightOpen && h && <SunlightSheet household={h} onSaved={setHousehold} onError={onError} onClose={() => setSunlightOpen(false)}/>}
-    {notifyNote && !(theme === 'warm' && h) && <p role="status" className="type-caption" style={{ padding: '0 20px' }}>{notifyNote}</p>}
+    {notifyNote && !(isWarmFamily(theme) && h) && <p role="status" className="type-caption" style={{ padding: '0 20px' }}>{notifyNote}</p>}
     {removing && <RemoveAccountSheet onClose={() => setRemoving(false)} onRemoved={() => { clearLocal(); navigate('/start', { replace: true }); }}/>}
     {confirmNew && <NewRegistrationSheet onClose={() => setConfirmNew(false)} onConfirm={() => navigate('/setup?new=1')}/>}
     <BottomNav current="settings"/>

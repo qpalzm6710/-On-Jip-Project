@@ -170,9 +170,9 @@ function BillBars({ bills, saved, label, showSaved = true }: { bills: { m: numbe
       {bills.map((b, i) => {
         const h = Math.max(4, (b.won / max) * (BASE - TOP)), x = i * (bw + GAP), last = i === bills.length - 1;
         return <g key={b.m}>
-          <rect x={x} y={BASE - h} width={bw} height={h} rx={6} fill={last ? '#8a9b83' : '#dce5d9'}/>
+          <rect className={last ? 'wm-bar wm-bar--on' : 'wm-bar'} x={x} y={BASE - h} width={bw} height={h} rx={6} fill={last ? '#8a9b83' : '#dce5d9'}/>
           <text x={x + bw / 2} y={BASE + 18} textAnchor="middle" fontSize={11} fill="#7d8079">{b.m}월</text>
-          {showSaved && <text x={x + bw / 2} y={BASE + 33} textAnchor="middle" fontSize={10} fill="#8a9b83">{saved[i] ? `−${saved[i]!.toLocaleString('ko-KR')}` : '–'}</text>}
+          {showSaved && <text className="wm-bar-save" x={x + bw / 2} y={BASE + 33} textAnchor="middle" fontSize={10} fill="#8a9b83">{saved[i] ? `−${saved[i]!.toLocaleString('ko-KR')}` : '–'}</text>}
         </g>;
       })}
     </svg>

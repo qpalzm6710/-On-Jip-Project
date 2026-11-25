@@ -17,7 +17,7 @@ import { modeOf, won } from '../onjip/Goal';
 import { setTheme, THEMES, type Theme } from '../onjip/theme';
 import { hasConsent, type OnjipLocal } from '../onjip/store';
 
-const THEME_LABEL: Record<Theme, string> = { classic: oj.settingsExtra.themeClassic, dash: oj.settingsExtra.themeDash, warm: oj.settingsExtra.themeWarm };
+const THEME_LABEL: Record<Theme, string> = { classic: oj.settingsExtra.themeClassic, dash: oj.settingsExtra.themeDash, warm: oj.settingsExtra.themeWarm, mono: oj.settingsExtra.themeMono };
 
 function Static({ label, value, note }: { label: string; value?: string; note?: string }) {
   return <div className="list-row my-static"><span className="list-row__text"><span className="type-body-medium">{label}</span>{value && <span className="type-caption text-sub">{value}</span>}{note && <span className="type-caption my-pending">{note}</span>}</span></div>;

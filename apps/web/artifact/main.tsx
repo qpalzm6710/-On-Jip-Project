@@ -16,6 +16,7 @@ import '../src/styles/onjip.css';
 import '../src/styles/dash.css';
 import '../src/styles/warm.css';
 import '../src/styles/modesetup.css';
+import '../src/styles/mono.css';
 import './preview.css';
 
 const SCENES: { id: string; label: string }[] = [
@@ -51,7 +52,7 @@ function Preview() {
         <div className="pv-bar__ctl">
           <button type="button" onClick={fromStart}>처음부터(동의 화면)</button>
           <button type="button" onClick={toHome}>홈 바로 보기</button>
-          <button type="button" onClick={() => { setTheme(THEMES[(THEMES.indexOf(theme) + 1) % THEMES.length]!); go('/home'); }}>{theme === 'warm' ? '디자인: 따뜻한 미니멀' : theme === 'dash' ? '디자인: 대시보드' : '디자인: 기존'}</button>
+          <button type="button" onClick={() => { setTheme(THEMES[(THEMES.indexOf(theme) + 1) % THEMES.length]!); go('/home'); }}>{theme === 'mono' ? '디자인: 스마트홈' : theme === 'warm' ? '디자인: 따뜻한 미니멀' : theme === 'dash' ? '디자인: 대시보드' : '디자인: 기존'}</button>
           <label className="pv-bar__sel">상황
             <select id="pv-scene" value={scene} onChange={e => void pick(e.target.value)}>{SCENES.map(s => <option key={s.id} value={s.id}>{s.label}</option>)}</select>
           </label>
@@ -62,6 +63,6 @@ function Preview() {
   </>;
 }
 
-setTheme('warm');
+setTheme('mono');
 initTheme();
 createRoot(document.getElementById('root')!).render(<Preview/>);

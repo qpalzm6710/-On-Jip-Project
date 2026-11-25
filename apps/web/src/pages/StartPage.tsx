@@ -13,9 +13,7 @@ import { AccountStep } from '../onjip/Account';
 import { GuideView } from './GuidePage';
 import { oc } from '../onjip/connect-copy';
 import { oj } from '../onjip/copy';
-import { Mascot } from '../onjip/Mascot';
-import { useTheme } from '../onjip/theme';
-import { WeatherIcon } from '../onjip/WeatherIcon';
+import startCharacter from '../assets/start-character.png?inline'; // 시작 화면 캐릭터(작은 그림이라 파일 안에 넣어 둔다)
 import { saveMode } from '../onjip/Goal';
 import { ModeSetup, type ModeResult } from '../onjip/ModeSetup';
 import { hasConsent, readLocal, writeLocal } from '../onjip/store';
@@ -38,7 +36,6 @@ function syncLocal(account: AccountOut, document: ConsentDocument | null) {
 
 export function StartPage({ meta }: { meta: MetaOut }) {
   const navigate = useNavigate();
-  const theme = useTheme();
   const [account, setAccount] = useState<AccountOut | null | 'checking'>('checking');
   const [document, setDocument] = useState<ConsentDocument | null>(null);
   const [step, setStep] = useState<Step>('intro');
@@ -106,7 +103,7 @@ export function StartPage({ meta }: { meta: MetaOut }) {
     <ModePill mode={meta.mode}/>
     <main id="main" tabIndex={-1} className="start__main">
       <div className="start__brand">
-        {theme === 'dash' ? <WeatherIcon kind="part" size={200} className="start__mascot"/> : <Mascot mood="cool" size={188} className="start__mascot"/>}
+        <img src={startCharacter} alt="" width={175} height={137} className="start__character"/>
         <h1 className="start__wordmark"><span className="logo" aria-hidden="true"/><span className="type-display">{ko.brand}</span></h1>
         <p className="type-heading start__headline">{oj.intro.title}</p>
         <p className="type-body start__intro">{oj.intro.text}</p>

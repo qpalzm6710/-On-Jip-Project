@@ -1123,3 +1123,26 @@ describe('목표 금액은 가입 때 정하고, 리포트는 확인·관리만 
     expect(await screen.findByText(oj.goal.monthTitle(new Date().getMonth() + 1)).catch(() => null) ?? await screen.findByText(/바깥 기온|시연 데이터/)).toBeTruthy();
   });
 });
+
+describe('새 디자인(스마트홈 스킨)', () => {
+  afterEach(() => setTheme('classic'));
+  it('mono 는 따뜻한 미니멀 화면 구성 위에 스킨(data-skin)만 더하고, 다른 디자인으로 바꾸면 스킨이 사라진다', () => {
+    setTheme('mono');
+    expect(document.documentElement.dataset.theme).toBe('warm');
+    expect(document.documentElement.dataset.skin).toBe('mono');
+    expect(getTheme()).toBe('mono');
+    setTheme('warm');
+    expect(document.documentElement.dataset.skin).toBeUndefined();
+    setTheme('classic');
+    expect(document.documentElement.dataset.theme).toBe('classic');
+  });
+  it('mono 에서도 홈·체감·리포트·마이 네 메뉴와 같은 화면이 나온다', async () => {
+    clearLocal(); writeLocal({ consentVersion: 'draft-2', consentAt: '2026-11-20T00:00:00Z', useMode: 'comfort', notify: 'no' });
+    setTheme('mono');
+    vi.stubGlobal('fetch', vi.fn((p: string) => Promise.resolve(p.endsWith('/meta') ? response(live) : p.includes('/history') ? response({ mode: 'live', items: [], next_cursor: null }) : response(homeWith('live', fc('live'))))));
+    render(<MemoryRouter initialEntries={['/home']}><App/></MemoryRouter>);
+    await screen.findByRole('heading', { level: 1 });
+    const nav = await screen.findByRole('navigation', { name: '주요 메뉴' });
+    expect(within(nav).getAllByRole('link').map(a => a.textContent)).toEqual(['홈', '체감', '리포트', '마이']);
+  });
+});

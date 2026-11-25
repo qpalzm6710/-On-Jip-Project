@@ -14,5 +14,6 @@ import './styles/onjip.css';
 import './styles/dash.css';
 import './styles/warm.css';
 import './styles/modesetup.css';
+import './styles/mono.css';
 initTheme();
 createRoot(document.getElementById('root')!).render(<BrowserRouter><App/></BrowserRouter>);

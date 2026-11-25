@@ -2,7 +2,7 @@
 // 기록(/history)·제도 안내(/benefits) 화면은 '우리 집'에서 들어간다.
 import { Link } from 'react-router-dom';
 import { oj } from '../onjip/copy';
-import { useTheme } from '../onjip/theme';
+import { isWarmFamily, useTheme } from '../onjip/theme';
 import { Icon, type IconName } from './Icon';
 
 type Tab = 'home' | 'report' | 'feedback' | 'settings';
@@ -16,7 +16,7 @@ const tabs: { id: Tab; to: string; icon: IconName }[] = [
 const WARM_ORDER: Tab[] = ['home', 'feedback', 'report', 'settings'];
 
 export function BottomNav({ current }: { current: Tab | 'history' | 'benefits' }) {
-  const warm = useTheme() === 'warm'; // 기록 탭은 따뜻한 미니멀 디자인에서만 보인다(기존 디자인의 메뉴는 그대로)
+  const warm = isWarmFamily(useTheme()); // 기록 탭은 따뜻한 미니멀 디자인에서만 보인다(기존 디자인의 메뉴는 그대로)
   const active: Tab | null = current === 'history' || current === 'benefits' ? 'settings' : current;
   return <nav className="bottom-nav" aria-label="주요 메뉴">
     {(warm ? WARM_ORDER.map(id => tabs.find(t => t.id === id)!) : tabs).map(t => <Link key={t.id} to={t.to} className="bottom-nav__item" aria-current={t.id === active ? 'page' : undefined}>
