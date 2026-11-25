@@ -1,4 +1,4 @@
-// /benefits: [D-037] 제도 안내. 온집은 포인트·쿠폰을 주지 않고, 경기도민이 이미 받을 수 있는 제도로 연결한다.
+// /benefits: [D-037] 제도 안내. 시온은 포인트·쿠폰을 주지 않고, 경기도민이 이미 받을 수 있는 제도로 연결한다.
 // 대상 여부는 판단하지 않는다(소득·수급 여부를 묻지 않는다). 항목·문구는 서버 설정에서 온다.
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';

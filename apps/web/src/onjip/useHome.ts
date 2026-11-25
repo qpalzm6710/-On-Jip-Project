@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, messageOf } from '../api';
 import type { HomeResponse } from '../contracts';
+import { setWeatherSkin, skinOf } from './weather';
 
 export function useHome(onError: (e: unknown) => void) {
   const [home, setHome] = useState<HomeResponse>();
@@ -9,7 +10,7 @@ export function useHome(onError: (e: unknown) => void) {
   const [loading, setLoading] = useState(true);
   const refresh = useCallback(async () => {
     setLoading(true);
-    try { setHome(await api<HomeResponse>('/api/v1/home')); setError(''); }
+    try { const h = await api<HomeResponse>('/api/v1/home'); setHome(h); setWeatherSkin(skinOf(h)); setError(''); }
     catch (e) { setError(messageOf(e)); onError(e); }
     finally { setLoading(false); }
   }, [onError]);

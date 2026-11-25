@@ -1,4 +1,4 @@
-// 온집의 집 일러스트: 말랑한 클레이 느낌(베이지 벽, 파란 지붕, 아치 문, 작은 다락 창). 목표 카드의 장식으로 쓴다.
+// 시온의 집 일러스트: 말랑한 클레이 느낌(베이지 벽, 파란 지붕, 아치 문, 작은 다락 창). 목표 카드의 장식으로 쓴다.
 // 순수 SVG. 장식이므로 보조기기에는 숨긴다. 그라데이션 id는 이 컴포넌트 안에서만 쓴다.
 export function ClayHouse({ size = 96, className = '' }: { size?: number; className?: string }) {
   const soft = { strokeLinejoin: 'round', strokeWidth: 4 } as const; // 같은 색 테두리로 모서리를 둥글게 만든다

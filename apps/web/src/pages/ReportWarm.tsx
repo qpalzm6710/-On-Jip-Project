@@ -14,13 +14,13 @@ import { ownHouseWon } from '../components/ReportCard';
 import type { MetaOut, ReportOut } from '../contracts';
 import { ko } from '../copy/ko';
 import { oj } from '../onjip/copy';
-import { modeOf, won } from '../onjip/Goal';
+import { modeOf, SAMPLE_EXPECTED_WON, won } from '../onjip/Goal';
 import { dayOf, todayKey, toMoments } from '../onjip/record';
 import { readLocal } from '../onjip/store';
 import { useHistory } from '../onjip/useHistory';
 
 /** 데모 화면 모양용 예시. 실제 값이 아니다(화면에 '예시 데이터'로 표시). */
-const SAMPLE = { expected: 28600, savedWon: 12400, kwh: 145, prevKwh: 160, bills: [{ m: 8, won: 41000 }, { m: 9, won: 35000 }, { m: 10, won: 31000 }, { m: 11, won: 28600 }], saved: [0, 6200, 9800, 12400] };
+const SAMPLE = { expected: SAMPLE_EXPECTED_WON, savedWon: 12400, kwh: 145, prevKwh: 160, bills: [{ m: 8, won: 41000 }, { m: 9, won: 35000 }, { m: 10, won: 31000 }, { m: 11, won: 28600 }], saved: [0, 6200, 9800, 12400] };
 
 export function ReportWarm({ meta, onError }: { meta: MetaOut; onError: (e: unknown) => void }) {
   const r = oj.reportWarm;
@@ -90,7 +90,7 @@ export function ReportWarm({ meta, onError }: { meta: MetaOut; onError: (e: unkn
           <h2 id="rp-vs" className="wm-sec__title">{r.vsTitle}{isSampleTag(demo, r)}</h2>
           {expectedPct !== null && goal !== null ? <>
             <p className="wm-goal-bar__row"><span>{r.vsLine(won(expected!), won(goal))}</span><b>{expectedPct}%</b></p>
-            <div className="wm-progress" style={{ height: 8, borderRadius: 4, background: '#dce5d9', overflow: 'hidden' }} role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100, expectedPct)} aria-label={r.vsTitle}><i style={{ display: 'block', height: '100%', borderRadius: 4, background: '#8a9b83', width: `${Math.min(100, expectedPct)}%` }}/></div>
+            <div className="wm-progress" style={{ height: 8, borderRadius: 4, background: '#dde8d0', overflow: 'hidden' }} role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100, expectedPct)} aria-label={r.vsTitle}><i style={{ display: 'block', height: '100%', borderRadius: 4, background: '#a9bf92', width: `${Math.min(100, expectedPct)}%` }}/></div>
             <p className="wm-note">{expectedPct > 100 ? r.vsOver : r.vsUnder}</p>
           </> : <p className="wm-note">{r.vsPending}</p>}
         </section>
@@ -170,9 +170,9 @@ function BillBars({ bills, saved, label, showSaved = true }: { bills: { m: numbe
       {bills.map((b, i) => {
         const h = Math.max(4, (b.won / max) * (BASE - TOP)), x = i * (bw + GAP), last = i === bills.length - 1;
         return <g key={b.m}>
-          <rect className={last ? 'wm-bar wm-bar--on' : 'wm-bar'} x={x} y={BASE - h} width={bw} height={h} rx={6} fill={last ? '#8a9b83' : '#dce5d9'}/>
-          <text x={x + bw / 2} y={BASE + 18} textAnchor="middle" fontSize={11} fill="#7d8079">{b.m}월</text>
-          {showSaved && <text className="wm-bar-save" x={x + bw / 2} y={BASE + 33} textAnchor="middle" fontSize={10} fill="#8a9b83">{saved[i] ? `−${saved[i]!.toLocaleString('ko-KR')}` : '–'}</text>}
+          <rect className={last ? 'wm-bar wm-bar--on' : 'wm-bar'} x={x} y={BASE - h} width={bw} height={h} rx={6} fill={last ? '#a9bf92' : '#dde8d0'}/>
+          <text x={x + bw / 2} y={BASE + 18} textAnchor="middle" fontSize={11} fill="#7b8270">{b.m}월</text>
+          {showSaved && <text className="wm-bar-save" x={x + bw / 2} y={BASE + 33} textAnchor="middle" fontSize={10} fill="#a9bf92">{saved[i] ? `−${saved[i]!.toLocaleString('ko-KR')}` : '–'}</text>}
         </g>;
       })}
     </svg>

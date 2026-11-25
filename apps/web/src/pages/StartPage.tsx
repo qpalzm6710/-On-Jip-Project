@@ -7,13 +7,13 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api, messageOf } from '../api';
 import { Button, Icon, IconButton, ModePill } from '../components/basics';
+import { Logo } from '../components/Logo';
 import type { AccountOut, ConsentDocument, ConsentOut, HouseholdOut, MetaOut } from '../contracts';
 import { ko } from '../copy/ko';
 import { AccountStep } from '../onjip/Account';
 import { GuideView } from './GuidePage';
 import { oc } from '../onjip/connect-copy';
 import { oj } from '../onjip/copy';
-import startCharacter from '../assets/start-character.png?inline'; // 시작 화면 캐릭터(작은 그림이라 파일 안에 넣어 둔다)
 import { saveMode } from '../onjip/Goal';
 import { ModeSetup, type ModeResult } from '../onjip/ModeSetup';
 import { hasConsent, readLocal, writeLocal } from '../onjip/store';
@@ -103,13 +103,8 @@ export function StartPage({ meta }: { meta: MetaOut }) {
     <ModePill mode={meta.mode}/>
     <main id="main" tabIndex={-1} className="start__main">
       <div className="start__brand">
-        <img src={startCharacter} alt="" width={175} height={137} className="start__character"/>
-        <h1 className="start__wordmark"><span className="logo" aria-hidden="true"/><span className="type-display">{ko.brand}</span></h1>
-        <p className="type-heading start__headline">{oj.intro.title}</p>
-        <p className="type-body start__intro">{oj.intro.text}</p>
-        <ul className="start__points" aria-label="온집이 하는 일">
-          {oj.intro.points.map(p => <li key={p} className="type-caption">{p}</li>)}
-        </ul>
+        <h1 className="start__wordmark"><Logo size="lg"/><span className="start__brandname" aria-hidden="true">{ko.brand}</span></h1>
+        <p className="type-body start__meaning"><b>시원한 온도</b>이자, 환기·냉난방을 켜야 할 가장 알맞은 <b>시</b>(時)간과 <b>온</b>(溫)도</p>
         <p className="type-caption start__slogan">{oj.slogan}</p>
       </div>
       <section className="start__cta"><Button onClick={() => (account ? void advance(account) : setStep('tour'))}>{oj.intro.start}</Button></section>

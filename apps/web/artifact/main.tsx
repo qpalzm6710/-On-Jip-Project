@@ -1,4 +1,4 @@
-// 온집 UI 미리보기(공유용 한 장 페이지). 서버 없이 개발용 모의 자료(src/mock.ts)로 앱 전체를 돌린다. 실제 날씨·실제 예측이 아니다.
+// 시온 UI 미리보기(공유용 한 장 페이지). 서버 없이 개발용 모의 자료(src/mock.ts)로 앱 전체를 돌린다. 실제 날씨·실제 예측이 아니다.
 // 앱 위에 얇은 조작 줄만 얹는다: 처음부터 / 홈 바로 보기 / 디자인 전환 / 시연 상태 고르기.
 // 빌드: npm run build:artifact (vite.artifact.config.ts + artifact/build.mjs). 이 빌드는 모의 전용이라 운영에 배포하지 않는다.
 import { useState } from 'react';
@@ -48,7 +48,7 @@ function Preview() {
   return <>
     <header className="pv-bar">
       <div className="pv-bar__in">
-        <p className="pv-bar__name"><b>온집 UI 미리보기</b><span>모의 데이터 · 실제 날씨와 예측이 아니에요</span></p>
+        <p className="pv-bar__name"><b>시온 UI 미리보기</b><span>모의 데이터 · 실제 날씨와 예측이 아니에요</span></p>
         <div className="pv-bar__ctl">
           <button type="button" onClick={fromStart}>처음부터(동의 화면)</button>
           <button type="button" onClick={toHome}>홈 바로 보기</button>

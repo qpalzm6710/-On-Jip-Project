@@ -200,7 +200,7 @@ describe('세션과 설정', () => {
     clearLocal(); // 처음 쓰는 기기: 저장된 동의가 없어야 소개부터 보인다
     vi.stubGlobal('fetch', vi.fn((path: string) => Promise.resolve(path.endsWith('/meta') ? response(mockMeta) : response({ error: { code: 'AUTH_REQUIRED', message: '세션 만료' } }, 401))));
     render(<MemoryRouter initialEntries={['/home']}><App/></MemoryRouter>);
-    expect(await screen.findByText('우리 집의 더위, 미리 살펴보세요.')).toBeInTheDocument();
+    expect(await screen.findByText('밖의 날씨를 넘어, 우리 집의 온도를 생각하다.')).toBeInTheDocument();
   });
   it('관리자 AUTH_REQUIRED면 비밀번호 화면을 보여 준다', async () => {
     vi.stubGlobal('fetch', vi.fn((path: string) => Promise.resolve(path.endsWith('/meta') ? response(mockMeta) : response({ error: { code: 'AUTH_REQUIRED', message: '인증 필요' } }, 401))));

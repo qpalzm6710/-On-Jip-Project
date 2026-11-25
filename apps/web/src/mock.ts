@@ -61,7 +61,7 @@ const fixtures: Record<DemoScenario, { values: Values; indoor: number | null; ac
 
 // [D-037] 화면 확인용 제도 안내. 실제 내용은 서버 config/benefits_v1.yaml 에 있다.
 const mockBenefits: BenefitsOut = {
-  benefits_version: 'mock', checked_at: '2026-11-11', lead: '온집은 지원 대상인지 판단하지 않아요. 해당되는지는 적힌 곳에 물어봐 주세요.', hidden_for_unanswered: true,
+  benefits_version: 'mock', checked_at: '2026-11-11', lead: '시온은 지원 대상인지 판단하지 않아요. 해당되는지는 적힌 곳에 물어봐 주세요.', hidden_for_unanswered: true,
   items: [{ code: 'GG_CLIMATE_INSURANCE', title: '경기 기후보험', summary: '경기도민은 따로 신청하지 않아도 자동으로 가입돼 있어요.', details: ['보험금은 직접 청구해야 해요.'], contact: '경기 기후보험 콜센터 02-2078-4548', links: [{ label: '경기도 기후보험 안내', url: 'https://www.gg.go.kr/gg_insure' }], show_until: '2027-04-10', safety_notice: '더위나 추위로 진료를 받았다면 경기 기후보험으로 진단비를 청구할 수 있어요.' }],
 };
 

@@ -1,65 +1,82 @@
 /* 새 디자인(스마트홈): 따뜻한 미니멀과 같은 화면·같은 데이터에 '회색 바탕 · 흰색 둥근 카드 · 검정 포인트 · 토글' 스킨을 입힌다.
    <html data-theme="warm" data-skin="mono"> 일 때만 적용된다(theme.ts 의 'mono'). 기존·대시보드·따뜻한 미니멀에는 영향이 없다. */
+/* 팔레트: 기본(맑음) + 날씨별. 날씨는 <html data-weather>(onjip/weather.ts)가 정한다. 값이 없으면 기본 팔레트다. */
+html[data-skin='mono'] { --mn-bg: #eef2e2; --mn-card: #fdfdf7; --mn-accent: #2f3d26; --mn-on: #fdfdf7; --mn-track: #dde8d0; --mn-soft: #e6eedb; --mn-muted: #7b8570; --mn-line: #e6ecd9; --mn-shadow: rgb(60 80 40 / 0.1); }
+html[data-skin='mono'][data-weather='rain'] { --mn-bg: #d3dde8; --mn-soft: #dde4ec; --mn-muted: #74808f; --mn-line: #e6ebf1; }
+html[data-skin='mono'][data-weather='snow'] { --mn-bg: #e6ecf4; --mn-soft: #e8edf3; --mn-muted: #7e8895; }
+html[data-skin='mono'][data-weather='cloud'] { --mn-bg: #dfe1e5; --mn-soft: #e6e8eb; }
+html[data-skin='mono'][data-weather='heat'] { --mn-bg: #f1e2da; --mn-soft: #f1e8e3; --mn-muted: #94837a; --mn-line: #f2e9e4; }
+html[data-skin='mono'][data-weather='night'] { --mn-bg: #14171c; --mn-card: #1f232a; --mn-accent: #f3f4f6; --mn-on: #14171c; --mn-track: #3a404a; --mn-soft: #2a2f37; --mn-muted: #9aa2ad; --mn-line: #2b3037; --mn-shadow: rgb(0 0 0 / 0.4); }
 html[data-skin='mono'], html[data-skin='mono'] .warm {
-  --wm-bg: #eceef1; --wm-ink: #111111; --wm-sub: #8b9099; --wm-line: #e4e6ea; --wm-sage: #111111; --wm-sage-soft: #e3e5e9; --wm-sand: #c9ccd2; --wm-warn: #d9534f;
+  --wm-bg: var(--mn-bg); --wm-ink: var(--mn-accent); --wm-sub: var(--mn-muted); --wm-line: var(--mn-line); --wm-sage: var(--mn-accent); --wm-sage-soft: var(--mn-soft); --wm-sand: var(--mn-track); --wm-warn: #d9534f; --wm-sun: #fad77b; --wm-deep: var(--mn-accent);
 }
-html[data-skin='mono'] body, html[data-skin='mono'] .resident { background: #eceef1; }
-html[data-skin='mono'] .resident__column { background: #eceef1; }
+html[data-skin='mono'] body, html[data-skin='mono'] .resident { background: var(--mn-bg); }
+html[data-skin='mono'] .resident__column { background: var(--mn-bg); }
 
 /* 카드: 화면의 각 묶음을 흰색 둥근 카드로 */
 html[data-skin='mono'] .warm__main { gap: 12px; }
-html[data-skin='mono'] .warm__main > section, html[data-skin='mono'] .warm__main > ul.wm-list, html[data-skin='mono'] .warm__main > .my-sec { background: #fff; border: 0; border-radius: 28px; padding: 20px 18px; margin: 0; }
+html[data-skin='mono'] .warm__main > section, html[data-skin='mono'] .warm__main > ul.wm-list, html[data-skin='mono'] .warm__main > .my-sec { background: var(--mn-card); border: 0; border-radius: 28px; padding: 20px 18px; margin: 0; }
 html[data-skin='mono'] .warm__main > section.wm-sec--first { padding-top: 20px; }
 html[data-skin='mono'] .warm__main > .wm-hero { padding-bottom: 20px; }
-html[data-skin='mono'] .warm__main > .wm-state, html[data-skin='mono'] .warm__main > .data-status { background: #fff; border-radius: 20px; padding: 14px 16px; }
+html[data-skin='mono'] .warm__main > .wm-state, html[data-skin='mono'] .warm__main > .data-status { background: var(--mn-card); border-radius: 20px; padding: 14px 16px; }
 html[data-skin='mono'] .wm-top { padding-bottom: 14px; }
 html[data-skin='mono'] .wm-logo, html[data-skin='mono'] .wm-title { font-weight: 800; }
 html[data-skin='mono'] .wm-headline { font-weight: 800; }
-html[data-skin='mono'] .wm-action { color: #111; font-weight: 600; }
+html[data-skin='mono'] .wm-action { color: var(--mn-accent); font-weight: 600; }
 html[data-skin='mono'] .wm-sec__title { font-weight: 700; }
-html[data-skin='mono'] .wm-big { color: #111; }
-html[data-skin='mono'] .wm-list li, html[data-skin='mono'] .my .list > li { border-color: #eceef1; }
+html[data-skin='mono'] .wm-big { color: var(--mn-accent); }
+html[data-skin='mono'] .wm-list li, html[data-skin='mono'] .my .list > li { border-color: var(--mn-bg); }
 html[data-skin='mono'] .wm-foot { padding: 8px 6px 0; }
-html[data-skin='mono'] .wm-cal__day.is-sel { background: #111; color: #fff; }
-html[data-skin='mono'] .wm-chip[aria-pressed='true'] { background: #111; color: #fff; border-color: #111; }
-html[data-skin='mono'] .ox__btn { background: #fff; border: 0; box-shadow: 0 1px 2px rgb(20 24 40 / 0.05); }
-html[data-skin='mono'] .ox__btn:active, html[data-skin='mono'] .ox__btn:hover { background: #111; color: #fff; }
+html[data-skin='mono'] .wm-cal__day.is-sel { background: var(--mn-accent); color: var(--mn-on); }
+html[data-skin='mono'] .wm-chip[aria-pressed='true'] { background: var(--mn-accent); color: var(--mn-on); border-color: var(--mn-accent); }
+html[data-skin='mono'] .ox__btn { background: var(--mn-card); border: 0; box-shadow: 0 1px 2px rgb(20 24 40 / 0.05); }
+html[data-skin='mono'] .ox__btn:active, html[data-skin='mono'] .ox__btn:hover { background: var(--mn-accent); color: var(--mn-on); }
 
 /* 하단 메뉴: 떠 있는 흰색 알약 */
-html[data-skin='mono'] .bottom-nav { left: 50%; bottom: 10px; width: calc(100% - 24px); max-width: calc(var(--v3-content-max, 480px) - 24px); min-height: 68px; padding: 8px 12px; border: 0; border-radius: 30px; background: #fff; box-shadow: 0 8px 24px rgb(20 24 40 / 0.1); align-items: center; }
-html[data-skin='mono'] .bottom-nav__item { color: #9aa0a8; }
-html[data-skin='mono'] .bottom-nav__item[aria-current='page'] { color: #111; }
+html[data-skin='mono'] .bottom-nav { left: 50%; bottom: 10px; width: calc(100% - 24px); max-width: calc(var(--v3-content-max, 480px) - 24px); min-height: 68px; padding: 8px 12px; border: 0; border-radius: 30px; background: var(--mn-card); box-shadow: 0 8px 24px var(--mn-shadow); align-items: center; }
+html[data-skin='mono'] .bottom-nav__item { color: var(--mn-muted); }
+html[data-skin='mono'] .bottom-nav__item[aria-current='page'] { color: var(--mn-accent); }
 html[data-skin='mono'] .bottom-nav__dot { display: none; }
 
 /* 토글: 검정 알약 + On/Off 글자 */
-html[data-skin='mono'] .sw { width: 66px; height: 36px; border-radius: 18px; background: #d9dce1; }
-html[data-skin='mono'] .sw[aria-checked='true'] { background: #111; }
-html[data-skin='mono'] .sw::before { content: 'Off'; position: absolute; right: 11px; top: 50%; transform: translateY(-50%); font: 600 11px/1 var(--v3-font); color: #8b9099; }
-html[data-skin='mono'] .sw[aria-checked='true']::before { content: 'On'; left: 12px; right: auto; color: #fff; }
+html[data-skin='mono'] .sw { width: 66px; height: 36px; border-radius: 18px; background: var(--mn-track); }
+html[data-skin='mono'] .sw[aria-checked='true'] { background: var(--mn-accent); }
+html[data-skin='mono'] .sw::before { content: 'Off'; position: absolute; right: 11px; top: 50%; transform: translateY(-50%); font: 600 11px/1 var(--v3-font); color: var(--mn-muted); }
+html[data-skin='mono'] .sw[aria-checked='true']::before { content: 'On'; left: 12px; right: auto; color: var(--mn-on); }
 html[data-skin='mono'] .sw__thumb { top: 4px; left: 4px; width: 28px; height: 28px; }
 html[data-skin='mono'] .sw[aria-checked='true'] .sw__thumb { transform: translateX(30px); }
-html[data-skin='mono'] .sw-row { border-bottom: 1px solid #eceef1; }
+html[data-skin='mono'] .sw-row { border-bottom: 1px solid var(--mn-bg); }
 
 /* 진행 막대: 굵은 검정 알약 + 흰 눈금 */
-html[data-skin='mono'] .wm-progress { height: 30px !important; border-radius: 15px !important; background: #eceef1 !important; }
-html[data-skin='mono'] .wm-progress i { position: relative; height: 100% !important; border-radius: 15px !important; background: #111 !important; }
-html[data-skin='mono'] .wm-progress i::after { content: ''; position: absolute; right: 12px; top: 50%; width: 2px; height: 14px; background: #fff; transform: translateY(-50%); }
-html[data-skin='mono'] .ms-progress, html[data-skin='mono'] .gl-meter__bar { background: #eceef1; }
+html[data-skin='mono'] .wm-progress { height: 30px !important; border-radius: 15px !important; background: var(--mn-bg) !important; }
+html[data-skin='mono'] .wm-progress i { position: relative; height: 100% !important; border-radius: 15px !important; background: var(--mn-accent) !important; }
+html[data-skin='mono'] .wm-progress i::after { content: ''; position: absolute; right: 12px; top: 50%; width: 2px; height: 14px; background: var(--mn-card); transform: translateY(-50%); }
+html[data-skin='mono'] .ms-progress, html[data-skin='mono'] .gl-meter__bar { background: var(--mn-bg); }
 
 /* 그래프: 검정 선, 막대는 연한 회색 + 마지막 달 검정 */
-html[data-skin='mono'] .wm-chart__line { stroke: #111; }
-html[data-skin='mono'] .wm-vbars-svg rect { fill: #e3e5e9; }
-html[data-skin='mono'] .wm-vbars-svg rect.wm-bar--on { fill: #111; }
-html[data-skin='mono'] .wm-vbars-svg text { fill: #8b9099; }
-html[data-skin='mono'] .wm-vbars-svg text.wm-bar-save { fill: #111; }
+html[data-skin='mono'] .wm-chart__line { stroke: var(--mn-accent); }
+html[data-skin='mono'] .wm-vbars-svg rect { fill: var(--mn-soft); }
+html[data-skin='mono'] .wm-vbars-svg rect.wm-bar--on { fill: var(--mn-accent); }
+html[data-skin='mono'] .wm-vbars-svg text { fill: var(--mn-muted); }
+html[data-skin='mono'] .wm-vbars-svg text.wm-bar-save { fill: var(--mn-accent); }
 
 /* 체감 색: 흑백에서도 글자와 아이콘으로 구분한다 */
-html[data-skin='mono'] .ft-tag[data-f='hot'] { color: #111; }
+html[data-skin='mono'] .ft-tag[data-f='hot'] { color: var(--mn-accent); }
 html[data-skin='mono'] .ft-tag[data-f='ok'] { color: #5b616b; }
-html[data-skin='mono'] .ft-tag[data-f='cold'] { color: #8b9099; }
-html[data-skin='mono'] .ft-bars i[data-f='hot'] { background: #111 !important; }
-html[data-skin='mono'] .ft-bars i[data-f='ok'] { background: #8b9099 !important; }
+html[data-skin='mono'] .ft-tag[data-f='cold'] { color: var(--mn-muted); }
+html[data-skin='mono'] .ft-bars i[data-f='hot'] { background: var(--mn-accent) !important; }
+html[data-skin='mono'] .ft-bars i[data-f='ok'] { background: var(--mn-muted) !important; }
 html[data-skin='mono'] .ft-bars i[data-f='cold'] { background: #cdd0d6 !important; }
-html[data-skin='mono'] .ft-dots i[data-f='hot'] { background: #111; }
-html[data-skin='mono'] .ft-dots i[data-f='ok'] { background: #8b9099; }
+html[data-skin='mono'] .ft-dots i[data-f='hot'] { background: var(--mn-accent); }
+html[data-skin='mono'] .ft-dots i[data-f='ok'] { background: var(--mn-muted); }
 html[data-skin='mono'] .ft-dots i[data-f='cold'] { background: #cdd0d6; }
+
+/* 날씨 효과: 비·눈 알갱이(WeatherFx). 동작 줄이기 설정에서는 숨긴다. */
+.wx-fx { position: fixed; inset: 0; z-index: 4; pointer-events: none; overflow: hidden; }
+.wx-fx i { position: absolute; top: -12vh; display: block; animation-name: wx-fall; animation-timing-function: linear; animation-iteration-count: infinite; will-change: transform; }
+.wx-fx--rain i { width: 1.5px; height: 18px; border-radius: 1px; background: rgb(60 90 130 / 0.38); transform: rotate(8deg); }
+.wx-fx--snow i { width: 6px; height: 6px; border-radius: 50%; background: rgb(255 255 255 / 0.95); box-shadow: 0 0 3px rgb(90 110 140 / 0.35); }
+@keyframes wx-fall { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(var(--dx, 0px), 118vh, 0); } }
+@media (prefers-reduced-motion: reduce) { .wx-fx { display: none; } }
+html[data-skin='mono'] .sw__thumb { background: var(--mn-on); }
+html[data-skin='mono'] .mock-banner { background: var(--mn-accent); color: var(--mn-on); }

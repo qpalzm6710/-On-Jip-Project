@@ -19,6 +19,7 @@ import { needsMonthlyReset } from './onjip/monthly';
 import { ReportWarm } from './pages/ReportWarm';
 import { HourlyPage } from './pages/HourlyPage';
 import { WeatherDefs } from './onjip/WeatherIcon';
+import { WeatherFx } from './onjip/WeatherFx';
 import { isWarmFamily, setTheme, useTheme } from './onjip/theme';
 import { hasConsent } from './onjip/store';
 import { ReportPage } from './pages/ReportPage';
@@ -79,6 +80,7 @@ export function App() {
     </Routes>;
   return <>
     <WeatherDefs/>
+    <WeatherFx/>
     <a className="skip-link" href="#main">{ko.skipLink}</a>
     {mockEnabled && <p className="type-caption mock-banner">모의 API (개발 전용)</p>}
     {admin ? body : <div className="resident"><div className="resident__column">{body}</div></div>}

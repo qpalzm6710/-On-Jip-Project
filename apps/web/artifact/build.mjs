@@ -9,7 +9,7 @@ const files = readdirSync(join(out, 'assets'));
 const read = ext => files.filter(f => f.endsWith(ext)).map(f => readFileSync(join(out, 'assets', f), 'utf8')).join('\n');
 const js = read('.js').replace(/<\/script/gi, '<\\/script').replace(/<!--/g, '<\\!--');
 const css = read('.css').replace(/<\/style/gi, '<\\/style');
-const html = `<title>온집 UI 미리보기</title>
+const html = `<title>시온 UI 미리보기</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap">
 <style>${css}</style>

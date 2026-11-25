@@ -32,9 +32,9 @@ export function WarmChart({ hours, hot, label, hotLabel }: { hours: ForecastHour
   const m = hi_i >= 0 ? pts[hi_i]! : null;
   return <figure className="wm-chart" role="img" aria-label={label}>
     <svg viewBox={`0 0 ${W} ${H}`} width="100%" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
-      <path d={line} className="wm-chart__line" fill="none" stroke="#8a9b83" strokeWidth={1.6} strokeLinecap="round"/>
+      <path d={line} className="wm-chart__line" fill="none" stroke="#a9bf92" strokeWidth={1.6} strokeLinecap="round"/>
       {m && <>
-        <line x1={m.x} x2={m.x} y1={m.y + 6} y2={base} className="wm-chart__guide" stroke="#e4e0d6" strokeDasharray="2 3"/>
+        <line x1={m.x} x2={m.x} y1={m.y + 6} y2={base} className="wm-chart__guide" stroke="#e6e9d6" strokeDasharray="2 3"/>
         <circle cx={m.x} cy={m.y} r={4.5} className="wm-chart__dot" fill="#d9534f"/>
         {hotLabel && <text x={m.x} y={m.y + 17} textAnchor={m.x < 50 ? 'start' : m.x > W - 50 ? 'end' : 'middle'} className="wm-chart__tx" fill="#d9534f" fontSize={9}>{hotLabel}</text>}
       </>}

@@ -63,7 +63,6 @@ export function MyView(p: MyProps) {
       <li><ListRow label={t.windowDir} value={h.window_direction ? `${ko.sunlight.directions[h.window_direction]}향` : unknown} onClick={p.onSunlight} aria-haspopup="dialog"/></li>
       <li><ListRow label={t.windowType} value={`${l.windowType ? oj.house.windowTypes[l.windowType] : unknown} · ${oj.settingsExtra.deviceOnly}`} to="/setup?edit=1&k=window"/></li>
       <li><ListRow label={ko.settings.cooling} value={ko.options.has_cooling[h.has_cooling]} to="/setup?edit=1&k=cooling"/></li>
-      <li><ListRow label={ko.settings.heating} value={ko.options.heating_type[h.heating_type]} to="/setup?edit=1&k=heating"/></li>
       <li><ListRow label={ko.settings.electricity} value={ko.options.pays_electricity_separately[h.pays_electricity_separately ?? 'unknown']} to="/setup?edit=1&k=electricity"/></li>
     </Section>
 

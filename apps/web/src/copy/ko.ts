@@ -10,7 +10,7 @@ export function hhmm(value: string): string {
 }
 
 export const ko = {
-  brand: '온집',
+  brand: '시온',
   skipLink: '본문으로 바로 가기', // [Figma 외]
 
   // ModePill: "라벨 · 문구". 시연 상황을 고른 화면은 라벨 자리에 시연 상황 이름이 들어간다.
@@ -413,7 +413,7 @@ export const ko = {
     sunlight: '우리 집 창 일조', // [D-038]
   },
 
-  // [D-037] 제도 안내. 온집이 주는 혜택이 아니라 이미 있는 제도로 연결한다. 대상 여부를 판단하지 않는다.
+  // [D-037] 제도 안내. 시온이 주는 혜택이 아니라 이미 있는 제도로 연결한다. 대상 여부를 판단하지 않는다.
   benefits: {
     title: '제도 안내',
     pageLead: '경기도민이 이미 받을 수 있는 제도예요',
@@ -422,7 +422,7 @@ export const ko = {
     contact: (c: string) => `물어볼 곳: ${c}`,
     hiddenHint: '전기요금을 따로 내는지 알려 주시면 전기요금 관련 제도도 함께 보여 드려요.',
     hiddenAction: '답하러 가기',
-    notOurs: '온집은 포인트나 쿠폰을 드리지 않아요. 대신 받을 수 있는 제도를 찾아 드려요.',
+    notOurs: '시온은 포인트나 쿠폰을 드리지 않아요. 대신 받을 수 있는 제도를 찾아 드려요.',
   },
 
   // [D-038] 우리 집 창 일조 (수원 장안구 시범). 맑은 날 건물 그림자만 본 값이다.
@@ -484,7 +484,7 @@ export const ko = {
     hint: {
       unavailable: '준비되면 이 화면에서 켤 수 있어요.',
       unsupported: '휴대전화의 Chrome이나 삼성 인터넷, 아이폰은 Safari에서 열어 주세요.',
-      needsInstall: 'Safari 아래쪽 공유 버튼에서 "홈 화면에 추가"를 누른 뒤, 홈 화면에 생긴 온집을 열고 이 화면에서 알림을 켜 주세요.',
+      needsInstall: 'Safari 아래쪽 공유 버튼에서 "홈 화면에 추가"를 누른 뒤, 홈 화면에 생긴 시온을 열고 이 화면에서 알림을 켜 주세요.',
       denied: '브라우저 설정에서 이 사이트의 알림을 허용한 뒤 다시 열어 주세요.',
     },
     enable: '알림 켜기',

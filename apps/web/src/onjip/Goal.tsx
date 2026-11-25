@@ -1,4 +1,4 @@
-// 이번 달 전기요금 목표: 입력·표시 조각. 온집의 기준값이며 이 기기에만 저장한다(서버에 필드가 없다).
+// 이번 달 전기요금 목표: 입력·표시 조각. 시온의 기준값이며 이 기기에만 저장한다(서버에 필드가 없다).
 // 첫 화면에는 목표 카드(목표 금액 + 목표 관리 막대)와 오늘의 냉방 상태만 둔다. 문장 대신 숫자·아이콘·막대로 보여 준다.
 // 입력하지 않은 값은 지어내지 않는다. 이번 달 쓴(예상) 요금은 받을 수 있을 때만 막대로 그리고, 없으면 막대도 안내 문구도 두지 않는다.
 import { useId, useState } from 'react';
@@ -17,6 +17,8 @@ import { useTheme } from './theme';
 import { WeatherIcon } from './WeatherIcon';
 
 export const GOAL_MAX = 10_000_000;
+/** 시연(데모)에서만 쓰는 예시 예상 요금. 실제 사용액이 서버에 연결되면 이 값은 쓰지 않는다. */
+export const SAMPLE_EXPECTED_WON = 28600;
 export const won = (n: number) => `${Math.round(n).toLocaleString('ko-KR')}원`;
 export const thisMonth = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 /** 입력 칸 문자열 → 금액. 비었거나 올바르지 않으면 null */

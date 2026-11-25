@@ -94,7 +94,7 @@ describe('계정', () => {
     render(<MemoryRouter initialEntries={['/settings']}><App/></MemoryRouter>);
     expect(await screen.findByText(/hyunji_01 · re\*\*\*@example\.invalid/)).toBeInTheDocument(); // 이메일은 가린 채로만 보인다
     fireEvent.click(screen.getByRole('button', { name: oc.me.logout }));
-    expect(await screen.findByText(oj.intro.title)).toBeInTheDocument();
+    expect(await screen.findByText(oj.slogan)).toBeInTheDocument();
     expect(calls.some(c => c.path.endsWith('/logout') && c.method === 'POST')).toBe(true);
     expect(readLocal().consentVersion).toBeNull();
   });
@@ -114,7 +114,7 @@ describe('계정', () => {
     expect(await within(dialog).findByText('비밀번호가 맞지 않아요.')).toBeInTheDocument();
     fireEvent.change(within(dialog).getByLabelText(oc.me.removePassword), { target: { value: 'right-password' } });
     fireEvent.click(within(dialog).getByRole('button', { name: oc.me.removeConfirm }));
-    expect(await screen.findByText(oj.intro.title)).toBeInTheDocument();
+    expect(await screen.findByText(oj.slogan)).toBeInTheDocument();
     expect(calls.filter(c => c.path.endsWith('/account/delete')).map(c => c.body)).toEqual([{ password: 'wrong-password' }, { password: 'right-password' }]);
   });
 });

@@ -20,7 +20,7 @@ const WEEKDAY_LONG = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', 
 const longDay = (key: string) => WEEKDAY_LONG.format(new Date(`${key}T12:00:00+09:00`));
 const RECENT_DAYS = 5;
 /** 시간대 막대 색(스타일 시트 없이도 보이게 직접 지정). 더워요 = 차분한 주황, 좋아요 = 세이지, 추워요 = 차분한 블루. */
-const BAR_COLOR: Record<Feeling, string> = { hot: '#d98259', ok: '#8a9b83', cold: '#5f84a0' };
+const BAR_COLOR: Record<Feeling, string> = { hot: '#d98259', ok: '#a9bf92', cold: '#5f84a0' };
 
 export function FeedbackTab({ meta, onError }: { meta: MetaOut; onError: (e: unknown) => void }) {
   const [params] = useSearchParams();

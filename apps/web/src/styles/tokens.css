@@ -1,27 +1,27 @@
-/* 온집 UX 재설계 테마: 따뜻한 아이보리 바탕 + 짙은 녹색 + 주의(주황).
+/* 시온 UX 재설계 테마: 연한 아이보리 바탕 + 세이지 초록 + 노랑 포인트 + 주의(주황).
    변수 이름(--v3-*)은 기존 컴포넌트가 그대로 쓰므로 유지하고 값만 새 팔레트로 바꿨다. */
 :root {
-  --v3-brand-sky-top: #3f8a68;
-  --v3-brand-sky-bottom: #17382b;
-  --v3-brand-navy: #1f4d3a;
-  --v3-bg-surface: #fbf7ee;
-  --v3-bg-muted: #f0eadb;
-  --v3-bg-frost: #1b2a22;
-  --v3-text-strong: #1e2a23;
-  --v3-text-body: #38453d;
-  --v3-text-sub: #5b685f;
+  --v3-brand-sky-top: #a9bf92;
+  --v3-brand-sky-bottom: #4a6538;
+  --v3-brand-navy: #4a6538;
+  --v3-bg-surface: #f9f9ef;
+  --v3-bg-muted: #eef2e2;
+  --v3-bg-frost: #2a3822;
+  --v3-text-strong: #26301f;
+  --v3-text-body: #3b4733;
+  --v3-text-sub: #66705c;
   --v3-text-on-dark: #ffffff;
-  --v3-line-default: #ece6d4;
-  --v3-line-strong: #cdc6af;
-  --v3-action-primary: #1f4d3a;
-  --v3-accent-dot: #1f4d3a;
-  --v3-thermal-cool: #4a8f73;
+  --v3-line-default: #e6e9d6;
+  --v3-line-strong: #cdd6bb;
+  --v3-action-primary: #4a6538;
+  --v3-accent-dot: #fad77b;
+  --v3-thermal-cool: #8fae7a;
   --v3-thermal-warm: #c4551b;
   --v3-status-caution: #a8470a;
   --v3-status-caution-soft: #fdeedd;
-  --v3-status-missing-soft: #f1eee3;
-  --v3-green-soft: #e6eddc;
-  --v3-green-line: #b9d6c4;
+  --v3-status-missing-soft: #f1f2e4;
+  --v3-green-soft: #dde8d0;
+  --v3-green-line: #c4d5ae;
 
   --v3-radius-sm: 12px;
   --v3-radius-md: 18px;

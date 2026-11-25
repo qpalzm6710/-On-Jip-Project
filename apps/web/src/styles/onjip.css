@@ -1,4 +1,4 @@
-/* 온집 UX 재설계 전용 스타일. 색은 tokens.css의 --v3-*만 쓴다. */
+/* 시온 UX 재설계 전용 스타일. 색은 tokens.css의 --v3-*만 쓴다. */
 body { background: var(--v3-bg-muted); }
 
 /* 시작(소개·코드): 아이보리 → 연한 녹색 */

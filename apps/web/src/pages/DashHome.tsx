@@ -4,6 +4,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { BottomNav } from '../components/BottomNav';
+import { Logo } from '../components/Logo';
 import { Button, DataStatus, Icon, ModePill } from '../components/basics';
 import type { IconName } from '../components/Icon';
 import { PushSheet, usePush } from '../components/PushSheet';
@@ -62,7 +63,7 @@ function DashView({ home, error, loading, refresh }: { home: HomeResponse; error
     <main id="main" tabIndex={-1} className="home__main dash__main">
       <header className="dash-top">
         <Link to="/settings" className="dash-circle" aria-label={d.menu}><Icon name="sliders" size={20}/></Link>
-        <h1 className="dash-top__title">{d.appTitle}</h1>
+        <h1 className="dash-top__title"><Logo size="sm"/></h1>
         {alert ? <button type="button" className="dash-circle dash-circle--dot" aria-label={h.alertTitle} aria-haspopup="dialog" onClick={() => setHeatOpen(true)}><Icon name="bell" size={20}/></button>
           : <Link to="/info/alerts" className="dash-circle" aria-label={d.alerts}><Icon name="bell" size={20}/></Link>}
       </header>

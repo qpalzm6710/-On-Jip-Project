@@ -1,4 +1,5 @@
 // /admin: 09 담당자 현황 + Figma에 없는 비밀번호 입력 화면(09의 톤)
+import { Logo } from '../components/Logo';
 import { useEffect, useId, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { api, authRequired, messageOf } from '../api';
@@ -21,7 +22,7 @@ export function AdminPage({ meta }: { meta: MetaOut }) {
   const mode = data?.mode ?? meta.mode;
   return <div className="admin">
     <header className="admin-header">
-      <p className="admin-brand type-heading"><span className="logo" aria-hidden="true"/>{ko.brand}</p>
+      <p className="admin-brand type-heading"><Logo size="md"/></p>
       <p className="type-label text-sub">{ko.admin.role}</p>
       <p className={`mode-chip mode-chip--${mode} type-label`}>{ko.notice[mode].label}</p>
       <span className="admin-header__spacer"/>

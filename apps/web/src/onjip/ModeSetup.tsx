@@ -40,7 +40,7 @@ export function ModeSetup({ initialMode, submitLabel, onSubmit }: { initialMode:
     if (!force && needsConfirm(billValue, goalValue, effKind)) return setConfirming(true);
     onSubmit({ mode, goal: goalValue, bill: billValue, kind: effKind });
   }
-  const options: { value: UseMode; card: typeof m.saving; badge?: string }[] = [{ value: 'saving', card: m.saving, badge: m.recommended }, { value: 'comfort', card: m.comfort }];
+  const options: { value: UseMode; card: typeof m.saving; badge?: string }[] = [{ value: 'saving', card: m.saving }, { value: 'comfort', card: m.comfort }];
 
   return <div className="ms">
     <fieldset className="ms-cards">

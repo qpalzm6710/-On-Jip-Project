@@ -1,4 +1,4 @@
-// 온집 UX 재설계: 시작·동의 흐름, 주거 정보, 예측 연결 지점, 홈·안전·체감 화면
+// 시온 UX 재설계: 시작·동의 흐름, 주거 정보, 예측 연결 지점, 홈·안전·체감 화면
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
@@ -71,8 +71,7 @@ async function goToCooling(skipOnly = false) {
 }
 /** 냉방 문항을 고른 뒤 난방·전기요금(필수)을 채우고 요약까지 간다. */
 async function goToSummary(unknownOnly = false) {
-  fireEvent.click(screen.getByRole('button', { name: '다음' })); // 냉방 → 난방
-  fireEvent.click(await screen.findByRole('button', { name: oj.setup.skip })); // 난방(선택)
+  fireEvent.click(screen.getByRole('button', { name: '다음' })); // 냉방 → 전기요금
   fireEvent.click(await screen.findByLabelText(ko.options.pays_electricity_separately[unknownOnly ? 'no' : 'unknown']));
   fireEvent.click(screen.getByRole('button', { name: '다음' }));
 }
@@ -91,7 +90,7 @@ describe('시작·동의 흐름', () => {
     clearLocal();
     fakeServer(live);
     render(<MemoryRouter initialEntries={['/start']}><App/></MemoryRouter>);
-    expect(await screen.findByText(oj.intro.title)).toBeInTheDocument();
+    expect(await screen.findByText(oj.slogan)).toBeInTheDocument();
     expect(oj.slogan).toBe('밖의 날씨를 넘어, 우리 집의 온도를 생각하다.');
     fireEvent.click(screen.getByRole('button', { name: oj.intro.start }));
     fireEvent.click(await screen.findByRole('button', { name: oj.guide.skip })); // 가입 전 앱 소개는 건너뛴다
@@ -202,7 +201,7 @@ describe('시작·동의 흐름', () => {
     clearLocal();
     fakeServer(live);
     render(<MemoryRouter initialEntries={['/home']}><App/></MemoryRouter>);
-    expect(await screen.findByText(oj.intro.title)).toBeInTheDocument();
+    expect(await screen.findByText(oj.slogan)).toBeInTheDocument();
   });
   it('동의·알림은 마쳤지만 사용 모드를 아직 안 정했다면 모드 단계부터 이어진다', async () => {
     clearLocal();
@@ -232,7 +231,7 @@ describe('시작·동의 흐름', () => {
     fireEvent.click(await screen.findByRole('radio', { name: ko.options.has_cooling.no }));
     await goToSummary();
     fireEvent.click(screen.getByRole('button', { name: oj.house.saveAll }));
-    expect(await screen.findByText(oj.intro.title)).toBeInTheDocument();
+    expect(await screen.findByText(oj.slogan)).toBeInTheDocument();
   });
   it('비밀번호를 잊었으면 아이디·이메일로 코드를 받아 다시 정한다', async () => {
     clearLocal();
@@ -389,7 +388,7 @@ describe('주거 정보 입력', () => {
     clearLocal(); writeLocal({ consentVersion: 'draft-2', consentAt: '2026-11-20T00:00:00Z' }); const fetcher = fake();
     render(<MemoryRouter initialEntries={['/setup']}><App/></MemoryRouter>);
     expect(await screen.findByText(oj.house.introTitle)).toBeInTheDocument();
-    expect(screen.getByText(oj.setup.progress(1, 9))).toBeInTheDocument();
+    expect(screen.getByText(oj.setup.progress(1, 8))).toBeInTheDocument();
     fireEvent.click(await screen.findByLabelText(/^잘 모르겠어요/));
     fireEvent.click(screen.getByRole('button', { name: '다음' }));
     fireEvent.click(await screen.findByLabelText('아파트'));
@@ -415,9 +414,6 @@ describe('주거 정보 입력', () => {
     fireEvent.click(await screen.findByLabelText(ko.options.has_cooling.yes));
     fireEvent.click(screen.getByLabelText(oj.house.coolingKinds.wall));
     fireEvent.click(screen.getByRole('button', { name: '다음' }));
-    // 난방
-    fireEvent.click(await screen.findByLabelText(oj.house.heatingTypes.district));
-    fireEvent.click(screen.getByRole('button', { name: '다음' }));
     fireEvent.click(await screen.findByLabelText(ko.options.pays_electricity_separately.yes));
     fireEvent.click(screen.getByRole('button', { name: '다음' }));
     // 요약
@@ -432,12 +428,12 @@ describe('주거 정보 입력', () => {
     expect(await screen.findByRole('heading', { name: oj.house.floor.title })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: '다음' }));
     // 처음부터 끝까지 다시 요약으로
-    for (let n = 0; n < 4; n++) fireEvent.click(await screen.findByRole('button', { name: '다음' }));
+    for (let n = 0; n < 3; n++) fireEvent.click(await screen.findByRole('button', { name: '다음' }));
     fireEvent.click(await screen.findByRole('button', { name: oj.house.saveAll }));
     await waitFor(() => expect(fetcher.mock.calls.some(([p, i]) => p === '/api/v1/households' && i?.method === 'POST')).toBe(true));
     const post = fetcher.mock.calls.find(([, i]) => i?.method === 'POST')!;
     // 서버에는 서버 필드만 간다(준공연도·최상층·창문 유형·에어컨 유형은 보내지 않는다). 목표 금액은 모드 선택 때 따로 저장한다.
-    expect(JSON.parse(post[1]!.body as string)).toEqual({ dong_code: null, housing_type: 'apartment', has_cooling: 'yes', heating_type: 'district', pays_electricity_separately: 'yes', floor: 7, window_direction: 'S', building_id: null });
+    expect(JSON.parse(post[1]!.body as string)).toEqual({ dong_code: null, housing_type: 'apartment', has_cooling: 'yes', heating_type: 'unknown', pays_electricity_separately: 'yes', floor: 7, window_direction: 'S', building_id: null });
     expect(readLocal()).toMatchObject({ builtYear: 2008, eraCode: 'C', builtBand: '2000s', topFloor: 'no', windowType: 'double', coolingKind: 'wall' });
   });
   it('주거 형태는 서버가 받는 종류를 모두 고를 수 있고, 냉방기기 문항은 건너뛸 수 없으며, 모르는 정보는 건너뛰어도 저장된다', async () => {

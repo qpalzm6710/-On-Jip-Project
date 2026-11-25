@@ -197,7 +197,7 @@ describe('X2 시작·새로 등록', () => {
     clearLocal(); // 처음 쓰는 기기: 저장된 동의가 없어야 소개부터 보인다
     vi.stubGlobal('fetch', vi.fn((path: string) => Promise.resolve(path.endsWith('/meta') ? response(mockMeta) : response({ error: { code: 'AUTH_REQUIRED', message: 'x' } }, 401))));
     render(<MemoryRouter initialEntries={['/start']}><App/></MemoryRouter>);
-    expect(await screen.findByText('우리 집의 더위, 미리 살펴보세요.')).toBeInTheDocument();
+    expect(await screen.findByText('밖의 날씨를 넘어, 우리 집의 온도를 생각하다.')).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: ko.login.demo })).not.toBeInTheDocument(); // 코드 없이 시연 보기 링크도 없다
     // [v3] 시작 화면 설명 목록을 없앴고, 맨 위 공지 알약이 시연임을 밝힌다.
     expect(screen.getByRole('complementary', { name: '시연 데이터' })).toHaveTextContent('시연 데이터 · 실제 날씨가 아니에요');
@@ -220,7 +220,6 @@ describe('X2 시작·새로 등록', () => {
     for (let n = 0; n < 3; n++) fireEvent.click(await screen.findByRole('button', { name: '건너뛰기' })); // 준공연도·층·창문(선택)
     fireEvent.click(await screen.findByLabelText(ko.options.has_cooling.unknown)); // 냉방기기(건너뛸 수 없다. 모르면 '잘 모르겠어요')
     fireEvent.click(screen.getByRole('button', { name: '다음' }));
-    fireEvent.click(await screen.findByRole('button', { name: '건너뛰기' })); // 난방(선택)
     fireEvent.click(await screen.findByLabelText(ko.options.pays_electricity_separately.unknown)); // 전기요금을 따로 내는지
     fireEvent.click(screen.getByRole('button', { name: '다음' }));
     fireEvent.click(await screen.findByRole('button', { name: '저장하고 다음' })); // 요약에서 저장
@@ -461,7 +460,7 @@ describe('제도 안내', () => {
   });
 
   it('제도 안내 화면은 항목과 확인일, 전기요금 질문 안내를 보여 준다', async () => {
-    const data = { benefits_version: 'v', checked_at: '2026-11-11', lead: '온집은 지원 대상인지 판단하지 않아요.', hidden_for_unanswered: true,
+    const data = { benefits_version: 'v', checked_at: '2026-11-11', lead: '시온은 지원 대상인지 판단하지 않아요.', hidden_for_unanswered: true,
       items: [{ code: 'ENERGY_VOUCHER', title: '에너지바우처', summary: '냉·난방비에 쓸 수 있는 이용권이에요.', details: ['신청은 12월 31일까지예요.'], contact: '사는 곳 행정복지센터', links: [{ label: '안내', url: 'https://example.invalid/a' }], show_until: '2026-12-31' }] };
     vi.stubGlobal('fetch', vi.fn((path: string) => Promise.resolve(response(path.endsWith('/meta') ? live : data))));
     render(<MemoryRouter initialEntries={['/benefits']}><App/></MemoryRouter>);

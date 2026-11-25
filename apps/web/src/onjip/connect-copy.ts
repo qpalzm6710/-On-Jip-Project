@@ -2,7 +2,7 @@
 // 숫자·기준값은 문구에 적지 않고 서버 응답으로 채운다.
 export const oc = {
   account: {
-    signupTitle: '온집 계정 만들기',
+    signupTitle: '시온 계정 만들기',
     loginTitle: '로그인',
     lead: '다른 기기에서도 우리 집 안내를 이어서 볼 수 있어요.',
     tabSignup: '처음이에요',
@@ -52,7 +52,7 @@ export const oc = {
   prefs: {
     firstNote: '지금 정하지 않아도 괜찮아요. 마이에서 언제든 바꿀 수 있어요.', firstDone: '홈으로 시작하기',
     firstLead: '알림을 받을지 정하고, 받고 싶은 알림·방해 금지 시간·환기 기준 온도를 한 번에 정해 주세요.',
-    receiveUnset: '알림 받기를 켜야 아래 알림을 고를 수 있어요. 켜지 않아도 온집의 기본 기능은 그대로 써요.',
+    receiveUnset: '알림 받기를 켜야 아래 알림을 고를 수 있어요. 켜지 않아도 시온의 기본 기능은 그대로 써요.',
     receiveChanged: (date: string, on: boolean) => `${date} 알림 수신을 ${on ? '동의' : '철회'}하셨습니다.`,
     title: '알림 설정',
     lead: '받고 싶은 알림만 골라 주세요.',

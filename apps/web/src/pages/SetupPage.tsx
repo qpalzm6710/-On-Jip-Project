@@ -19,11 +19,10 @@ import { oj } from '../onjip/copy';
 import { ERAS, eraLabel, eraOf, type EraCode } from '../onjip/era';
 import { readLocal, writeLocal, type BuiltBand, type CoolingKind, type TopFloor, type WindowType } from '../onjip/store';
 
-export type SetupKey = 'dong' | 'housing' | 'built' | 'floor' | 'window' | 'cooling' | 'heating' | 'electricity' | 'summary';
-const FLOW: SetupKey[] = ['dong', 'housing', 'built', 'floor', 'window', 'cooling', 'heating', 'electricity', 'summary'];
+export type SetupKey = 'dong' | 'housing' | 'built' | 'floor' | 'window' | 'cooling' | 'electricity' | 'summary';
+const FLOW: SetupKey[] = ['dong', 'housing', 'built', 'floor', 'window', 'cooling', 'electricity', 'summary'];
 const REQUIRED: SetupKey[] = ['dong', 'housing', 'cooling', 'electricity']; // 나머지는 건너뛸 수 있다
 const DIRECTIONS: WindowDirection[] = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
-const HEATING: HeatingType[] = ['individual_gas', 'district', 'central', 'other', 'unknown'];
 const YEAR_MIN = 1950;
 
 type Form = {
@@ -100,7 +99,7 @@ export function SetupPage({ meta, onError }: { meta: MetaOut; onError: (e: unkno
       if (editing) {
         const all = serverFields();
         const patch: Record<string, unknown> = key === 'dong' ? { dong_code: all.dong_code } : key === 'housing' ? { housing_type: all.housing_type } : key === 'cooling' ? { has_cooling: all.has_cooling }
-          : key === 'heating' ? { heating_type: all.heating_type } : key === 'electricity' ? { pays_electricity_separately: all.pays_electricity_separately }
+          : key === 'electricity' ? { pays_electricity_separately: all.pays_electricity_separately }
           : key === 'floor' ? { floor: all.floor } : key === 'window' ? { window_direction: all.window_direction } : key === 'built' ? { building_id: all.building_id } : {};
         if (Object.keys(patch).length) await api<HouseholdOut>('/api/v1/households/current', 'PATCH', patch);
         navigate('/settings');
@@ -127,7 +126,6 @@ export function SetupPage({ meta, onError }: { meta: MetaOut; onError: (e: unkno
     { k: 'window', label: t.rowWindowType, value: form.windowType ? t.windowTypes[form.windowType] : t.notEntered, where: 'device' },
     { k: 'cooling', label: ko.settings.cooling, value: form.cooling ? ko.options.has_cooling[form.cooling] : t.notEntered, where: 'server' },
     ...(form.cooling === 'yes' ? [{ k: 'cooling' as SetupKey, label: t.rowCoolingKind, value: form.coolingKind ? t.coolingKinds[form.coolingKind] : t.notEntered, where: 'device' as const }] : []),
-    { k: 'heating', label: ko.settings.heating, value: form.heating ? t.heatingTypes[form.heating] ?? ko.options.heating_type[form.heating] : t.notEntered, where: 'server' },
     { k: 'electricity', label: ko.settings.electricity, value: form.electricity ? ko.options.pays_electricity_separately[form.electricity] : t.notEntered, where: 'server' },
   ];
 
@@ -188,7 +186,6 @@ export function SetupPage({ meta, onError }: { meta: MetaOut; onError: (e: unkno
           <ChoiceList name="cooling" legend={copy.title} choices={choicesOf(ko.options.has_cooling)} value={form.cooling} onChange={v => setForm({ ...form, cooling: v })} disabled={busy}/>
           {form.cooling === 'yes' && <div className="stack compact"><p className="type-body-medium">{t.coolingKindLabel}</p><ChoiceList name="ckind" legend={t.coolingKindLabel} choices={choicesOf(t.coolingKinds as Record<CoolingKind, string>)} value={form.coolingKind} onChange={v => setForm({ ...form, coolingKind: v })} disabled={busy}/><p className="type-caption text-sub">{t.coolingKindNote}</p></div>}
         </div>}
-        {key === 'heating' && <ChoiceList name="heating" legend={copy.title} choices={HEATING.map(h => ({ value: h, title: t.heatingTypes[h] ?? ko.options.heating_type[h] }))} value={form.heating} onChange={v => setForm({ ...form, heating: v })} disabled={busy}/>}
         {key === 'electricity' && <ChoiceList name="electricity" legend={copy.title} choices={choicesOf(ko.options.pays_electricity_separately)} value={form.electricity} onChange={v => setForm({ ...form, electricity: v })} disabled={busy}/>}
         {key === 'summary' && <div className="stack-lg">
           <ul className="hs-sum">{rows.map((r, n) => <li key={`${r.label}${n}`}>

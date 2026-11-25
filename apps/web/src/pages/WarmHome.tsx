@@ -5,6 +5,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { BottomNav } from '../components/BottomNav';
+import { Logo } from '../components/Logo';
 import { Button, DataStatus, ModePill } from '../components/basics';
 import { PushSheet, usePush } from '../components/PushSheet';
 import type { HomeResponse, MetaOut } from '../contracts';
@@ -12,7 +13,7 @@ import { ko } from '../copy/ko';
 import { clock, clockShort, degrees } from '../format';
 import { headline, outdoorTemp } from '../home-model';
 import { oj } from '../onjip/copy';
-import { modeOf, won } from '../onjip/Goal';
+import { modeOf, SAMPLE_EXPECTED_WON, won } from '../onjip/Goal';
 import { heatAlert } from '../onjip/heat';
 import { activePredictor, hottestHour, usableHours } from '../onjip/predict';
 import { reasonOf } from '../onjip/reason';
@@ -73,7 +74,7 @@ function WarmView({ home, error, loading, refresh }: { home: HomeResponse; error
     <ModePill mode={home.mode}/>
     <main id="main" tabIndex={-1} className="home__main warm__main">
       <header className="wm-top">
-        <span className="wm-logo">{w.appTitle}</span>
+        <span className="wm-logo"><Logo size="sm"/></span>
         <span className="wm-date">{dateLine(home.generated_at)}{dong ? ` · ${dong}` : ''}</span>
       </header>
 
@@ -94,6 +95,10 @@ function WarmView({ home, error, loading, refresh }: { home: HomeResponse; error
         {level && <p className="wm-note wm-est">{w.thermalNow(oj.dash.thermal.levels[level] ?? '')}<br/>{prediction.kind === 'sample' ? w.estSample : prediction.kind === 'model' ? w.estModel : w.estServer}{updated ? ` · ${w.updated(updated)}` : ''}</p>}
       </section> : !holding && <p className="wm-state">{w.noForecast}</p>}
 
+      {mode === 'saving' && local.savingGoalWon !== null && home.mode === 'demo' && (() => { const pct = Math.round(SAMPLE_EXPECTED_WON / local.savingGoalWon * 100); return <section className="wm-sec" aria-label="이번 달 목표">
+        <p className="wm-goal-bar__row"><span>이번 달 목표 {won(local.savingGoalWon)} · 예상 {won(SAMPLE_EXPECTED_WON)}<span className="wm-tag">예시</span></span><b>{pct}%</b></p>
+        <div className="wm-progress" style={{ height: 6, borderRadius: 3, background: '#dde8d0', overflow: 'hidden' }} role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100, pct)} aria-label="이번 달 목표 대비 예상 요금(예시)"><i style={{ display: 'block', height: '100%', borderRadius: 3, background: '#a9bf92', width: `${Math.min(100, pct)}%` }}/></div>
+      </section>; })()}
       <ul className="wm-list">
         <li><Link to="/mode"><span>{w.guideWay}</span><b>{mode === 'saving' ? (local.savingGoalWon !== null ? w.waySavingGoal(won(local.savingGoalWon)) : w.waySaving) : w.wayComfort}</b></Link></li>
         {(local.notify === 'yes' && push.status === 'off') && <li><button type="button" onClick={() => setPushOpen(true)} aria-haspopup="dialog"><span>{h.pushCard}</span><b>{h.pushCardButton}</b></button></li>}
