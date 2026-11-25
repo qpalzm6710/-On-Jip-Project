@@ -19,6 +19,8 @@ const ICON = { hot: 'flame', ok: 'smile', cold: 'thermometer' } as const;
 const WEEKDAY_LONG = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', month: 'long', day: 'numeric', weekday: 'long' });
 const longDay = (key: string) => WEEKDAY_LONG.format(new Date(`${key}T12:00:00+09:00`));
 const RECENT_DAYS = 5;
+/** 시간대 막대 색(스타일 시트 없이도 보이게 직접 지정). 더워요 = 차분한 주황, 좋아요 = 세이지, 추워요 = 차분한 블루. */
+const BAR_COLOR: Record<Feeling, string> = { hot: '#d98259', ok: '#8a9b83', cold: '#5f84a0' };
 
 export function FeedbackTab({ meta, onError }: { meta: MetaOut; onError: (e: unknown) => void }) {
   const [params] = useSearchParams();
@@ -115,7 +117,7 @@ function TabView({ meta, onError }: { meta: MetaOut; onError: (e: unknown) => vo
           <ul className="ft-bars" aria-label={t.pattern}>
             {PARTS.map(p => { const c = pattern.byPart[p]; const max = Math.max(1, ...PARTS.map(x => pattern.byPart[x].total)); return <li key={p}>
               <span className="ft-bars__l">{PART_LABEL[p]}<small>{PART_HOURS[p]}</small></span>
-              <span className="ft-bars__t" aria-hidden="true"><span className="ft-bars__all" style={{ width: `${(c.total / max) * 100}%` }}>{FEELINGS.map(f => c[f] > 0 && <i key={f} data-f={f} style={{ flexGrow: c[f] }}/>)}</span></span>
+              <span className="ft-bars__t" aria-hidden="true"><span className="ft-bars__all" style={{ width: `${(c.total / max) * 100}%` }}>{FEELINGS.map(f => c[f] > 0 && <i key={f} data-f={f} style={{ flexGrow: c[f], background: BAR_COLOR[f], display: 'block', height: 10, minWidth: 3 }}/>)}</span></span>
               <span className="ft-bars__v">{c.total === 0 ? '–' : t.share(c.total, Math.round((c.total / pattern.total) * 100))}</span>
               <span className="sr-only">{FEELINGS.map(f => `${t.tab[f]} ${c[f]}회`).join(', ')}</span>
             </li>; })}

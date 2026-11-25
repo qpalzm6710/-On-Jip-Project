@@ -56,7 +56,6 @@ export function ReportWarm({ meta, onError }: { meta: MetaOut; onError: (e: unkn
       cool: moments.filter(x => x.kind === 'cool').length,
     };
   }, [items, monthKey]);
-  const maxBill = Math.max(...SAMPLE.bills.map(b => b.won));
 
   return <div className="v3-page has-nav warm">
     <ModePill mode={meta.mode}/>
@@ -91,7 +90,7 @@ export function ReportWarm({ meta, onError }: { meta: MetaOut; onError: (e: unkn
           <h2 id="rp-vs" className="wm-sec__title">{r.vsTitle}{isSampleTag(demo, r)}</h2>
           {expectedPct !== null && goal !== null ? <>
             <p className="wm-goal-bar__row"><span>{r.vsLine(won(expected!), won(goal))}</span><b>{expectedPct}%</b></p>
-            <div className="wm-progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100, expectedPct)} aria-label={r.vsTitle}><i style={{ width: `${Math.min(100, expectedPct)}%` }}/></div>
+            <div className="wm-progress" style={{ height: 8, borderRadius: 4, background: '#dce5d9', overflow: 'hidden' }} role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100, expectedPct)} aria-label={r.vsTitle}><i style={{ display: 'block', height: '100%', borderRadius: 4, background: '#8a9b83', width: `${Math.min(100, expectedPct)}%` }}/></div>
             <p className="wm-note">{expectedPct > 100 ? r.vsOver : r.vsUnder}</p>
           </> : <p className="wm-note">{r.vsPending}</p>}
         </section>
@@ -127,6 +126,7 @@ export function ReportWarm({ meta, onError }: { meta: MetaOut; onError: (e: unkn
       {!saving && <section className="wm-sec" aria-labelledby="rp-exp2">
         <h2 id="rp-exp2" className="wm-sec__title">{r.expectedTitle}{isSampleTag(demo, r)}</h2>
         {expected !== null ? <><p className="wm-big wm-big--ink">{won(expected)}</p><p className="wm-note">{r.expectedNote}</p></> : <p className="wm-note">{r.expectedPending}</p>}
+        {demo && <><BillBars bills={SAMPLE.bills} saved={SAMPLE.saved} label={r.billChartLabel}/><p className="wm-note">{r.billChartNote} {r.billChartNoteComfort}</p></>}
       </section>}
 
       {saving && <section className="wm-sec" aria-labelledby="rp-bill">
@@ -134,11 +134,7 @@ export function ReportWarm({ meta, onError }: { meta: MetaOut; onError: (e: unkn
         {lastBill !== null && <p className="wm-line">{r.lastBill(won(lastBill))} <span className="wm-tag">{r.inputTag}</span></p>}
         {demo ? <>
           <p className="wm-line">{r.billNow(won(SAMPLE.bills[3]!.won))}</p>
-          <figure className="wm-vbars" role="img" aria-label={r.billChartLabel}>
-            {SAMPLE.bills.map((b, i) => <div key={b.m} className={i === SAMPLE.bills.length - 1 ? 'is-on' : undefined}>
-              <i style={{ height: `${(b.won / maxBill) * 100}%` }}/><span>{b.m}월</span><small>{SAMPLE.saved[i] ? `−${SAMPLE.saved[i]!.toLocaleString('ko-KR')}` : '–'}</small>
-            </div>)}
-          </figure>
+          <BillBars bills={SAMPLE.bills} saved={SAMPLE.saved} label={r.billChartLabel}/>
           <p className="wm-note">{r.billChartNote}</p>
         </> : <p className="wm-note">{r.billPending}</p>}
       </section>}
@@ -163,3 +159,22 @@ export function ReportWarm({ meta, onError }: { meta: MetaOut; onError: (e: unkn
 }
 
 function isSampleTag(demo: boolean, r: typeof oj.reportWarm) { return demo ? <span className="wm-tag">{r.sampleShort}</span> : null; }
+
+/** 월별 전기요금 막대그래프. 스타일 시트 없이도 보이도록 SVG에 색과 위치를 직접 넣는다(막대가 사라지지 않게). 마지막 달이 진한 세이지, 나머지는 연한 세이지. */
+function BillBars({ bills, saved, label, showSaved = true }: { bills: { m: number; won: number }[]; saved: number[]; label: string; showSaved?: boolean }) {
+  const W = 320, H = 150, BASE = 108, TOP = 8, GAP = 14;
+  const bw = (W - GAP * (bills.length - 1)) / bills.length;
+  const max = Math.max(...bills.map(b => b.won), 1);
+  return <figure className="wm-vbars-svg" role="img" aria-label={label} style={{ margin: '16px 0 0' }}>
+    <svg viewBox={`0 0 ${W} ${H}`} width="100%" style={{ display: 'block' }} aria-hidden="true">
+      {bills.map((b, i) => {
+        const h = Math.max(4, (b.won / max) * (BASE - TOP)), x = i * (bw + GAP), last = i === bills.length - 1;
+        return <g key={b.m}>
+          <rect x={x} y={BASE - h} width={bw} height={h} rx={6} fill={last ? '#8a9b83' : '#dce5d9'}/>
+          <text x={x + bw / 2} y={BASE + 18} textAnchor="middle" fontSize={11} fill="#7d8079">{b.m}월</text>
+          {showSaved && <text x={x + bw / 2} y={BASE + 33} textAnchor="middle" fontSize={10} fill="#8a9b83">{saved[i] ? `−${saved[i]!.toLocaleString('ko-KR')}` : '–'}</text>}
+        </g>;
+      })}
+    </svg>
+  </figure>;
+}

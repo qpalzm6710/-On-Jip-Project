@@ -346,7 +346,7 @@ export const oj = {
     kwhTitle: '전력 사용량', kwhNow: '이번 달', kwhPrev: '지난달', kwhDiff: (d: number) => d > 0 ? `지난달보다 ${d}kWh 적어요` : d < 0 ? `지난달보다 ${-d}kWh 많아요` : '지난달과 같아요',
     kwhPending: '월간 전력 사용량은 서버 연동 후에 보여 드려요. (서버 연동 필요)', savedKwh: (k: number) => `아낀 것으로 어림한 전력 약 ${k}kWh (추정)`,
     billTitle: '전기요금', lastBill: (w: string) => `지난달 전기요금 ${w}`, inputTag: '내가 입력', billNow: (w: string) => `이번 달 예상 전기요금 ${w}`,
-    billChartLabel: '월별 전기요금 막대그래프(예시)', billChartNote: '막대 아래 숫자는 그 달의 절감 금액이에요.',
+    billChartLabel: '월별 전기요금 막대그래프(예시)', billChartNote: '막대 아래 숫자는 그 달의 절감 금액이에요.', billChartNoteComfort: '예시 데이터이고 실제 청구 요금이 아니에요.',
     billPending: '이번 달 예상 요금과 월별 변화는 서버 연동 후에 보여 드려요. (서버 연동 필요)',
     actTitle: '이번 달 절약 실천', guidedVent: '환기 안내', doneVent: '환기했다고 답함', guidedCool: '냉방 안내', doneCool: '냉방했다고 답함',
     actNote: '온집이 안내한 횟수와, 사용자가 앱에서 했다고 답한 횟수예요. 실제 창문·에어컨 작동은 감지하지 않아요.',
