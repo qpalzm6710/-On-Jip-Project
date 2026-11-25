@@ -404,7 +404,7 @@ export const oj = {
   settingsExtra: {
     consent: '개인정보 동의', consentOn: '동의함 (초안 문구)', consentOff: '동의 전',
     notify: '알림 수신 선택', notifyYes: '받기로 했어요', notifyNo: '받지 않아요', notifyNone: '선택 전',
-    themeLabel: '화면 디자인', themeClassic: '기존 디자인', themeDash: '새 디자인(대시보드)', themeWarm: '새 디자인(따뜻한 미니멀)', themeMono: '새 디자인(스마트홈)',
+    themeLabel: '화면 디자인', themeClassic: '기존 디자인', themeDash: '새 디자인(대시보드)', themeWarm: '새 디자인(따뜻한 미니멀)', themeMono: '새 디자인(글래스)',
     built: '건축 연도', floor: '거주 층수', deviceOnly: '이 기기에만 저장',
   },
   dash: {

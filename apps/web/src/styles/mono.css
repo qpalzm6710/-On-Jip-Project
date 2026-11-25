@@ -1,14 +1,15 @@
 /* 새 디자인(스마트홈): 따뜻한 미니멀과 같은 화면·같은 데이터에 '회색 바탕 · 흰색 둥근 카드 · 검정 포인트 · 토글' 스킨을 입힌다.
    <html data-theme="warm" data-skin="mono"> 일 때만 적용된다(theme.ts 의 'mono'). 기존·대시보드·따뜻한 미니멀에는 영향이 없다. */
 /* 팔레트: 기본(맑음) + 날씨별. 날씨는 <html data-weather>(onjip/weather.ts)가 정한다. 값이 없으면 기본 팔레트다. */
-html[data-skin='mono'] { --mn-bg: #eef2e2; --mn-card: #fdfdf7; --mn-accent: #2f3d26; --mn-on: #fdfdf7; --mn-track: #dde8d0; --mn-soft: #e6eedb; --mn-muted: #7b8570; --mn-line: #e6ecd9; --mn-shadow: rgb(60 80 40 / 0.1); }
-html[data-skin='mono'][data-weather='rain'] { --mn-bg: #d3dde8; --mn-soft: #dde4ec; --mn-muted: #74808f; --mn-line: #e6ebf1; }
-html[data-skin='mono'][data-weather='snow'] { --mn-bg: #e6ecf4; --mn-soft: #e8edf3; --mn-muted: #7e8895; }
-html[data-skin='mono'][data-weather='cloud'] { --mn-bg: #dfe1e5; --mn-soft: #e6e8eb; }
-html[data-skin='mono'][data-weather='heat'] { --mn-bg: #f1e2da; --mn-soft: #f1e8e3; --mn-muted: #94837a; --mn-line: #f2e9e4; }
-html[data-skin='mono'][data-weather='night'] { --mn-bg: #14171c; --mn-card: #1f232a; --mn-accent: #f3f4f6; --mn-on: #14171c; --mn-track: #3a404a; --mn-soft: #2a2f37; --mn-muted: #9aa2ad; --mn-line: #2b3037; --mn-shadow: rgb(0 0 0 / 0.4); }
+html[data-skin='mono'] { --mn-bg: #f4f5ed; --mn-card: rgb(255 255 255 / 0.88); --mn-accent: #303d2d; --mn-on: #ffffff; --mn-track: #e3e9da; --mn-soft: #eaefe2; --mn-muted: #737b6e; --mn-line: rgb(48 61 45 / 0.08); --mn-shadow: rgb(48 61 45 / 0.1);
+  --mn-sage: #91aa7c; --mn-deep: #4f6a3d; --mn-peach: #e9a17f; --mn-mint: #a8c9b2; --mn-blob1: rgb(168 201 178 / 0.5); --mn-blob2: rgb(233 161 127 / 0.2); --mn-blob3: rgb(145 170 124 / 0.18); }
+html[data-skin='mono'][data-weather='rain'] { --mn-bg: #eaeff0; --mn-blob1: rgb(150 180 200 / 0.5); --mn-blob2: rgb(168 201 178 / 0.25); }
+html[data-skin='mono'][data-weather='snow'] { --mn-bg: #f1f4f6; --mn-blob1: rgb(190 210 230 / 0.5); --mn-blob2: rgb(255 255 255 / 0.5); }
+html[data-skin='mono'][data-weather='cloud'] { --mn-bg: #eef0ec; --mn-blob1: rgb(200 205 205 / 0.5); --mn-blob2: rgb(168 201 178 / 0.2); }
+html[data-skin='mono'][data-weather='heat'] { --mn-bg: #f6efe8; --mn-blob1: rgb(233 161 127 / 0.35); --mn-blob2: rgb(250 215 123 / 0.28); }
+html[data-skin='mono'][data-weather='night'] { --mn-bg: #151a18; --mn-card: rgb(32 38 35 / 0.86); --mn-accent: #eef2ea; --mn-on: #151a18; --mn-track: #3a443d; --mn-soft: #2a322d; --mn-muted: #a3ada0; --mn-line: rgb(255 255 255 / 0.08); --mn-shadow: rgb(0 0 0 / 0.4); --mn-sage: #9db88a; --mn-deep: #b6cfa3; --mn-blob1: rgb(80 110 90 / 0.4); --mn-blob2: rgb(70 80 110 / 0.3); }
 html[data-skin='mono'], html[data-skin='mono'] .warm {
-  --wm-bg: var(--mn-bg); --wm-ink: var(--mn-accent); --wm-sub: var(--mn-muted); --wm-line: var(--mn-line); --wm-sage: var(--mn-accent); --wm-sage-soft: var(--mn-soft); --wm-sand: var(--mn-track); --wm-warn: #d9534f; --wm-sun: #fad77b; --wm-deep: var(--mn-accent);
+  --wm-bg: var(--mn-bg); --wm-ink: var(--mn-accent); --wm-sub: var(--mn-muted); --wm-line: var(--mn-line); --wm-sage: var(--mn-sage); --wm-sage-soft: var(--mn-soft); --wm-sand: var(--mn-track); --wm-warn: #d9534f; --wm-sun: #fad77b; --wm-deep: var(--mn-deep);
 }
 html[data-skin='mono'] body, html[data-skin='mono'] .resident { background: var(--mn-bg); }
 html[data-skin='mono'] .resident__column { background: var(--mn-bg); }
@@ -79,4 +80,59 @@ html[data-skin='mono'] .ft-dots i[data-f='cold'] { background: #cdd0d6; }
 @keyframes wx-fall { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(var(--dx, 0px), 118vh, 0); } }
 @media (prefers-reduced-motion: reduce) { .wx-fx { display: none; } }
 html[data-skin='mono'] .sw__thumb { background: var(--mn-on); }
+html[data-skin='mono'] .mock-banner { background: var(--mn-accent); color: var(--mn-on); }
+
+
+/* ── 소프트 글래스(밝은 아이보리 바탕 · 반투명 흰 카드 · 세이지 포인트) ─────────────────────────────
+   읽어야 하는 핵심 정보(추천 행동·기온·요금)는 거의 불투명한 흰색(88~94%) 위에 둔다. 투명도는 가장자리 느낌만 준다. */
+html[data-skin='mono'] body { background: radial-gradient(90% 46% at 0% 0%, var(--mn-blob1), transparent 70%), radial-gradient(70% 40% at 100% 8%, var(--mn-blob2), transparent 70%), radial-gradient(80% 40% at 50% 100%, var(--mn-blob3), transparent 70%), var(--mn-bg); background-attachment: fixed; }
+html[data-skin='mono'] .resident, html[data-skin='mono'] .resident__column { background: transparent; }
+html[data-skin='mono'] .warm__main { gap: 14px; }
+html[data-skin='mono'] .warm__main > section, html[data-skin='mono'] .warm__main > ul.wm-list, html[data-skin='mono'] .warm__main > .my-sec, html[data-skin='mono'] .warm__main > .wm-state, html[data-skin='mono'] .warm__main > .data-status {
+  background: var(--mn-card); -webkit-backdrop-filter: blur(18px) saturate(1.15); backdrop-filter: blur(18px) saturate(1.15);
+  border: 1px solid rgb(255 255 255 / 0.7); border-radius: 24px; box-shadow: 0 10px 30px var(--mn-shadow), inset 0 1px 0 rgb(255 255 255 / 0.8); }
+html[data-skin='mono'][data-weather='night'] .warm__main > section, html[data-skin='mono'][data-weather='night'] .warm__main > ul.wm-list { border-color: rgb(255 255 255 / 0.08); box-shadow: 0 10px 30px var(--mn-shadow); }
+html[data-skin='mono'] .warm__main > .wm-hero { background: rgb(255 255 255 / 0.94); padding: 22px 20px; }
+html[data-skin='mono'][data-weather='night'] .warm__main > .wm-hero { background: rgb(32 38 35 / 0.94); }
+html[data-skin='mono'] .wm-headline { font-weight: 700; letter-spacing: -0.015em; }
+html[data-skin='mono'] .wm-temp > span { font-weight: 300; }
+html[data-skin='mono'] .wm-action { display: block; margin-top: 16px; padding: 12px 14px; border-radius: 16px; background: rgb(145 170 124 / 0.2); color: var(--mn-deep); font-weight: 600; line-height: 1.5; }
+html[data-skin='mono'] .wm-link { text-decoration-color: var(--mn-sage); }
+html[data-skin='mono'] .wm-link--alert { display: block; padding: 10px 12px; border-radius: 14px; background: rgb(233 161 127 / 0.18); color: #9a5430; text-decoration: none; }
+html[data-skin='mono'] .wm-chip { background: rgb(255 255 255 / 0.7); border-color: var(--mn-line); }
+html[data-skin='mono'] .wm-chip[aria-pressed='true'], html[data-skin='mono'] .wm-cal__day.is-sel { background: var(--mn-sage); border-color: var(--mn-sage); color: #24301f; font-weight: 600; }
+html[data-skin='mono'] .ox__btn { background: var(--mn-card); border: 1px solid rgb(255 255 255 / 0.7); box-shadow: 0 8px 24px var(--mn-shadow); }
+html[data-skin='mono'] .ox__btn:active, html[data-skin='mono'] .ox__btn:hover { background: var(--mn-sage); color: #24301f; }
+/* 버튼: 세이지 바탕 + 진한 글자(흰 글자는 대비가 낮다) */
+html[data-skin='mono'] .btn--primary { background: var(--mn-sage); color: #1f2a1b; box-shadow: 0 8px 18px rgb(145 170 124 / 0.38); }
+html[data-skin='mono'] .btn--secondary { background: rgb(255 255 255 / 0.75); color: var(--mn-accent); box-shadow: inset 0 0 0 1px var(--mn-line); }
+html[data-skin='mono'] .guide__next { background: var(--mn-sage); color: #1f2a1b; }
+html[data-skin='mono'] .guide__prev { background: rgb(255 255 255 / 0.7); }
+/* 진행 막대 · 그래프: 세이지 */
+html[data-skin='mono'] .wm-progress { height: 12px !important; border-radius: 6px !important; background: var(--mn-track) !important; }
+html[data-skin='mono'] .wm-progress i { height: 100% !important; border-radius: 6px !important; background: linear-gradient(90deg, var(--mn-mint), var(--mn-sage)) !important; }
+html[data-skin='mono'] .wm-progress i::after { display: none; }
+html[data-skin='mono'] .ms-progress, html[data-skin='mono'] .gl-meter__bar { background: var(--mn-track); }
+html[data-skin='mono'] .wm-chart__line { stroke: var(--mn-sage); stroke-width: 2.2; }
+html[data-skin='mono'] .wm-vbars-svg rect { fill: var(--mn-track); }
+html[data-skin='mono'] .wm-vbars-svg rect.wm-bar--on { fill: var(--mn-sage); }
+html[data-skin='mono'] .wm-vbars-svg text.wm-bar-save { fill: var(--mn-deep); }
+/* 체감 색: 더워요 = 살구, 좋아요 = 세이지, 추워요 = 차분한 블루(글자·아이콘도 함께 쓴다) */
+html[data-skin='mono'] .ft-tag[data-f='hot'] { color: #a85a35; } html[data-skin='mono'] .ft-tag[data-f='ok'] { color: var(--mn-deep); } html[data-skin='mono'] .ft-tag[data-f='cold'] { color: #4f7690; }
+html[data-skin='mono'] .ft-bars i[data-f='hot'], html[data-skin='mono'] .ft-dots i[data-f='hot'] { background: var(--mn-peach) !important; }
+html[data-skin='mono'] .ft-bars i[data-f='ok'], html[data-skin='mono'] .ft-dots i[data-f='ok'] { background: var(--mn-sage) !important; }
+html[data-skin='mono'] .ft-bars i[data-f='cold'], html[data-skin='mono'] .ft-dots i[data-f='cold'] { background: #8fb0c4 !important; }
+/* 하단 메뉴: 떠 있는 글래스 알약, 현재 탭은 세이지 */
+html[data-skin='mono'] .bottom-nav { background: rgb(255 255 255 / 0.82); -webkit-backdrop-filter: blur(20px) saturate(1.2); backdrop-filter: blur(20px) saturate(1.2); border: 1px solid rgb(255 255 255 / 0.7); box-shadow: 0 12px 32px var(--mn-shadow); }
+html[data-skin='mono'][data-weather='night'] .bottom-nav { background: rgb(32 38 35 / 0.86); border-color: rgb(255 255 255 / 0.08); }
+html[data-skin='mono'] .bottom-nav__item[aria-current='page'] { color: var(--mn-deep); font-weight: 600; }
+/* 토글 */
+html[data-skin='mono'] .sw[aria-checked='true'] { background: var(--mn-sage); }
+html[data-skin='mono'] .sw[aria-checked='true']::before { color: #1f2a1b; }
+html[data-skin='mono'] .sw__thumb { background: #fff; box-shadow: 0 1px 3px rgb(48 61 45 / 0.25); }
+/* 이용 모드·목표 카드, 입력 화면 */
+html[data-skin='mono'] .ms-card { background: rgb(255 255 255 / 0.78); border: 1px solid var(--mn-line); box-shadow: 0 8px 24px var(--mn-shadow); }
+html[data-skin='mono'] .ms-card.is-on { background: rgb(255 255 255 / 0.95); border: 1.5px solid var(--mn-sage); box-shadow: 0 10px 28px rgb(145 170 124 / 0.3); }
+html[data-skin='mono'] .ms-card.is-on .ms-card__check { background: var(--mn-sage); }
+html[data-skin='mono'] .ms-badge, html[data-skin='mono'] .ms-card.is-on .ms-badge { background: rgb(145 170 124 / 0.25); color: var(--mn-deep); }
 html[data-skin='mono'] .mock-banner { background: var(--mn-accent); color: var(--mn-on); }
