@@ -1,0 +1,41 @@
+// 홈 카드의 숨숨이 모션 고르기. 지금 상황에 맞는 모션이 있으면 그 이름을, 없으면 null(정지 그림)을 준다.
+// 모션 파일은 src/assets/sumsum/*.html (배경 투명 루프). 새 상황이 생기면 SumsumKind 와 MOTIONS 에 한 줄씩 더하면 된다.
+//  · msg: true  = 멘트가 있는 모션. 모션 안의 말풍선은 끄고, 같은 멘트를 앱이 작은 말풍선으로 그려 준다(BUBBLE).
+//  · 모두 카드 오른쪽 빈 자리에 작게 둔다.
+import type { HomeResponse } from '../contracts';
+import { usable } from '../home-model';
+import { coolingAdvised, heatAlert } from './heat';
+
+export type SumsumKind = 'melt' | 'fan' | 'window' | 'storm' | 'rain';
+
+export const MOTIONS: Record<SumsumKind, { ratio: number; msg: boolean; label: string; load: () => Promise<string> }> = {
+  melt: { ratio: 640 / 620, msg: true, label: '더위에 녹아내린 숨숨이가 "으아악!! 이제 진짜 켜야 해요!!" 하고 말해요', load: () => import('../assets/sumsum/melt-msg.html?raw').then(m => m.default) },
+  fan: { ratio: 640 / 860, msg: true, label: '선풍기를 쐬는 숨숨이가 "슬슬 에어컨 켤 때가 된 것 같아요" 하고 말해요', load: () => import('../assets/sumsum/fan-msg.html?raw').then(m => m.default) },
+  window: { ratio: 640 / 600, msg: true, label: '창문을 열고 바람을 쐬는 숨숨이가 환기를 권해요', load: () => import('../assets/sumsum/window-msg.html?raw').then(m => m.default) },
+  storm: { ratio: 640 / 800, msg: false, label: '강풍과 호우 속의 숨숨이', load: () => import('../assets/sumsum/storm.html?raw').then(m => m.default) },
+  rain: { ratio: 640 / 800, msg: false, label: '우산을 쓰고 비를 맞는 숨숨이', load: () => import('../assets/sumsum/rain.html?raw').then(m => m.default) },
+};
+
+/** 모션 파일 안의 문구 설정(주소의 ?mode=)을 srcDoc 에서도 쓰도록 박아 넣는다. 환기 모션은 이용 모드에 따라 멘트가 다르다. */
+export function withMode(html: string, mode: 'comfort' | 'saving'): string {
+  return html.split('location.search').join(JSON.stringify(`?mode=${mode}&bubble=off`)); // 말풍선은 작은 자리에서 글씨가 안 읽혀서 앱이 따로 그린다(Sumsum.tsx)
+}
+
+const STRONG_WIND_MS = 9; // 비와 함께 이만큼 바람이 불면 강풍·호우 모션
+
+export function sumsumFor(home: HomeResponse): SumsumKind | null {
+  if (heatAlert(home)) return 'melt'; // 폭염 위험
+  if (coolingAdvised(home)) return 'fan'; // 더위 주의: 냉방 권고
+  const { pty, wind_ms } = home.outdoor.values;
+  if (usable(pty) && pty.value > 0 && pty.value !== 3 && pty.value !== 7) return usable(wind_ms) && wind_ms.value >= STRONG_WIND_MS ? 'storm' : 'rain';
+  if (home.recommendation.action_code === 'VENTILATE') return 'window'; // 환기 골든타임
+  return null;
+}
+
+/** 말풍선 멘트. 모션 파일 안의 문구와 같다. 환기는 이용 모드(쾌적함 우선/비용 절감)에 따라 다르다. */
+export function bubbleLines(kind: SumsumKind, mode: 'comfort' | 'saving'): string[] | null {
+  if (kind === 'melt') return ['으아악!! 이제', '진짜 켜야 해요!!'];
+  if (kind === 'fan') return ['슬슬 에어컨 켤 때가', '된 것 같아요'];
+  if (kind === 'window') return mode === 'saving' ? ['지금은 창문만 열어도', '냉방비를 아낄 수 있어요!'] : ['지금은 창문 열고', '바람 좀 쐬어볼까요?'];
+  return null;
+}

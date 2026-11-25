@@ -17,6 +17,8 @@ import { modeOf, SAMPLE_EXPECTED_WON, won } from '../onjip/Goal';
 import { heatAlert } from '../onjip/heat';
 import { activePredictor, hottestHour, usableHours } from '../onjip/predict';
 import { reasonOf } from '../onjip/reason';
+import { Sumsum } from '../onjip/Sumsum';
+import { sumsumFor } from '../onjip/sumsumKind';
 import { readLocal } from '../onjip/store';
 import { thermalView } from '../onjip/thermal';
 import { useHome } from '../onjip/useHome';
@@ -81,6 +83,7 @@ function WarmView({ home, error, loading, refresh }: { home: HomeResponse; error
       {error && <DataStatus kind="stale" title={ko.common.serverError} text={error}><Button variant="secondary" disabled={loading} onClick={() => void refresh()}>{ko.common.retry}</Button></DataStatus>}
 
       <section className="wm-hero" aria-labelledby="wm-h">
+        <Sumsum kind={sumsumFor(home)}/>
         <h1 id="wm-h" className="wm-headline">{holding ? title : reason ? `${reason}.` : w.leadFallback}</h1>
         <p className="wm-temp"><span aria-label={out !== null ? degrees(out) : ko.common.missing}>{out !== null ? degrees(out) : '–'}</span><small>{w.outdoorNow}{observed ? ` · ${observed}` : ''}</small></p>
         {stale && <p className="wm-state">{w.staleTemp}</p>}
@@ -95,7 +98,7 @@ function WarmView({ home, error, loading, refresh }: { home: HomeResponse; error
         {level && <p className="wm-note wm-est">{w.thermalNow(oj.dash.thermal.levels[level] ?? '')}<br/>{prediction.kind === 'sample' ? w.estSample : prediction.kind === 'model' ? w.estModel : w.estServer}{updated ? ` · ${w.updated(updated)}` : ''}</p>}
       </section> : !holding && <p className="wm-state">{w.noForecast}</p>}
 
-      {mode === 'saving' && local.savingGoalWon !== null && home.mode === 'demo' && (() => { const pct = Math.round(SAMPLE_EXPECTED_WON / local.savingGoalWon * 100); return <section className="wm-sec" aria-label="이번 달 목표">
+      {mode === 'saving' && !alert && local.savingGoalWon !== null && home.mode === 'demo' && (() => { const pct = Math.round(SAMPLE_EXPECTED_WON / local.savingGoalWon * 100); return <section className="wm-sec" aria-label="이번 달 목표">
         <p className="wm-goal-bar__row"><span>이번 달 목표 {won(local.savingGoalWon)} · 예상 {won(SAMPLE_EXPECTED_WON)}<span className="wm-tag">예시</span></span><b>{pct}%</b></p>
         <div className="wm-progress" style={{ height: 6, borderRadius: 3, background: '#dde8d0', overflow: 'hidden' }} role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100, pct)} aria-label="이번 달 목표 대비 예상 요금(예시)"><i style={{ display: 'block', height: '100%', borderRadius: 3, background: '#a9bf92', width: `${Math.min(100, pct)}%` }}/></div>
       </section>; })()}
