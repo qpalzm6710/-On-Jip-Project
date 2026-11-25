@@ -35,11 +35,14 @@ function Preview() {
   const [scene, setScene] = useState('ventilate_ok');
   const go = (path: string) => { setStart(path); setEpoch(e => e + 1); };
   const fromStart = () => { clearLocal(); go('/start'); };
-  const toHome = () => { writeLocal({ consentVersion: CONSENT_VERSION, consentAt: new Date().toISOString(), notify: 'no', useMode: 'comfort' }); go('/home'); };
+  // 가입 흐름을 거치지 않고 바로 볼 때는 모의 가구를 먼저 만들어 둔다(가입한 뒤에는 가구가 없는 상태일 수 있다).
+  const ensureHousehold = async () => { try { await api('/api/v1/households/current'); } catch { try { await api('/api/v1/households', 'POST', { housing_type: 'apartment', has_cooling: 'yes' }); } catch { /* 모의 자료 실패는 화면에서 보인다 */ } } };
+  const toHome = async () => { await ensureHousehold(); writeLocal({ consentVersion: CONSENT_VERSION, consentAt: new Date().toISOString(), notify: 'no', useMode: 'comfort' }); go('/home'); };
   async function pick(id: string) {
     setScene(id);
+    await ensureHousehold();
     try { await api('/api/v1/demo/scenario', 'PUT', { scenario: id }); } catch { /* 모의 자료 실패는 화면에서 보인다 */ }
-    toHome();
+    void toHome();
   }
   return <>
     <header className="pv-bar">

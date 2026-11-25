@@ -127,8 +127,11 @@ export async function mockRequest(path: string, method: string, body?: unknown):
     return structuredClone(mockPrefs);
   }
   if (route.includes('/preferences/vent-suggestion/dismiss')) return undefined;
+  // 화면 확인용 건물 찾기(실제 건물 자료가 아니다)
+  if (route.endsWith('/buildings/dongs')) return { dongs: ['행궁동', '정자동'] };
+  if (route.endsWith('/buildings/search')) return { items: [{ building_id: 'mock-building-1', dong: url.searchParams.get('dong') ?? '행궁동', name: `${url.searchParams.get('q') ?? ''} 아파트(예시)`, floors: 15, height_m: 45, approval_year: 2008 }] };
   if (route.endsWith('/consent-document')) return structuredClone(mockConsentDocument);
-  if (route.endsWith('/accounts') && method === 'POST') { const b = body as { login_id: string }; mockAccount = { login_id: b.login_id, has_household: householdExists, email_masked: null, consents: [] }; return structuredClone(mockAccount); }
+  if (route.endsWith('/accounts') && method === 'POST') { const b = body as { login_id: string }; householdExists = false; mockAccount = { login_id: b.login_id, has_household: false, email_masked: null, consents: [] }; return structuredClone(mockAccount); }
   if (route.endsWith('/login') && method === 'POST') { mockAccount = mockAccount ?? { login_id: (body as { login_id: string }).login_id, has_household: householdExists, email_masked: null, consents: [] }; return structuredClone(mockAccount); }
   if (route.endsWith('/account') && method === 'GET') { if (!mockAccount) throw new ApiError(401, 'AUTH_REQUIRED', '로그인이 필요해요.'); return structuredClone({ ...mockAccount, has_household: householdExists }); }
   if (route.endsWith('/consents') && method === 'POST') { const b = body as ConsentIn; const c: ConsentOut = { kind: b.kind, version: b.version, agreed: b.agreed, created_at: stamp() }; mockAccount = mockAccount ?? { login_id: 'mock', has_household: householdExists, email_masked: null, consents: [] }; mockAccount.consents = [...mockAccount.consents.filter(x => x.kind !== b.kind), c]; return c; }
@@ -174,9 +177,6 @@ export async function mockRequest(path: string, method: string, body?: unknown):
   if (route.endsWith('/benefits')) return structuredClone(mockBenefits);
   // [D-038] 모의 서버에는 건물 자료가 없다.
   if (route.endsWith('/sunlight')) return { status: 'not_available' } satisfies SunlightOut;
-  // 화면 확인용 건물 찾기(실제 건물 자료가 아니다)
-  if (route.endsWith('/buildings/dongs')) return { dongs: ['행궁동', '정자동'] };
-  if (route.endsWith('/buildings/search')) return { items: [{ building_id: 'mock-building-1', dong: url.searchParams.get('dong') ?? '행궁동', name: `${url.searchParams.get('q') ?? ''} 아파트(예시)`, floors: 15, height_m: 45, approval_year: 2008 }] };
   if (route.endsWith('/buildings/lookup')) throw new ApiError(404, 'NOT_FOUND', '건물 자료가 없는 지역이에요.');
   if (route.includes('/living-cards/') && method === 'POST') { const code = route.split('/').at(-2)!; return { code, already_done: false } as LivingCardDoneOut; }
   // [D-031] 모의 서버는 알림을 보내지 않는다. 화면 확인용으로 '준비 중' 상태만 돌려준다.

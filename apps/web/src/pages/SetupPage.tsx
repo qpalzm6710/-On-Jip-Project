@@ -16,6 +16,7 @@ import { DongPicker } from '../components/DongPicker';
 import type { BuildingOut, HeatingType, HouseholdIn, HouseholdOut, HousingType, MetaOut, RegionOut, WindowDirection, YesNoUnknown } from '../contracts';
 import { ko } from '../copy/ko';
 import { oj } from '../onjip/copy';
+import { ERAS, eraLabel, eraOf, type EraCode } from '../onjip/era';
 import { readLocal, writeLocal, type BuiltBand, type CoolingKind, type TopFloor, type WindowType } from '../onjip/store';
 
 export type SetupKey = 'dong' | 'housing' | 'built' | 'floor' | 'window' | 'cooling' | 'heating' | 'electricity' | 'summary';
@@ -27,7 +28,7 @@ const YEAR_MIN = 1950;
 
 type Form = {
   dong: RegionOut | 'unknown' | null; housing: HousingType | null;
-  year: string; yearUnknown: boolean; building: BuildingOut | null; buildingId: string | null;
+  year: string; yearUnknown: boolean; eraPick: EraCode | null; building: BuildingOut | null; buildingId: string | null;
   floor: string; top: TopFloor | null;
   direction: WindowDirection | null; windowType: WindowType | null;
   cooling: YesNoUnknown | null; coolingKind: CoolingKind | null; heating: HeatingType | null; electricity: YesNoUnknown | null;
@@ -50,7 +51,7 @@ export function SetupPage({ meta, onError }: { meta: MetaOut; onError: (e: unkno
   const local = readLocal();
   const t = oj.house;
   const [form, setForm] = useState<Form>({
-    dong: null, housing: null, year: local.builtYear ? String(local.builtYear) : '', yearUnknown: local.builtBand === 'unknown', building: null, buildingId: null,
+    dong: null, housing: null, year: local.builtYear ? String(local.builtYear) : '', yearUnknown: local.builtBand === 'unknown', eraPick: local.builtYear ? null : local.eraCode, building: null, buildingId: null,
     floor: '', top: local.topFloor, direction: null, windowType: local.windowType, cooling: null, coolingKind: local.coolingKind, heating: null, electricity: null,
   });
   const [loaded, setLoaded] = useState(!editing);
@@ -81,7 +82,8 @@ export function SetupPage({ meta, onError }: { meta: MetaOut; onError: (e: unkno
   /** 이 기기에만 저장하는 값을 쓴다(서버 필드 없음). */
   function saveLocal() {
     const year = form.yearUnknown ? null : yearNum(form.year);
-    writeLocal({ builtYear: year, builtBand: form.yearUnknown ? 'unknown' : year ? bandOf(year) : readLocal().builtBand, topFloor: form.top, windowType: form.windowType, coolingKind: form.cooling === 'yes' ? form.coolingKind : null });
+    const era: EraCode | null = year ? eraOf(year) : form.yearUnknown ? null : form.eraPick; // 모르면 연도도 구간도 지어내지 않는다
+    writeLocal({ builtYear: year, eraCode: era, builtBand: form.yearUnknown ? 'unknown' : year ? bandOf(year) : readLocal().builtBand, topFloor: form.top, windowType: form.windowType, coolingKind: form.cooling === 'yes' ? form.coolingKind : null });
   }
   function serverFields(): HouseholdIn {
     return {
@@ -111,7 +113,8 @@ export function SetupPage({ meta, onError }: { meta: MetaOut; onError: (e: unkno
     finally { setBusy(false); }
   }
 
-  const yearLabel = form.yearUnknown ? ko.setup.unknown : yearNum(form.year) ? `${yearNum(form.year)}년` : t.notEntered;
+  const eraNow: EraCode | null = yearNum(form.year) ? eraOf(yearNum(form.year)!) : form.yearUnknown ? null : form.eraPick;
+  const yearLabel = form.yearUnknown ? ko.setup.unknown : yearNum(form.year) ? `${yearNum(form.year)}년 · ${eraLabel(eraNow!)} (${eraNow})` : eraNow ? `${eraLabel(eraNow)} (${eraNow}) · 연도 미입력` : t.notEntered;
   const predictReady = form.housing === 'apartment' && !!form.buildingId && floorNum(form.floor) !== null && !!form.direction;
   const rows: { k: SetupKey; label: string; value: string; where: 'server' | 'device' }[] = [
     { k: 'dong', label: ko.settings.dong, value: form.dong && form.dong !== 'unknown' ? form.dong.label : ko.setup.unknown, where: 'server' },
@@ -149,16 +152,21 @@ export function SetupPage({ meta, onError }: { meta: MetaOut; onError: (e: unkno
         {key === 'built' && <div className="stack-lg">
           <div className="hs-field">
             <label htmlFor="hs-year" className="type-body-medium">{t.yearLabel}</label>
-            <div className="ms-input"><input id="hs-year" type="number" inputMode="numeric" min={YEAR_MIN} max={new Date().getFullYear()} placeholder="예: 2005" value={form.yearUnknown ? '' : form.year} disabled={busy || form.yearUnknown}
-              onChange={e => setForm({ ...form, year: e.target.value, yearUnknown: false })}/><span aria-hidden="true">{t.yearUnit}</span></div>
+            <div className="ms-input"><input id="hs-year" type="number" inputMode="numeric" min={YEAR_MIN} max={new Date().getFullYear()} placeholder="예: 2015" value={form.yearUnknown ? '' : form.year} disabled={busy || form.yearUnknown}
+              onChange={e => setForm({ ...form, year: e.target.value, yearUnknown: false, eraPick: null })}/><span aria-hidden="true">{t.yearUnit}</span></div>
             {!yearOk && <p role="alert" className="status-error">{t.yearInvalid(YEAR_MIN, new Date().getFullYear())}</p>}
-            <label className="ms-radio"><input type="checkbox" checked={form.yearUnknown} disabled={busy} onChange={e => setForm({ ...form, yearUnknown: e.target.checked, year: e.target.checked ? '' : form.year })}/><span>{ko.setup.unknown}</span></label>
+            <label className="ms-radio"><input type="checkbox" checked={form.yearUnknown} disabled={busy} onChange={e => setForm({ ...form, yearUnknown: e.target.checked, year: e.target.checked ? '' : form.year, eraPick: e.target.checked ? null : form.eraPick })}/><span>{ko.setup.unknown}</span></label>
           </div>
+          <p className="hs-era" aria-live="polite" data-set={eraNow ? 'yes' : 'no'}>{yearNum(form.year) ? t.eraNow(yearNum(form.year)!, eraLabel(eraNow!), eraNow!) : form.yearUnknown ? t.eraUnknown : form.eraPick ? t.eraPicked(eraLabel(form.eraPick), form.eraPick) : t.eraNone}</p>
+          <div className="stack compact"><p id="hs-era" className="type-body-medium">{t.eraPickLabel}</p>
+            <ChipGroup labelledBy="hs-era" value={eraNow} onSelect={v => setForm({ ...form, eraPick: v, year: '', yearUnknown: false })} selectOnArrow={false} disabled={busy || !!yearNum(form.year) || form.yearUnknown} options={ERAS.map(e => ({ value: e.code, label: e.label }))}/>
+            {!!yearNum(form.year) && <p className="type-caption text-sub">{t.eraPickLocked}</p>}</div>
           <details className="acc__item" open={!!form.buildingId}><summary className="type-body-medium">{t.findBuilding}</summary>
             <p className="type-caption text-sub">{t.findBuildingLead}</p>
-            <BuildingFinder value={form.buildingId} current={form.building} onChange={b => setForm({ ...form, building: b, buildingId: b?.building_id ?? null, ...(b?.approval_year ? { year: String(b.approval_year), yearUnknown: false } : {}) })} onError={onError} disabled={busy}/>
+            <BuildingFinder value={form.buildingId} current={form.building} onChange={b => setForm({ ...form, building: b, buildingId: b?.building_id ?? null, ...(b?.approval_year ? { year: String(b.approval_year), yearUnknown: false, eraPick: null } : {}) })} onError={onError} disabled={busy}/>
           </details>
           <p className="type-caption text-sub">{t.builtNote}</p>
+          <p className="type-caption text-sub">{t.builtCaveat}</p>
         </div>}
         {key === 'floor' && <div className="stack-lg">
           <div className="hs-field">

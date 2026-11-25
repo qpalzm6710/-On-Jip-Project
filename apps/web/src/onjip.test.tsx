@@ -422,7 +422,7 @@ describe('주거 정보 입력', () => {
     fireEvent.click(screen.getByRole('button', { name: '다음' }));
     // 요약
     expect(await screen.findByRole('heading', { name: oj.house.summary.title })).toBeInTheDocument();
-    expect(screen.getByText('2008년')).toBeInTheDocument(); expect(screen.getByText('7층')).toBeInTheDocument(); expect(screen.getByText('남향')).toBeInTheDocument();
+    expect(screen.getByText('2008년 · 2001~2009년 (C)')).toBeInTheDocument(); expect(screen.getByText('7층')).toBeInTheDocument(); expect(screen.getByText('남향')).toBeInTheDocument();
     expect(screen.getAllByText(oj.house.whereServer).length).toBeGreaterThan(3);
     expect(screen.getAllByText(oj.house.whereDevice).length).toBeGreaterThanOrEqual(4); // 준공연도·최상층·창문 유형·에어컨 유형
     expect(screen.getByText(oj.house.predictNot)).toBeInTheDocument(); // 건물을 연결하지 않아서 예측에 쓰이지 않는다고 알린다
@@ -438,7 +438,7 @@ describe('주거 정보 입력', () => {
     const post = fetcher.mock.calls.find(([, i]) => i?.method === 'POST')!;
     // 서버에는 서버 필드만 간다(준공연도·최상층·창문 유형·에어컨 유형은 보내지 않는다). 목표 금액은 모드 선택 때 따로 저장한다.
     expect(JSON.parse(post[1]!.body as string)).toEqual({ dong_code: null, housing_type: 'apartment', has_cooling: 'yes', heating_type: 'district', pays_electricity_separately: 'yes', floor: 7, window_direction: 'S', building_id: null });
-    expect(readLocal()).toMatchObject({ builtYear: 2008, builtBand: '2000s', topFloor: 'no', windowType: 'double', coolingKind: 'wall' });
+    expect(readLocal()).toMatchObject({ builtYear: 2008, eraCode: 'C', builtBand: '2000s', topFloor: 'no', windowType: 'double', coolingKind: 'wall' });
   });
   it('주거 형태는 서버가 받는 종류를 모두 고를 수 있고, 냉방기기 문항은 건너뛸 수 없으며, 모르는 정보는 건너뛰어도 저장된다', async () => {
     clearLocal(); writeLocal({ consentVersion: 'draft-2', consentAt: '2026-11-20T00:00:00Z' }); const fetcher = fake();
@@ -458,6 +458,58 @@ describe('주거 정보 입력', () => {
     await waitFor(() => expect(fetcher.mock.calls.some(([p, i]) => p === '/api/v1/households' && i?.method === 'POST')).toBe(true));
     const post = fetcher.mock.calls.find(([, i]) => i?.method === 'POST')!;
     expect(JSON.parse(post[1]!.body as string)).toMatchObject({ housing_type: 'officetel', has_cooling: 'unknown', floor: null, window_direction: null, building_id: null });
+  });
+  const gotoBuilt = async () => {
+    clearLocal(); writeLocal({ consentVersion: 'draft-2', consentAt: '2026-11-20T00:00:00Z' }); fake();
+    render(<MemoryRouter initialEntries={['/setup']}><App/></MemoryRouter>);
+    fireEvent.click(await screen.findByLabelText(/^잘 모르겠어요/));
+    fireEvent.click(screen.getByRole('button', { name: '다음' }));
+    fireEvent.click(await screen.findByLabelText('아파트'));
+    fireEvent.click(screen.getByRole('button', { name: '다음' }));
+    await screen.findByRole('heading', { name: oj.house.built.title });
+  };
+  const finishFromBuilt = async () => { // 준공연도 이후 단계를 건너뛰고 요약에서 저장
+    fireEvent.click(screen.getByRole('button', { name: '다음' }));
+    fireEvent.click(await screen.findByRole('button', { name: oj.setup.skip })); // 거주 층
+    fireEvent.click(await screen.findByRole('button', { name: oj.setup.skip })); // 창문
+    fireEvent.click(await screen.findByLabelText(ko.options.has_cooling.unknown));
+    await goToSummary();
+    fireEvent.click(await screen.findByRole('button', { name: oj.house.saveAll }));
+  };
+  it('준공연도: 제목·안내 문구가 있고, 2015를 넣으면 연식 구간 2010~2017년(era_code D)으로 분류해 보여 주고 원본 연도와 구간을 따로 저장한다', async () => {
+    await gotoBuilt();
+    expect(screen.getByText(oj.house.built.lead)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: '우리 집은 언제 지어졌나요?' })).toBeInTheDocument();
+    expect(screen.getByText(oj.house.eraNone)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(oj.house.yearLabel), { target: { value: '2015' } });
+    expect(screen.getByText(oj.house.eraNow(2015, '2010~2017년', 'D'))).toBeInTheDocument();
+    expect(screen.getByText(oj.house.builtCaveat)).toBeInTheDocument(); // 구간만으로 단열 성능을 단정하지 않는다
+    await finishFromBuilt();
+    await waitFor(() => expect(readLocal()).toMatchObject({ builtYear: 2015, eraCode: 'D' }));
+  });
+  it('준공연도: 경계 연도(1990·1991·2018)도 서버 모델의 구간과 같게 나뉜다', async () => {
+    await gotoBuilt();
+    const label = (y: number) => { fireEvent.change(screen.getByLabelText(oj.house.yearLabel), { target: { value: String(y) } }); return document.querySelector('.hs-era')!.textContent; };
+    expect(label(1990)).toContain('era_code A');
+    expect(label(1991)).toContain('era_code B');
+    expect(label(2018)).toContain('era_code E');
+  });
+  it('준공연도: 연도는 모르고 구간만 고르면 연도를 지어내지 않고 구간만 저장한다', async () => {
+    await gotoBuilt();
+    fireEvent.click(screen.getByRole('radio', { name: '2001~2009년' }));
+    expect(screen.getByText(oj.house.eraPicked('2001~2009년', 'C'))).toBeInTheDocument();
+    await finishFromBuilt();
+    await waitFor(() => expect(readLocal().eraCode).toBe('C'));
+    expect(readLocal().builtYear).toBeNull(); // 입력하지 않은 연도는 비워 둔다
+  });
+  it('준공연도: 잘 모르겠어요를 고르면 연도도 구간도 임의로 채우지 않고, 구간 칩은 잠긴다', async () => {
+    await gotoBuilt();
+    fireEvent.click(screen.getByLabelText(ko.setup.unknown));
+    expect(screen.getByText(oj.house.eraUnknown)).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: '2010~2017년' })).toBeDisabled();
+    await finishFromBuilt();
+    await waitFor(() => expect(readLocal().builtBand).toBe('unknown'));
+    expect(readLocal()).toMatchObject({ builtYear: null, eraCode: null });
   });
 });
 

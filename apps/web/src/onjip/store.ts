@@ -1,6 +1,7 @@
 // 이 기기(브라우저)에만 저장하는 온집 화면 상태: 개인정보 동의·알림 수신 선택·서버에 아직 필드가 없는 주거 정보.
 // 동의·알림 선택은 서버에도 기록한다(POST /api/v1/consents, D-050). 여기 값은 화면 전환을 빠르게 하려는 사본이다.
 // localStorage는 막혀 있을 수 있으므로 모든 읽기·쓰기를 try/catch로 감싸고, 실패하면 메모리 값만 쓴다.
+import type { EraCode } from './era';
 import type { InfoKey } from './info';
 // 동의 문서와 그 버전은 서버가 준다(GET /api/v1/consent-document, D-060). 이 값은 시험과 표시용 기본값이다.
 export const CONSENT_VERSION = 'draft-2';
@@ -22,6 +23,7 @@ export type OnjipLocal = {
   notifyAt: string | null;
   builtBand: BuiltBand | null; // 서버에 필드 없음(건축연도)
   floorBand: FloorBand | null; // 서버 floor는 숫자라 구간을 임의 숫자로 바꾸지 않는다
+  eraCode: EraCode | null; // 연식 구간(A~E). 입력한 준공연도에서 나눈 것이거나, 연도는 모르고 구간만 고른 값. 모르면 null
   builtYear: number | null; // 준공연도(입력). 서버 필드 없음 — 예측에는 건물을 찾아 연결해야(서버가 건물의 사용승인연도를 읽는다) 쓰인다
   topFloor: TopFloor | null; // 최상층 여부(입력). 서버 필드 없음 — 서버는 건물 층수로 직접 계산한다
   windowType: WindowType | null; // 창문 유형. 서버 필드 없음
@@ -36,7 +38,7 @@ export type OnjipLocal = {
   interests: InfoKey[] | null; // 관심 정보. null = 아직 고르지 않음, [] = 건너뜀
 };
 const KEY = 'onjip.local.v1';
-const empty: OnjipLocal = { consentVersion: null, consentAt: null, notify: null, notifyAt: null, builtBand: null, floorBand: null, builtYear: null, topFloor: null, windowType: null, coolingKind: null, useMode: null, savingGoalWon: null, goalMonth: null, goalHistory: {}, resetSkipMonth: null, goalKind: null, lastMonthBillWon: null, interests: null };
+const empty: OnjipLocal = { consentVersion: null, consentAt: null, notify: null, notifyAt: null, builtBand: null, floorBand: null, eraCode: null, builtYear: null, topFloor: null, windowType: null, coolingKind: null, useMode: null, savingGoalWon: null, goalMonth: null, goalHistory: {}, resetSkipMonth: null, goalKind: null, lastMonthBillWon: null, interests: null };
 let memory: OnjipLocal = empty;
 
 export function readLocal(): OnjipLocal {

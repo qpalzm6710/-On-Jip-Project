@@ -12,6 +12,7 @@ import { ko } from '../copy/ko';
 import { koreanDate, regionLabel } from '../format';
 import { oc } from '../onjip/connect-copy';
 import { oj } from '../onjip/copy';
+import { eraLabel } from '../onjip/era';
 import { modeOf, won } from '../onjip/Goal';
 import { setTheme, THEMES, type Theme } from '../onjip/theme';
 import { hasConsent, type OnjipLocal } from '../onjip/store';
@@ -56,7 +57,7 @@ export function MyView(p: MyProps) {
     <Section id="my-home" title={t.home}>
       <li><ListRow label={ko.settings.dong} value={h.region ? regionLabel(h.region) : unknown} to="/setup?edit=1&k=dong"/></li>
       <li><ListRow label={ko.settings.housing} value={ko.options.housing_type[h.housing_type]} to="/setup?edit=1&k=housing"/></li>
-      <li><ListRow label={oj.settingsExtra.built} value={`${l.builtYear ? `${l.builtYear}년` : l.builtBand ? oj.setup.built[l.builtBand] : unknown} · ${oj.settingsExtra.deviceOnly}`} to="/setup?edit=1&k=built"/></li>
+      <li><ListRow label={oj.settingsExtra.built} value={`${l.builtYear ? `${l.builtYear}년${l.eraCode ? ` · ${eraLabel(l.eraCode)}(${l.eraCode})` : ''}` : l.eraCode ? `${eraLabel(l.eraCode)}(${l.eraCode}) · 연도 미입력` : l.builtBand ? oj.setup.built[l.builtBand] : unknown} · ${oj.settingsExtra.deviceOnly}`} to="/setup?edit=1&k=built"/></li>
       <li><ListRow label={t.floor} value={ko.sunlight.summary(h.floor ?? null, null) === '정보 필요' ? `${l.floorBand ? oj.setup.floor[l.floorBand] : unknown} · ${oj.settingsExtra.deviceOnly}` : ko.sunlight.summary(h.floor ?? null, null)} onClick={p.onSunlight} aria-haspopup="dialog"/></li>
       <li><ListRow label={t.top} value={`${l.topFloor ? oj.house.top[l.topFloor] : unknown} · ${oj.settingsExtra.deviceOnly}`} to="/setup?edit=1&k=floor"/></li>
       <li><ListRow label={t.windowDir} value={h.window_direction ? `${ko.sunlight.directions[h.window_direction]}향` : unknown} onClick={p.onSunlight} aria-haspopup="dialog"/></li>
