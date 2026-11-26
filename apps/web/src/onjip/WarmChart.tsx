@@ -16,7 +16,7 @@ function smooth(p: Pt[]): string {
   }
   return d;
 }
-const hourNum = (iso: string) => clockShort(iso)?.match(/\d+/)?.[0] ?? '';
+const hourNum = (iso: string) => { const n = clockShort(iso)?.match(/\d+/)?.[0]; return n ? `${n}시` : ''; };
 
 export function WarmChart({ hours, hot, label, hotLabel }: { hours: ForecastHourOut[]; hot: ForecastHourOut | null; label: string; hotLabel?: string }) {
   if (hours.length < 2) return null;

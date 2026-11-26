@@ -17,7 +17,7 @@ import { useHome } from '../onjip/useHome';
 
 const MAX_BARS = 10;
 /** "오후 3시" → "3". 오전/오후 글자는 막대가 많을 때 좁은 화면에서 겹치므로 줄이고, 맨 위 제목 아래 날짜 기준은 위 칸에 있다. */
-const hourNum = (t: string | null) => t?.match(/\d+/)?.[0] ?? '';
+const hourNum = (t: string | null) => { const n = t?.match(/\d+/)?.[0]; return n ? `${n}시` : ''; };
 
 export function HourlyPage({ meta, onError }: { meta: MetaOut; onError: (e: unknown) => void }) {
   const d = oj.dash;
