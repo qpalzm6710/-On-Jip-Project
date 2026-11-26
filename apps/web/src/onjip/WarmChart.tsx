@@ -1,7 +1,7 @@
 // 홈의 '오늘의 기온 흐름' 그래프. 서버 예보(forecast.quality === 'valid')의 시간별 기온만 선으로 그린다.
 // 높이는 오늘 값들 사이의 상대 비교일 뿐이고 기준선이나 새 숫자를 만들지 않는다. 가장 더운 시간에 점을 찍는다.
 import type { ForecastHourOut } from '../contracts';
-import { clockShort } from '../format';
+import { clockShort, halfOf } from '../format';
 
 const W = 320, H = 96, PAD_X = 6, TOP = 12, BOTTOM = 10;
 type Pt = { x: number; y: number };
@@ -39,6 +39,6 @@ export function WarmChart({ hours, hot, label, hotLabel }: { hours: ForecastHour
         {hotLabel && <text x={m.x} y={m.y + 17} textAnchor={m.x < 50 ? 'start' : m.x > W - 50 ? 'end' : 'middle'} className="wm-chart__tx" fill="#d9534f" fontSize={9}>{hotLabel}</text>}
       </>}
     </svg>
-    <ol className="wm-chart__x" aria-hidden="true">{hours.map((h, i) => <li key={h.valid_at} className={i === hi_i ? 'is-on' : undefined}>{i % 2 === 0 || i === hi_i ? hourNum(h.valid_at) : ''}</li>)}</ol>
+    <ol className="wm-chart__x" aria-hidden="true">{hours.map((h, i) => { const shown = (k: number) => k % 2 === 0 || k === hi_i; let prev = i - 1; while (prev >= 0 && !shown(prev)) prev--; return <li key={h.valid_at} className={i === hi_i ? 'is-on' : undefined}>{shown(i) ? `${prev < 0 || halfOf(hours[prev]!.valid_at) !== halfOf(h.valid_at) ? `${halfOf(h.valid_at)} ` : ''}${hourNum(h.valid_at)}` : ''}</li>; })}</ol>
   </figure>;
 }

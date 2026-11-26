@@ -208,3 +208,44 @@ html[data-skin='mono'][data-weather='night'] .dash-card__link, html[data-skin='m
 /* 환기 멘트는 파란 계열(시원한 바람) */
 html[data-skin='mono'] .wm-sumsum__bubble--window { border-color: #7fb2e0; color: #2f6f9a; box-shadow: 0 6px 16px rgb(79 140 200 / 0.28); }
 html[data-skin='mono'] .wm-sumsum__bubble--window::after { border-color: #7fb2e0; }
+html[data-skin='mono'] .bars__x li, html[data-skin='mono'] .wm-chart__x li { white-space: nowrap; }
+
+/* 마이: 큰 묶음만 보이고 누르면 자세한 항목이 펼쳐진다 */
+html[data-skin='mono'] .my-sec { margin-top: 12px; }
+html[data-skin='mono'] .my-sec__title { margin: 0; }
+html[data-skin='mono'] .my-sec__head { display: flex; align-items: center; gap: 10px; width: 100%; padding: 16px 4px; border: 0; background: none; color: var(--mn-accent); font: 700 1rem/1.4 var(--v3-font); text-align: left; cursor: pointer; }
+html[data-skin='mono'] .my-sec__name { flex: 0 0 auto; }
+html[data-skin='mono'] .my-sec__sum { flex: 1 1 auto; min-width: 0; margin-left: 4px; color: var(--mn-muted); font-weight: 400; font-size: 0.8125rem; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html[data-skin='mono'] .my-sec__chev { flex: 0 0 auto; color: var(--mn-muted); transition: transform 0.2s ease; }
+html[data-skin='mono'] .my-sec.is-open .my-sec__chev { transform: rotate(90deg); }
+html[data-skin='mono'] .my-sec__body { padding-bottom: 8px; border-top: 1px solid var(--mn-line); }
+html[data-skin='mono'] .my-sec__body[hidden] { display: none; }
+html[data-skin='mono'] .my-sec__sum::before { content: attr(data-sum); }
+
+/* 가입: 만 14세 이상 확인 */
+.acc-age { display: flex; align-items: center; gap: 10px; margin-top: 12px; font: 600 0.9375rem/1.4 var(--v3-font); cursor: pointer; }
+.acc-age input { width: 22px; height: 22px; accent-color: #91aa7c; flex: 0 0 auto; }
+
+/* 야간: 입력칸(아이디·비밀번호·이메일·금액 등)을 어두운 칸에 밝은 글씨로 */
+html[data-skin='mono'][data-weather='night'] input:not([type='checkbox']):not([type='radio']):not([type='range']), html[data-skin='mono'][data-weather='night'] textarea, html[data-skin='mono'][data-weather='night'] select { background: rgb(255 255 255 / 0.08); color: var(--mn-accent); border: 1px solid rgb(255 255 255 / 0.18); caret-color: var(--mn-sage); }
+html[data-skin='mono'][data-weather='night'] input::placeholder, html[data-skin='mono'][data-weather='night'] textarea::placeholder { color: var(--mn-muted); opacity: 0.8; }
+html[data-skin='mono'][data-weather='night'] input:not([type='checkbox']):not([type='radio']):focus { outline: 2px solid var(--mn-sage); outline-offset: 1px; }
+html[data-skin='mono'][data-weather='night'] .gl-field__row, html[data-skin='mono'][data-weather='night'] .ms-input { background: transparent; }
+html[data-skin='mono'][data-weather='night'] .gl-field__label, html[data-skin='mono'][data-weather='night'] .acc-age { color: var(--mn-accent); }
+html[data-skin='mono'][data-weather='night'] .ms-input { background: rgb(255 255 255 / 0.08); border: 1px solid rgb(255 255 255 / 0.18); }
+html[data-skin='mono'][data-weather='night'] .ms-input input { background: transparent; border: 0; outline: 0; }
+html[data-skin='mono'][data-weather='night'] .ms-input span { color: var(--mn-muted); }
+
+/* 야간: 눌러서 고르는 것들(선택 칩·분할 버튼·고르기 카드·토글·확인 버튼)의 선택 상태가 흰 글씨+밝은 배경이라 안 보이던 문제.
+   선택 배경은 세이지, 그 위 글씨는 어두운 색으로 맞춘다. */
+html[data-skin='mono'][data-weather='night'] { --v3-action-primary: #a9c496; --v3-text-on-dark: #14201a; --v3-line-strong: rgb(255 255 255 / 0.22); }
+html[data-skin='mono'][data-weather='night'] .pick.is-on, html[data-skin='mono'][data-weather='night'] .oj-seg button.is-on, html[data-skin='mono'][data-weather='night'] .oj-seg button[aria-pressed='true'], html[data-skin='mono'][data-weather='night'] .gl-toggle button[aria-pressed='true'], html[data-skin='mono'][data-weather='night'] .segmented button[aria-pressed='true'] { background: #a9c496; color: #14201a; }
+html[data-skin='mono'][data-weather='night'] .pick.is-on *, html[data-skin='mono'][data-weather='night'] .oj-seg button.is-on * { color: inherit; }
+html[data-skin='mono'][data-weather='night'] .pick.is-on .pick__check { background: #14201a; border-color: #14201a; color: #a9c496; }
+/* 흰색이 박혀 있던 카드·칸 */
+html[data-skin='mono'][data-weather='night'] .gl-meter, html[data-skin='mono'][data-weather='night'] .hc, html[data-skin='mono'][data-weather='night'] .rp-nums li { background: var(--mn-card); color: var(--mn-accent); border: 1px solid var(--mn-line); box-shadow: 0 10px 30px var(--mn-shadow); }
+html[data-skin='mono'][data-weather='night'] .gl-meter__bar { background: var(--mn-track); }
+html[data-skin='mono'][data-weather='night'] .gl-tag--input { background: rgb(169 196 150 / 0.22); color: #bcd5aa; }
+html[data-skin='mono'][data-weather='night'] .gl-tag--estimate { background: rgb(233 161 127 / 0.2); color: #f2b894; }
+html[data-skin='mono'][data-weather='night'] .gl-tag--pending { background: rgb(255 255 255 / 0.08); color: var(--mn-muted); border-color: rgb(255 255 255 / 0.25); }
+html[data-skin='mono'][data-weather='night'] .gl-tag--server { background: rgb(127 160 230 / 0.2); color: #b6caf4; }

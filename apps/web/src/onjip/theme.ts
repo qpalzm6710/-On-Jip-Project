@@ -19,6 +19,8 @@ function apply(t: Theme) {
   const el = document.documentElement;
   el.dataset.theme = t === 'mono' ? 'warm' : t; // mono 는 warm 화면 구성 위에 스킨만 더한다
   if (t === 'mono') el.dataset.skin = 'mono'; else delete el.dataset.skin;
+  // 홈 응답이 오기 전(시작·가입·로그인 화면)에도 밤이면 야간 스킨. 홈 응답이 오면 날씨 스킨(weather.ts)이 이어받는다.
+  if (!el.dataset.weather) { const h = new Date().getHours(); el.dataset.weather = h >= 20 || h < 6 ? 'night' : 'clear'; }
 }
 export function setTheme(t: Theme) {
   memory = t;

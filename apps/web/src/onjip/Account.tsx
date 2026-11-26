@@ -20,6 +20,7 @@ function Field({ label, hint, ...input }: { label: string; hint?: string } & Rea
 export function AccountStep({ onSignedIn }: { onSignedIn: (account: AccountOut) => void }) {
   const t = oc.account;
   const [view, setView] = useState<View>('signup');
+  const [age14, setAge14] = useState(false); // 만 14세 이상 확인. 화면에서만 확인하고 서버에는 아직 기록하지 않는다(서버 연동 필요)
   const [loginId, setLoginId] = useState('');
   const [password, setPassword] = useState('');
   const [email, setEmail] = useState('');
@@ -43,7 +44,7 @@ export function AccountStep({ onSignedIn }: { onSignedIn: (account: AccountOut) 
   if (view === 'reset') return <ResetForm initialId={loginId} onDone={message => { setNotice(message); setPassword(''); setView('login'); }} onBack={() => setView('login')}/>;
 
   const signup = view === 'signup';
-  const ready = loginId.trim().length >= 4 && password.length >= (signup ? 8 : 1) && (!signup || email.includes('@'));
+  const ready = loginId.trim().length >= 4 && password.length >= (signup ? 8 : 1) && (!signup || (email.includes('@') && age14));
   return <main id="main" tabIndex={-1} className="setup__main">
     <div className="page-title"><h1 className="type-title">{signup ? t.signupTitle : t.loginTitle}</h1><p className="type-body text-sub">{t.lead}</p></div>
     <div className="tabs" role="radiogroup" aria-label={t.lead}>
@@ -55,10 +56,12 @@ export function AccountStep({ onSignedIn }: { onSignedIn: (account: AccountOut) 
       <Field label={t.loginId} hint={signup ? t.loginIdHint : undefined} type="text" autoComplete="username" autoCapitalize="none" spellCheck={false} maxLength={20} value={loginId} onChange={e => setLoginId(e.target.value.toLowerCase().replace(/s/g, ''))} disabled={busy}/>
       <Field label={t.password} hint={signup ? t.passwordHint : undefined} type="password" autoComplete={signup ? 'new-password' : 'current-password'} maxLength={72} value={password} onChange={e => setPassword(e.target.value)} disabled={busy}/>
       {signup && <Field label={t.email} hint={t.emailHint} type="email" autoComplete="email" inputMode="email" maxLength={254} value={email} onChange={e => setEmail(e.target.value)} disabled={busy}/>}
+      {signup && <label className="acc-age"><input type="checkbox" checked={age14} onChange={e => setAge14(e.target.checked)} disabled={busy}/><span>{t.age14}</span></label>}
+      {signup && <p className="gl-hint">{t.age14Hint}</p>}
       {error && <p role="alert" className="status-error">{error}</p>}
       <div className="stack">
         {signup && !ready && <ul className="acc-need" aria-label={t.needTitle}>
-          <li data-ok={loginId.trim().length >= 4}>{t.needId}</li><li data-ok={password.length >= 8}>{t.needPassword}</li><li data-ok={email.includes('@')}>{t.needEmail}</li>
+          <li data-ok={loginId.trim().length >= 4}>{t.needId}</li><li data-ok={password.length >= 8}>{t.needPassword}</li><li data-ok={email.includes('@')}>{t.needEmail}</li><li data-ok={age14}>{t.needAge14}</li>
         </ul>}
         <Button type="submit" disabled={!ready || busy}>{busy ? t.busy : signup ? t.signup : t.login}</Button>
         {!signup && <Button variant="text" onClick={() => { setError(''); setView('reset'); }}>{t.forgot}</Button>}

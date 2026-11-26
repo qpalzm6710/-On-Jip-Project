@@ -6,7 +6,7 @@ import { BottomNav } from '../components/BottomNav';
 import { Button, DataStatus, Icon, ModePill } from '../components/basics';
 import type { MetaOut } from '../contracts';
 import { ko } from '../copy/ko';
-import { clockShort, degrees } from '../format';
+import { clockShort, halfOf, degrees } from '../format';
 import { outdoorTemp, usable } from '../home-model';
 import { oj } from '../onjip/copy';
 import { thermalView } from '../onjip/thermal';
@@ -69,7 +69,7 @@ export function HourlyPage({ meta, onError }: { meta: MetaOut; onError: (e: unkn
               </div>;
             })}
           </div>
-          <ol className="bars__x">{hours.map(h => <li key={h.valid_at} className={hot !== null && h.valid_at === hot.valid_at ? 'is-on' : undefined}>{hourNum(clockShort(h.valid_at))}</li>)}</ol>
+          <ol className="bars__x">{hours.map((h, i) => <li key={h.valid_at} className={hot !== null && h.valid_at === hot.valid_at ? 'is-on' : undefined}>{halfOf(h.valid_at) !== halfOf(hours[i - 1]?.valid_at) ? `${halfOf(h.valid_at)} ` : ''}{hourNum(clockShort(h.valid_at))}</li>)}</ol>
         </>}
       </section>
       <section className="dash-card" aria-labelledby="dash-factors">

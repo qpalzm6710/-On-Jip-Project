@@ -82,6 +82,7 @@ async function signUp() {
   fireEvent.change(await screen.findByLabelText(oc.account.loginId), { target: { value: 'hyunji_01' } });
   fireEvent.change(screen.getByLabelText(oc.account.password), { target: { value: 'long-enough-pw' } });
   fireEvent.change(screen.getByLabelText(oc.account.email), { target: { value: 'resident@example.invalid' } });
+  fireEvent.click(screen.getByLabelText(oc.account.age14));
   fireEvent.click(screen.getByRole('button', { name: oc.account.signup }));
 }
 
@@ -97,6 +98,12 @@ describe('시작·동의 흐름', () => {
     expect(await screen.findByRole('heading', { name: oc.account.signupTitle })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: ko.login.title })).toBeNull();
     expect(screen.getByRole('button', { name: oc.account.signup })).toBeDisabled(); // 아이디·비밀번호·이메일을 넣기 전
+    fireEvent.change(screen.getByLabelText(oc.account.loginId), { target: { value: 'hyunji_01' } });
+    fireEvent.change(screen.getByLabelText(oc.account.password), { target: { value: 'long-enough-pw' } });
+    fireEvent.change(screen.getByLabelText(oc.account.email), { target: { value: 'resident@example.invalid' } });
+    expect(screen.getByRole('button', { name: oc.account.signup })).toBeDisabled(); // 만 14세 이상 확인 전에는 만들 수 없다
+    fireEvent.click(screen.getByLabelText(oc.account.age14));
+    expect(screen.getByRole('button', { name: oc.account.signup })).toBeEnabled();
   });
   it('서비스 시작하기를 누르면 계정 만들기 전에 앱 소개를 한 장씩 넘겨 볼 수 있다', async () => {
     clearLocal();
@@ -1004,6 +1011,12 @@ describe('매월 목표 다시 정하기', () => {
   });
 });
 
+// 마이는 큰 묶음만 보이고 누르면 펼쳐진다. 상세 항목을 확인하는 테스트는 먼저 모두 펼친다.
+const openMy = async () => {
+  await screen.findByRole('heading', { name: oj.my.title }, { timeout: 4000 });
+  document.querySelectorAll<HTMLButtonElement>('.my-sec__head[aria-expanded="false"]').forEach(b => fireEvent.click(b));
+};
+
 describe('마이 탭(따뜻한 미니멀)', () => {
   const region = { dong_code: '4111515000', sido: '경기도', sigungu: '수원시 팔달구', eupmyeondong: '행궁동', label: '수원시 팔달구 행궁동' };
   const household = { id: 'h1', mode: 'live', dong_code: '4111515000', region, has_cooling: 'yes', heating_type: 'gas_boiler', housing_type: 'apartment', created_at: 'x', updated_at: 'x', floor: 7, window_direction: 'S' };
@@ -1028,6 +1041,7 @@ describe('마이 탭(따뜻한 미니멀)', () => {
   it('내 계정·이용 모드·우리 집 정보를 실제 값으로 보여 주고, 연결되지 않은 항목은 저장되는 것처럼 보이지 않는다', async () => {
     ready();
     render(<MemoryRouter initialEntries={['/settings']}><App/></MemoryRouter>);
+    await openMy();
     expect(await screen.findByText('hyunji_01')).toBeInTheDocument();
     expect(screen.getByText('h***@example.com')).toBeInTheDocument(); // 이메일은 가린 값만
     expect(screen.getByText(oj.mode.summary('saving', 50000))).toBeInTheDocument();
@@ -1047,6 +1061,7 @@ describe('마이 탭(따뜻한 미니멀)', () => {
   it('환기 권고 기준 온도와 방해 금지 시간은 서버에 저장된 설정값을 그대로 보여 주고, 상세 설정 화면으로 이어진다', async () => {
     ready();
     render(<MemoryRouter initialEntries={['/settings']}><App/></MemoryRouter>);
+    await openMy();
     expect(await screen.findByText(oj.my.ventValue(26, 24, 28, true))).toBeInTheDocument();
     expect(screen.getByText('22:00 ~ 07:00')).toBeInTheDocument();
     expect(screen.getByText(oj.my.safetyText)).toBeInTheDocument(); // 위험 안내는 끌 수 없다는 안내
@@ -1060,6 +1075,7 @@ describe('마이 탭(따뜻한 미니멀)', () => {
       p.endsWith('/meta') ? response(live) : p.endsWith('/account') ? response(account) : p.includes('/households/current') ? response(household) : p.endsWith('/preferences') ? response(prefs)
         : p.endsWith('/consents') ? response({ kind: 'notify', version: 'draft-2', agreed: false, created_at: '2026-11-25T00:00:00Z' }) : response(homeWith('live', fc('live')))); }));
     render(<MemoryRouter initialEntries={['/settings']}><App/></MemoryRouter>);
+    await openMy();
     fireEvent.click(await screen.findByRole('switch', { name: oj.settingsExtra.notify }));
     await waitFor(() => expect(readLocal().notify).toBe('no'));
     expect(calls.some(c => c.path.endsWith('/consents') && c.method === 'POST')).toBe(true);
@@ -1107,6 +1123,7 @@ describe('목표 금액은 가입 때 정하고, 리포트는 확인·관리만 
     setup('saving', 50000);
     vi.stubGlobal('fetch', vi.fn((p: string) => Promise.resolve(p.endsWith('/meta') ? response(live) : p.includes('/households/current') ? response({ id: 'h', mode: 'live', dong_code: null, region: null, has_cooling: 'yes', heating_type: 'unknown', housing_type: 'apartment', created_at: 'x', updated_at: 'x' }) : p.endsWith('/account') ? response({ login_id: 'u1234', has_household: true, email_masked: null, consents: [] }) : p.endsWith('/preferences') ? response({ notify: { recommendation: true, living: false }, quiet: { enabled: false, start: '22:00', end: '07:00', is_default: true }, vent_start: null }) : response(homeWith('live', fc('live'))))));
     render(<MemoryRouter initialEntries={['/settings']}><App/></MemoryRouter>);
+    await openMy();
     expect(await screen.findByText(new RegExp('50,000원 · '))).toBeInTheDocument();
     expect(screen.getByRole('link', { name: new RegExp(oj.my.goalNow) })).toHaveAttribute('href', '/mode');
   });

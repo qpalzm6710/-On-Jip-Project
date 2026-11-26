@@ -9,3 +9,6 @@
 .pv-bar button[aria-pressed='true'] { background: #43506f; border-color: #43506f; color: #fff; }
 .pv-bar button:focus-visible, .pv-bar select:focus-visible { outline: 2px solid #43506f; outline-offset: 2px; }
 .pv-bar__sel { display: inline-flex; align-items: center; gap: 6px; color: #6b6e7a; }
+/* 야간 모드의 입력칸 색(어두운 칸+밝은 글씨)이 이 위쪽 조작 줄에는 번지지 않게 한다 */
+html[data-skin='mono'][data-weather] .pv-bar select, html[data-skin='mono'][data-weather] .pv-bar button { background: #f6f6f8; color: #2f3342; border: 1px solid #d3d6e0; }
+html[data-skin='mono'][data-weather] .pv-bar select option { color: #2f3342; background: #fff; }
