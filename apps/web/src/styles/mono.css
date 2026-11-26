@@ -204,3 +204,7 @@ html[data-skin='mono'][data-weather='night'] .hc-factors li.is-on { background: 
 html[data-skin='mono'][data-weather='night'] .hc-factors li b, html[data-skin='mono'][data-weather='night'] .gl-chipsrow li b { color: var(--mn-accent); }
 html[data-skin='mono'][data-weather='night'] .dash-card__head h2, html[data-skin='mono'][data-weather='night'] .dash-card__pending { color: var(--mn-accent); }
 html[data-skin='mono'][data-weather='night'] .dash-card__link, html[data-skin='mono'][data-weather='night'] .gl-hint { color: var(--mn-muted); }
+
+/* 환기 멘트는 파란 계열(시원한 바람) */
+html[data-skin='mono'] .wm-sumsum__bubble--window { border-color: #7fb2e0; color: #2f6f9a; box-shadow: 0 6px 16px rgb(79 140 200 / 0.28); }
+html[data-skin='mono'] .wm-sumsum__bubble--window::after { border-color: #7fb2e0; }

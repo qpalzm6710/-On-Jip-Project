@@ -11,7 +11,6 @@ const scenarioItems: DemoScenarioInfo[] = [
   { id: 'heat_guardrail', label: '4단계 폭염 안전 가드레일', description: '절감보다 건강을 먼저 안내하는 시연이에요.' },
   { id: 'rain_block', label: '비', description: '시연용 비 상황이에요.' },
   { id: 'dust_block', label: '비·미세먼지', description: '시연용 미세먼지 상황이에요.' },
-  { id: 'heat_alert', label: '폭염 주의', description: '실제 기상특보가 아니에요.' },
   { id: 'cold_alert', label: '한파 주의', description: '실제 기상특보가 아니에요.' },
   { id: 'no_indoor', label: '실내 정보 없음', description: '집 안 온도를 표시하지 않는 상황이에요.' },
   { id: 'estimate_night', label: '추정으로 환기 안내', description: '집 안 온도를 입력하지 않은 집에 추정으로 환기를 안내해요.' },

@@ -6,12 +6,13 @@ import type { HomeResponse } from '../contracts';
 import { usable } from '../home-model';
 import { coolingAdvised, heatAlert } from './heat';
 
-export type SumsumKind = 'melt' | 'fan' | 'window' | 'storm' | 'rain';
+export type SumsumKind = 'melt' | 'fan' | 'window' | 'curtain' | 'storm' | 'rain';
 
 export const MOTIONS: Record<SumsumKind, { ratio: number; msg: boolean; label: string; load: () => Promise<string> }> = {
   melt: { ratio: 640 / 620, msg: true, label: '더위에 녹아내린 숨숨이가 "으아악!! 이제 진짜 켜야 해요!!" 하고 말해요', load: () => import('../assets/sumsum/melt-msg.html?raw').then(m => m.default) },
   fan: { ratio: 640 / 860, msg: true, label: '선풍기를 쐬는 숨숨이가 "슬슬 에어컨 켤 때가 된 것 같아요" 하고 말해요', load: () => import('../assets/sumsum/fan-msg.html?raw').then(m => m.default) },
   window: { ratio: 640 / 600, msg: true, label: '창문을 열고 바람을 쐬는 숨숨이가 환기를 권해요', load: () => import('../assets/sumsum/window-msg.html?raw').then(m => m.default) },
+  curtain: { ratio: 640 / 720, msg: true, label: '커튼을 쳐서 열기를 막는 숨숨이', load: () => import('../assets/sumsum/curtain-msg.html?raw').then(m => m.default) },
   storm: { ratio: 640 / 800, msg: false, label: '강풍과 호우 속의 숨숨이', load: () => import('../assets/sumsum/storm.html?raw').then(m => m.default) },
   rain: { ratio: 640 / 800, msg: false, label: '우산을 쓰고 비를 맞는 숨숨이', load: () => import('../assets/sumsum/rain.html?raw').then(m => m.default) },
 };
@@ -28,6 +29,7 @@ export function sumsumFor(home: HomeResponse): SumsumKind | null {
   if (coolingAdvised(home)) return 'fan'; // 더위 주의: 냉방 권고
   const { pty, wind_ms } = home.outdoor.values;
   if (usable(pty) && pty.value > 0 && pty.value !== 3 && pty.value !== 7) return usable(wind_ms) && wind_ms.value >= STRONG_WIND_MS ? 'storm' : 'rain';
+  if (home.recommendation.action_code === 'BLOCK_HEAT') return 'curtain'; // 열기 차단
   if (home.recommendation.action_code === 'VENTILATE') return 'window'; // 환기 골든타임
   return null;
 }
@@ -36,6 +38,7 @@ export function sumsumFor(home: HomeResponse): SumsumKind | null {
 export function bubbleLines(kind: SumsumKind, mode: 'comfort' | 'saving'): string[] | null {
   if (kind === 'melt') return ['으아악!! 이제', '진짜 켜야 해요!!'];
   if (kind === 'fan') return ['슬슬 에어컨 켤 때가', '된 것 같아요'];
+  if (kind === 'curtain') return mode === 'saving' ? ['커튼만 쳐도', '냉방비를 아낄 수 있어요'] : ['커튼을 쳐서', '열기부터 막아요'];
   if (kind === 'window') return mode === 'saving' ? ['지금은 창문만 열어도', '냉방비를 아낄 수 있어요!'] : ['지금은 창문 열고', '바람 좀 쐬어볼까요?'];
   return null;
 }

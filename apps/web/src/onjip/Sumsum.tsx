@@ -20,7 +20,7 @@ export function Sumsum({ kind }: { kind: SumsumKind | null }) {
   const motion = kind && doc?.kind === kind ? doc.html : null;
   const lines = kind ? bubbleLines(kind, useMode) : null;
   return <div className="wm-sumsum wm-sumsum--side" data-bubble={lines ? 'on' : undefined} aria-hidden="true" data-testid="sumsum" data-kind={motion ? kind : 'still'}>
-    {lines && <p key={motion ? 'loop' : 'still'} className={`wm-sumsum__bubble${motion ? ' wm-sumsum__bubble--loop' : ''}`}>{lines.map(l => <span key={l}>{l}</span>)}</p>}
+    {lines && <p key={motion ? 'loop' : 'still'} className={`wm-sumsum__bubble wm-sumsum__bubble--${kind}${motion ? ' wm-sumsum__bubble--loop' : ''}`}>{lines.map(l => <span key={l}>{l}</span>)}</p>}
     {motion && kind
       ? <iframe title={MOTIONS[kind].label} srcDoc={motion} scrolling="no" tabIndex={-1} style={{ aspectRatio: String(MOTIONS[kind].ratio) }}/>
       : <img src={startCharacter} alt="" width={96} height={76}/>}
