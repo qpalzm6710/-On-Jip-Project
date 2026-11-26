@@ -1,4 +1,4 @@
-// 화면 디자인 전환: 'classic'(기존 아이보리·초록) / 'dash'(대시보드 스타일) / 'warm'(따뜻한 미니멀: 아이보리·세이지, 홈과 기록 달력). 이 기기에만 저장한다.
+// 화면 디자인: 지금은 'mono'(글래스) 하나만 쓴다. 이전 디자인(classic·dash·warm) 코드는 남아 있지만 화면에서는 고르지 못한다.
 // 각 디자인은 <html data-theme="…">로 색 토큰을 바꾸고(styles/dash.css, styles/warm.css), 홈은 DashHome / WarmHome이 맡는다. 데이터와 규칙은 같다.
 import { useSyncExternalStore } from 'react';
 
@@ -28,5 +28,5 @@ export function setTheme(t: Theme) {
 }
 export function initTheme() { apply(getTheme()); }
 export function useTheme(): Theme {
-  return useSyncExternalStore(cb => { listeners.add(cb); return () => { listeners.delete(cb); }; }, getTheme, () => 'classic' as Theme);
+  return useSyncExternalStore(cb => { listeners.add(cb); return () => { listeners.delete(cb); }; }, getTheme, () => 'mono' as Theme);
 }

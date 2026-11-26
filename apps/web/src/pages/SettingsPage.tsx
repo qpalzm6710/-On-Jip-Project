@@ -15,7 +15,7 @@ import { ko } from '../copy/ko';
 import { regionLabel } from '../format';
 import { oc } from '../onjip/connect-copy';
 import { oj } from '../onjip/copy';
-import { isWarmFamily, setTheme, THEMES, useTheme } from '../onjip/theme';
+import { isWarmFamily, useTheme } from '../onjip/theme';
 import { clearLocal, hasConsent, readLocal, writeLocal, type NotifyChoice } from '../onjip/store';
 import { Sheet } from '../components/DifficultySheet';
 import { koreanDate } from '../format';
@@ -83,7 +83,6 @@ export function SettingsPage({ meta, onError }: { meta: MetaOut; onError: (e: un
           <li><ListRow label={oj.settingsExtra.floor} value={`${local.floorBand ? oj.setup.floor[local.floorBand] : ko.setup.unknown} · ${oj.settingsExtra.deviceOnly}`} to="/setup?edit=1&k=detail"/></li>
           <li><ListRow label={oj.settingsExtra.notify} value={local.notify === 'yes' ? oj.settingsExtra.notifyYes : local.notify === 'no' ? oj.settingsExtra.notifyNo : oj.settingsExtra.notifyNone} onClick={() => setNotify(local.notify === 'yes' ? 'no' : 'yes')}/></li>
           <li><div className="list-row"><span className="list-row__text"><span className="type-body-medium">{oj.settingsExtra.consent}</span><span className="type-caption text-sub">{hasConsent(local) ? oj.settingsExtra.consentOn : oj.settingsExtra.consentOff}</span></span></div></li>
-          <li><ListRow label={oj.settingsExtra.themeLabel} value={theme === 'dash' ? oj.settingsExtra.themeDash : theme === 'warm' ? oj.settingsExtra.themeWarm : theme === 'mono' ? oj.settingsExtra.themeMono : oj.settingsExtra.themeClassic} onClick={() => setTheme(THEMES[(THEMES.indexOf(theme) + 1) % THEMES.length]!)}/></li>
           <li><ListRow label={ko.nav.history} to="/history"/></li>
           <li><ListRow label={ko.nav.benefits} to="/benefits"/></li>
           <li><ListRow label={ko.settings.tariff} value={tariffSummary(h)} onClick={() => setTariffOpen(true)} aria-haspopup="dialog"/></li>

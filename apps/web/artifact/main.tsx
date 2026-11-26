@@ -7,7 +7,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { App } from '../src/App';
 import { api } from '../src/api';
 import { clearLocal, CONSENT_VERSION, writeLocal } from '../src/onjip/store';
-import { initTheme, setTheme, THEMES, useTheme } from '../src/onjip/theme';
+import { initTheme, setTheme } from '../src/onjip/theme';
 import '../src/styles/tokens.css';
 import '../src/styles/layout.css';
 import '../src/styles/typography.css';
@@ -30,7 +30,6 @@ const SCENES: { id: string; label: string }[] = [
 ];
 
 function Preview() {
-  const theme = useTheme();
   const [epoch, setEpoch] = useState(0);
   const [start, setStart] = useState('/start');
   const [scene, setScene] = useState('ventilate_ok');
@@ -52,7 +51,6 @@ function Preview() {
         <div className="pv-bar__ctl">
           <button type="button" onClick={fromStart}>처음부터(동의 화면)</button>
           <button type="button" onClick={toHome}>홈 바로 보기</button>
-          <button type="button" onClick={() => { setTheme(THEMES[(THEMES.indexOf(theme) + 1) % THEMES.length]!); go('/home'); }}>{theme === 'mono' ? '디자인: 글래스' : theme === 'warm' ? '디자인: 따뜻한 미니멀' : theme === 'dash' ? '디자인: 대시보드' : '디자인: 기존'}</button>
           <label className="pv-bar__sel">상황
             <select id="pv-scene" value={scene} onChange={e => void pick(e.target.value)}>{SCENES.map(s => <option key={s.id} value={s.id}>{s.label}</option>)}</select>
           </label>

@@ -14,10 +14,9 @@ import { oc } from '../onjip/connect-copy';
 import { oj } from '../onjip/copy';
 import { eraLabel } from '../onjip/era';
 import { modeOf, won } from '../onjip/Goal';
-import { setTheme, THEMES, type Theme } from '../onjip/theme';
+import type { Theme } from '../onjip/theme';
 import { hasConsent, type OnjipLocal } from '../onjip/store';
 
-const THEME_LABEL: Record<Theme, string> = { classic: oj.settingsExtra.themeClassic, dash: oj.settingsExtra.themeDash, warm: oj.settingsExtra.themeWarm, mono: oj.settingsExtra.themeMono };
 
 function Static({ label, value, note }: { label: string; value?: string; note?: string }) {
   return <div className="list-row my-static"><span className="list-row__text"><span className="type-body-medium">{label}</span>{value && <span className="type-caption text-sub">{value}</span>}{note && <span className="type-caption my-pending">{note}</span>}</span></div>;
@@ -90,7 +89,6 @@ export function MyView(p: MyProps) {
       <li><ListRow label={ko.nav.history} to="/history"/></li>
       <li><ListRow label={ko.nav.benefits} to="/benefits"/></li>
       <li><ListRow label={ko.settings.tariff} value={tariffSummary(h)} onClick={p.onTariff} aria-haspopup="dialog"/></li>
-      <li><ListRow label={oj.settingsExtra.themeLabel} value={THEME_LABEL[p.theme]} onClick={() => setTheme(THEMES[(THEMES.indexOf(p.theme) + 1) % THEMES.length]!)}/></li>
       {p.meta.mode === 'demo' && p.meta.demo_scenarios_enabled && <li><ScenarioSelect variant="row" meta={p.meta} current={null} onChanged={async () => {}} onError={p.onError}/></li>}
       {p.meta.mode === 'demo' && <li><ListRow label={ko.settings.newRegistration} onClick={p.onNewRegistration} aria-haspopup="dialog"/></li>}
     </Section>
