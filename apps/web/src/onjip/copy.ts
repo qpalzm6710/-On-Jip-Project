@@ -334,7 +334,7 @@ export const oj = {
     goalTitle: '이번 달 목표 금액', goalSource: (m: number) => `${m}월 전기요금 목표`, goalEdit: '목표 금액 수정', goalNone: '목표가 아직 없어요.',
     nextMonthNote: '다음 달 목표는 새 달에 지난 결과를 보고 직접 확인해 확정해요.',
     expectedTitle: '예상 전기요금', expectedNote: '입력한 정보를 바탕으로 한 예상값이에요. 실제 청구 요금이 아니에요.', expectedPending: '예상 전기요금은 서버 연동 후에 보여 드려요. (서버 연동 필요) 실제 청구 요금과는 다른 예상값으로 표시할 거예요.',
-    vsTitle: '목표 대비 예상 사용 현황', vsLine: (e: string, g: string) => `예상 ${e} / 목표 ${g}`, vsUnder: '지금 속도라면 목표 안에서 관리될 것으로 예상돼요.', vsOver: '지금 속도라면 목표를 넘을 것으로 예상돼요.', vsPending: '예상 전기요금이 준비되면 목표와 견줘 보여 드려요.',
+    vsTitle: '목표 대비 예상 사용 현황', vsLine: (e: string, g: string) => `예상 ${e} / 목표 ${g}`, vsUnder: '지금 속도라면 목표 안에서 관리될 것으로 예상돼요.', vsOver: '지금 속도라면 목표에 가까워질 수 있어요. 냉방을 조금 아끼면 여유가 생겨요.', vsPending: '예상 전기요금이 준비되면 목표와 견줘 보여 드려요.',
     switchTitle: '비용 절감 모드로 바꿔 볼까요?', switchText: '쾌적 모드에서는 목표 금액과 절감 현황을 보여 드리지 않아요. 비용 절감 모드로 바꾸면 이번 달 목표를 정하고 절약 행동을 안내받을 수 있어요.', switchLink: '비용 절감 모드로 바꾸기',
     title: '전기요금 리포트', loadFailed: '리포트를 불러오지 못했어요.',
     saveTitle: '이번 달 전기요금 절감 현황', sampleTag: '예시 데이터 · 실제 값이 아니에요', sampleShort: '예시 데이터',

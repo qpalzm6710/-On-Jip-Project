@@ -16,6 +16,7 @@ import { oc } from '../onjip/connect-copy';
 import { oj } from '../onjip/copy';
 import { saveMode } from '../onjip/Goal';
 import { ModeSetup, type ModeResult } from '../onjip/ModeSetup';
+import { setDraftOwner } from '../onjip/draft';
 import { hasConsent, readLocal, writeLocal } from '../onjip/store';
 
 /** 사용 모드를 정했는가: 쾌적함 우선이면 끝, 비용 절감이면 목표 금액까지 있어야 한다. */
@@ -74,7 +75,7 @@ export function StartPage({ meta }: { meta: MetaOut }) {
     return () => { alive = false; };
   }, []); // 처음 한 번
 
-  function signedIn(me: AccountOut) { setAccount(me); syncLocal(me, document); void advance(me); }
+  function signedIn(me: AccountOut) { setDraftOwner(me.login_id); setAccount(me); syncLocal(me, document); void advance(me); }
   async function record(kind: ConsentOut['kind'], agreed: boolean) {
     return api<ConsentOut>('/api/v1/consents', 'POST', { kind, version: document?.version ?? 'unknown', agreed });
   }

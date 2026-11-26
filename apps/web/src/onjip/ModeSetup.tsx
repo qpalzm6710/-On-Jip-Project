@@ -4,9 +4,10 @@
 //  ③ 지난달 요금을 적었는데 목표가 그보다 높으면 막지 않고 확인을 받는다(다시 설정하기 / 이대로 설정하기).
 // 지난달 요금과 목표 금액은 서로 다른 값이다. 요금을 모르면 null로 둔다(0원으로 저장하지 않는다). 모르는 사용자에게 지난달 대비 절감액·절감률을 만들어 보이지 않는다.
 // 입력한 금액은 내가 정한 값이다. 예상 요금이 있더라도 모델 기반 참고값이고 실제 청구 요금이 아니다.
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Button, Icon } from '../components/basics';
 import { oj } from './copy';
+import { clearDraft, DRAFT_RESTORED, readDraft, saveDraft } from './draft';
 import { parseGoal, won } from './Goal';
 import { readLocal, type GoalKind, type UseMode } from './store';
 
@@ -24,25 +25,35 @@ export function ModeSetup({ initialMode, submitLabel, onSubmit }: { initialMode:
   const t = oj.mode, m = oj.modeSetup;
   const saved = readLocal();
   const id = useId();
-  const [mode, setMode] = useState<UseMode>(initialMode);
-  const [knows, setKnows] = useState(saved.lastMonthBillWon !== null);
-  const [bill, setBill] = useState(saved.lastMonthBillWon ? String(saved.lastMonthBillWon) : '');
-  const [goal, setGoal] = useState(saved.savingGoalWon ? String(saved.savingGoalWon) : '');
-  const [kind, setKind] = useState<GoalKind>(saved.goalKind ?? (saved.lastMonthBillWon !== null ? 'save' : 'limit'));
+  type Draft = { mode: UseMode; knows: boolean; bill: string; goal: string; kind: GoalKind };
+  const restored = useRef<Draft | null | undefined>(undefined); // 로그인이 만료돼 나갔다 온 경우 작성하던 값
+  if (restored.current === undefined) restored.current = readDraft<Draft>('mode');
+  const r = restored.current;
+  const [mode, setMode] = useState<UseMode>(r?.mode ?? initialMode);
+  const [knows, setKnows] = useState(r?.knows ?? saved.lastMonthBillWon !== null);
+  const [bill, setBill] = useState(r?.bill ?? (saved.lastMonthBillWon ? String(saved.lastMonthBillWon) : ''));
+  const [goal, setGoal] = useState(r?.goal ?? (saved.savingGoalWon ? String(saved.savingGoalWon) : ''));
+  const [kind, setKind] = useState<GoalKind>(r?.kind ?? saved.goalKind ?? (saved.lastMonthBillWon !== null ? 'save' : 'limit'));
   const [confirming, setConfirming] = useState(false);
+  const initialJson = useRef(JSON.stringify({ mode, knows, bill, goal, kind }));
+  const [restoredNote, setRestoredNote] = useState(!!r);
+  useEffect(() => { const cur = { mode, knows, bill, goal, kind }; if (!r && JSON.stringify(cur) === initialJson.current) return; saveDraft('mode', cur); }, [mode, knows, bill, goal, kind, r]);
+  useEffect(() => { if (!restoredNote) return; const id = window.setTimeout(() => setRestoredNote(false), 6000); return () => window.clearTimeout(id); }, [restoredNote]);
   const goalValue = parseGoal(goal), billValue = knows ? parseGoal(bill) : null;
   const effKind: GoalKind = knows && billValue !== null ? kind : 'limit'; // 지난달 요금이 없으면 '정해둔 금액 넘지 않기'뿐이다
   const ready = mode === 'comfort' || (goalValue !== null && (!knows || billValue !== null));
 
   function submit(force = false) {
     if (!ready) return;
-    if (mode === 'comfort') return onSubmit({ mode, goal: null, bill: null, kind: null });
+    if (mode === 'comfort') { clearDraft('mode'); return onSubmit({ mode, goal: null, bill: null, kind: null }); }
     if (!force && needsConfirm(billValue, goalValue, effKind)) return setConfirming(true);
+    clearDraft('mode');
     onSubmit({ mode, goal: goalValue, bill: billValue, kind: effKind });
   }
   const options: { value: UseMode; card: typeof m.saving; badge?: string }[] = [{ value: 'saving', card: m.saving }, { value: 'comfort', card: m.comfort }];
 
   return <div className="ms">
+    {restoredNote && <p role="status" className="type-caption oj-draft-note">{DRAFT_RESTORED}</p>}
     <fieldset className="ms-cards">
       <legend className="sr-only">{t.legend}</legend>
       {options.map(o => <label key={o.value} className={`ms-card${mode === o.value ? ' is-on' : ''}`}>

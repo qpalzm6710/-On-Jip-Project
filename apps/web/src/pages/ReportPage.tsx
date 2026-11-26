@@ -8,7 +8,7 @@ import { api, messageOf } from '../api';
 import { BottomNav } from '../components/BottomNav';
 import { Button, DataStatus, ModePill } from '../components/basics';
 import { ownHouseWon } from '../components/ReportCard';
-import type { MetaOut, ReportOut, TariffPlanOut } from '../contracts';
+import type { HouseholdOut, MetaOut, ReportOut, TariffPlanOut } from '../contracts';
 import { ko } from '../copy/ko';
 import { oc } from '../onjip/connect-copy';
 import { oj } from '../onjip/copy';
@@ -23,10 +23,12 @@ export function ReportPage({ meta, onError }: { meta: MetaOut; onError: (e: unkn
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
   const [plan, setPlan] = useState<TariffPlanOut>();
+  const [coolingPowerW, setCoolingPowerW] = useState<number | null>(null);
   const load = useCallback(async () => {
     setLoading(true); setError('');
     // 목표 환산은 리포트와 따로 받는다. 실패해도 리포트는 그대로 보여 준다.
     api<TariffPlanOut>('/api/v1/tariff/plan').then(setPlan, () => setPlan(undefined));
+    api<HouseholdOut>('/api/v1/households/current').then(h => setCoolingPowerW(h.cooling_power_w ?? null), () => setCoolingPowerW(null)); // 에어컨 기준 표시용
     try { setReport(await api<ReportOut>('/api/v1/report')); }
     catch (e) { setError(messageOf(e)); onError(e); }
     finally { setLoading(false); }
@@ -69,7 +71,7 @@ export function ReportPage({ meta, onError }: { meta: MetaOut; onError: (e: unkn
       {/* 목표로 쓸 수 있는 전기(D-053): 서버가 요금표로 계산한 추정. 값이 없으면 그리지 않는다. */}
       {saving && hasPlan(plan) && <section className="rp-card" aria-labelledby="rp-plan">
         <div className="gl-card__head"><h2 id="rp-plan">{oc.plan.title}</h2><DataTag kind="estimate"/></div>
-        <PlanLines plan={plan}/>
+        <PlanLines plan={plan} coolingPowerW={coolingPowerW}/>
       </section>}
 
       <section className="rp-card" aria-labelledby="rp-behavior">

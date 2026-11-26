@@ -11,16 +11,21 @@ import { api, messageOf } from '../api';
 import { BottomNav } from '../components/BottomNav';
 import { Button, DataStatus, ModePill } from '../components/basics';
 import { ownHouseWon } from '../components/ReportCard';
-import type { MetaOut, ReportOut } from '../contracts';
+import type { HouseholdOut, MetaOut, ReportOut, TariffPlanOut } from '../contracts';
 import { ko } from '../copy/ko';
+import { oc } from '../onjip/connect-copy';
 import { oj } from '../onjip/copy';
 import { modeOf, SAMPLE_EXPECTED_WON, won } from '../onjip/Goal';
+import { hasPlan, PlanLines } from '../onjip/Plan';
 import { dayOf, todayKey, toMoments } from '../onjip/record';
 import { readLocal } from '../onjip/store';
 import { useHistory } from '../onjip/useHistory';
 
 /** 데모 화면 모양용 예시. 실제 값이 아니다(화면에 '예시 데이터'로 표시). */
 const SAMPLE = { expected: SAMPLE_EXPECTED_WON, savedWon: 12400, kwh: 145, prevKwh: 160, bills: [{ m: 8, won: 41000 }, { m: 9, won: 35000 }, { m: 10, won: 31000 }, { m: 11, won: 28600 }], saved: [0, 6200, 9800, 12400] };
+
+/** 데모 화면 모양용 '목표까지 여유' 예시. 실제 계산이 아니다(화면에 '예시 데이터'로 표시). */
+const SAMPLE_PLAN: TariffPlanOut = { tariff_source: 'sample', tariff_effective_from: '2026-06-01', period_start: '2026-11-01', period_end: '2026-11-30', period_basis: 'calendar_month', prorated: false, contract_type: 'low_voltage', contract_basis: 'assumed', discount_won: 0, last_usage_kwh: 300, last_usage_basis: 'from_bill', budget_won: 50000, budget_kwh: 346, budget_too_low: false, delta_kwh: 46.2, delta_cooling_hours: 70, delta_cooling_hours_per_day: 2.3 };
 
 export function ReportWarm({ meta, onError }: { meta: MetaOut; onError: (e: unknown) => void }) {
   const r = oj.reportWarm;
@@ -33,6 +38,14 @@ export function ReportWarm({ meta, onError }: { meta: MetaOut; onError: (e: unkn
   }, [onError]);
   useEffect(() => { void load(); }, []); // 처음 한 번
   const { items } = useHistory(onError, true);
+  const [plan, setPlan] = useState<TariffPlanOut>();
+  const [coolingPowerW, setCoolingPowerW] = useState<number | null>(null);
+  useEffect(() => {
+    if (demo) return; // 데모는 화면 모양용 예시를 쓴다
+    api<TariffPlanOut>('/api/v1/tariff/plan').then(setPlan, () => setPlan(undefined)); // 목표까지 여유: 서버가 요금표로 계산한 추정
+    api<HouseholdOut>('/api/v1/households/current').then(h => setCoolingPowerW(h.cooling_power_w ?? null), () => setCoolingPowerW(null));
+  }, [demo]);
+  const planShown = demo ? SAMPLE_PLAN : plan;
 
   const local = readLocal();
   const goal = local.savingGoalWon, lastBill = local.lastMonthBillWon;
@@ -94,6 +107,11 @@ export function ReportWarm({ meta, onError }: { meta: MetaOut; onError: (e: unkn
             <p className="wm-note">{expectedPct > 100 ? r.vsOver : r.vsUnder}</p>
           </> : <p className="wm-note">{r.vsPending}</p>}
         </section>
+
+        {hasPlan(planShown) && <section className="wm-sec" aria-labelledby="rp-room">
+          <h2 id="rp-room" className="wm-sec__title">{oc.plan.title}{isSampleTag(demo, r)}</h2>
+          <PlanLines plan={planShown} coolingPowerW={demo ? 600 : coolingPowerW}/>
+        </section>}
 
         <section className="wm-sec" aria-labelledby="rp-save">
           <h2 id="rp-save" className="wm-sec__title">{r.saveTitle}</h2>

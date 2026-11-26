@@ -133,11 +133,27 @@ describe('목표로 쓸 수 있는 전기', () => {
     expect(within(card).getByText(oc.plan.needLast)).toBeInTheDocument();
     expect(card.textContent).not.toMatch(/시간\(하루/); // 소비전력을 모르면 냉방 시간으로 바꾸지 않는다
   });
-  it('지난달보다 줄여야 하면 그렇게 말하고, 냉방 시간으로도 보여 준다', async () => {
+  it('지난달보다 줄여야 하면 범위와 하루 단위로, 줄이라고 몰아붙이지 않고 말한다', async () => {
     stub({ '/report': () => report, '/tariff/plan': () => plan({ last_usage_kwh: 400, last_usage_basis: 'entered_kwh', delta_kwh: -49.8, delta_cooling_hours: -71.1, delta_cooling_hours_per_day: -2.3 }) });
     render(<MemoryRouter initialEntries={['/report']}><App/></MemoryRouter>);
-    expect(await screen.findByText(oc.plan.less('50kWh'))).toBeInTheDocument();
-    expect(screen.getByText(oc.plan.hoursLess('71시간', '2.3시간'))).toBeInTheDocument();
+    expect(await screen.findByText(oc.plan.cut('45~50kWh'))).toBeInTheDocument();
+    expect(screen.getByText(oc.plan.coolCut('2~3시간'))).toBeInTheDocument();
+    expect(screen.getByText(oc.plan.basisEntered('400kWh'))).toBeInTheDocument(); // 근거를 함께 보여 준다
+    expect(screen.queryByText(/71시간/)).toBeNull(); // 한 달 합계 시간은 말하지 않는다
+    expect(screen.queryByText(/줄여야 해요/)).toBeNull();
+  });
+  it('지난달보다 여유가 있으면 여유로 말하고, 고지서 금액을 근거로 밝힌다', async () => {
+    writeLocal({ lastMonthBillWon: 62000 });
+    stub({ '/report': () => report, '/tariff/plan': () => plan({ last_usage_kwh: 300, last_usage_basis: 'from_bill', delta_kwh: 46.2, delta_cooling_hours: 70, delta_cooling_hours_per_day: 2 }) });
+    render(<MemoryRouter initialEntries={['/report']}><App/></MemoryRouter>);
+    expect(await screen.findByText(oc.plan.room('45~50kWh'))).toBeInTheDocument();
+    expect(screen.getByText(oc.plan.coolRoom('2시간'))).toBeInTheDocument();
+    expect(screen.getByText(oc.plan.basisBill('62,000원', '300kWh'))).toBeInTheDocument();
+  });
+  it('역산한 지난달 사용량이 지나치게 크면 관리비 전체 금액인지 먼저 묻는다', async () => {
+    stub({ '/report': () => report, '/tariff/plan': () => plan({ last_usage_kwh: 640, last_usage_basis: 'from_bill', delta_kwh: -289, delta_cooling_hours: -300, delta_cooling_hours_per_day: -10 }) });
+    render(<MemoryRouter initialEntries={['/report']}><App/></MemoryRouter>);
+    expect(await screen.findByText(new RegExp('관리비 전체 금액'))).toBeInTheDocument();
   });
   it('목표가 없거나 계산을 못 받으면 카드를 그리지 않는다', async () => {
     stub({ '/report': () => report, '/tariff/plan': () => plan({ budget_won: null, budget_kwh: null }) });

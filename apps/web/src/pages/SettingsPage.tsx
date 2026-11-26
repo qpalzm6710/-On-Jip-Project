@@ -16,6 +16,7 @@ import { regionLabel } from '../format';
 import { oc } from '../onjip/connect-copy';
 import { oj } from '../onjip/copy';
 import { isWarmFamily, useTheme } from '../onjip/theme';
+import { clearAllDrafts } from '../onjip/draft';
 import { clearLocal, hasConsent, readLocal, writeLocal, type NotifyChoice } from '../onjip/store';
 import { Sheet } from '../components/DifficultySheet';
 import { koreanDate } from '../format';
@@ -46,7 +47,7 @@ export function SettingsPage({ meta, onError }: { meta: MetaOut; onError: (e: un
   useEffect(() => { api<AccountOut>('/api/v1/account').then(setAccount, () => setAccount(null)); }, []); // 참여 코드로 들어온 가구에는 계정이 없다
   async function logout() {
     try { await api('/api/v1/logout', 'POST'); } catch { /* 이미 풀린 세션 */ }
-    clearLocal(); navigate('/start', { replace: true });
+    clearLocal(); clearAllDrafts(); navigate('/start', { replace: true });
   }
   const [prefs, setPrefs] = useState<PreferencesOut | null>(null); // 마이에서 환기 기준 온도·방해 금지 시간을 보여 주려고 읽는다(저장은 /notifications 화면이 한다)
   useEffect(() => { if (isWarmFamily(theme)) api<PreferencesOut>('/api/v1/preferences').then(setPrefs, () => setPrefs(null)); }, [theme]);
@@ -104,7 +105,7 @@ export function SettingsPage({ meta, onError }: { meta: MetaOut; onError: (e: un
     {pushOpen && <PushSheet push={push} onClose={() => setPushOpen(false)}/>}
     {sunlightOpen && h && <SunlightSheet household={h} onSaved={setHousehold} onError={onError} onClose={() => setSunlightOpen(false)}/>}
     {notifyNote && !(isWarmFamily(theme) && h) && <p role="status" className="type-caption" style={{ padding: '0 20px' }}>{notifyNote}</p>}
-    {removing && <RemoveAccountSheet onClose={() => setRemoving(false)} onRemoved={() => { clearLocal(); navigate('/start', { replace: true }); }}/>}
+    {removing && <RemoveAccountSheet onClose={() => setRemoving(false)} onRemoved={() => { clearLocal(); clearAllDrafts(); navigate('/start', { replace: true }); }}/>}
     {confirmNew && <NewRegistrationSheet onClose={() => setConfirmNew(false)} onConfirm={() => navigate('/setup?new=1')}/>}
     <BottomNav current="settings"/>
   </div>;

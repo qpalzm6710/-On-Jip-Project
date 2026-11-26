@@ -6,13 +6,14 @@ import type { HomeResponse } from '../contracts';
 import { usable } from '../home-model';
 import { coolingAdvised, heatAlert } from './heat';
 
-export type SumsumKind = 'melt' | 'fan' | 'window' | 'curtain' | 'storm' | 'rain';
+export type SumsumKind = 'melt' | 'fan' | 'window' | 'curtain' | 'noinfo' | 'storm' | 'rain';
 
 export const MOTIONS: Record<SumsumKind, { ratio: number; msg: boolean; label: string; load: () => Promise<string> }> = {
   melt: { ratio: 640 / 620, msg: true, label: '더위에 녹아내린 숨숨이가 "으아악!! 이제 진짜 켜야 해요!!" 하고 말해요', load: () => import('../assets/sumsum/melt-msg.html?raw').then(m => m.default) },
   fan: { ratio: 640 / 860, msg: true, label: '선풍기를 쐬는 숨숨이가 "슬슬 에어컨 켤 때가 된 것 같아요" 하고 말해요', load: () => import('../assets/sumsum/fan-msg.html?raw').then(m => m.default) },
   window: { ratio: 640 / 600, msg: true, label: '창문을 열고 바람을 쐬는 숨숨이가 환기를 권해요', load: () => import('../assets/sumsum/window-msg.html?raw').then(m => m.default) },
   curtain: { ratio: 640 / 720, msg: true, label: '커튼을 쳐서 열기를 막는 숨숨이', load: () => import('../assets/sumsum/curtain-msg.html?raw').then(m => m.default) },
+  noinfo: { ratio: 640 / 760, msg: false, label: '집 안 정보가 없어 고개를 갸웃하는 숨숨이', load: () => import('../assets/sumsum/noinfo.html?raw').then(m => m.default) },
   storm: { ratio: 640 / 800, msg: false, label: '강풍과 호우 속의 숨숨이', load: () => import('../assets/sumsum/storm.html?raw').then(m => m.default) },
   rain: { ratio: 640 / 800, msg: false, label: '우산을 쓰고 비를 맞는 숨숨이', load: () => import('../assets/sumsum/rain.html?raw').then(m => m.default) },
 };
@@ -31,6 +32,8 @@ export function sumsumFor(home: HomeResponse): SumsumKind | null {
   if (usable(pty) && pty.value > 0 && pty.value !== 3 && pty.value !== 7) return usable(wind_ms) && wind_ms.value >= STRONG_WIND_MS ? 'storm' : 'rain';
   if (home.recommendation.action_code === 'BLOCK_HEAT') return 'curtain'; // 열기 차단
   if (home.recommendation.action_code === 'VENTILATE') return 'window'; // 환기 골든타임
+  const r = home.recommendation;
+  if (r.action_code === 'CHECK_COMFORT' || r.reason_codes.includes('REQUIRED_DATA_MISSING')) return 'noinfo'; // 집 안 정보가 없어 판단하지 못할 때
   return null;
 }
 

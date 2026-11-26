@@ -17,6 +17,7 @@ import type { BuildingOut, HeatingType, HouseholdIn, HouseholdOut, HousingType, 
 import { ko } from '../copy/ko';
 import { oj } from '../onjip/copy';
 import { ERAS, eraLabel, eraOf, type EraCode } from '../onjip/era';
+import { clearDraft, DRAFT_RESTORED, readDraft, saveDraft } from '../onjip/draft';
 import { readLocal, writeLocal, type BuiltBand, type CoolingKind, type TopFloor, type WindowType } from '../onjip/store';
 
 export type SetupKey = 'dong' | 'housing' | 'built' | 'floor' | 'window' | 'cooling' | 'electricity' | 'summary';
@@ -45,11 +46,14 @@ export function SetupPage({ meta, onError }: { meta: MetaOut; onError: (e: unkno
   const only: SetupKey | null = editing ? ((rawKey === 'detail' ? 'built' : rawKey) as SetupKey | null) ?? 'dong' : null; // 예전 링크(k=detail)는 준공연도로 연결
   const keys: SetupKey[] = only ? [only] : FLOW;
   const navigate = useNavigate();
-  const [i, setI] = useState(0);
+  const draftKind = `setup:${only ?? 'flow'}${fresh ? ':new' : ''}`;
+  const restored = useRef<{ form: Form; i: number } | null | undefined>(undefined); // 로그인이 만료돼 나갔다 온 경우 작성하던 값
+  if (restored.current === undefined) restored.current = readDraft<{ form: Form; i: number }>(draftKind);
+  const [i, setI] = useState(restored.current ? Math.min(restored.current.i, keys.length - 1) : 0);
   const key = keys[i]!;
   const local = readLocal();
   const t = oj.house;
-  const [form, setForm] = useState<Form>({
+  const [form, setForm] = useState<Form>(restored.current?.form ?? {
     dong: null, housing: null, year: local.builtYear ? String(local.builtYear) : '', yearUnknown: local.builtBand === 'unknown', eraPick: local.builtYear ? null : local.eraCode, building: null, buildingId: null,
     floor: '', top: local.topFloor, direction: null, windowType: local.windowType, cooling: null, coolingKind: local.coolingKind, heating: null, electricity: null,
   });
@@ -58,12 +62,16 @@ export function SetupPage({ meta, onError }: { meta: MetaOut; onError: (e: unkno
   const [error, setError] = useState('');
   const heading = useRef<HTMLHeadingElement>(null);
   const firstRender = useRef(true);
+  const initialJson = useRef(JSON.stringify(form));
+  const [restoredNote, setRestoredNote] = useState(!!restored.current);
+  useEffect(() => { if (!loaded) return; if (i === 0 && !restored.current && JSON.stringify(form) === initialJson.current) return; saveDraft(draftKind, { form, i }); }, [form, i, loaded, draftKind]);
+  useEffect(() => { if (!restoredNote) return; const id = window.setTimeout(() => setRestoredNote(false), 6000); return () => window.clearTimeout(id); }, [restoredNote]);
 
   async function load() {
     try {
       const h = await api<HouseholdOut>('/api/v1/households/current');
-      setForm(f => ({ ...f, dong: h.region ?? 'unknown', housing: h.housing_type, cooling: h.has_cooling, heating: h.heating_type, electricity: h.pays_electricity_separately ?? null,
-        floor: h.floor == null ? '' : String(h.floor), direction: h.window_direction ?? null, buildingId: h.building_id ?? null }));
+      setForm(f => restored.current ? f : { ...f, dong: h.region ?? 'unknown', housing: h.housing_type, cooling: h.has_cooling, heating: h.heating_type, electricity: h.pays_electricity_separately ?? null,
+        floor: h.floor == null ? '' : String(h.floor), direction: h.window_direction ?? null, buildingId: h.building_id ?? null });
       setLoaded(true); setError('');
     } catch (e) { setError(messageOf(e)); onError(e); }
   }
@@ -102,10 +110,12 @@ export function SetupPage({ meta, onError }: { meta: MetaOut; onError: (e: unkno
           : key === 'electricity' ? { pays_electricity_separately: all.pays_electricity_separately }
           : key === 'floor' ? { floor: all.floor } : key === 'window' ? { window_direction: all.window_direction } : key === 'built' ? { building_id: all.building_id } : {};
         if (Object.keys(patch).length) await api<HouseholdOut>('/api/v1/households/current', 'PATCH', patch);
+        clearDraft(draftKind);
         navigate('/settings');
       } else {
         await api<HouseholdOut>('/api/v1/households', 'POST', serverFields());
         // 주거 정보를 저장했으면 다음은 이용 모드·목표(가입 흐름 4~5단계). 설정에서 '새로 등록'(?new=1)으로 온 경우는 홈으로 간다.
+        clearDraft(draftKind);
         navigate(fresh ? '/home' : '/start?step=mode', { replace: true });
       }
     } catch (e) { setError(ko.setup.saveFailed); onError(e); } // 401(로그인 만료)이면 onError가 시작 화면으로 보낸다
@@ -141,6 +151,7 @@ export function SetupPage({ meta, onError }: { meta: MetaOut; onError: (e: unkno
         {key !== 'summary' && <p className="type-caption text-sub"><span className={`tag ${optional ? 'tag--optional' : 'tag--required'}`}>{optional ? oj.setup.optional : t.required}</span></p>}
         <h1 ref={heading} tabIndex={-1} className="type-title">{copy.title}</h1>
         <p className="type-body text-sub">{copy.lead}</p>
+        {restoredNote && <p role="status" className="type-caption oj-draft-note">{DRAFT_RESTORED}</p>}
       </div>
       {!loaded && !error && <p role="status" className="text-sub">{ko.common.loading}</p>}
       {!loaded && error && <Button variant="secondary" onClick={() => void load()}>{ko.common.retry}</Button>}

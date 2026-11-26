@@ -249,3 +249,6 @@ html[data-skin='mono'][data-weather='night'] .gl-tag--input { background: rgb(16
 html[data-skin='mono'][data-weather='night'] .gl-tag--estimate { background: rgb(233 161 127 / 0.2); color: #f2b894; }
 html[data-skin='mono'][data-weather='night'] .gl-tag--pending { background: rgb(255 255 255 / 0.08); color: var(--mn-muted); border-color: rgb(255 255 255 / 0.25); }
 html[data-skin='mono'][data-weather='night'] .gl-tag--server { background: rgb(127 160 230 / 0.2); color: #b6caf4; }
+
+/* 작성하던 내용을 불러왔다는 안내 */
+.oj-draft-note { margin: 8px 0 0; padding: 6px 12px; border-radius: 12px; background: rgb(145 170 124 / 0.2); color: var(--mn-deep); font-weight: 600; }
