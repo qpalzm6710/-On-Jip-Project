@@ -8,10 +8,17 @@ const safePath = url => (typeof url === 'string' && /^\/(?!\/)/.test(url) ? url 
 const text = value => (typeof value === 'string' ? value : '');
 
 const FEELINGS = ['hot', 'ok', 'cold'];
+// D-062: 서버는 버튼을 두 개(더워요·좋아요)만 보낸다. 크롬이 두 개까지만 보여 주기 때문이다(Notification.maxActions).
+// 기기가 더 적게 지원하면 그만큼만 싣는다. 버튼을 지원하지 않는 기기(아이폰)에서는 알림을 눌러 앱에서 답한다.
+const MAX_ACTIONS = Math.min(2, (self.Notification && self.Notification.maxActions) || 2);
 const feelingActions = list => (Array.isArray(list) ? list : [])
   .filter(a => a && FEELINGS.includes(a.action) && typeof a.title === 'string')
-  .slice(0, 3)
+  .slice(0, MAX_ACTIONS)
   .map(a => ({ action: a.action, title: a.title }));
+
+// D-062: 알림을 눌러 앱을 연 것도 '반응'으로 남긴다(반응이 없으면 알림을 줄이는 판단에 쓴다).
+// 실패해도 앱 열기를 막지 않는다. 어떤 알림이었는지는 보내지 않는다.
+const markOpened = () => fetch('/api/v1/push/opened', { method: 'POST', credentials: 'same-origin' }).catch(() => undefined);
 
 // 알림의 답 버튼을 누르면 앱을 열지 않고 그 권고에 체감을 한 번 기록한다. 같은 키로 보내므로 다시 눌러도 한 번만 집계된다.
 // 저장하지 못하면(세션 만료 등) 앱을 열어 직접 답하게 한다.
@@ -51,6 +58,7 @@ self.addEventListener('notificationclick', event => {
       const saved = await saveFeeling(event.action, recommendationId).catch(() => false);
       if (saved) return;
     }
+    markOpened();
     const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     for (const client of windows) {
       if (!('focus' in client)) continue;

@@ -182,6 +182,43 @@ describe('열환경: 그날 안에서의 상대 수준', () => {
   });
 });
 
+describe('집 안 온도 입력과 온도 재기 요청 (D-063)', () => {
+  const thermal = (over: object) => ({ valid: true, model_version: '2026-11-18', scenario: 'NOAC_NIGHTVENT', current: 'high' as const, reason: null, inputs_used: [], used_for_advice: false, sample: false, periods: [], current_relative: null, peak_period: null, measure_suggested: false, year_source: 'entered' as const, ...over });
+  it('지금 쓰는 홈에서 집 안 온도를 입력할 수 있고, 입력하면 서버에 저장한다', async () => {
+    setTheme('warm'); writeLocal({ consentVersion: 'draft-3', consentAt: '2026-11-29T00:00:00Z' });
+    const home = { ...makeMockHome('ventilate_ok'), mode: 'live' as const, indoor: null };
+    const calls = stub({ '/home': () => home, '/indoor-observations': () => ({}) });
+    render(<MemoryRouter initialEntries={['/home']}><App/></MemoryRouter>);
+    const row = await screen.findByRole('button', { name: new RegExp(`${oj.warm.indoorRow}.*${oj.warm.indoorEnter}`) });
+    fireEvent.click(row);
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.change(within(dialog).getByRole('spinbutton', { name: /온도/ }), { target: { value: '29.5' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: /저장|입력/ }));
+    await waitFor(() => expect(calls.find(c => c.path.endsWith('/indoor-observations') && c.method === 'POST')?.body).toMatchObject({ temperature_c: 29.5 }));
+    setTheme('classic');
+  });
+  it('추정으로는 더울 수 있는데 잰 온도가 없으면 냉방을 권하지 않고 한 번 재 달라고 한다', async () => {
+    setTheme('warm'); writeLocal({ consentVersion: 'draft-3', consentAt: '2026-11-29T00:00:00Z' });
+    const home = { ...makeMockHome('ventilate_ok'), mode: 'live' as const, indoor: null, indoor_thermal: thermal({ measure_suggested: true }) };
+    stub({ '/home': () => home });
+    const { container } = render(<MemoryRouter initialEntries={['/home']}><App/></MemoryRouter>);
+    expect(await screen.findByText(oj.warm.measureAsk)).toBeInTheDocument();
+    expect(screen.getByText(new RegExp(oj.warm.measureWhy))).toBeInTheDocument();
+    expect(container.querySelector('.wm-measure')!.textContent).not.toMatch(/냉방을 켜/); // 추정으로 냉방을 권하지 않는다
+    expect(container.querySelector('.wm-measure')!.textContent).not.toMatch(/\d+(\.\d)?\s?[℃°]/); // 추정 온도 숫자는 없다
+    setTheme('classic');
+  });
+  it('신호가 없으면 재 달라는 안내를 띄우지 않는다', async () => {
+    setTheme('warm'); writeLocal({ consentVersion: 'draft-3', consentAt: '2026-11-29T00:00:00Z' });
+    const home = { ...makeMockHome('ventilate_ok'), mode: 'live' as const, indoor_thermal: thermal({ measure_suggested: false }) };
+    stub({ '/home': () => home });
+    render(<MemoryRouter initialEntries={['/home']}><App/></MemoryRouter>);
+    expect(await screen.findByRole('button', { name: new RegExp(oj.warm.indoorRow) })).toBeInTheDocument();
+    expect(screen.queryByText(oj.warm.measureAsk)).toBeNull();
+    setTheme('classic');
+  });
+});
+
 describe('위치 없이 건물 찾기', () => {
   it('동과 건물 이름으로 찾고, 위치는 요청하지 않는다', async () => {
     const ask = vi.fn(); vi.stubGlobal('navigator', { ...navigator, geolocation: { getCurrentPosition: ask } });

@@ -3,8 +3,9 @@
 from datetime import UTC, datetime
 
 from app.db.models import PreferenceEvent
+from app.domain.enums import EnvKey
 from test_push import advance, push, rows, subscribe, tick  # noqa: F401
-from test_qa_fixes import comfort, home, indoor, register
+from test_qa_fixes import WEATHER, answer, comfort, home, indoor, register
 
 NIGHT = datetime(2026, 8, 3, 14, 0, tzinfo=UTC)  # 23:00 KST
 
@@ -19,11 +20,20 @@ def patch(client, **body):
     return client.patch("/api/v1/preferences", json=body)
 
 
-def answer_at(client, now, temp, feeling):
+def answer_at(client, now, temp, feeling, *, minutes=61):
     """집 안 온도를 입력하고 그 안내에 체감을 남긴다."""
-    advance(now, minutes=61)
+    advance(now, minutes=minutes)
     indoor(client, temp)
     comfort(client, home(client)["recommendation"]["recommendation_id"], feeling)
+
+
+DAY = 24 * 60  # 다음 날 같은 시각으로 (한국 시간 12시대에서 시작하므로 날짜가 하루씩 넘어간다)
+
+
+def answers_over_days(client, now, temps, feeling):
+    """D-064: 응답을 하루에 하나씩, 서로 다른 날에 남긴다."""
+    for temp in temps:
+        answer_at(client, now, temp, feeling, minutes=DAY)
 
 
 # ---------- 기본값과 검증 ----------
@@ -181,9 +191,10 @@ def test_hot_answers_just_below_start_suggest_lowering(push):  # noqa: F811
     make, now, *_ = push
     client = make()
     register(client)
-    for temp in (25.2, 25.5, 25.8):
-        answer_at(client, now, temp, "hot")
+    answers_over_days(client, now, (25.2, 25.5, 25.8, 25.3), "hot")
+    assert prefs(client)["vent_start"]["suggestion"] is None  # 4건: 아직 5건이 안 된다
     answer_at(client, now, 25.4, "ok")
+    answer_at(client, now, 25.6, "hot")
     suggestion = prefs(client)["vent_start"]["suggestion"]
     assert suggestion == {
         "suggested_c": 25.5,
@@ -191,18 +202,44 @@ def test_hot_answers_just_below_start_suggest_lowering(push):  # noqa: F811
         "window_days": 14,
         "from_c": 25.0,
         "to_c": 26.0,
-        "answers": 4,
-        "matching": 3,
+        "answers": 6,
+        "matching": 5,
+        "days": 4,
     }
     assert prefs(client)["vent_start"]["value_c"] == 26.0  # 제안만 한다. 저절로 바뀌지 않는다
+
+
+def test_answers_piled_on_one_day_make_no_suggestion(push):  # noqa: F811
+    """D-064: 유난히 더운 하루에 몰린 응답으로는 기준을 바꾸자고 하지 않는다."""
+    make, now, *_ = push
+    client = make()
+    register(client)
+    for temp in (25.1, 25.2, 25.3, 25.4, 25.5, 25.6):
+        answer_at(client, now, temp, "hot", minutes=61)  # 12시~18시, 모두 같은 날
+    assert prefs(client)["vent_start"]["suggestion"] is None
+    answer_at(client, now, 25.7, "hot", minutes=DAY)  # 이틀째
+    assert prefs(client)["vent_start"]["suggestion"] is None
+    answer_at(client, now, 25.8, "hot", minutes=DAY)  # 사흘째부터 제안한다
+    suggestion = prefs(client)["vent_start"]["suggestion"]
+    assert (suggestion["direction"], suggestion["answers"], suggestion["days"]) == ("lower", 8, 3)
+
+
+def test_share_below_seventy_percent_makes_no_suggestion(push):  # noqa: F811
+    make, now, *_ = push
+    client = make()
+    register(client)
+    answers_over_days(client, now, (25.2, 25.5, 25.8), "hot")
+    answers_over_days(client, now, (25.3, 25.6), "ok")
+    assert prefs(client)["vent_start"]["suggestion"] is None  # 5건 중 3건 = 60%
+    answers_over_days(client, now, (25.4, 25.7), "hot")
+    assert prefs(client)["vent_start"]["suggestion"]["matching"] == 5  # 7건 중 5건 = 71%
 
 
 def test_accepting_records_the_basis(push):  # noqa: F811
     make, now, *_ = push
     client = make()
     register(client)
-    for temp in (25.2, 25.5, 25.8):
-        answer_at(client, now, temp, "hot")
+    answers_over_days(client, now, (25.2, 25.5, 25.8, 25.3, 25.6), "hot")
     assert (
         patch(client, vent_start_c=25.0, accept_suggestion=True).status_code == 409
     )  # 제안과 다름
@@ -210,17 +247,66 @@ def test_accepting_records_the_basis(push):  # noqa: F811
     assert body.status_code == 200 and body.json()["vent_start"]["value_c"] == 25.5
     (event,) = rows(client, PreferenceEvent)
     assert (event.source, event.new_value) == ("suggestion", "25.5")
-    assert event.basis_json["answers"] == 3 and event.basis_json["direction"] == "lower"
+    assert event.basis_json["answers"] == 5 and event.basis_json["direction"] == "lower"
+    assert event.basis_json["days"] == 5
+
+
+def test_no_new_suggestion_right_after_accepting(push):  # noqa: F811
+    """D-064: 제안은 14일에 한 번만. 수락한 뒤에도 그동안은 다시 제안하지 않는다."""
+    make, now, *_ = push
+    client = make()
+    register(client)
+    answers_over_days(client, now, (25.2, 25.5, 25.8, 25.3, 25.6), "hot")
+    assert patch(client, vent_start_c=25.5, accept_suggestion=True).status_code == 200
+    # 새 시작 온도(25.5℃) 바로 아래에서도 계속 덥다고 한다. 조건은 채웠지만 아직 제안하지 않는다.
+    answers_over_days(client, now, (25.0, 25.1, 25.2, 25.3, 25.4), "hot")
+    assert prefs(client)["vent_start"]["suggestion"] is None
+    cooldown = client.app.state.rules.ventilate_choice.suggest_cooldown_days
+    advance(now, days=cooldown - 5)
+    answers_over_days(client, now, (25.0, 25.1, 25.2, 25.3, 25.4), "hot")
+    suggestion = prefs(client)["vent_start"]["suggestion"]
+    assert (suggestion["direction"], suggestion["suggested_c"]) == ("lower", 25.0)
 
 
 def test_ok_answers_just_above_start_suggest_raising(push):  # noqa: F811
     make, now, *_ = push
     client = make()
     register(client)
-    for temp in (26.2, 26.5, 26.9):
-        answer_at(client, now, temp, "ok")
+    answers_over_days(client, now, (26.2, 26.5, 26.9, 26.3, 26.6), "ok")
     suggestion = prefs(client)["vent_start"]["suggestion"]
     assert (suggestion["direction"], suggestion["suggested_c"]) == ("raise", 26.5)
+
+
+def test_cold_answers_while_cooling_are_left_out(push, monkeypatch):  # noqa: F811
+    """D-064: 냉방 중에 남긴 '추워요'는 에어컨 때문일 수 있어 근거에서 뺀다."""
+    make, now, *_ = push
+    client = make()
+    register(client, has_cooling="yes")
+    monkeypatch.setitem(WEATHER, EnvKey.TEMP_C, 30.0)  # 바깥이 더 더워 환기 권고는 나오지 않는다
+    for _ in range(2):
+        advance(now, minutes=DAY)
+        indoor(client, 28.5)
+        recommendation = home(client)["recommendation"]
+        assert recommendation["action_code"] == "USE_COOLING"
+        answer(client, recommendation["recommendation_id"], "done")  # 냉방을 켰어요
+        answer_at(client, now, 26.5, "cold", minutes=30)  # 30분 뒤 26.5℃에서 추워요
+    answers_over_days(client, now, (26.2, 26.5, 26.8), "ok")
+    # 26~27℃의 응답은 7건이 아니라 '괜찮아요' 3건뿐이다 → 5건이 안 돼 제안이 없다.
+    # (냉방 중의 추워요 2건을 셌다면 5건 모두 같은 방향이라 올리자는 제안이 떴을 것이다.)
+    assert prefs(client)["vent_start"]["suggestion"] is None
+    answers_over_days(client, now, (26.3, 26.6), "ok")
+    suggestion = prefs(client)["vent_start"]["suggestion"]
+    assert (suggestion["direction"], suggestion["answers"]) == ("raise", 5)
+
+
+def test_cold_answers_without_cooling_still_count(push, monkeypatch):  # noqa: F811
+    make, now, *_ = push
+    client = make()
+    register(client, has_cooling="yes")
+    monkeypatch.setitem(WEATHER, EnvKey.TEMP_C, 30.0)
+    answers_over_days(client, now, (26.2, 26.5, 26.8, 26.3, 26.6), "cold")
+    suggestion = prefs(client)["vent_start"]["suggestion"]
+    assert (suggestion["direction"], suggestion["answers"]) == ("raise", 5)
 
 
 def test_too_few_or_mixed_answers_make_no_suggestion(push):  # noqa: F811
@@ -240,8 +326,7 @@ def test_no_suggestion_beyond_the_allowed_range(push):  # noqa: F811
     client = make()
     register(client)
     patch(client, vent_start_c=25.0)
-    for temp in (24.2, 24.5, 24.8):
-        answer_at(client, now, temp, "hot")
+    answers_over_days(client, now, (24.2, 24.5, 24.8, 24.3, 24.6), "hot")
     assert prefs(client)["vent_start"]["suggestion"] is None  # 25℃ 아래로는 내리지 않는다
 
 
@@ -249,11 +334,34 @@ def test_dismissed_suggestion_stays_quiet_for_a_while(push):  # noqa: F811
     make, now, *_ = push
     client = make()
     register(client)
-    for temp in (25.2, 25.5, 25.8):
-        answer_at(client, now, temp, "hot")
+    answers_over_days(client, now, (25.2, 25.5, 25.8, 25.3, 25.6), "hot")
     assert client.post("/api/v1/preferences/vent-suggestion/dismiss").status_code == 204
     assert prefs(client)["vent_start"]["suggestion"] is None
+    # 넘긴 제안도 근거와 함께 남는다(수락률을 보기 위해서다).
+    (event,) = rows(client, PreferenceEvent)
+    assert (event.field, event.new_value) == ("vent_suggestion", "dismissed")
+    assert event.basis_json["direction"] == "lower"
     advance(now, days=8)
-    for temp in (25.2, 25.5, 25.8):
-        answer_at(client, now, temp, "hot")
+    answers_over_days(client, now, (25.2, 25.5, 25.8), "hot")
+    assert prefs(client)["vent_start"]["suggestion"] is None  # 아직 14일이 안 됐다
+    advance(now, days=4)
+    answers_over_days(client, now, (25.2, 25.5), "hot")
     assert prefs(client)["vent_start"]["suggestion"] is not None
+
+
+def test_suggestion_acceptance_rate_is_counted(push):  # noqa: F811
+    from app.preferences import suggestion_stats
+
+    make, now, *_ = push
+    client = make()
+    register(client)
+    with client.app.state.session_factory() as db:
+        assert suggestion_stats(db, "live")["acceptance_rate"] is None
+    answers_over_days(client, now, (25.2, 25.5, 25.8, 25.3, 25.6), "hot")
+    assert patch(client, vent_start_c=25.5, accept_suggestion=True).status_code == 200
+    with client.app.state.session_factory() as db:
+        assert suggestion_stats(db, "live") == {
+            "accepted": 1,
+            "dismissed": 0,
+            "acceptance_rate": 1.0,
+        }

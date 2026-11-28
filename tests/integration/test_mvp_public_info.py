@@ -156,7 +156,7 @@ def test_benefits_hide_electricity_items_until_answered(client_now):
     assert "GG_CLIMATE_INSURANCE" in codes and "ENERGY_EFFICIENCY_UPGRADE" in codes
     assert "CARBON_NEUTRAL_POINT" not in codes and "KEPCO_ENERGY_CASHBACK" not in codes
     assert body["hidden_for_unanswered"] is True
-    assert body["lead"].startswith("온집은 지원 대상인지 판단하지 않아요")
+    assert body["lead"].startswith("시온은 지원 대상인지 판단하지 않아요")
     patch = client.patch("/api/v1/households/current", json={"pays_electricity_separately": "yes"})
     assert patch.status_code == 200
     body = benefits(client)
@@ -302,11 +302,41 @@ def test_sunlight_off_without_building_data(harness, monkeypatch):  # noqa: F811
 
 
 # ---------- D-039 생활 카드 알림 ----------
+# D-062: 지금 설정은 생활 카드 알림을 보내지 않는다(화면에 켜고 끄는 곳이 없다).
+# 기능은 남아 있으므로, 목록을 되살렸을 때의 동작을 설정을 바꿔 넣어 확인한다.
+
+LIVING_PUSH = [
+    "NIGHT_TROPICAL",
+    "NIGHT_SETPOINT",
+    "LAUNDRY_OK",
+    "LAUNDRY_HOLD",
+    "CONDENSATION_VENT",
+]
+
+
+def enable_living_push(client):
+    state = client.app.state
+    state.notify_config = state.notify_config.model_copy(update={"living_push_cards": LIVING_PUSH})
+
+
+def test_living_cards_are_not_pushed_by_default(push):  # noqa: F811
+    make, now, sender, secret = push
+    client = make()
+    assert client.app.state.notify_config.living_push_cards == []
+    client.app.state.forecast_provider = Forecast()
+    client.app.state.live_forecast = lambda: client.app.state.forecast_provider
+    now[0] = MORNING
+    register(client)
+    subscribe(client)
+    assert tick(client, secret)["sent"] == 0 and sender.sent == []
+    # 홈 화면의 카드 자체는 그대로 나온다.
+    assert any(c["code"] == "LAUNDRY_OK" for c in home(client)["living_cards"])
 
 
 def test_living_card_is_pushed_once_a_day(push):  # noqa: F811
     make, now, sender, secret = push
     client = make()
+    enable_living_push(client)
     client.app.state.forecast_provider = Forecast()
     client.app.state.live_forecast = lambda: client.app.state.forecast_provider
     now[0] = MORNING
@@ -331,6 +361,7 @@ def test_living_card_is_pushed_once_a_day(push):  # noqa: F811
 def test_living_push_respects_quiet_hours(push):  # noqa: F811
     make, now, sender, secret = push
     client = make()
+    enable_living_push(client)
     client.app.state.forecast_provider = Forecast(temp_c=27.0)
     client.app.state.live_forecast = lambda: client.app.state.forecast_provider
     now[0] = datetime(2026, 8, 3, 14, 0, tzinfo=UTC)  # 23:00 KST, 열대야 카드가 나가는 시간

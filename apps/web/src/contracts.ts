@@ -205,6 +205,8 @@ export type ConsentDocument = {
   location_use?: LocationUse | null;
   retention: string;
   refusal: string;
+  optional_effects?: Array<OptionalEffect>;
+  age_requirement?: string | null;
   controller?: string | null;
   privacy_officer?: string | null;
 };
@@ -359,6 +361,9 @@ export type HouseholdIn = {
   floor?: number | null;
   window_direction?: WindowDirection | null;
   building_id?: string | null;
+  built_year?: number | null;
+  built_era?: "A" | "B" | "C" | "D" | "E" | null;
+  is_top_floor?: YesNoUnknown | null;
   meter_reading_day?: number | null;
   bill_discount_won?: number | null;
   last_bill_won?: number | null;
@@ -382,6 +387,9 @@ export type HouseholdOut = {
   floor?: number | null;
   window_direction?: WindowDirection | null;
   building_id?: string | null;
+  built_year?: number | null;
+  built_era?: "A" | "B" | "C" | "D" | "E" | null;
+  is_top_floor?: YesNoUnknown | null;
   meter_reading_day?: number | null;
   bill_discount_won?: number | null;
   last_bill_won?: number | null;
@@ -400,6 +408,9 @@ export type HouseholdPatch = {
   floor?: number | null;
   window_direction?: WindowDirection | null;
   building_id?: string | null;
+  built_year?: number | null;
+  built_era?: "A" | "B" | "C" | "D" | "E" | null;
+  is_top_floor?: YesNoUnknown | null;
   meter_reading_day?: number | null;
   bill_discount_won?: number | null;
   last_bill_won?: number | null;
@@ -452,6 +463,8 @@ export type IndoorThermalOut = {
   periods?: Array<ThermalPeriodOut>;
   current_relative?: ThermalLevel | null;
   peak_period?: "morning" | "afternoon" | "evening" | null;
+  measure_suggested?: boolean;
+  year_source?: "building" | "entered" | null;
 };
 
 export type LivingCardCode = "LAUNDRY_OK" | "LAUNDRY_HOLD" | "NIGHT_SETPOINT" | "NIGHT_TROPICAL" | "NIGHT_VENT_LATER" | "DEHUMIDIFY" | "DEHUMIDIFIER_NOT_AT_NIGHT" | "CONDENSATION_VENT";
@@ -505,6 +518,12 @@ export type NotifyPrefsOut = {
   safety?: boolean;
   recommendation: boolean;
   living: boolean;
+};
+
+export type OptionalEffect = {
+  item: string;
+  still: string;
+  lose: string;
 };
 
 export type Outcome = "advice" | "hold" | "no_match";
@@ -667,6 +686,7 @@ export type SignUpIn = {
   login_id: string;
   password: string;
   email: string;
+  age_over_14?: boolean;
 };
 
 export type StationOut = {
@@ -760,6 +780,7 @@ export type VentSuggestionOut = {
   to_c: number;
   answers: number;
   matching: number;
+  days?: number;
 };
 
 export type WindowDirection = "N" | "NE" | "E" | "SE" | "S" | "SW" | "W" | "NW";

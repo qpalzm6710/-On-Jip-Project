@@ -20,7 +20,7 @@ function Field({ label, hint, ...input }: { label: string; hint?: string } & Rea
 export function AccountStep({ onSignedIn }: { onSignedIn: (account: AccountOut) => void }) {
   const t = oc.account;
   const [view, setView] = useState<View>('signup');
-  const [age14, setAge14] = useState(false); // 만 14세 이상 확인. 화면에서만 확인하고 서버에는 아직 기록하지 않는다(서버 연동 필요)
+  const [age14, setAge14] = useState(false); // 만 14세 이상 확인(D-066). 서버가 다시 확인하고 확인 시각을 계정에 남긴다
   const [loginId, setLoginId] = useState('');
   const [password, setPassword] = useState('');
   const [email, setEmail] = useState('');
@@ -34,7 +34,7 @@ export function AccountStep({ onSignedIn }: { onSignedIn: (account: AccountOut) 
     setBusy(true); setError('');
     try {
       const account = view === 'signup'
-        ? await api<AccountOut>('/api/v1/accounts', 'POST', { login_id: loginId, password, email })
+        ? await api<AccountOut>('/api/v1/accounts', 'POST', { login_id: loginId, password, email, age_over_14: age14 })
         : await api<AccountOut>('/api/v1/login', 'POST', { login_id: loginId, password });
       onSignedIn(account);
     } catch (e) { setError(messageOf(e)); }

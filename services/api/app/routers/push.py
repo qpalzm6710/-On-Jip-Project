@@ -40,7 +40,12 @@ from app.domain.api import (
 from app.domain.enums import ActionCode, Mode, Quality
 from app.routers.access import TICK_PATH
 from app.routers.deps import current_household, fail, get_db, utc
-from app.routers.home import has_response, living_cards_for, resolve_recommendation
+from app.routers.home import (
+    has_response,
+    living_cards_for,
+    measure_suggested,
+    resolve_recommendation,
+)
 from app.rules import engine as rule_engine
 from app.settings import push_enabled
 
@@ -129,6 +134,38 @@ def subscribe(
     return PushSubscriptionOut(subscribed=True, subscription_count=_count(db, household))
 
 
+OPENED_KIND = "opened"
+OPENED_MIN_GAP = timedelta(minutes=1)  # 같은 알림을 여러 번 눌러도 한 번만 남긴다
+
+
+@router.post("/push/opened", status_code=204, responses=AUTH)
+def notification_opened(
+    request: Request, household: Household = HOUSEHOLD_DEP, db: Session = DB_DEP
+):
+    """D-062: 알림을 눌러 앱을 열었다. '반응'으로 센다(반응 없을 때 알림 줄이기, D-056).
+
+    서비스 워커가 알림 본문을 눌렀을 때 부른다. 어떤 알림이었는지는 받지 않는다(시각만 남긴다).
+    """
+    now = request.app.state.now()
+    last = _latest_event(db, household, OPENED_KIND)
+    if last is None or now - utc(last.created_at) >= OPENED_MIN_GAP:
+        db.add(
+            NotificationEvent(
+                id=str(uuid4()),
+                household_id=household.id,
+                mode=household.mode,
+                recommendation_id=None,
+                action_code="OPENED",
+                kind=OPENED_KIND,
+                reason="opened",
+                delivered=0,
+                notify_version=request.app.state.notify_config.notify_version,
+                created_at=now,
+            )
+        )
+        db.commit()
+
+
 @router.post("/push/unsubscribe", response_model=PushSubscriptionOut, responses=AUTH)
 def unsubscribe(
     body: PushUnsubscribeIn,
@@ -192,7 +229,7 @@ def _latest_event(db, household, *kinds):
     )
 
 
-GENERAL_KINDS = ("sent", "living", "preview")
+GENERAL_KINDS = ("sent", "living", "preview", "measure")
 
 
 def _ignored_streak(db, household):
@@ -210,6 +247,14 @@ def _ignored_streak(db, household):
         latest(ComfortFeedback, ComfortFeedback.created_at),
         latest(IndoorObservation, IndoorObservation.entered_at),
         latest(LivingCardEvent, LivingCardEvent.created_at),
+        # D-062: 알림을 눌러 앱을 연 것도 반응이다.
+        db.scalar(
+            select(func.max(NotificationEvent.created_at)).where(
+                NotificationEvent.household_id == household.id,
+                NotificationEvent.mode == household.mode,
+                NotificationEvent.kind == OPENED_KIND,
+            )
+        ),
     ]
     last_response = max((utc(r) for r in responses if r is not None), default=None)
     query = select(NotificationEvent.created_at).where(
@@ -251,7 +296,7 @@ async def _check_household(state, db, household, now):
         .where(
             NotificationEvent.household_id == household.id,
             NotificationEvent.mode == household.mode,
-            NotificationEvent.kind.in_(("sent", "living", "preview")),
+            NotificationEvent.kind.in_(GENERAL_KINDS),
             NotificationEvent.created_at >= notify.kst_day_start(now),
         )
     )
@@ -263,6 +308,15 @@ async def _check_household(state, db, household, now):
         config = config.model_copy(
             update={"daily_cap": backoff.daily_cap(ignored, config.daily_cap)}
         )
+    # D-062: 지금 행동과 같은 행동을 마지막으로 알린 시각 (되풀이 알림 간격).
+    last_same = db.scalar(
+        select(func.max(NotificationEvent.created_at)).where(
+            NotificationEvent.household_id == household.id,
+            NotificationEvent.mode == household.mode,
+            NotificationEvent.kind == "sent",
+            NotificationEvent.action_code == recommendation.action_code,
+        )
+    )
     decision = notify.decide(
         recommendation=recommendation,
         baseline_action=baseline.action_code if baseline else None,
@@ -274,6 +328,7 @@ async def _check_household(state, db, household, now):
         config=config,
         prefs=notify.household_prefs(household),
         backoff_hold=hold,
+        last_same_action_sent_at=utc(last_same) if last_same else None,
     )
     delivered = 0
     recommendation_id = recommendation.id if resolved.persisted else None
@@ -322,6 +377,11 @@ async def _check_household(state, db, household, now):
         )
         if preview_reason is not None:
             return preview_reason
+        measure_reason = await _check_measure(
+            state, db, household, resolved, now, sent_today, config
+        )
+        if measure_reason is not None:
+            return measure_reason
         living_reason = await _check_living(state, db, household, resolved, now, sent_today, config)
         if living_reason is not None:
             return living_reason
@@ -374,7 +434,11 @@ async def _check_preview(state, db, household, resolved, now, sent_today, config
     preview = notify.find_preview(
         forecast_hours=forecast.hours,
         threshold_c=start_c - rules.ventilate_temp_margin_c,
-        dry_enough=lambda temp, humidity: rule_engine.outdoor_air_dry_enough(temp, humidity, rules),
+        # D-065: 오늘 '끈적해요'를 남긴 가구에는 '환기 좋음' 단계의 시각만 예고한다.
+        dry_enough=lambda temp, humidity: rule_engine.outdoor_air_dry_enough(
+            temp, humidity, rules, strict=bool(resolved.comfort and resolved.comfort.sticky_today)
+        ),
+        muggy=lambda temp, humidity: rule_engine.outdoor_dew_tier(temp, humidity, rules) == "muggy",
         now=now,
     )
     if preview is None:
@@ -400,6 +464,65 @@ async def _check_preview(state, db, household, resolved, now, sent_today, config
         )
     )
     return "preview"
+
+
+async def _check_measure(state, db, household, resolved, now, sent_today, config):
+    """D-063: 온도 재기 요청 알림. 보냈거나 막힌 사유가 있으면 그 사유, 해당 없으면 None."""
+
+    def count_today(model, column, *extra):
+        return db.scalar(
+            select(func.count())
+            .select_from(model)
+            .where(
+                model.household_id == household.id,
+                model.mode == household.mode,
+                column >= notify.kst_day_start(now),
+                *extra,
+            )
+        )
+
+    blocked = notify.decide_measure(
+        now=now,
+        config=config,
+        prefs=notify.household_prefs(household),
+        sent_today=sent_today,
+        sent_measure_today=bool(
+            count_today(
+                NotificationEvent, NotificationEvent.created_at, NotificationEvent.kind == "measure"
+            )
+        ),
+    )
+    if blocked == "off":
+        return None
+    recommendation = resolved.recommendation
+    if any(code in config.safety_reason_codes for code in recommendation.reason_codes):
+        return None
+    if not measure_suggested(state, resolved, now):
+        return None
+    # 오늘 이미 온도를 넣은 가구에는 다시 묻지 않는다.
+    if count_today(IndoorObservation, IndoorObservation.entered_at):
+        return None
+    if blocked is not None:
+        return blocked
+    payload = notify.build_measure_payload(demo=state.settings.app_mode == Mode.DEMO)
+    delivered = await _deliver(state, db, household, payload)
+    if delivered == 0:
+        return "measure_send_failed"
+    db.add(
+        NotificationEvent(
+            id=str(uuid4()),
+            household_id=household.id,
+            mode=household.mode,
+            recommendation_id=None,
+            action_code=notify.MEASURE_ACTION,
+            kind="measure",
+            reason="measure",
+            delivered=delivered,
+            notify_version=config.notify_version,
+            created_at=now,
+        )
+    )
+    return "measure"
 
 
 async def _check_living(state, db, household, resolved, now, sent_today, config):
@@ -486,7 +609,7 @@ async def run_tick(state, now):
                 outcome = "error"
             checked += 1
             outcomes[outcome] += 1
-    sent = outcomes["transition"] + outcomes["safety"] + outcomes["living"] + outcomes["preview"]
+    sent = sum(outcomes[k] for k in ("transition", "safety", "living", "preview", "measure"))
     return {
         "checked": checked,
         "sent": sent,

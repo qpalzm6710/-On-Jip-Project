@@ -2,7 +2,8 @@
 //  동네 · 주거 형태 · 준공연도(건물 찾기) · 거주 층·최상층 · 창문 방향·유형 · 냉방(에어컨 유무·유형) · 난방 · 전기요금을 따로 내는지 · 확인.
 // 저장 구분(요약 화면에도 그대로 보여 준다):
 //  - 서버에 저장되는 값: 동네(dong_code), 주거 형태, 냉방기 유무, 난방 방식, 전기요금 별도 여부, 거주 층(floor), 창문 방향(window_direction), 건물(building_id).
-//  - 이 기기에만 저장되는 값(서버 필드 없음): 준공연도·최상층 여부·창문 유형·에어컨 유형. 서버로 보내지 않고 예측에도 쓰이지 않는다.
+//  - 준공연도(또는 연식 구간)·최상층 여부는 서버 가구에도 저장한다(D-068). 건물을 연결하지 않은 집의 실내 열환경 추정에 쓰인다.
+//  - 이 기기에만 저장되는 값(서버 필드 없음): 창문 유형·에어컨 유형. 서버로 보내지 않고 예측에도 쓰이지 않는다.
 //  - 실내 추정(서버 indoor_estimate)이 쓰는 입력: 아파트 + 건물(사용승인연도·층수는 건물에서 읽는다) + 거주 층 + 창문 방향 + 바깥 기온·하늘 상태. 이 값들로 단열 성능이나 실내 온도를 단정하지 않는다.
 // 냉방기기는 건너뛸 수 없다: 서버는 '있어요'가 아닌 집에 냉방을 권하지 않으므로(D-046) 안내를 가르는 값이다. 모르면 '잘 모르겠어요'를 고른다.
 // 수정: 마이에서 /setup?edit=1&k=<항목>으로 들어오면 그 항목 하나만 고치고 저장 후 돌아간다.
@@ -86,16 +87,22 @@ export function SetupPage({ meta, onError }: { meta: MetaOut; onError: (e: unkno
   const copy = t[key === 'summary' ? 'summary' : key];
   const label = busy ? ko.common.saving : !last ? oj.setup.next : error ? ko.common.retry : editing ? '저장' : t.saveAll;
 
-  /** 이 기기에만 저장하는 값을 쓴다(서버 필드 없음). */
-  function saveLocal() {
+  /** 준공연도와 연식 구간. 모르면 연도도 구간도 지어내지 않는다. */
+  function builtValues(): { year: number | null; era: EraCode | null } {
     const year = form.yearUnknown ? null : yearNum(form.year);
-    const era: EraCode | null = year ? eraOf(year) : form.yearUnknown ? null : form.eraPick; // 모르면 연도도 구간도 지어내지 않는다
+    return { year, era: year ? eraOf(year) : form.yearUnknown ? null : form.eraPick };
+  }
+  /** 이 기기에도 함께 적어 두는 값(가입 화면을 다시 열 때 채우는 데 쓴다). 준공연도·최상층 여부는 서버에도 보낸다(D-068). */
+  function saveLocal() {
+    const { year, era } = builtValues();
     writeLocal({ builtYear: year, eraCode: era, builtBand: form.yearUnknown ? 'unknown' : year ? bandOf(year) : readLocal().builtBand, topFloor: form.top, windowType: form.windowType, coolingKind: form.cooling === 'yes' ? form.coolingKind : null });
   }
   function serverFields(): HouseholdIn {
     return {
       dong_code: form.dong && form.dong !== 'unknown' ? form.dong.dong_code : null, housing_type: form.housing ?? 'unknown', has_cooling: form.cooling ?? 'unknown', heating_type: form.heating ?? 'unknown',
       pays_electricity_separately: form.electricity ?? 'unknown', floor: floorNum(form.floor), window_direction: form.direction, building_id: form.buildingId,
+      // D-068: 건물을 연결하지 않은 집은 이 값으로 실내 열환경을 추정한다. 연도를 알면 연도만, 모르면 고른 구간만 보낸다.
+      built_year: builtValues().year, built_era: builtValues().year ? null : builtValues().era, is_top_floor: form.top,
     };
   }
 
@@ -108,7 +115,8 @@ export function SetupPage({ meta, onError }: { meta: MetaOut; onError: (e: unkno
         const all = serverFields();
         const patch: Record<string, unknown> = key === 'dong' ? { dong_code: all.dong_code } : key === 'housing' ? { housing_type: all.housing_type } : key === 'cooling' ? { has_cooling: all.has_cooling }
           : key === 'electricity' ? { pays_electricity_separately: all.pays_electricity_separately }
-          : key === 'floor' ? { floor: all.floor } : key === 'window' ? { window_direction: all.window_direction } : key === 'built' ? { building_id: all.building_id } : {};
+          : key === 'floor' ? { floor: all.floor, is_top_floor: all.is_top_floor } : key === 'window' ? { window_direction: all.window_direction }
+          : key === 'built' ? { building_id: all.building_id, built_year: all.built_year, built_era: all.built_era } : {};
         if (Object.keys(patch).length) await api<HouseholdOut>('/api/v1/households/current', 'PATCH', patch);
         clearDraft(draftKind);
         navigate('/settings');
@@ -124,14 +132,16 @@ export function SetupPage({ meta, onError }: { meta: MetaOut; onError: (e: unkno
 
   const eraNow: EraCode | null = yearNum(form.year) ? eraOf(yearNum(form.year)!) : form.yearUnknown ? null : form.eraPick;
   const yearLabel = form.yearUnknown ? ko.setup.unknown : yearNum(form.year) ? `${yearNum(form.year)}년 · ${eraLabel(eraNow!)} (${eraNow})` : eraNow ? `${eraLabel(eraNow)} (${eraNow}) · 연도 미입력` : t.notEntered;
-  const predictReady = form.housing === 'apartment' && !!form.buildingId && floorNum(form.floor) !== null && !!form.direction;
+  // 서버 추정의 입력 조건(indoor_estimate.model_inputs 와 같다): 아파트 + 층 + 창 방향 + (연결한 건물 또는 준공연도·최상층 여부).
+  const predictReady = form.housing === 'apartment' && floorNum(form.floor) !== null && !!form.direction
+    && (!!form.buildingId || (eraNow !== null && !form.yearUnknown && (form.top === 'yes' || form.top === 'no')));
   const rows: { k: SetupKey; label: string; value: string; where: 'server' | 'device' }[] = [
     { k: 'dong', label: ko.settings.dong, value: form.dong && form.dong !== 'unknown' ? form.dong.label : ko.setup.unknown, where: 'server' },
     { k: 'housing', label: ko.settings.housing, value: form.housing ? ko.options.housing_type[form.housing] : t.notEntered, where: 'server' },
-    { k: 'built', label: t.rowBuilt, value: yearLabel, where: 'device' },
+    { k: 'built', label: t.rowBuilt, value: yearLabel, where: 'server' },
     { k: 'built', label: t.rowBuilding, value: form.buildingId ? (form.building?.name ?? t.buildingLinked) : t.notLinked, where: 'server' },
     { k: 'floor', label: t.rowFloor, value: floorNum(form.floor) === null ? t.notEntered : floorNum(form.floor) === 0 ? '반지하' : `${floorNum(form.floor)}층`, where: 'server' },
-    { k: 'floor', label: t.rowTop, value: form.top ? t.top[form.top] : t.notEntered, where: 'device' },
+    { k: 'floor', label: t.rowTop, value: form.top ? t.top[form.top] : t.notEntered, where: 'server' },
     { k: 'window', label: t.rowDirection, value: form.direction ? `${ko.sunlight.directions[form.direction]}향` : t.notEntered, where: 'server' },
     { k: 'window', label: t.rowWindowType, value: form.windowType ? t.windowTypes[form.windowType] : t.notEntered, where: 'device' },
     { k: 'cooling', label: ko.settings.cooling, value: form.cooling ? ko.options.has_cooling[form.cooling] : t.notEntered, where: 'server' },

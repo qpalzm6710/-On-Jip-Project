@@ -1362,6 +1362,31 @@
         }
       }
     },
+    "/api/v1/push/opened": {
+      "post": {
+        "tags": [
+          "push"
+        ],
+        "summary": "Notification Opened",
+        "description": "D-062: 알림을 눌러 앱을 열었다. '반응'으로 센다(반응 없을 때 알림 줄이기, D-056).\n\n서비스 워커가 알림 본문을 눌렀을 때 부른다. 어떤 알림이었는지는 받지 않는다(시각만 남긴다).",
+        "operationId": "notification_opened_api_v1_push_opened_post",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/push/unsubscribe": {
       "post": {
         "tags": [
@@ -3145,6 +3170,25 @@
             "minLength": 1,
             "title": "Refusal"
           },
+          "optional_effects": {
+            "items": {
+              "$ref": "#/components/schemas/OptionalEffect"
+            },
+            "type": "array",
+            "title": "Optional Effects",
+            "default": []
+          },
+          "age_requirement": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Age Requirement"
+          },
           "controller": {
             "anyOf": [
               {
@@ -4055,6 +4099,47 @@
             ],
             "title": "Building Id"
           },
+          "built_year": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 2100.0,
+                "minimum": 1950.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Built Year"
+          },
+          "built_era": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "A",
+                  "B",
+                  "C",
+                  "D",
+                  "E"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Built Era"
+          },
+          "is_top_floor": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/YesNoUnknown"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "meter_reading_day": {
             "anyOf": [
               {
@@ -4239,6 +4324,45 @@
               }
             ],
             "title": "Building Id"
+          },
+          "built_year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Built Year"
+          },
+          "built_era": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "A",
+                  "B",
+                  "C",
+                  "D",
+                  "E"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Built Era"
+          },
+          "is_top_floor": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/YesNoUnknown"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "meter_reading_day": {
             "anyOf": [
@@ -4427,6 +4551,47 @@
               }
             ],
             "title": "Building Id"
+          },
+          "built_year": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 2100.0,
+                "minimum": 1950.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Built Year"
+          },
+          "built_era": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "A",
+                  "B",
+                  "C",
+                  "D",
+                  "E"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Built Era"
+          },
+          "is_top_floor": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/YesNoUnknown"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "meter_reading_day": {
             "anyOf": [
@@ -4780,6 +4945,26 @@
               }
             ],
             "title": "Peak Period"
+          },
+          "measure_suggested": {
+            "type": "boolean",
+            "title": "Measure Suggested",
+            "default": false
+          },
+          "year_source": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "building",
+                  "entered"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year Source"
           }
         },
         "type": "object",
@@ -5033,6 +5218,34 @@
           "living"
         ],
         "title": "NotifyPrefsOut"
+      },
+      "OptionalEffect": {
+        "properties": {
+          "item": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Item"
+          },
+          "still": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Still"
+          },
+          "lose": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Lose"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "item",
+          "still",
+          "lose"
+        ],
+        "title": "OptionalEffect",
+        "description": "선택 항목을 넣지 않았을 때 달라지는 것 (거부 시 불이익을 항목별로 밝힌다, D-066)."
       },
       "Outcome": {
         "type": "string",
@@ -5919,6 +6132,11 @@
             "type": "string",
             "maxLength": 254,
             "title": "Email"
+          },
+          "age_over_14": {
+            "type": "boolean",
+            "title": "Age Over 14",
+            "default": false
           }
         },
         "type": "object",
@@ -6473,6 +6691,11 @@
           "matching": {
             "type": "integer",
             "title": "Matching"
+          },
+          "days": {
+            "type": "integer",
+            "title": "Days",
+            "default": 0
           }
         },
         "type": "object",

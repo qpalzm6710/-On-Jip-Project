@@ -91,17 +91,29 @@ def ventilation_start_c(
     return start, start < base
 
 
-def outdoor_air_dry_enough(temp_c, humidity_pct, rules: RulesConfig) -> bool:
-    """집 안 습도를 모를 때의 습도 조건 (D-058). 확인되지 않은 값으로는 성립시키지 않는다.
+def outdoor_dew_tier(temp_c, humidity_pct, rules: RulesConfig) -> str | None:
+    """집 안 습도를 모를 때 보는 바깥 공기의 습한 정도 (D-058, D-065).
 
+    "good"(환기 좋음) | "muggy"(환기 가능하나 꿉꿉할 수 있음) | "humid"(환기보다 제습·냉방).
+    확인되지 않은 값이면 None — 조건을 성립시키지 않는다(AGENTS.md 3).
     바깥 이슬점 상한이 설정돼 있으면 절대 수분량으로, 없으면 종전의 외기 상대습도 상한으로 본다.
     """
     if temp_c is None or humidity_pct is None or not 0 < humidity_pct <= 100:
-        return False
+        return None
     cap = rules.ventilate_outdoor_dewpoint_max_c
-    if cap is not None:
-        return dew_point_c(temp_c, humidity_pct) <= cap
-    return humidity_pct < rules.ventilate_humidity_max_pct
+    if cap is None:
+        return "good" if humidity_pct < rules.ventilate_humidity_max_pct else "humid"
+    dew = dew_point_c(temp_c, humidity_pct)
+    if dew > cap:
+        return "humid"
+    comfort = rules.ventilate_outdoor_dewpoint_comfort_c
+    return "muggy" if comfort is not None and dew > comfort else "good"
+
+
+def outdoor_air_dry_enough(temp_c, humidity_pct, rules: RulesConfig, *, strict=False) -> bool:
+    """집 안 습도를 모를 때의 습도 조건. strict 면 '환기 좋음' 단계만 통과시킨다(D-065)."""
+    tier = outdoor_dew_tier(temp_c, humidity_pct, rules)
+    return tier == "good" or (tier == "muggy" and not strict)
 
 
 def comfort_hvac(comfort: ComfortContext | None, rules: RulesConfig):
@@ -327,7 +339,8 @@ def evaluate(
     # 차단을 봐서 틀리더라도 권하지 않는 쪽으로 틀린다. [3·4단계]는 추정으로 판단하지 않는다.
     # 집 안 습도를 모르므로 습도 조건은 바깥 이슬점 상한으로 본다(D-058).
     est_cfg = rules.indoor_estimate
-    est_ventilate = est_block_heat = False
+    est_ventilate = est_block_heat = est_humid = est_muggy = False
+    sticky = bool(comfort and comfort.sticky_today)
     if (
         estimate is not None
         and est_cfg is not None
@@ -339,12 +352,16 @@ def evaluate(
         low = estimate.low(est_cfg.extra_margin_c)
         high = estimate.high(est_cfg.extra_margin_c)
         outdoor_c = valid[K.TEMP_C]
-        if (
-            low >= vent_start_c
-            and outdoor_air_dry_enough(outdoor_c, humidity, rules)
-            and outdoor_c <= low - rules.ventilate_temp_margin_c
-        ):
+        tier = outdoor_dew_tier(outdoor_c, humidity, rules)
+        cool_enough = low >= vent_start_c and outdoor_c <= low - rules.ventilate_temp_margin_c
+        # D-065: 오늘 '끈적해요'를 남긴 가구에는 '환기 좋음' 단계에서만 환기를 권한다.
+        if cool_enough and outdoor_air_dry_enough(outdoor_c, humidity, rules, strict=sticky):
             est_ventilate = True
+            est_muggy = tier == "muggy"
+        elif cool_enough and tier is not None:
+            # 온도는 맞지만 바깥이 습하다.
+            # 환기 대신 제습·냉방을 안내한다(권고 행동은 만들지 않는다).
+            est_humid = True
         elif (
             low >= rules.ventilate_indoor_min_c and outdoor_c >= high + rules.heat_ingress_margin_c
         ):
@@ -429,9 +446,13 @@ def evaluate(
             "창문을 열어 환기해 보세요",
             "지금은 바깥이 집 안보다 시원할 것으로 보여요. 비·먼지·바람 조건도 괜찮아요. "
             "창문을 열어 요금 걱정 없이 열기를 식혀 보세요. "
-            "집 안 온도는 재지 않고 추정한 값이라, 온도를 입력하면 더 정확하게 안내해요.",
-            (R.OUTDOOR_COOLER, R.INDOOR_ESTIMATED),
-            ("집 안 온도를 입력하면 더 정확해요.",),
+            + ("다만 바깥 공기가 조금 습해서 꿉꿉할 수 있어요. " if est_muggy else "")
+            + "집 안 온도는 재지 않고 추정한 값이라, 온도를 입력하면 더 정확하게 안내해요.",
+            (R.OUTDOOR_COOLER, R.INDOOR_ESTIMATED, *((R.OUTDOOR_MUGGY,) if est_muggy else ())),
+            (
+                *(("꿉꿉하면 창문을 닫고 제습이나 냉방을 써 보세요.",) if est_muggy else ()),
+                "집 안 온도를 입력하면 더 정확해요.",
+            ),
         )
 
     # ── [3단계] 필수 냉방 가동 (주의 임계선) ────────────────────────────────
@@ -502,6 +523,21 @@ def evaluate(
             "바깥 자료가 없거나 오래돼 환기 여부를 판단하지 않았습니다. "
             "창문을 열기 전에 바깥 상태를 직접 확인하고, 덥거나 추운지 알려 주세요.",
             feeling_extra,
+        )
+    if est_humid:
+        # D-065: 바깥이 시원하지만 습하다.
+        # 추정으로는 냉방을 권하지 않으므로(D-051) 행동을 정해 주지 않고,
+        # 창문을 열면 더 꿉꿉해질 수 있다는 것과 덥다면 무엇이 나은지만 알린다.
+        estimated(action_withheld=True)
+        return draft(
+            A.KEEP_SETTING,
+            O.NO_MATCH,
+            "지금은 창문을 열기엔 바깥이 습해요",
+            "바깥이 시원해 보여도 공기가 습해서 창문을 열면 더 꿉꿉해질 수 있어요. "
+            "덥다면 환기보다 제습이나 냉방이 나아요. "
+            "집 안 온도는 재지 않고 추정한 값이에요.",
+            (R.NO_CONDITION_MATCHED, R.OUTDOOR_HUMID, R.INDOOR_ESTIMATED),
+            ("집 안 온도와 습도를 입력하면 더 정확해요.",),
         )
     if not indoor_ok and feeling_reason:
         return draft(

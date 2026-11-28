@@ -94,6 +94,8 @@ const mockConsentDocument: ConsentDocument = {
   required_items: [{ name: '아이디·이메일', note: '계정을 구분하고 비밀번호를 다시 정할 때만 써요.' }, { name: '동네, 냉방기 유무, 주택 유형' }],
   optional_items: [{ name: '건축 연도, 층수', note: '입력하면 안내가 더 정확해져요.' }], not_collected: ['정확한 위치'],
   retention: '탈퇴하면 지워요. (화면 확인용 문구)', refusal: '동의하지 않으면 서비스를 쓸 수 없어요.',
+  optional_effects: [{ item: '집 안 온도·습도', still: '바깥 날씨로 정하는 안내', lose: '냉방이 필요한 때와 위험한 때의 안내' }],
+  age_requirement: '만 14세 이상만 가입할 수 있습니다.',
 };
 let wrongCodes = 0; let codeIssued = 0;
 const stored = new Map<string, ActionOut | ComfortOut>();

@@ -142,6 +142,24 @@ def dismiss_vent_suggestion(
     request: Request, household: Household = HOUSEHOLD_DEP, db: Session = DB_DEP
 ):
     """'지금 그대로 둘게요'. 일정 기간 같은 제안을 다시 보이지 않는다."""
+    state = request.app.state
+    now = state.now()
     household = db.get(Household, household.id)
-    household.vent_suggestion_dismissed_at = request.app.state.now()
+    # D-064: 넘긴 제안도 근거와 함께 남긴다(수락률을 보기 위해서다).
+    suggestion = preferences.vent_suggestion(db, household, state.rules, now)
+    if suggestion is not None:
+        db.add(
+            PreferenceEvent(
+                id=str(uuid4()),
+                household_id=household.id,
+                mode=household.mode,
+                field=preferences.SUGGESTION_FIELD,
+                old_value=None,
+                new_value="dismissed",
+                source="user",
+                basis_json=asdict(suggestion),
+                created_at=now,
+            )
+        )
+    household.vent_suggestion_dismissed_at = now
     db.commit()

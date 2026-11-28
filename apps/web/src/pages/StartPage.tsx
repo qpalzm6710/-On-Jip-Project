@@ -182,6 +182,9 @@ function PrivacyStep({ document, busy, error, onRetry, onAgree, onDecline }: { d
         <ul className="acc__rows">{document.purposes.map(x => <li key={x}><span className="type-body text-body">{x}</span></li>)}</ul></details>
       <details className="acc__item"><summary className="type-body-medium">{c.retention}<Icon name="chevronDown" size={20}/></summary><p className="type-body text-body">{document.retention}</p></details>
       <details className="acc__item"><summary className="type-body-medium">{c.refusal}<Icon name="chevronDown" size={20}/></summary><p className="type-body text-body">{document.refusal}</p></details>
+      {(document.optional_effects ?? []).length > 0 && <details className="acc__item"><summary className="type-body-medium">{c.effects}<Icon name="chevronDown" size={20}/></summary>
+        <ul className="acc__rows">{(document.optional_effects ?? []).map(e => <li key={e.item}><span className="tag tag--optional">{c.optional}</span><span className="type-body-medium">{e.item}</span><span className="type-caption text-sub">{c.effectStill}: {e.still}</span><span className="type-caption text-sub">{c.effectLose}: {e.lose}</span></li>)}</ul></details>}
+      {document.age_requirement && <details className="acc__item"><summary className="type-body-medium">{c.age}<Icon name="chevronDown" size={20}/></summary><p className="type-body text-body">{document.age_requirement}</p></details>}
       <details className="acc__item"><summary className="type-body-medium">{c.controller}<Icon name="chevronDown" size={20}/></summary>
         <ul className="acc__rows">
           <li><span className="type-caption text-body">{c.controller}</span>{document.controller ? <span className="type-body">{document.controller}</span> : pending}</li>

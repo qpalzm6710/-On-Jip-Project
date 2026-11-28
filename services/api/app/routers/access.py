@@ -59,7 +59,7 @@ def password_page(message="팀 접근 비밀번호를 입력해 주세요.", sta
     return HTMLResponse(
         '<!doctype html><html lang="ko"><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width, initial-scale=1">'
-        '<meta name="robots" content="noindex,nofollow"><title>온집 팀 접근</title>'
+        '<meta name="robots" content="noindex,nofollow"><title>시온 팀 접근</title>'
         "<style>:root{--v3-bg-muted:#f4f5f7;--v3-bg-surface:#fff;"
         "--v3-text-strong:#1c1c1e;--v3-radius-md:16px}"
         "body{margin:0;background:var(--v3-bg-muted);color:var(--v3-text-strong);"
@@ -69,7 +69,7 @@ def password_page(message="팀 접근 비밀번호를 입력해 주세요.", sta
         "margin:8px 0;border:1px solid #d3d6dc;border-radius:var(--v3-radius-md);font:inherit}"
         "button{background:var(--v3-text-strong);color:white;cursor:pointer}"
         ":focus-visible{outline:3px solid #13235e;outline-offset:2px}</style>"
-        '<main><h1>온집 팀 접근</h1><p role="status">' + message + "</p>"
+        '<main><h1>시온 팀 접근</h1><p role="status">' + message + "</p>"
         '<form method="post" action="/access"><label for="password">팀 접근 비밀번호</label>'
         '<input id="password" name="password" type="password" autocomplete="current-password" '
         'required maxlength="1024"><button type="submit">들어가기</button></form></main></html>',

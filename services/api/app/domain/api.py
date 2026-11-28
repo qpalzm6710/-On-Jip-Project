@@ -83,6 +83,9 @@ TariffContract = Literal["low_voltage", "high_voltage"]
 TariffBasis = Literal["household", "partial", "assumed"]
 # D-038 일조 계산용 층. 0은 반지하. 상한은 입력 실수를 거르는 값이다.
 Floor = Annotated[int, Field(ge=0, le=80)]
+# D-068: 오입력을 거르는 범위다(판단 기준이 아니다).
+BuiltYear = Annotated[int, Field(ge=1950, le=2100)]
+BuiltEra = Literal["A", "B", "C", "D", "E"]  # ≤1990 / ≤2000 / ≤2009 / ≤2017 / 2018~
 
 
 # D-053: 오입력을 거르는 범위다(판단 기준이 아니다).
@@ -107,6 +110,11 @@ class HouseholdIn(BaseModel):
     floor: Floor | None = None  # 0 = 반지하
     window_direction: WindowDirection | None = None
     building_id: str | None = Field(default=None, max_length=40)  # 수원 장안구 시범 건물
+    # D-068 건물을 연결하지 않았을 때 실내온도 추정에 쓰는 입력. 모두 선택이며 null=모름.
+    # 연결한 건물이 있으면 건물의 사용승인연도·층수가 먼저다.
+    built_year: BuiltYear | None = None  # 준공연도
+    built_era: BuiltEra | None = None  # 연도는 모르고 고른 연식 구간
+    is_top_floor: YesNoUnknown | None = None  # 최상층인가요
     # D-053 요금 계산 입력. 모두 선택이며 null=모름.
     meter_reading_day: MeterDay | None = None  # 검침일
     bill_discount_won: BillDiscountWon | None = None  # 고지서에 찍힌 복지할인 금액(원)
@@ -131,6 +139,9 @@ class HouseholdPatch(BaseModel):
     floor: Floor | None = None
     window_direction: WindowDirection | None = None
     building_id: str | None = Field(default=None, max_length=40)
+    built_year: BuiltYear | None = None
+    built_era: BuiltEra | None = None
+    is_top_floor: YesNoUnknown | None = None
     meter_reading_day: MeterDay | None = None
     bill_discount_won: BillDiscountWon | None = None
     last_bill_won: BillWon | None = None
@@ -154,6 +165,9 @@ class HouseholdOut(BaseModel):
     floor: int | None = None  # D-038, 0 = 반지하
     window_direction: WindowDirection | None = None
     building_id: str | None = None
+    built_year: int | None = None  # D-068, null=모름
+    built_era: BuiltEra | None = None
+    is_top_floor: YesNoUnknown | None = None
     meter_reading_day: int | None = None  # D-053, null=모름
     bill_discount_won: int | None = None
     last_bill_won: int | None = None
@@ -529,6 +543,11 @@ class IndoorThermalOut(BaseModel):
     # 계산할 수 없으면 null.
     current_relative: ThermalLevel | None = None
     peak_period: Literal["morning", "afternoon", "evening"] | None = None
+    # D-063: 추정으로는 집 안이 더울 수 있는데 직접 잰 온도가 없다. 화면은 냉방을 권하지 않고
+    # "온도계로 한 번 재 주세요"만 띄운다(추정으로 냉방·위험을 판단하지 않는다).
+    measure_suggested: bool = False
+    # D-068: 추정에 쓴 준공연도의 출처. building = 연결한 건물의 사용승인연도, entered = 직접 입력.
+    year_source: Literal["building", "entered"] | None = None
 
 
 # ---------- tariff plan (D-053) ----------
@@ -592,6 +611,7 @@ class VentSuggestionOut(BaseModel):
     to_c: float
     answers: int
     matching: int
+    days: int = 0  # D-064: 그 체감이 모인 서로 다른 날 수
 
 
 class VentStartPrefsOut(BaseModel):
@@ -646,6 +666,10 @@ class SignUpIn(AccountIn):
     """회원가입. 이메일은 비밀번호를 잊었을 때 재설정 안내를 보내는 데만 쓴다 (D-059)."""
 
     email: str = Field(max_length=254)
+    # D-066: "만 14세 이상입니다" 확인. true 가 아니면 가입을 받지 않는다
+    # (개인정보 보호법 제22조의2).
+    # 자기 신고이므로 거짓 확인은 막지 못한다.
+    age_over_14: bool = False
 
 
 class EmailChangeIn(BaseModel):

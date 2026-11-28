@@ -114,7 +114,7 @@ def test_config_reports_public_key_only(push):
         "enabled": True,
         "public_key": client.app.state.settings.vapid_public_key,
         "subscription_count": 0,
-        "daily_cap": 2,
+        "daily_cap": 4,
         "quiet_start": "22:30",
         "quiet_end": "07:00",
     }
@@ -321,7 +321,9 @@ def test_daily_cap_then_next_day(push, monkeypatch):
     cap = client.app.state.notify_config.daily_cap
     rain = [0, 1]
     for i in range(cap + 1):
-        advance(now, minutes=15)
+        # D-062: 같은 행동은 120분 안에 다시 알리지 않는다.
+        # 61분마다 바꿔 같은 행동이 122분 만에 오게 한다.
+        advance(now, minutes=61)
         monkeypatch.setitem(WEATHER, EnvKey.PTY, rain[i % 2])  # 환기 ↔ 창문 닫기
         indoor(client, 27.0)
         result = tick(client, secret)
@@ -331,6 +333,33 @@ def test_daily_cap_then_next_day(push, monkeypatch):
     indoor(client, 27.0)
     assert tick(client, secret)["outcomes"] == {"transition": 1}
     assert len(sender.sent) == cap + 1
+
+
+def test_same_action_is_not_repeated_within_gap(push, monkeypatch):
+    """D-062: 먼지·비가 오락가락해도 '열기 → 닫기 → 열기'를 30분마다 되풀이해 알리지 않는다."""
+    make, now, sender, secret = push
+    client = make()
+    register(client)
+    subscribe(client)
+    tick(client, secret)
+    gap = client.app.state.notify_config.repeat_gap_min
+    advance(now, minutes=15)
+    indoor(client, 27.0)
+    assert tick(client, secret)["outcomes"] == {"transition": 1}  # 환기
+    advance(now, minutes=15)
+    monkeypatch.setitem(WEATHER, EnvKey.PTY, 1)
+    indoor(client, 27.0)
+    assert tick(client, secret)["outcomes"] == {"transition": 1}  # 창문 닫기
+    advance(now, minutes=15)
+    monkeypatch.setitem(WEATHER, EnvKey.PTY, 0)
+    indoor(client, 27.0)
+    assert tick(client, secret)["outcomes"] == {"repeat_gap": 1}  # 30분 전에 알린 환기
+    assert len(sender.sent) == 2
+    # 간격이 지난 뒤에도 여전히 환기할 때면 그때 알린다(기준점을 옮기지 않았다).
+    advance(now, minutes=gap)
+    indoor(client, 27.0)
+    assert tick(client, secret)["outcomes"] == {"transition": 1}
+    assert [p["title"] for _, p in sender.sent][-1] == "창문을 열어 환기해 보세요"
 
 
 def test_safety_goes_out_at_night_and_does_not_count_toward_cap(push):

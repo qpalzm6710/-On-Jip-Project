@@ -171,3 +171,63 @@ def test_live_never_gets_the_demo_sample(harness):  # noqa: F811
     register(client, **PROFILE)
     assert app.state.demo_history is None
     assert home(client)["indoor_thermal"]["sample"] is False
+
+
+# ---------- D-068 건물을 연결하지 않은 아파트 ----------
+
+ENTERED = dict(
+    housing_type="apartment",
+    floor=8,
+    window_direction="S",
+    built_year=1999,
+    is_top_floor="no",
+)
+
+
+def test_apartment_without_a_linked_building_is_estimated_from_entered_year(harness):  # noqa: F811
+    """건물 자료가 없는 동네의 아파트도 준공연도와 최상층 여부를 넣으면 추정을 받는다."""
+    make, now, _ = harness
+    client, app = make("live")
+    now[0] = SUMMER_NIGHT
+    created = register(client, **ENTERED)
+    assert (created["built_year"], created["is_top_floor"], created["building_id"]) == (
+        1999,
+        "no",
+        None,
+    )
+    seed_history(app, now[0])
+    thermal = home(client)["indoor_thermal"]
+    assert thermal["valid"] is True and thermal["year_source"] == "entered"
+    # 같은 조건(1999년 = B구간, 중간층, 남향)의 건물을 연결한 가구와 같은 수준이 나온다.
+    linked, linked_app = make("live")
+    register(linked, **PROFILE)
+    linked_thermal = home(linked)["indoor_thermal"]
+    assert linked_thermal["year_source"] == "building"
+    assert linked_thermal["current"] == thermal["current"]
+
+
+def test_missing_top_floor_answer_means_no_estimate(harness):  # noqa: F811
+    make, now, _ = harness
+    client, app = make("live")
+    now[0] = SUMMER_NIGHT
+    register(client, **{**ENTERED, "is_top_floor": None})
+    seed_history(app, now[0])
+    thermal = home(client)["indoor_thermal"]
+    assert (thermal["valid"], thermal["reason"], thermal["year_source"]) == (
+        False,
+        "INPUT_MISSING",
+        None,
+    )
+    # 답을 넣으면 그때부터 계산한다.
+    patched = client.patch("/api/v1/households/current", json={"is_top_floor": "yes"})
+    assert patched.status_code == 200 and patched.json()["is_top_floor"] == "yes"
+    now[0] += timedelta(minutes=1)
+    assert home(client)["indoor_thermal"]["valid"] is True
+
+
+def test_built_year_out_of_range_is_rejected(harness):  # noqa: F811
+    make, _, _ = harness
+    client, _ = make("live")
+    register(client)
+    assert client.patch("/api/v1/households/current", json={"built_year": 1800}).status_code == 422
+    assert client.patch("/api/v1/households/current", json={"built_era": "Z"}).status_code == 422

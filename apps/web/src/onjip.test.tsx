@@ -126,7 +126,8 @@ describe('시작·동의 흐름', () => {
     const server = fakeServer(live);
     render(<MemoryRouter initialEntries={['/start']}><App/></MemoryRouter>);
     await signUp();
-    expect(server.calls.find(c => c.path.endsWith('/accounts'))?.body).toEqual({ login_id: 'hyunji_01', password: 'long-enough-pw', email: 'resident@example.invalid' });
+    // D-066: 가입 화면에서 확인한 "만 14세 이상"을 서버에도 보낸다(서버가 다시 확인한다).
+    expect(server.calls.find(c => c.path.endsWith('/accounts'))?.body).toEqual({ login_id: 'hyunji_01', password: 'long-enough-pw', email: 'resident@example.invalid', age_over_14: true });
     expect(await screen.findByRole('heading', { name: oj.privacy.title })).toBeInTheDocument();
     expect(screen.getByText('이메일')).toBeInTheDocument(); // 서버 문서의 항목
     expect(screen.getByText(consentDocument.retention)).toBeInTheDocument();
@@ -428,8 +429,8 @@ describe('주거 정보 입력', () => {
     expect(await screen.findByRole('heading', { name: oj.house.summary.title })).toBeInTheDocument();
     expect(screen.getByText('2008년 · 2001~2009년 (C)')).toBeInTheDocument(); expect(screen.getByText('7층')).toBeInTheDocument(); expect(screen.getByText('남향')).toBeInTheDocument();
     expect(screen.getAllByText(oj.house.whereServer).length).toBeGreaterThan(3);
-    expect(screen.getAllByText(oj.house.whereDevice).length).toBeGreaterThanOrEqual(4); // 준공연도·최상층·창문 유형·에어컨 유형
-    expect(screen.getByText(oj.house.predictNot)).toBeInTheDocument(); // 건물을 연결하지 않아서 예측에 쓰이지 않는다고 알린다
+    expect(screen.getAllByText(oj.house.whereDevice).length).toBe(2); // 창문 유형·에어컨 유형만 이 기기에 남는다(D-068: 준공연도·최상층 여부는 서버에 저장)
+    expect(screen.getByText(oj.house.predictReady)).toBeInTheDocument(); // 건물을 연결하지 않아도 준공연도와 최상층 여부가 있으면 추정에 쓰인다
     expect(screen.getByText(oj.house.noClaim)).toBeInTheDocument();
     // 요약에서 고치러 돌아가기
     fireEvent.click(screen.getAllByRole('button', { name: oj.house.edit })[4]!); // 거주 층으로
@@ -440,8 +441,9 @@ describe('주거 정보 입력', () => {
     fireEvent.click(await screen.findByRole('button', { name: oj.house.saveAll }));
     await waitFor(() => expect(fetcher.mock.calls.some(([p, i]) => p === '/api/v1/households' && i?.method === 'POST')).toBe(true));
     const post = fetcher.mock.calls.find(([, i]) => i?.method === 'POST')!;
-    // 서버에는 서버 필드만 간다(준공연도·최상층·창문 유형·에어컨 유형은 보내지 않는다). 목표 금액은 모드 선택 때 따로 저장한다.
-    expect(JSON.parse(post[1]!.body as string)).toEqual({ dong_code: null, housing_type: 'apartment', has_cooling: 'yes', heating_type: 'unknown', pays_electricity_separately: 'yes', floor: 7, window_direction: 'S', building_id: null });
+    // 서버에는 서버 필드만 간다(창문 유형·에어컨 유형은 보내지 않는다). 준공연도·최상층 여부는 추정 입력이라 함께 보낸다(D-068).
+    // 연도를 넣었으므로 연식 구간(built_era)은 보내지 않는다(서버가 연도에서 구간을 정한다). 목표 금액은 모드 선택 때 따로 저장한다.
+    expect(JSON.parse(post[1]!.body as string)).toEqual({ dong_code: null, housing_type: 'apartment', has_cooling: 'yes', heating_type: 'unknown', pays_electricity_separately: 'yes', floor: 7, window_direction: 'S', building_id: null, built_year: 2008, built_era: null, is_top_floor: 'no' });
     expect(readLocal()).toMatchObject({ builtYear: 2008, eraCode: 'C', builtBand: '2000s', topFloor: 'no', windowType: 'double', coolingKind: 'wall' });
   });
   it('주거 형태는 서버가 받는 종류를 모두 고를 수 있고, 냉방기기 문항은 건너뛸 수 없으며, 모르는 정보는 건너뛰어도 저장된다', async () => {

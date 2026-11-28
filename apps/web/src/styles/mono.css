@@ -190,7 +190,7 @@ html[data-skin='mono'][data-weather='night'] .tc { background: var(--mn-card); c
 html[data-skin='mono'][data-weather='night'] .tc h2, html[data-skin='mono'][data-weather='night'] .tc h3, html[data-skin='mono'][data-weather='night'] .tc__desc, html[data-skin='mono'][data-weather='night'] .tc__tip, html[data-skin='mono'][data-weather='night'] .tc__link { color: var(--mn-accent); }
 html[data-skin='mono'][data-weather='night'] .tc__cap, html[data-skin='mono'][data-weather='night'] .tc-scale ol, html[data-skin='mono'][data-weather='night'] .tc-periods li, html[data-skin='mono'][data-weather='night'] .tc small { color: var(--mn-muted); }
 html[data-skin='mono'][data-weather='night'] .tc-scale__fill { background: var(--mn-track); }
-html[data-skin='mono'][data-weather='night'] .tc:not(.tc--detail) .tc-level--high { color: #ffb48f; }
+html[data-skin='mono'][data-weather='night'] .tc:not(.tc--detail) .tc-level--high { color: #ffffff; }
 html[data-skin='mono'][data-weather='night'] .tc:not(.tc--detail) .tc-level--mid { color: #dfe4f1; }
 html[data-skin='mono'][data-weather='night'] .tc:not(.tc--detail) .tc-level--low { color: #a9d9ba; }
 html[data-skin='mono'][data-weather='night'] .ms-card { background: rgb(26 36 60 / 0.72); border-color: var(--mn-line); color: var(--mn-accent); }

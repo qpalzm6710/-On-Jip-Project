@@ -41,6 +41,10 @@ class Household(Base):
     floor: Mapped[int | None] = mapped_column(Integer)
     window_direction: Mapped[str | None] = mapped_column(String(2))
     building_id: Mapped[str | None] = mapped_column(String(40))
+    # D-068 건물을 연결하지 않은 가구의 실내온도 추정 입력. 모두 선택이며 NULL = 모름.
+    built_year: Mapped[int | None] = mapped_column(Integer)  # 준공연도(직접 입력)
+    built_era: Mapped[str | None] = mapped_column(String(1))  # 연도는 모르고 고른 연식 구간 A~E
+    is_top_floor: Mapped[str | None] = mapped_column(String(16))  # 최상층인가요 (YesNoUnknown)
     # D-053 요금 계산 입력. 모두 선택이며 NULL = 모름.
     meter_reading_day: Mapped[int | None] = mapped_column(Integer)  # 검침일(1~31)
     bill_discount_won: Mapped[int | None] = mapped_column(Integer)  # 고지서의 복지할인 금액
@@ -87,6 +91,8 @@ class Account(Base):
     # D-059: 비밀번호를 잊었을 때 재설정 안내를 보낼 주소. 그 밖의 용도로 쓰지 않는다.
     email: Mapped[str | None] = mapped_column(String(254))
     household_id: Mapped[str | None] = mapped_column(ForeignKey("households.id"), index=True)
+    # D-066: 가입 때 "만 14세 이상입니다"를 확인한 시각. 그 전에 만든 계정은 NULL 이다.
+    age_confirmed_at: Mapped[datetime | None]
     created_at: Mapped[datetime]
     last_login_at: Mapped[datetime | None]
 
