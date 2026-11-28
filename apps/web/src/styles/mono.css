@@ -252,3 +252,9 @@ html[data-skin='mono'][data-weather='night'] .gl-tag--server { background: rgb(1
 
 /* 작성하던 내용을 불러왔다는 안내 */
 .oj-draft-note { margin: 8px 0 0; padding: 6px 12px; border-radius: 12px; background: rgb(145 170 124 / 0.2); color: var(--mn-deep); font-weight: 600; }
+
+/* 숨숨이 모션: 받는 동안은 자리만 비우고, 준비되면 부드럽게 나타난다(정지 그림이 먼저 비치지 않게) */
+html[data-skin='mono'] .wm-sumsum__frame { opacity: 0; transition: opacity 0.35s ease; }
+html[data-skin='mono'] .wm-sumsum__frame.is-ready { opacity: 1; }
+html[data-skin='mono'] .wm-sumsum[data-kind='loading'] { min-height: 120px; }
+@media (prefers-reduced-motion: reduce) { html[data-skin='mono'] .wm-sumsum__frame { transition: none; } }

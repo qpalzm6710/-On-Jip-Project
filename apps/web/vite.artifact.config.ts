@@ -4,6 +4,7 @@ export default defineConfig({
   root: 'artifact',
   define: {
     'import.meta.env.DEV': 'true', 'import.meta.env.PROD': 'false',
+    'import.meta.env.VITE_MOTION_FILES': JSON.stringify(process.env.MOTION_FILES === '1' ? '1' : ''), // 1 이면 숨숨이 모션을 본문에 넣지 않고 따로 올린 파일에서 읽는다
     'import.meta.env.VITE_USE_MOCK': '"1"', 'import.meta.env.VITE_MOCK_HOUSEHOLD': '"1"',
   },
   build: { outDir: '../dist/artifact', emptyOutDir: true, cssCodeSplit: false, assetsInlineLimit: 100_000_000, rollupOptions: { output: { inlineDynamicImports: true } } },
