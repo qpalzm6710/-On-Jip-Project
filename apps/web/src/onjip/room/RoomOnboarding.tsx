@@ -14,7 +14,7 @@ import { needsConfirm } from '../ModeSetup';
 import { readLocal, writeLocal, type TopFloor } from '../store';
 import { Actor } from './Actor';
 import { Room } from './Room';
-import { activeSteps, currentStep, DIRECTIONS, ERA_NAME, moodOf, objectsAt, resultOf, sayOf, STEPS, sunAt, type Answers, type ChoiceStep, type Mood, type Step } from './scenario';
+import { activeSteps, currentStep, DIRECTIONS, ERA_NAME, resultOf, roomStage, sayOf, STEPS, sunAt, type Answers, type ChoiceStep, type Step } from './scenario';
 
 const DONE_SAY = ['우와! 이제 네 집에 대해 조금 알게 됐어! 🏠', '앞으로 날씨에 맞는 냉방 방법과 환기 시간도 알려줄게.', '우리 함께 더 쾌적한 집을 만들어 보자! 🌿'];
 const TYPE_MS = 26, AUTO_NEXT_MS = 1200; // 글자는 26ms마다 두 글자씩, 다 나온 뒤 1.2초가 지나면 다음 줄(누르면 바로)
@@ -31,7 +31,7 @@ function prune(a: Answers): Answers {
 }
 const lastAnswered = (a: Answers): Step | undefined => activeSteps(a).filter(s => a[s.id] !== undefined).at(-1);
 
-type Reply = { lines: string[]; mood?: Mood; said: string } | null;
+type Reply = { lines: string[]; said: string } | null;
 
 export function RoomOnboarding({ onError, onDone, onClassic }: { onError: (e: unknown) => void; onDone: () => void; onClassic: () => void }) {
   const instant = useMemo(instantMode, []);
@@ -78,9 +78,9 @@ export function RoomOnboarding({ onError, onDone, onClassic }: { onError: (e: un
   useEffect(() => { if (Object.keys(answers).length) saveDraft('room', answers); }, [answers]);
   useEffect(() => { if (!note) return; const id = window.setTimeout(() => setNote(false), 6000); return () => window.clearTimeout(id); }, [note]);
 
-  function commit(s: Step, value: unknown, said: string, lines2: string[], moodNext?: Mood) {
+  function commit(s: Step, value: unknown, said: string, lines2: string[]) {
     setAnswers(a => prune({ ...a, [s.id]: value } as Answers));
-    setReply({ lines: lines2, mood: moodNext ?? s.mood, said }); setSelected(null); setBusy(false); setError(''); setTurn(n => n + 1);
+    setReply({ lines: lines2, said }); setSelected(null); setBusy(false); setError(''); setTurn(n => n + 1);
   }
   function later(fn: () => void) { if (instant) fn(); else window.setTimeout(fn, 380); }
 
@@ -90,15 +90,15 @@ export function RoomOnboarding({ onError, onDone, onClassic }: { onError: (e: un
     const lines2 = typeof o.reply === 'function' ? o.reply(answers) : o.reply;
     const said = o.label;
     setBusy(true); setSelected(value); setError('');
-    if (s.id === 'notify') { later(() => void saveNotify(s, value as 'yes' | 'no', said, lines2, o.mood)); return; }
-    later(() => commit(s, value, said, lines2, o.mood));
+    if (s.id === 'notify') { later(() => void saveNotify(s, value as 'yes' | 'no', said, lines2)); return; }
+    later(() => commit(s, value, said, lines2));
   }
   /** 알림 수신 선택은 알림 설정 화면과 같은 서버 기록(POST /api/v1/consents)에 남긴다. 브라우저 알림 권한은 알림 설정에서 따로 요청한다. */
-  async function saveNotify(s: Step, choice: 'yes' | 'no', said: string, lines2: string[], moodNext?: Mood) {
+  async function saveNotify(s: Step, choice: 'yes' | 'no', said: string, lines2: string[]) {
     try {
       const saved = await api<{ created_at: string }>('/api/v1/consents', 'POST', { kind: 'notify', version: readLocal().consentVersion ?? 'unknown', agreed: choice === 'yes' });
       writeLocal({ notify: choice, notifyAt: saved.created_at });
-      commit(s, choice, said, lines2, moodNext);
+      commit(s, choice, said, lines2);
     } catch (e) { onError(e); setError(messageOf(e) || ko.setup.saveFailed); setBusy(false); setSelected(null); }
   }
 
@@ -125,8 +125,7 @@ export function RoomOnboarding({ onError, onDone, onClassic }: { onError: (e: un
   }
 
   const sun = sunAt(answers);
-  const shownMood = moodOf(answers, reply?.mood && !finished ? { mood: reply.mood } : null);
-  const objects = useMemo(() => objectsAt(answers), [answers]);
+  const stage = roomStage(answers); // 방이 꾸며진 정도: 구간이 끝날 때만 올라간다
   const total = steps.length;
 
   return <div className={`rm${leaving ? ' rm--leave' : ''}`} data-sun={sun} data-step={step?.id ?? 'done'}>
@@ -136,8 +135,7 @@ export function RoomOnboarding({ onError, onDone, onClassic }: { onError: (e: un
       <button type="button" className="rm-skip" onClick={onClassic} disabled={busy || leaving}>건너뛰기</button>
     </header>
     <div className="rm-stage" onClick={skipTyping}>
-      <div className="rm-scene"><Room objects={objects}/></div>
-      <Actor mood={shownMood} entering={answeredCount === 0 && !reply} greeting={answeredCount === 0 && !reply}/>
+      <div className="rm-box"><Room stage={stage}/><Actor greeting={answeredCount === 0 && !reply}/></div>
     </div>
     <section className="rm-panel" aria-label="숨숨이와 대화">
       {note && <p className="rm-note" role="status">{DRAFT_RESTORED}</p>}
@@ -176,7 +174,7 @@ function Summary({ a }: { a: Answers }) {
   return <dl className="rm-sum" aria-label="알려 준 내용">{rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>;
 }
 
-type CommitFn = (s: Step, value: unknown, said: string, lines: string[], mood?: Mood) => void;
+type CommitFn = (s: Step, value: unknown, said: string, lines: string[]) => void;
 function Controls({ step, answers, selected, busy, pickChoice, commit, onError }: { step: Step; answers: Answers; selected: string | null; busy: boolean; pickChoice: (s: ChoiceStep, v: string) => void; commit: CommitFn; onError: (e: unknown) => void }) {
   if (step.kind === 'choice') return <ChoiceControl step={step} selected={selected} busy={busy} pickChoice={pickChoice} commit={commit}/>;
   if (step.kind === 'dong') return <DongControl step={step} commit={commit} onError={onError}/>;

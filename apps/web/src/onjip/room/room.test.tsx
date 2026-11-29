@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
 import { clearLocal, readLocal } from '../store';
 import { RoomOnboarding } from './RoomOnboarding';
-import { activeSteps, currentStep, objectsAt, resultOf, type Answers } from './scenario';
+import { activeSteps, currentStep, resultOf, roomStage, type Answers } from './scenario';
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
@@ -31,13 +31,20 @@ describe('시나리오 데이터', () => {
     expect(full).toMatchObject({ era: 'D', top: 'yes', mode: 'saving', goal: 40000, bill: 52000, kind: 'save', onboard: { worry: null, help: 'save', habit: 'ac' } });
     expect(resultOf({ goalAsk: 'set', knowsBill: 'no', goal: 30000 })).toMatchObject({ mode: 'saving', goal: 30000, bill: null, kind: 'limit' }); // 지난달 요금을 모르면 금액만
   });
-  it('방의 물건은 그 질문에 도착했을 때 나타나고, 뒤로 가면 사라진다', () => {
-    const upToDong: Answers = { intro: 'go', help: 'all', dong: 'unknown' };
-    expect(objectsAt({}).has('house')).toBe(false);
-    expect(currentStep(upToDong)!.id).toBe('housing');
-    expect(objectsAt(upToDong).has('house')).toBe(true);
-    expect(objectsAt(upToDong).has('calendar')).toBe(false);
-    expect(objectsAt({ ...upToDong, housing: 'apartment', era: 'D', floor: { top: 'no', n: null }, dir: 'W' }).has('fan')).toBe(true); // 냉방 습관 질문에서 선풍기가 나온다
+  it('방은 대사마다가 아니라 구간이 끝날 때만 한 단계씩 꾸며지고, 뒤로 가면 한 단계 내려간다', () => {
+    const housing: Answers = { intro: 'go', help: 'all', dong: 'unknown', housing: 'apartment', era: 'D', floor: { top: 'no', n: null } };
+    expect(roomStage({})).toBe(0);
+    expect(roomStage(housing)).toBe(0); // 주거 정보 중간(창문 방향 전)에는 그대로
+    expect(roomStage({ ...housing, dir: 'W' })).toBe(1); // 주거 정보 완료
+    const life: Answers = { ...housing, dir: 'W', habit: 'ac' };
+    expect(roomStage(life)).toBe(1); // 생활 습관 중간
+    expect(roomStage({ ...life, elec: 'yes' })).toBe(2); // 생활 습관 완료
+    const goalSet: Answers = { ...life, elec: 'yes', goalAsk: 'set', knowsBill: 'no' };
+    expect(roomStage(goalSet)).toBe(2); // 목표 정하는 중에는 그대로
+    expect(roomStage({ ...goalSet, goal: 30000 })).toBe(3); // 목표 설정 완료
+    expect(roomStage({ ...life, elec: 'yes', goalAsk: 'none' })).toBe(3); // 목표 없이 시작도 한 구간을 마친 것
+    expect(roomStage({ ...life, elec: 'yes', goalAsk: 'none', notify: 'no' })).toBe(4); // 온보딩 완료
+    expect(currentStep({ ...life, elec: 'yes', goalAsk: 'none' })!.id).toBe('notify');
   });
 });
 

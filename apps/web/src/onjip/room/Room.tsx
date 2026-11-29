@@ -1,94 +1,136 @@
-// 숨숨이의 방. 하나의 방을 계속 보여 주고, 대화가 진행될수록 물건이 하나씩 나타난다. 그림은 모두 SVG로 직접 그렸다(외부 이미지 없음).
-// 색은 room.css의 --rm-* 변수. 창밖 하늘·햇빛은 부모(.rm)의 data-sun 값으로 바뀐다. 물건이 나타나는 시점은 scenario.ts 의 show 에 있다.
-import type { ObjectKey } from './scenario';
+// 숨숨이의 방. 살짝 위에서 내려다보는 시점의 아늑한 방 한 칸(뒤쪽 벽 + 양옆 벽 + 원목 바닥)을 SVG로 직접 그렸다. 외부 이미지 없음.
+// 처음부터 기본 가구(러그·안락의자·작은 탁자·선반·창문)가 있고, 온보딩 구간이 끝날 때마다(stage 0→4) 장식이 한 번에 한 묶음씩 부드럽게 더해진다.
+//   stage 1 주거 정보 완료  : 화분 · 작은 액자
+//   stage 2 생활 습관 완료  : 쿠션 · 책
+//   stage 3 목표 설정 완료  : 저금통 · 노트
+//   stage 4 온보딩 완료     : 스탠드 조명 · 전구 줄 · 따뜻한 빛
+// 숨숨이는 방과 같은 비율의 상자 위에 겹쳐 놓아(Actor), 화면 크기가 달라져도 방과 숨숨이의 크기 비율이 늘 같다. 가구와 소품은 숨숨이가 서는 가운데를 비우고 양옆과 벽 위쪽에 둔다. 창밖 하늘·햇빛은 부모(.rm)의 data-sun 값으로 바뀐다(room.css).
+const on = (stage: number, n: number, kind = 'rm-obj') => (stage >= n ? `${kind} is-on` : kind);
 
-const on = (objects: Set<ObjectKey>, k: ObjectKey) => (objects.has(k) ? 'rm-obj is-on' : 'rm-obj');
-
-export function Room({ objects }: { objects: Set<ObjectKey> }) {
+export function Room({ stage }: { stage: number }) {
   return <svg className="rm-room" viewBox="0 0 400 340" preserveAspectRatio="xMidYMax meet" aria-hidden="true" focusable="false">
     <defs>
+      <linearGradient id="rm-wall-b" x1="0" y1="-120" x2="0" y2="190" gradientUnits="userSpaceOnUse"><stop offset="0" stopColor="#f8edd8"/><stop offset="1" stopColor="#eedebf"/></linearGradient>
+      <linearGradient id="rm-wall-l" x1="0" y1="0" x2="50" y2="0" gradientUnits="userSpaceOnUse"><stop offset="0" stopColor="#ead9b8"/><stop offset="1" stopColor="#d9c49c"/></linearGradient>
+      <linearGradient id="rm-wall-r" x1="400" y1="0" x2="350" y2="0" gradientUnits="userSpaceOnUse"><stop offset="0" stopColor="#ead9b8"/><stop offset="1" stopColor="#d9c49c"/></linearGradient>
+      <radialGradient id="rm-floor" cx="200" cy="262" r="300" gradientUnits="userSpaceOnUse"><stop offset="0" stopColor="#e6bb82"/><stop offset="1" stopColor="#c99556"/></radialGradient>
+      <radialGradient id="rm-rug" cx=".5" cy=".4" r=".7"><stop offset="0" stopColor="#d2e2c0"/><stop offset="1" stopColor="#a9c596"/></radialGradient>
+      <linearGradient id="rm-wood" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#d2a56c"/><stop offset="1" stopColor="#b58450"/></linearGradient>
+      <linearGradient id="rm-chair" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#f8dcb4"/><stop offset="1" stopColor="#e8bd88"/></linearGradient>
       <linearGradient id="rm-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="var(--rm-sky1)"/><stop offset="1" stopColor="var(--rm-sky2)"/></linearGradient>
-      <radialGradient id="rm-glow"><stop offset="0" stopColor="var(--rm-sun)" stopOpacity=".95"/><stop offset="1" stopColor="var(--rm-sun)" stopOpacity="0"/></radialGradient>
-      <linearGradient id="rm-beam" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="var(--rm-beam)" stopOpacity=".55"/><stop offset="1" stopColor="var(--rm-beam)" stopOpacity="0"/></linearGradient>
+      <radialGradient id="rm-sunglow"><stop offset="0" stopColor="var(--rm-sun)" stopOpacity=".95"/><stop offset="1" stopColor="var(--rm-sun)" stopOpacity="0"/></radialGradient>
+      <linearGradient id="rm-beamg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="var(--rm-beam)" stopOpacity=".5"/><stop offset="1" stopColor="var(--rm-beam)" stopOpacity="0"/></linearGradient>
+      <radialGradient id="rm-lampglow"><stop offset="0" stopColor="#ffd98a" stopOpacity=".6"/><stop offset="1" stopColor="#ffd98a" stopOpacity="0"/></radialGradient>
+      <radialGradient id="rm-warm" cx="200" cy="150" r="260" gradientUnits="userSpaceOnUse"><stop offset="0" stopColor="#ffe2a0" stopOpacity="0"/><stop offset="1" stopColor="#f6b86a" stopOpacity=".22"/></radialGradient>
+      <linearGradient id="rm-baseshade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#7a5a30" stopOpacity=".22"/><stop offset="1" stopColor="#7a5a30" stopOpacity="0"/></linearGradient>
+      <filter id="rm-soft" x="-30%" y="-60%" width="160%" height="220%"><feGaussianBlur stdDeviation="3.2"/></filter>
+      <clipPath id="rm-floorclip"><polygon points="-600,236 0,236 50,190 350,190 400,236 1000,236 1000,700 -600,700"/></clipPath>
     </defs>
-    {/* 벽 · 걸레받이 · 기둥 */}
-    <rect x="-600" y="-600" width="1600" height="836" fill="var(--rm-wall)"/>
-    <rect x="-600" y="176" width="1600" height="60" fill="var(--rm-wall2)"/>
-    <rect x="-600" y="172" width="1600" height="6" fill="var(--rm-wood)"/>
-    <rect x="0" width="12" height="236" fill="var(--rm-wood)"/><rect x="388" width="12" height="236" fill="var(--rm-wood)"/>
-    <rect x="214" width="8" height="236" fill="var(--rm-wood2)" opacity=".5"/>
-    {/* 바닥 */}
-    <rect x="-600" y="236" width="1600" height="500" fill="var(--rm-floor)"/>
-    <g stroke="var(--rm-floor2)" strokeWidth="1.2" opacity=".7">{[262, 290, 320].map(y => <line key={y} x1="-600" x2="1000" y1={y} y2={y}/>)}</g>
-    <ellipse cx="196" cy="296" rx="150" ry="30" fill="var(--rm-rug)"/>
-    <ellipse cx="196" cy="296" rx="128" ry="23" fill="none" stroke="var(--rm-rug2)" strokeWidth="2" strokeDasharray="3 5"/>
 
-    {/* 창문: 하늘과 해 */}
-    <g className="rm-window">
-      <rect x="34" y="44" width="100" height="112" rx="4" fill="var(--rm-wood2)"/>
-      <rect x="42" y="52" width="84" height="96" fill="url(#rm-sky)"/>
-      <circle className="rm-sun-glow" cx="84" cy="80" r="34" fill="url(#rm-glow)"/>
-      <circle className="rm-sun" cx="84" cy="80" r="11" fill="var(--rm-sun)"/>
-      <ellipse cx="62" cy="116" rx="16" ry="6" fill="#fff" opacity=".8"/><ellipse cx="74" cy="112" rx="12" ry="6" fill="#fff" opacity=".8"/>
-      <rect x="82" y="52" width="4" height="96" fill="var(--rm-wood2)"/><rect x="42" y="98" width="84" height="4" fill="var(--rm-wood2)"/>
-      <path d="M30 40 H56 L50 156 H30 Z" fill="var(--rm-curtain)" opacity=".9"/><path d="M138 40 H112 L118 156 H138 Z" fill="var(--rm-curtain)" opacity=".9"/>
+    {/* 벽과 바닥(한 점 원근): 바깥은 같은 색으로 이어 붙여 화면이 넓어도 방이 끊기지 않는다 */}
+    <rect x="-600" y="-600" width="1600" height="1300" fill="#e3d0ab"/>
+    <polygon points="-600,236 0,236 50,190 350,190 400,236 1000,236 1000,700 -600,700" fill="url(#rm-floor)"/>
+    <g clipPath="url(#rm-floorclip)" stroke="#b98a52" strokeOpacity=".38" fill="none">
+      {[50, 75, 100, 125, 150, 175, 200, 225, 250, 275, 300, 325, 350].map(x => <line key={x} x1={x} y1="190" x2={200 + (x - 200) * 5.5} y2="460" strokeWidth="1.1"/>)}
+      {[198, 208, 221, 238, 260, 290, 330, 385].map(y => <line key={y} x1="-600" x2="1000" y1={y} y2={y} strokeWidth=".9" strokeOpacity=".28"/>)}
     </g>
-    {/* 창문으로 들어온 햇빛(방향에 따라 기울기·색이 달라진다) */}
-    <polygon className="rm-beam" points="44,148 126,148 252,322 74,322" fill="url(#rm-beam)"/>
+    <polygon points="-600,-600 50,-600 50,190 0,236 -600,236" fill="url(#rm-wall-l)"/>
+    <polygon points="1000,-600 350,-600 350,190 400,236 1000,236" fill="url(#rm-wall-r)"/>
+    <rect x="50" y="-600" width="300" height="790" fill="url(#rm-wall-b)"/>
+    {/* 아래쪽 벽판과 띠(허리 높이): 벽이 밋밋하지 않게 */}
+    <polygon points="0,196 50,150 50,179 0,224" fill="#e4cfa6" opacity=".75"/><polygon points="400,196 350,150 350,179 400,224" fill="#e4cfa6" opacity=".75"/>
+    <rect x="50" y="150" width="300" height="29" fill="#ead7b0" opacity=".8"/>
+    <rect x="50" y="149" width="300" height="3" fill="#fbf0d6"/><polygon points="0,194 50,148 50,151 0,197" fill="#fbf0d6" opacity=".8"/><polygon points="400,194 350,148 350,151 400,197" fill="#fbf0d6" opacity=".8"/>
+    <polygon points="0,224 50,179 50,190 0,236" fill="#c9a373"/>{/* 걸레받이 */}
+    <polygon points="400,224 350,179 350,190 400,236" fill="#c9a373"/>
+    <rect x="50" y="179" width="300" height="11" fill="#d1ac79"/>
+    <rect x="50" y="179" width="300" height="2" fill="#fff3d6" opacity=".6"/>
+    <rect x="50" y="190" width="300" height="16" fill="url(#rm-baseshade)"/>{/* 벽 아래 바닥의 옅은 그늘 */}
+    <rect x="50" y="-600" width="10" height="790" fill="#000" opacity=".05"/>{/* 모서리 그늘 */}
+    <rect x="340" y="-600" width="10" height="790" fill="#000" opacity=".05"/>
 
-    {/* 벽 선반과 병 */}
-    <g>
-      <rect x="150" y="86" width="104" height="6" rx="2" fill="var(--rm-wood2)"/>
-      <rect x="160" y="64" width="16" height="22" rx="4" fill="#d9894f"/><rect x="180" y="68" width="14" height="18" rx="4" fill="#e3a24f"/><rect x="198" y="62" width="18" height="24" rx="4" fill="#c9774a"/>
-      <rect x="164" y="60" width="8" height="5" fill="#8a5a3a"/><rect x="201" y="58" width="12" height="5" fill="#8a5a3a"/>
-      <path d="M226 86 q10 -22 20 0 z" fill="var(--rm-leaf)"/>
+    {/* 창문: 하늘과 해. 창문 방향 답에 따라 해의 위치·하늘색이 바뀐다 */}
+    <g transform="translate(0,-14)">
+      <rect x="112" y="58" width="82" height="68" rx="7" fill="#fffaf0"/>
+      <rect x="119" y="65" width="68" height="54" rx="4" fill="url(#rm-sky)"/>
+      <circle className="rm-sun-glow" cx="153" cy="88" r="26" fill="url(#rm-sunglow)"/>
+      <circle className="rm-sun" cx="153" cy="88" r="8" fill="var(--rm-sun)"/>
+      <ellipse cx="134" cy="106" rx="12" ry="5" fill="#fff" opacity=".85"/><ellipse cx="144" cy="103" rx="9" ry="5" fill="#fff" opacity=".85"/>
+      <rect x="151" y="65" width="3" height="54" fill="#fffaf0"/><rect x="119" y="90" width="68" height="3" fill="#fffaf0"/>
+      <rect x="106" y="124" width="94" height="9" rx="4.5" fill="#f4e8cf"/>
+      <path d="M104 54 H124 L120 130 H104 Z" fill="#b9d3ab"/><path d="M202 54 H182 L186 130 H202 Z" fill="#b9d3ab"/>
+      <path d="M110 56 L112 128 M118 56 L119 128" stroke="#9db98f" strokeWidth="1" fill="none" opacity=".7"/><path d="M196 56 L194 128 M188 56 L187 128" stroke="#9db98f" strokeWidth="1" fill="none" opacity=".7"/>
+      <rect x="100" y="52" width="106" height="4" rx="2" fill="#b58450"/>
     </g>
-    {/* 키 작은 화분 */}
+    <polygon className="rm-beam" points="120,114 186,114 252,262 98,262" fill="url(#rm-beamg)"/>
+
+    {/* 러그: 숨숨이가 서는 자리 */}
+    <ellipse cx="200" cy="292" rx="128" ry="34" fill="#7a5a30" opacity=".18" filter="url(#rm-soft)"/>
+    <ellipse cx="200" cy="288" rx="124" ry="31" fill="url(#rm-rug)"/>
+    <ellipse cx="200" cy="288" rx="104" ry="24" fill="none" stroke="#fffaf0" strokeOpacity=".7" strokeWidth="2" strokeDasharray="2 6" strokeLinecap="round"/>
+
+    {/* 뒤 오른쪽 모서리 선반 */}
     <g>
-      <path d="M22 262 h28 l-4 -26 h-20 z" fill="#c9774a"/>
-      <path d="M36 238 C26 214 22 206 18 196 C30 200 34 214 36 238 Z M36 238 C40 212 48 202 56 198 C52 214 44 226 36 238 Z M36 240 C34 218 36 206 38 192 C44 208 42 226 36 240 Z" fill="var(--rm-leaf)"/>
-    </g>
-    {/* 작은 상 위의 컵 */}
-    <g>
-      <rect x="262" y="270" width="92" height="9" rx="3" fill="var(--rm-wood2)"/><rect x="270" y="279" width="6" height="22" fill="var(--rm-wood2)"/><rect x="340" y="279" width="6" height="22" fill="var(--rm-wood2)"/>
-      <rect x="320" y="258" width="14" height="12" rx="3" fill="#fff"/><path d="M334 261 q7 0 0 7" fill="none" stroke="#fff" strokeWidth="2"/>
+      <ellipse cx="322" cy="190" rx="22" ry="5" fill="#7a5a30" opacity=".22" filter="url(#rm-soft)"/>
+      <rect x="302" y="112" width="40" height="78" rx="5" fill="url(#rm-wood)"/>
+      <rect x="302" y="112" width="40" height="5" rx="2.5" fill="#e2bd8b"/>
+      <rect x="307" y="121" width="30" height="31" rx="3" fill="#a87a45"/><rect x="307" y="156" width="30" height="31" rx="3" fill="#a87a45"/>
+      <rect x="307" y="121" width="30" height="3" fill="#000" opacity=".1"/><rect x="307" y="156" width="30" height="3" fill="#000" opacity=".1"/>
+      <rect x="311" y="136" width="9" height="16" rx="2" fill="#f2c9a6"/><rect x="321" y="140" width="8" height="12" rx="2" fill="#c3d6b2"/>
     </g>
 
-    {/* 대화가 진행되면 나타나는 물건들 */}
-    <g className={on(objects, 'fan')}>{/* 선풍기 */}
-      <rect x="370" y="276" width="4" height="26" fill="#cfc7b8"/><ellipse cx="372" cy="304" rx="12" ry="4" fill="#cfc7b8"/>
-      <circle cx="372" cy="262" r="15" fill="#f4efe4" stroke="#cfc7b8" strokeWidth="2"/>
-      <g className="rm-fan-blades"><ellipse cx="372" cy="253" rx="4" ry="8" fill="#bcd7e6"/><ellipse cx="372" cy="271" rx="4" ry="8" fill="#bcd7e6"/><ellipse cx="363" cy="262" rx="8" ry="4" fill="#bcd7e6"/><ellipse cx="381" cy="262" rx="8" ry="4" fill="#bcd7e6"/></g>
+    {/* 왼쪽 안락의자 */}
+    <g>
+      <ellipse cx="52" cy="266" rx="46" ry="9" fill="#7a5a30" opacity=".25" filter="url(#rm-soft)"/>
+      <rect x="22" y="192" width="62" height="52" rx="22" fill="url(#rm-chair)"/>
+      <rect x="22" y="192" width="62" height="14" rx="7" fill="#fff" opacity=".22"/>
+      <rect x="10" y="222" width="22" height="38" rx="11" fill="#eab983"/><rect x="74" y="222" width="22" height="38" rx="11" fill="#eab983"/>
+      <rect x="22" y="232" width="62" height="26" rx="12" fill="#f6d4a6"/><rect x="22" y="232" width="62" height="7" rx="3.5" fill="#fff" opacity=".3"/>
+      <rect x="20" y="256" width="6" height="9" rx="3" fill="#a87a45"/><rect x="80" y="256" width="6" height="9" rx="3" fill="#a87a45"/>
     </g>
-    <g className={on(objects, 'house')}>{/* 집 모형: 상 위 */}
-      <path d="M284 270 v-16 h28 v16 z" fill="#f3e3c3"/><path d="M280 255 l18 -16 l18 16 z" fill="#d9894f"/><rect x="294" y="259" width="8" height="11" fill="var(--rm-wood2)"/><rect x="286" y="258" width="6" height="6" fill="var(--rm-sky1)"/>
+
+    {/* 오른쪽 작은 둥근 탁자 */}
+    <g>
+      <ellipse cx="346" cy="272" rx="30" ry="7" fill="#7a5a30" opacity=".25" filter="url(#rm-soft)"/>
+      <rect x="342" y="252" width="7" height="20" fill="#a87a45"/>
+      <ellipse cx="346" cy="271" rx="16" ry="4" fill="#a87a45"/>
+      <ellipse cx="346" cy="250" rx="26" ry="8" fill="#b58450"/><ellipse cx="346" cy="248" rx="26" ry="8" fill="#dcb17c"/>
+      <rect x="340" y="233" width="12" height="14" rx="4" fill="#fffaf0"/><path d="M352 237 q6 0 0 6" fill="none" stroke="#fffaf0" strokeWidth="2.2"/><ellipse cx="346" cy="233" rx="6" ry="1.6" fill="#b88a5c"/>
     </g>
-    <g className={on(objects, 'calendar')}>{/* 달력 */}
-      <rect x="272" y="52" width="48" height="56" rx="4" fill="#fffaf0" stroke="var(--rm-wood2)" strokeWidth="2"/><rect x="272" y="52" width="48" height="14" rx="4" fill="#d9894f"/>
-      <g fill="var(--rm-wood2)" opacity=".5">{[0, 1, 2, 3].flatMap(r => [0, 1, 2, 3].map(c => <rect key={`${r}${c}`} x={278 + c * 10} y={72 + r * 8} width="6" height="4" rx="1"/>))}</g>
-      <circle cx="298" cy="88" r="5" fill="none" stroke="#d9894f" strokeWidth="2"/>
+
+    {/* ── 온보딩 구간이 끝날 때마다 더해지는 장식 ── */}
+    <g className={on(stage, 1)}>{/* 주거 정보 완료: 화분 · 작은 액자 */}
+      <ellipse cx="374" cy="236" rx="19" ry="5" fill="#7a5a30" opacity=".22" filter="url(#rm-soft)"/>
+      <path d="M362 222 h24 l-3 22 h-18 z" fill="#d98f68"/><rect x="361" y="219" width="26" height="6" rx="3" fill="#e9a67e"/>
+      <path d="M374 220 C366 200 362 192 360 182 C370 186 374 200 374 220 Z M374 220 C380 198 388 190 394 186 C392 202 384 212 374 220 Z M374 221 C372 200 374 188 378 176 C382 192 380 208 374 221 Z" fill="#86b072"/>
+      <rect x="296" y="60" width="44" height="36" rx="4" fill="#c99a62"/><rect x="300" y="64" width="36" height="28" rx="2" fill="#fff7e4"/>
+      <rect x="302" y="66" width="32" height="24" fill="#cfe6f1"/><path d="M302 90 Q312 80 322 86 T334 82 V90 Z" fill="#a9c596"/>
+      <path d="M314 80 v-8 l7 -5 l7 5 v8 z" fill="#f6e3c3"/><path d="M312 73 l9 -7 l9 7 z" fill="#d98f68"/><rect x="319" y="75" width="4" height="5" fill="#b58450"/>
     </g>
-    <g className={on(objects, 'building')}>{/* 건물 그림: 맨 윗칸이 최상층 */}
-      <rect x="332" y="66" width="52" height="102" rx="3" fill="#e8dcc4" stroke="var(--rm-wood2)" strokeWidth="2"/>
-      <g fill="var(--rm-sky1)">{[0, 1, 2, 3, 4].flatMap(r => [0, 1, 2].map(c => <rect key={`${r}${c}`} x={338 + c * 15} y={72 + r * 19} width="10" height="12" rx="1"/>))}</g>
-      <g fill="#e3a24f" opacity=".85">{[0, 1, 2].map(c => <rect key={c} x={338 + c * 15} y="72" width="10" height="12" rx="1"/>)}</g>
+    <g className={on(stage, 2)}>{/* 생활 습관 완료: 쿠션 · 책 */}
+      <ellipse cx="44" cy="228" rx="15" ry="13" fill="#b9d3ab"/><ellipse cx="44" cy="224" rx="12" ry="7" fill="#fff" opacity=".25"/>
+      <ellipse cx="66" cy="231" rx="13" ry="12" fill="#f0b99b"/><ellipse cx="66" cy="227" rx="10" ry="6" fill="#fff" opacity=".25"/>
+      <rect x="333" y="239" width="26" height="6" rx="2" fill="#8fb2c9"/><rect x="335" y="233" width="22" height="6" rx="2" fill="#f2c9a6"/><rect x="334" y="227" width="21" height="6" rx="2" fill="#a9c596"/>
+      <rect x="338" y="229" width="1.6" height="3" fill="#fff" opacity=".7"/>
     </g>
-    <g className={on(objects, 'aircon')}>{/* 벽걸이 에어컨 */}
-      <rect x="262" y="16" width="84" height="26" rx="8" fill="#f7f4ec" stroke="#d7cfbf" strokeWidth="2"/><rect x="270" y="33" width="68" height="4" rx="2" fill="#d7cfbf"/><circle cx="332" cy="25" r="2.5" fill="var(--rm-leaf)"/>
+    <g className={on(stage, 3)}>{/* 목표 설정 완료: 저금통 · 노트 */}
+      <ellipse cx="322" cy="112" rx="14" ry="3" fill="#7a5a30" opacity=".18"/>
+      <ellipse cx="322" cy="104" rx="11" ry="8.5" fill="#f2b6a4"/><circle cx="332" cy="102" r="4.2" fill="#f2b6a4"/><ellipse cx="334.5" cy="103" rx="2" ry="1.5" fill="#e59a86"/>
+      <path d="M314 97 l-2 -5 l5 2 z M324 96 l1 -5 l4 4 z" fill="#e59a86"/><rect x="318" y="96" width="8" height="1.8" rx=".9" fill="#b86a58"/><circle cx="329.5" cy="101" r=".9" fill="#5a3a30"/>
+      <rect x="309" y="108" width="3.5" height="4" rx="1.4" fill="#e59a86"/><rect x="326" y="108" width="3.5" height="4" rx="1.4" fill="#e59a86"/>
+
+      <rect x="311" y="146" width="18" height="6" rx="1.5" fill="#fff7e4"/><rect x="311" y="146" width="3" height="6" fill="#a9c596"/><path d="M318 149 h9" stroke="#c9b89a" strokeWidth=".8"/>
     </g>
-    <g className={on(objects, 'piggy')}>{/* 저금통 */}
-      <ellipse cx="132" cy="312" rx="24" ry="17" fill="#f2b6a4"/><circle cx="153" cy="308" r="8" fill="#f2b6a4"/><ellipse cx="158" cy="310" rx="4" ry="3" fill="#e59a86"/>
-      <path d="M112 298 l-4 -8 l9 4 z M140 298 l2 -9 l7 7 z" fill="#e59a86"/><rect x="124" y="296" width="16" height="3" rx="1.5" fill="#b86a58"/><circle cx="147" cy="305" r="1.6" fill="#5a3a30"/>
-      <rect x="114" y="326" width="6" height="6" rx="2" fill="#e59a86"/><rect x="142" y="326" width="6" height="6" rx="2" fill="#e59a86"/>
-      <circle className="rm-coin" cx="128" cy="280" r="6" fill="var(--rm-sun)" stroke="#d9a533" strokeWidth="1.5"/>
+    <g className={on(stage, 4, 'rm-fade')}>{/* 온보딩 완료: 스탠드 조명 · 전구 줄 · 따뜻한 빛 */}
+      <circle cx="86" cy="104" r="64" fill="url(#rm-lampglow)"/>
+      <ellipse cx="86" cy="190" rx="12" ry="3.5" fill="#7a5a30" opacity=".28"/>
+      <ellipse cx="86" cy="189" rx="9" ry="3" fill="#a87a45"/><rect x="84.5" y="104" width="3" height="85" rx="1.5" fill="#b58450"/>
+      <path d="M72 106 L77 84 H95 L100 106 Z" fill="#fbe7bd"/><path d="M72 106 L77 84 H95 L100 106 Z" fill="#fff" opacity=".28"/><ellipse cx="86" cy="106" rx="14" ry="3" fill="#f3d79d"/>
+      <path d="M58 22 Q104 44 150 28 T250 32 T342 24" fill="none" stroke="#b58450" strokeWidth="1.1"/>
+      {[[80, 33], [104, 39], [128, 38], [152, 29], [178, 30], [204, 33], [230, 33], [256, 32], [282, 30], [308, 28], [332, 26]].map(([x, y]) => <g key={x}><circle cx={x} cy={y + 2} r="6" fill="#ffd98a" opacity=".35"/><circle cx={x} cy={y + 2} r="2.6" fill="#ffe9b0"/></g>)}
+      <rect x="-600" y="-600" width="1600" height="1300" fill="url(#rm-warm)"/>
     </g>
-    <g className={on(objects, 'bell')}>{/* 알림 종 */}
-      <line x1="104" y1="24" x2="104" y2="36" stroke="var(--rm-wood2)" strokeWidth="2"/><path d="M92 58 q0 -22 12 -22 q12 0 12 22 z" fill="var(--rm-sun)" stroke="#d9a533" strokeWidth="2"/><circle cx="104" cy="62" r="3.5" fill="#d9a533"/>
-    </g>
-    <g className={on(objects, 'garland')}>{/* 마무리: 깃발 장식과 꽃 */}
-      <path d="M12 14 Q106 40 200 14 Q294 40 388 14" fill="none" stroke="var(--rm-wood2)" strokeWidth="1.5"/>
-      {[40, 80, 120, 160, 240, 280, 320, 360].map((x, i) => <path key={x} d={`M${x} ${i % 2 ? 28 : 24} l7 -1 l-3 12 z`} fill={['#f2b6a4', '#e3a24f', '#a9c496', '#bfe4f3'][i % 4]}/>)}
-      <circle cx="40" cy="238" r="5" fill="#f2b6a4"/><circle cx="56" cy="232" r="4" fill="#e3a24f"/>
-    </g>
+    {/* 숨숨이가 서는 자리의 그림자(숨숨이는 Actor 가 이 위에 겹쳐 놓는다) */}
+    <ellipse cx="200" cy="338" rx="74" ry="7" fill="#5a3f1c" opacity=".28" filter="url(#rm-soft)"/>
   </svg>;
 }
