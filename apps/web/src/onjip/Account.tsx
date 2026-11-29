@@ -53,7 +53,7 @@ export function AccountStep({ onSignedIn }: { onSignedIn: (account: AccountOut) 
     </div>
     {notice && <p role="status" className="type-caption">{notice}</p>}
     <form className="stack-lg" onSubmit={e => void submit(e)} noValidate>
-      <Field label={t.loginId} hint={signup ? t.loginIdHint : undefined} type="text" autoComplete="username" autoCapitalize="none" spellCheck={false} maxLength={20} value={loginId} onChange={e => setLoginId(e.target.value.toLowerCase().replace(/s/g, ''))} disabled={busy}/>
+      <Field label={t.loginId} hint={signup ? t.loginIdHint : undefined} type="text" autoComplete="username" autoCapitalize="none" spellCheck={false} maxLength={20} value={loginId} onChange={e => setLoginId(e.target.value.toLowerCase().replace(/\s/g, ''))} disabled={busy}/>
       <Field label={t.password} hint={signup ? t.passwordHint : undefined} type="password" autoComplete={signup ? 'new-password' : 'current-password'} maxLength={72} value={password} onChange={e => setPassword(e.target.value)} disabled={busy}/>
       {signup && <Field label={t.email} hint={t.emailHint} type="email" autoComplete="email" inputMode="email" maxLength={254} value={email} onChange={e => setEmail(e.target.value)} disabled={busy}/>}
       {signup && <label className="acc-age"><input type="checkbox" checked={age14} onChange={e => setAge14(e.target.checked)} disabled={busy}/><span>{t.age14}</span></label>}

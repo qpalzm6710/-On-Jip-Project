@@ -12,3 +12,6 @@
 /* 야간 모드의 입력칸 색(어두운 칸+밝은 글씨)이 이 위쪽 조작 줄에는 번지지 않게 한다 */
 html[data-skin='mono'][data-weather] .pv-bar select, html[data-skin='mono'][data-weather] .pv-bar button { background: #f6f6f8; color: #2f3342; border: 1px solid #d3d6e0; }
 html[data-skin='mono'][data-weather] .pv-bar select option { color: #2f3342; background: #fff; }
+
+/* 숨숨이의 방(온보딩)은 화면 전체를 쓰므로 위 조작 줄 아래에서 시작한다 */
+.rm-wrap { top: var(--pv-bar-h, 0px); }

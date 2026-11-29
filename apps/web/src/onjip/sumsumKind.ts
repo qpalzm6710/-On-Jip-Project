@@ -6,7 +6,7 @@ import type { HomeResponse } from '../contracts';
 import { usable } from '../home-model';
 import { coolingAdvised, heatAlert } from './heat';
 
-export type SumsumKind = 'melt' | 'fan' | 'window' | 'curtain' | 'noinfo' | 'storm' | 'rain';
+export type SumsumKind = 'melt' | 'fan' | 'window' | 'curtain' | 'noinfo' | 'storm' | 'rain' | 'wave' | 'talk'; // wave: 인사하는 숨숨이, talk: 말하는 숨숨이(입만 움직임). 둘 다 숨숨이의 방에서만 쓴다. 홈 상황에는 나오지 않는다
 
 // 휴대폰에서 열리도록 미리보기(아티팩트)는 모션 파일을 본문에 넣지 않고, 따로 올린 파일(sumsum/*.html)을 읽는다(MOTION_FILES=1 로 빌드). 그 밖의 빌드는 본문에 넣는다.
 const FILES = import.meta.env.VITE_MOTION_FILES === '1';
@@ -20,6 +20,8 @@ export const MOTIONS: Record<SumsumKind, { ratio: number; msg: boolean; label: s
   noinfo: { ratio: 640 / 760, msg: false, label: '집 안 정보가 없어 고개를 갸웃하는 숨숨이', load: () => FILES ? fromFile('noinfo') : import('../assets/sumsum/noinfo.html?raw').then(m => m.default) },
   storm: { ratio: 640 / 800, msg: false, label: '강풍과 호우 속의 숨숨이', load: () => FILES ? fromFile('storm') : import('../assets/sumsum/storm.html?raw').then(m => m.default) },
   rain: { ratio: 640 / 800, msg: false, label: '우산을 쓰고 비를 맞는 숨숨이', load: () => FILES ? fromFile('rain') : import('../assets/sumsum/rain.html?raw').then(m => m.default) },
+  talk: { ratio: 640 / 740, msg: false, label: '말하는 숨숨이', load: () => FILES ? fromFile('talk') : import('../assets/sumsum/talk.html?raw').then(m => m.default) },
+  wave: { ratio: 640 / 660, msg: false, label: '손을 흔들며 인사하는 숨숨이', load: () => FILES ? fromFile('wave') : import('../assets/sumsum/wave.html?raw').then(m => m.default) },
 };
 
 /** 모션 파일 안의 문구 설정(주소의 ?mode=)을 srcDoc 에서도 쓰도록 박아 넣는다. 환기 모션은 이용 모드에 따라 멘트가 다르다. */

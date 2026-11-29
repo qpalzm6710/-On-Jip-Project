@@ -15,6 +15,8 @@ export type TopFloor = 'yes' | 'no' | 'unknown';
 export type WindowType = 'single' | 'double' | 'other' | 'unknown';
 export type CoolingKind = 'wall' | 'stand' | 'system' | 'other' | 'unknown';
 export type FloorBand = 'low' | 'mid' | 'high' | 'unknown';
+// 숨숨이의 방(채팅 온보딩)에서 받은 답. 이 기기에만 저장하고 서버로 보내지 않는다. 홈의 추천에는 아직 연결하지 않았다(나중에 연결할 때 쓰는 원자료).
+export type OnboardLocal = { worry: 'hot' | 'bill' | 'unsure' | 'custom' | null; help: 'cool' | 'save' | 'vent' | 'all' | 'custom' | null; habit: 'ac' | 'fan' | 'window' | 'mix' | 'custom' | null; notes?: Partial<Record<'worry' | 'help' | 'habit', string>> }; // custom = 직접 쓴 답(notes에 글). 서버로 보내지 않고 추천에도 쓰지 않는다
 
 export type OnjipLocal = {
   consentVersion: string | null;
@@ -36,9 +38,10 @@ export type OnjipLocal = {
   goalKind: GoalKind | null; // 목표 방식(이 기기에만 저장). 지난달 요금을 모르면 limit
   lastMonthBillWon: number | null; // 지난달 전기요금(원, 선택 입력). 입력한 값만 쓰고, 없으면 비교하지 않는다
   interests: InfoKey[] | null; // 관심 정보. null = 아직 고르지 않음, [] = 건너뜀
+  onboard: OnboardLocal | null; // 숨숨이의 방에서 답한 고민·원하는 도움·냉방 습관(이 기기에만 저장)
 };
 const KEY = 'onjip.local.v1';
-const empty: OnjipLocal = { consentVersion: null, consentAt: null, notify: null, notifyAt: null, builtBand: null, floorBand: null, eraCode: null, builtYear: null, topFloor: null, windowType: null, coolingKind: null, useMode: null, savingGoalWon: null, goalMonth: null, goalHistory: {}, resetSkipMonth: null, goalKind: null, lastMonthBillWon: null, interests: null };
+const empty: OnjipLocal = { consentVersion: null, consentAt: null, notify: null, notifyAt: null, builtBand: null, floorBand: null, eraCode: null, builtYear: null, topFloor: null, windowType: null, coolingKind: null, useMode: null, savingGoalWon: null, goalMonth: null, goalHistory: {}, resetSkipMonth: null, goalKind: null, lastMonthBillWon: null, interests: null, onboard: null };
 let memory: OnjipLocal = empty;
 
 export function readLocal(): OnjipLocal {

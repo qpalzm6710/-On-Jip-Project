@@ -5,7 +5,7 @@
 // 참여 코드 단계는 없앴다(계정이 가구를 구분한다).
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { api, messageOf } from '../api';
+import { api, authRequired, messageOf } from '../api';
 import { Button, Icon, IconButton, ModePill } from '../components/basics';
 import { Logo } from '../components/Logo';
 import type { AccountOut, ConsentDocument, ConsentOut, HouseholdOut, MetaOut } from '../contracts';
@@ -16,13 +16,14 @@ import { oc } from '../onjip/connect-copy';
 import { oj } from '../onjip/copy';
 import { saveMode } from '../onjip/Goal';
 import { ModeSetup, type ModeResult } from '../onjip/ModeSetup';
+import { RoomOnboarding } from '../onjip/room/RoomOnboarding';
 import { setDraftOwner } from '../onjip/draft';
 import { hasConsent, readLocal, writeLocal } from '../onjip/store';
 
 /** 사용 모드를 정했는가: 쾌적함 우선이면 끝, 비용 절감이면 목표 금액까지 있어야 한다. */
 const modeDone = () => { const l = readLocal(); return l.useMode === 'comfort' || (l.useMode === 'saving' && l.savingGoalWon !== null); };
 
-type Step = 'intro' | 'tour' | 'account' | 'privacy' | 'declined' | 'mode';
+type Step = 'intro' | 'tour' | 'account' | 'privacy' | 'declined' | 'room' | 'mode';
 
 /** 서버의 동의·알림 기록을 이 기기의 사본에 맞춘다. 동의 문서의 버전이 다르면 동의하지 않은 것으로 본다. */
 function syncLocal(account: AccountOut, document: ConsentDocument | null) {
@@ -48,7 +49,7 @@ export function StartPage({ meta }: { meta: MetaOut }) {
   // 순서: 계정 → 개인정보 동의 → 알림 수신 동의 → 우리 집 정보(/setup) → 이용 모드·목표 → 알림·개인화 설정 → 홈.
   async function advance(current: AccountOut) {
     if (!hasConsent()) { setStep('privacy'); return; }
-    if (!current.has_household) { navigate('/setup', { replace: true }); return; } // 주거 정보가 먼저다
+    if (!current.has_household) { setStep('room'); return; } // 주거 정보가 먼저다: 숨숨이의 방에서 대화로 받는다(건너뛰면 /setup 입력 화면)
     if (!modeDone()) {
       // 다른 기기에서 정한 사용 모드를 서버의 목표 금액으로 되살린다(D-053). 목표가 있으면 비용 절감, 없으면 쾌적함 우선이다.
       const mine = await api<HouseholdOut>('/api/v1/households/current').catch(() => null);
@@ -114,6 +115,11 @@ export function StartPage({ meta }: { meta: MetaOut }) {
 
   // 계정 만들기 전에 앱이 하는 일을 한 장씩 넘겨 보게 한다(건너뛰기 가능). 이미 로그인한 계정은 이 단계를 거치지 않는다.
   if (step === 'tour' && !account) return <GuideView steps={oj.tour.steps} finishLabel={oj.tour.finish} onClose={() => setStep('intro')} onSkip={() => setStep('account')} onFinish={() => setStep('account')}/>;
+
+  if (step === 'room' && account) return <div className="rm-wrap">
+    <ModePill mode={meta.mode} tone="start"/>
+    <RoomOnboarding onError={e => { if (authRequired(e)) navigate('/start', { replace: true, state: { expired: true } }); }} onClassic={() => navigate('/setup', { replace: true })} onDone={() => void advance({ ...account, has_household: true })}/>
+  </div>;
 
   if (step === 'account' || !account) return <div className="v3-page onb">
     <ModePill mode={meta.mode}/>
