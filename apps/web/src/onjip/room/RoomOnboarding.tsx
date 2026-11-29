@@ -16,7 +16,7 @@ import { Actor } from './Actor';
 import { Room } from './Room';
 import { activeSteps, currentStep, DIRECTIONS, ERA_NAME, resultOf, roomStage, sayOf, STEPS, sunAt, type Answers, type ChoiceStep, type Step } from './scenario';
 
-const DONE_SAY = ['우와! 이제 네 집에 대해 조금 알게 됐어! 🏠', '앞으로 날씨에 맞는 냉방 방법과 환기 시간도 알려줄게.', '우리 함께 더 쾌적한 집을 만들어 보자! 🌿'];
+const DONE_SAY = ['우와! 이제 네 집에 대해 조금 알게 됐어!', '앞으로 날씨에 맞는 냉방 방법과 환기 시간도 알려줄게.', '우리 함께 더 쾌적한 집을 만들어 보자!'];
 const TYPE_MS = 26, AUTO_NEXT_MS = 1200; // 글자는 26ms마다 두 글자씩, 다 나온 뒤 1.2초가 지나면 다음 줄(누르면 바로)
 const instantMode = () => import.meta.env.MODE === 'test' || (typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 const digits = (v: string) => v.replace(/[^0-9]/g, '');
@@ -214,7 +214,7 @@ function DongControl({ step, commit, onError }: { step: Extract<Step, { kind: 'd
   const [dong, setDong] = useState<Answers['dong'] | null>(null);
   return <div className="rm-form rm-form--dong">
     <DongPicker value={dong ?? null} onChange={setDong} onError={onError}/>
-    <button type="button" className="rm-go" disabled={!dong} onClick={() => dong && commit(step, dong, dong === 'unknown' ? '잘 모르겠어요' : regionLabel(dong), step.reply)}>알려 줄게</button>
+    <button type="button" className="rm-go" disabled={!dong} onClick={() => dong && commit(step, dong, dong === 'unknown' ? '잘 모르겠어요' : regionLabel(dong), step.reply(dong))}>알려 줄게</button>
   </div>;
 }
 

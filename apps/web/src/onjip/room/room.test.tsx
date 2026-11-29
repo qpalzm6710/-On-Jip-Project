@@ -75,6 +75,7 @@ describe('숨숨이의 방 대화', () => {
     click('전부 궁금해!');
     expect(say()).toContain('네가 원하는 걸 기억해 둘게'); expect(say()).toContain('어느 동네');
     click(/잘 모르겠어요/, 'radio'); click('알려 줄게'); // 동네: 모름을 다른 동네로 바꾸지 않는다
+    expect(say()).toContain('동네는 나중에 알려 줘도 돼'); expect(say()).not.toContain('날씨를 살펴볼게'); // 모른다고 했는데 그 동네 날씨를 본다고 하지 않는다
     click('아파트'); click('2010~2017년');
     click('최상층', 'radio'); fireEvent.change(screen.getByRole('textbox', { name: /몇 층/ }), { target: { value: '12' } }); click('알려 줄게');
     click('서향');

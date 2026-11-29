@@ -26,7 +26,7 @@ type Base = {
   sun?: (a: Answers) => Sun; when?: (a: Answers) => boolean;
 };
 export type ChoiceStep = Base & { kind: 'choice'; columns: 1 | 2; options: Option<string>[]; free?: { placeholder: string; reply: string[] } }; // free: 직접 입력하기(서버에 보낼 값이 아닌 질문에만)
-export type DongStep = Base & { kind: 'dong'; reply: string[] };
+export type DongStep = Base & { kind: 'dong'; reply: (d: RegionOut | 'unknown') => string[] };
 export type FloorStep = Base & { kind: 'floor'; reply: (top: TopFloor) => string[] };
 export type MoneyStep = Base & { kind: 'money'; field: 'bill' | 'goal'; unit: string; placeholder: string; fieldLabel: string; reply: (a: Answers) => string[] };
 export type DirStep = Base & { kind: 'dir'; reply: (d: WindowDirection | 'unknown') => string[] };
@@ -41,18 +41,18 @@ const sunOf = (d: WindowDirection | 'unknown' | undefined): Sun => !d || d === '
 
 export const STEPS: Step[] = [
   // 01 첫 만남
-  { id: 'intro', label: '시작', kind: 'choice', columns: 2, say: ['안녕! 나는 숨숨이야! 🏠', '올여름, 네 집에서 더 쾌적하게 지낼 수 있도록 도와줄게!'], options: [
+  { id: 'intro', label: '시작', kind: 'choice', columns: 2, say: ['안녕! 나는 숨숨이야!', '올여름, 네 집에서 더 쾌적하게 지낼 수 있도록 도와줄게!'], options: [
     { value: 'go', label: '좋아! 같이 알아보자', reply: [] },
     { value: 'ask', label: '어떤 도움을 받을 수 있어?', reply: ['시원하게 지내는 방법부터 전기요금 절약, 환기하기 좋은 시간까지 알려줄 수 있어!'] },
   ] },
-  { id: 'help', label: '원하는 도움', kind: 'choice', columns: 2, free: { placeholder: '받고 싶은 도움을 적어 줘', reply: ['좋아! 네가 원하는 걸 기억해 둘게. 😊', '그럼 네 집에 딱 맞는 방법을 찾아보자!'] }, say: ['먼저, 어떤 도움이 가장 필요해?'], options: [
-    { value: 'cool', label: '더 시원하게', reply: ['좋아! 네가 원하는 걸 기억해 둘게. 😊', '그럼 네 집에 딱 맞는 방법을 찾아보자!'] },
-    { value: 'save', label: '전기요금 아끼기', reply: ['좋아! 네가 원하는 걸 기억해 둘게. 😊', '그럼 네 집에 딱 맞는 방법을 찾아보자!'] },
-    { value: 'vent', label: '환기 시간 알아보기', reply: ['좋아! 네가 원하는 걸 기억해 둘게. 😊', '그럼 네 집에 딱 맞는 방법을 찾아보자!'] },
-    { value: 'all', label: '전부 궁금해!', reply: ['좋아! 네가 원하는 걸 기억해 둘게. 😊', '그럼 네 집에 딱 맞는 방법을 찾아보자!'] },
+  { id: 'help', label: '원하는 도움', kind: 'choice', columns: 2, free: { placeholder: '받고 싶은 도움을 적어 줘', reply: ['좋아! 네가 원하는 걸 기억해 둘게.', '그럼 네 집에 딱 맞는 방법을 찾아보자!'] }, say: ['먼저, 어떤 도움이 가장 필요해?'], options: [
+    { value: 'cool', label: '더 시원하게', reply: ['좋아! 네가 원하는 걸 기억해 둘게.', '그럼 네 집에 딱 맞는 방법을 찾아보자!'] },
+    { value: 'save', label: '전기요금 아끼기', reply: ['좋아! 네가 원하는 걸 기억해 둘게.', '그럼 네 집에 딱 맞는 방법을 찾아보자!'] },
+    { value: 'vent', label: '환기 시간 알아보기', reply: ['좋아! 네가 원하는 걸 기억해 둘게.', '그럼 네 집에 딱 맞는 방법을 찾아보자!'] },
+    { value: 'all', label: '전부 궁금해!', reply: ['좋아! 네가 원하는 걸 기억해 둘게.', '그럼 네 집에 딱 맞는 방법을 찾아보자!'] },
   ] },
   // 동네는 시나리오 문안에는 없지만 가까운 관측소 날씨를 찾는 데 필요한 값이라 넣었다(모르면 '잘 모르겠어요').
-  { id: 'dong', label: '동네', kind: 'dong', say: ['그런데 어느 동네에 살아?'], hint: '가까운 관측소 날씨를 찾는 데만 써요. 상세 주소는 묻지 않아요.', reply: ['그 동네 날씨를 살펴볼게!'] },
+  { id: 'dong', label: '동네', kind: 'dong', say: ['그런데 어느 동네에 살아?'], hint: '가까운 관측소 날씨를 찾는 데만 써요. 상세 주소는 묻지 않아요.', reply: d => d === 'unknown' ? ['괜찮아! 동네는 나중에 알려 줘도 돼.'] : ['그 동네 날씨를 살펴볼게!'] },
   // 02 주거 유형 (오피스텔·모르겠어는 서버 선택지라 함께 둔다)
   { id: 'housing', label: '집 유형', kind: 'choice', columns: 2, say: ['집의 형태에 따라서도 열이 머무는 방식이 조금씩 달라!', '너는 어떤 집에 살고 있어?'], options: [
     { value: 'apartment', label: '아파트', reply: ['알겠어! 네 집의 특징을 하나씩 알아가 볼게.'] },
@@ -65,12 +65,12 @@ export const STEPS: Step[] = [
   // 03 준공연도
   { id: 'era', label: '준공연도', kind: 'choice', columns: 2, say: ['집이 지어진 시기에 따라 단열이나 열이 전달되는 특성이 다를 수 있어!', '혹시 네 집이 언제 지어졌는지 알고 있어?'],
     options: [...ERAS.map(e => ({ value: e.code as string, label: e.label, reply: ['좋아! 이 정보도 네 집의 여름 환경을 알아보는 데 참고할게.'] })),
-      { value: 'unknown', label: '잘 모르겠어', reply: ['괜찮아! 모르는 건 건너뛰어도 돼. 😊'] }] },
+      { value: 'unknown', label: '잘 모르겠어', reply: ['괜찮아! 모르는 건 건너뛰어도 돼.'] }] },
   // 04 층수
-  { id: 'floor', label: '층수', kind: 'floor', say: ['집이 몇 층에 있는지도 여름철 더위에 영향을 줄 수 있어! ☀️', '특히 꼭대기 층은 지붕의 열이 영향을 주기도 하거든.', '너는 몇 층에 살고 있어?'],
+  { id: 'floor', label: '층수', kind: 'floor', say: ['집이 몇 층에 있는지도 여름철 더위에 영향을 줄 수 있어!', '특히 꼭대기 층은 지붕의 열이 영향을 주기도 하거든.', '너는 몇 층에 살고 있어?'],
     reply: top => top === 'yes' ? ['오! 최상층이구나. 지붕에서 전달되는 열도 고려해 볼게!'] : top === 'no' ? ['좋아! 네가 사는 층도 참고해서 알아볼게.'] : ['괜찮아! 이 정보는 나중에 알려줘도 돼.'] },
   // 05 창문 방향 (8방향 모두 받는다)
-  { id: 'dir', label: '창문 방향', kind: 'dir', sun: a => sunOf(a.dir), say: ['창문 방향에 따라 햇빛이 들어오는 시간도 달라져! 🌤️', '햇빛이 강하게 들어오는 시간에는 집이 더워질 수도 있어.', '네 집 창문은 어느 방향을 향하고 있어?'],
+  { id: 'dir', label: '창문 방향', kind: 'dir', sun: a => sunOf(a.dir), say: ['창문 방향에 따라 햇빛이 들어오는 시간도 달라져!', '햇빛이 강하게 들어오는 시간에는 집이 더워질 수도 있어.', '네 집 창문은 어느 방향을 향하고 있어?'],
     reply: d => d === 'unknown' ? ['괜찮아! 창문 방향은 몰라도 시작할 수 있어.'] : DIR_REPLY },
   // 06 냉방 습관
   { id: 'habit', label: '냉방 습관', kind: 'choice', columns: 2, sun: a => sunOf(a.dir), free: { placeholder: '평소 어떻게 지내는지 적어 줘', reply: ['좋아! 네 생활 습관에 맞는 방법을 찾아볼게.'] }, say: ['사람마다 더위를 식히는 방법도 다르잖아!', '평소에는 어떤 방법을 주로 사용해?'], options: [
@@ -91,18 +91,18 @@ export const STEPS: Step[] = [
     { value: 'unknown', label: '모르겠어요', reply: ['괜찮아, 나중에 확인해 봐.'] },
   ] },
   // 07 전기요금 목표: 정할지 → (정하면) 지난달 요금을 아는지 → 지난달 요금 → 이번 달 목표
-  { id: 'goalAsk', label: '목표 설정', kind: 'choice', columns: 2, say: ['시원하게 지내면서 전기요금도 아낄 수 있으면 좋겠지? 💰', '이번 달 전기요금 목표도 같이 정해볼까?'], options: [
+  { id: 'goalAsk', label: '목표 설정', kind: 'choice', columns: 2, say: ['시원하게 지내면서 전기요금도 아낄 수 있으면 좋겠지?', '이번 달 전기요금 목표도 같이 정해볼까?'], options: [
     { value: 'set', label: '목표 금액 정하기', reply: [] },
-    { value: 'none', label: '일단 목표 없이 시작하기', reply: ['좋아! 일단 사용하면서 천천히 정해도 돼. 😊'] },
+    { value: 'none', label: '일단 목표 없이 시작하기', reply: ['좋아! 일단 사용하면서 천천히 정해도 돼.'] },
   ] },
   { id: 'knowsBill', label: '지난달 요금', kind: 'choice', columns: 2, when: a => a.goalAsk === 'set', say: ['지난달 요금을 알고 있다면 목표를 정할 때 참고할 수 있어!'], options: [
     { value: 'yes', label: '지난달 요금을 알고 있어', reply: [] },
     { value: 'no', label: '지난달 요금을 몰라', reply: ['괜찮아! 지난달 요금을 몰라도 목표를 정할 수 있어.'] },
   ] },
   { id: 'bill', label: '지난달 요금 입력', kind: 'money', field: 'bill', when: a => a.knowsBill === 'yes', say: ['지난달에는 전기요금이 얼마 나왔어?'], unit: '원', placeholder: '예: 52000', fieldLabel: '지난달 전기요금', reply: () => [] },
-  { id: 'goal', label: '이번 달 목표', kind: 'money', field: 'goal', when: a => a.goalAsk === 'set', say: a => a.knowsBill === 'yes' ? ['그럼 이번 달에는 얼마까지 줄여보고 싶어?'] : ['이번 달에 원하는 금액을 목표로 설정해 봐!'], unit: '원', placeholder: '예: 40000', fieldLabel: '이번 달 목표 금액', reply: a => a.knowsBill === 'yes' ? ['좋아! 우리 목표를 향해 함께 노력해 보자. 💪'] : ['좋아! 이 금액을 목표로 함께 관리해 보자.'] },
+  { id: 'goal', label: '이번 달 목표', kind: 'money', field: 'goal', when: a => a.goalAsk === 'set', say: a => a.knowsBill === 'yes' ? ['그럼 이번 달에는 얼마까지 줄여보고 싶어?'] : ['이번 달에 원하는 금액을 목표로 설정해 봐!'], unit: '원', placeholder: '예: 40000', fieldLabel: '이번 달 목표 금액', reply: a => a.knowsBill === 'yes' ? ['좋아! 우리 목표를 향해 함께 노력해 보자.'] : ['좋아! 이 금액을 목표로 함께 관리해 보자.'] },
   // 08 알림 설정
-  { id: 'notify', label: '알림', kind: 'choice', columns: 2, say: ['날씨가 너무 더워지거나 환기하기 좋은 시간이 오면 내가 알려줄 수 있어! 🌿', '필요할 때 내가 알려줄까?'], options: [
+  { id: 'notify', label: '알림', kind: 'choice', columns: 2, say: ['날씨가 너무 더워지거나 환기하기 좋은 시간이 오면 내가 알려줄 수 있어!', '필요할 때 내가 알려줄까?'], options: [
     { value: 'yes', label: '알림 받을래!', reply: ['좋아! 필요한 순간에 알려줄게.'] },
     { value: 'no', label: '나중에 설정할래', reply: ['알겠어! 언제든 설정에서 바꿀 수 있어.'] },
   ] },

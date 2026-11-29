@@ -258,3 +258,12 @@ html[data-skin='mono'] .wm-sumsum__frame { opacity: 0; transition: opacity 0.35s
 html[data-skin='mono'] .wm-sumsum__frame.is-ready { opacity: 1; }
 html[data-skin='mono'] .wm-sumsum[data-kind='loading'] { min-height: 120px; }
 @media (prefers-reduced-motion: reduce) { html[data-skin='mono'] .wm-sumsum__frame { transition: none; } }
+/* 폭염 안전 가드레일: 배너가 '눌러서 열리는 단추'로 보이게 하고, 녹아내린 숨숨이는 아래로 내려 배너 옆에 앉힌다(글자를 가리지 않는다). */
+html[data-skin='mono'] .wm-link--alert { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; width: 100%; padding: 12px 14px; border-radius: 16px; text-align: left; border: 1px solid rgb(200 69 42 / 0.28); cursor: pointer; transition: transform .12s ease, box-shadow .15s ease; box-shadow: 0 2px 6px rgb(190 62 28 / 0.12); }
+html[data-skin='mono'] .wm-link--alert:active { transform: scale(.98); }
+html[data-skin='mono'] .wm-alert__title { font-size: .9375rem; font-weight: 700; line-height: 1.35; }
+html[data-skin='mono'] .wm-alert__cta { display: inline-flex; align-items: center; gap: 6px; padding: 7px 8px 7px 14px; border-radius: 999px; background: #c8452a; color: #fff; font-size: .8125rem; font-weight: 700; line-height: 1.2; text-wrap: balance; box-shadow: 0 4px 10px rgb(200 69 42 / 0.35); }
+html[data-skin='mono'] .wm-alert__arrow { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: rgb(255 255 255 / 0.9); color: #c8452a; font-size: 1rem; line-height: 1; }
+html[data-skin='mono'] .wm-sumsum--side[data-kind='melt'] { top: auto; bottom: 10px; }
+html[data-skin='mono'] .wm-hero:has(> .wm-sumsum--side[data-kind='melt']) { min-height: 280px; }
+html[data-skin='mono'] .wm-hero:has(> .wm-sumsum--side[data-kind='melt']) > .wm-link--alert { width: auto; margin-right: 128px; }

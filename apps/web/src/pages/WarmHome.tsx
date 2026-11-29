@@ -88,7 +88,7 @@ function WarmView({ home, error, loading, refresh }: { home: HomeResponse; error
         <p className="wm-temp"><span aria-label={out !== null ? degrees(out) : ko.common.missing}>{out !== null ? degrees(out) : '–'}</span><small>{w.outdoorNow}{observed ? ` · ${observed}` : ''}</small></p>
         {stale && <p className="wm-state">{w.staleTemp}</p>}
         <p className="wm-action">{holding ? body : title}</p>
-        {alert && <button type="button" className="wm-link wm-link--alert" aria-haspopup="dialog" onClick={() => setHeatOpen(true)}>{h.alertTitle} · {h.alertText}</button>}
+        {alert && <button type="button" className="wm-link wm-link--alert" aria-haspopup="dialog" onClick={() => setHeatOpen(true)}><span className="wm-alert__title">{h.alertTitle}</span><span className="wm-alert__cta">{h.alertText}<span aria-hidden="true" className="wm-alert__arrow">›</span></span></button>}
       </section>
 
       {hours.length >= 2 ? <section className="wm-sec" aria-labelledby="wm-c">
