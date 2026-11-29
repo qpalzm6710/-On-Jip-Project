@@ -124,7 +124,7 @@ export function StartPage({ meta }: { meta: MetaOut }) {
   if (step === 'account' || !account) return <div className="v3-page onb">
     <ModePill mode={meta.mode}/>
     <header className="setup__head"><IconButton icon="back" label={ko.common.back} onClick={() => setStep('intro')}/></header>
-    <AccountStep onSignedIn={signedIn}/>
+    <AccountStep onSignedIn={signedIn} resetAvailable={meta.password_reset_available ?? false}/>
   </div>;
 
   const total = 2;

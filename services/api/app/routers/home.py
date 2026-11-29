@@ -290,6 +290,7 @@ def get_meta(request: Request):
         rule_version=state.rules.rule_version,
         region_context_status=state.region_provider.status(),
         demo_scenarios_enabled=state.settings.app_mode == Mode.DEMO,
+        password_reset_available=getattr(state, "mailer", None) is not None,
     )
 
 

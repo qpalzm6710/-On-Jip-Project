@@ -17,7 +17,7 @@ function Field({ label, hint, ...input }: { label: string; hint?: string } & Rea
   </div>;
 }
 
-export function AccountStep({ onSignedIn }: { onSignedIn: (account: AccountOut) => void }) {
+export function AccountStep({ onSignedIn, resetAvailable = false }: { onSignedIn: (account: AccountOut) => void; resetAvailable?: boolean }) {
   const t = oc.account;
   const [view, setView] = useState<View>('signup');
   const [age14, setAge14] = useState(false); // 만 14세 이상 확인(D-066). 서버가 다시 확인하고 확인 시각을 계정에 남긴다
@@ -64,7 +64,8 @@ export function AccountStep({ onSignedIn }: { onSignedIn: (account: AccountOut) 
           <li data-ok={loginId.trim().length >= 4}>{t.needId}</li><li data-ok={password.length >= 8}>{t.needPassword}</li><li data-ok={email.includes('@')}>{t.needEmail}</li><li data-ok={age14}>{t.needAge14}</li>
         </ul>}
         <Button type="submit" disabled={!ready || busy}>{busy ? t.busy : signup ? t.signup : t.login}</Button>
-        {!signup && <Button variant="text" onClick={() => { setError(''); setView('reset'); }}>{t.forgot}</Button>}
+        {/* D-069: 재설정 메일을 보낼 수 없는 동안에는 '보냈어요'라고 하지 않고 준비 중임을 알린다 */}
+        {!signup && <Button variant="text" onClick={() => { setError(''); if (resetAvailable) setView('reset'); else setNotice(t.resetUnavailable); }}>{t.forgot}</Button>}
         {signup && <p className="type-caption text-sub" style={{ textAlign: 'center' }}>{t.notCollected}</p>}
       </div>
     </form>

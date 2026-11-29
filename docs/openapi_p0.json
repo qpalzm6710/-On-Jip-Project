@@ -5110,6 +5110,11 @@
           "demo_scenarios_enabled": {
             "type": "boolean",
             "title": "Demo Scenarios Enabled"
+          },
+          "password_reset_available": {
+            "type": "boolean",
+            "title": "Password Reset Available",
+            "default": false
           }
         },
         "type": "object",

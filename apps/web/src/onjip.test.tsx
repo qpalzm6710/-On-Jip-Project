@@ -242,12 +242,24 @@ describe('시작·동의 흐름', () => {
     fireEvent.click(screen.getByRole('button', { name: oj.house.saveAll }));
     expect(await screen.findByText(oj.slogan)).toBeInTheDocument();
   });
+  it('재설정 메일을 보낼 수 없는 동안에는 코드를 보냈다고 하지 않고 준비 중이라고 알린다 (D-069)', async () => {
+    clearLocal();
+    const server = fakeServer(live);
+    render(<MemoryRouter initialEntries={['/start']}><App/></MemoryRouter>);
+    fireEvent.click(await screen.findByRole('button', { name: oj.intro.start }));
+    fireEvent.click(await screen.findByRole('button', { name: oj.guide.skip }));
+    fireEvent.click(await screen.findByRole('radio', { name: oc.account.tabLogin }));
+    fireEvent.click(screen.getByRole('button', { name: oc.account.forgot }));
+    expect(screen.getByRole('status')).toHaveTextContent(oc.account.resetUnavailable);
+    expect(screen.queryByRole('button', { name: oc.reset.request })).toBeNull();
+    expect(server.calls.some(c => c.path.includes('/password-reset'))).toBe(false);
+  });
   it('비밀번호를 잊었으면 아이디·이메일로 코드를 받아 다시 정한다', async () => {
     clearLocal();
     const server = fakeServer(live);
     vi.mocked(fetch).mockImplementation(((p: string, init?: RequestInit) => {
       server.calls.push({ path: p, method: init?.method ?? 'GET', body: init?.body ? JSON.parse(init.body as string) : undefined });
-      if (p.endsWith('/meta')) return Promise.resolve(response(live));
+      if (p.endsWith('/meta')) return Promise.resolve(response({ ...live, password_reset_available: true }));
       if (p.endsWith('/consent-document')) return Promise.resolve(response(consentDocument));
       if (p.includes('/password-reset')) return Promise.resolve(response(undefined, 204));
       return Promise.resolve(response(noSession, 401));

@@ -872,6 +872,9 @@ class MetaOut(BaseModel):
     rule_version: str
     region_context_status: str
     demo_scenarios_enabled: bool
+    # D-069: 비밀번호 재설정 메일을 보낼 수 있는가(메일 발송 수단이 연결됐는가).
+    # 서비스 전체의 상태라 특정 계정이 있는지는 드러나지 않는다.
+    password_reset_available: bool = False
 
 
 # ---------- benefits (D-037) ----------

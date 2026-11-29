@@ -116,7 +116,7 @@ function WarmView({ home, error, loading, refresh, onError }: { home: HomeRespon
       <ul className="wm-list">
         <li><button type="button" onClick={() => setIndoorOpen(true)} aria-haspopup="dialog"><span>{w.indoorRow}</span><b>{indoor !== null ? w.indoorEntered(degrees(indoor), clockShort(home.indoor?.entered_at)) : w.indoorEnter}</b></button></li>
         <li><Link to="/mode"><span>{w.guideWay}</span><b>{mode === 'saving' ? (local.savingGoalWon !== null ? w.waySavingGoal(won(local.savingGoalWon)) : w.waySaving) : w.wayComfort}</b></Link></li>
-        {(local.notify === 'yes' && push.status === 'off') && <li><button type="button" onClick={() => setPushOpen(true)} aria-haspopup="dialog"><span>{h.pushCard}</span><b>{h.pushCardButton}</b></button></li>}
+        {(local.notify === 'yes' && (push.status === 'off' || push.status === 'needsInstall')) && <li><button type="button" onClick={() => setPushOpen(true)} aria-haspopup="dialog"><span>{h.pushCard}</span><b>{h.pushCardButton}</b></button></li>}
         {local.interests === null && <li><Link to="/interests"><span>{h.personalize}</span><b>{h.personalizeButton}</b></Link></li>}
         {more && MORE.map(m => <li key={m.to}><Link to={m.to}><span>{m.label}</span><b aria-hidden="true">›</b></Link></li>)}
       </ul>

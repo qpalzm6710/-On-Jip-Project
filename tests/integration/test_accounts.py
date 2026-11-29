@@ -83,6 +83,14 @@ def test_password_hash_roundtrip_and_format():
     assert accounts.verify_password("correct horse", stored)
     assert not accounts.verify_password("wrong horse", stored)
     assert not accounts.verify_password("correct horse", "not-a-hash")
+    # D-069: 비용을 올려도 저장된 값에 적힌 옛 비용(p=1)으로 만든 해시는 그대로 검증된다.
+    n, r, p = stored.split("$")[1:4]
+    assert (int(n), int(r), int(p)) == (2**14, 8, 5)
+    import hashlib
+
+    salt = bytes(16)
+    old = hashlib.scrypt(b"correct horse", salt=salt, n=2**14, r=8, p=1, dklen=32)
+    assert accounts.verify_password("correct horse", f"scrypt$16384$8$1${salt.hex()}${old.hex()}")
 
 
 def test_full_flow_signup_consent_household(harness):
@@ -531,3 +539,12 @@ def test_account_without_a_household_can_be_deleted(harness):
         == 204
     )
     assert client.post("/api/v1/login", json=body).status_code == 401
+
+
+def test_meta_reports_whether_reset_mail_can_be_sent(harness):
+    # D-069: 메일 발송 수단이 없으면 화면이 '메일을 보냈어요'라고 하지 않게 서버가 알려 준다.
+    make, _ = harness
+    client, app = make()
+    assert client.get("/api/v1/meta").json()["password_reset_available"] is False
+    app.state.mailer = lambda to, subject, body: None
+    assert client.get("/api/v1/meta").json()["password_reset_available"] is True

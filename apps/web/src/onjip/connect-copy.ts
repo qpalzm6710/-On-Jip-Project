@@ -20,6 +20,7 @@ export const oc = {
     login: '로그인',
     busy: '확인하고 있어요',
     forgot: '비밀번호를 잊었어요',
+    resetUnavailable: '비밀번호 재설정 메일은 아직 준비 중이에요. 지금은 이 화면에서 비밀번호를 다시 정할 수 없어요.',
     notCollected: '이름·전화번호는 받지 않아요.',
   },
   reset: {

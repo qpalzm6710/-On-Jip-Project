@@ -9,9 +9,12 @@ import hmac
 import re
 import secrets
 
+# D-069: OWASP Password Storage Cheat Sheet 의 scrypt 최소 구성 가운데 하나(N=2^14, r=8, p=5).
+# 기본 권고(N=2^17, p=1)는 해시 한 번에 메모리 128MiB 가 들어 작은 서버에서 동시 로그인이 부담된다.
+# 같은 문서가 동등한 대안으로 적은 조합 중 메모리 16MiB 인 것을 쓴다(연산은 p 로 5배).
 SCRYPT_N = 2**14
 SCRYPT_R = 8
-SCRYPT_P = 1
+SCRYPT_P = 5
 _KEY_LEN = 32
 _LOGIN_ID = re.compile(r"[a-z0-9_]{4,20}")
 
