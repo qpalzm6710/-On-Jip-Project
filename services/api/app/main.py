@@ -99,6 +99,11 @@ def install_log_redaction(settings):
 
     def factory(*args, **kwargs):
         record = previous(*args, **kwargs)
+        if record.name == "uvicorn.access" and isinstance(record.args, tuple):
+            # uvicorn 접속 기록의 형식기는 인자 5개(주소·메서드·경로·버전·상태)를 꺼내 쓴다.
+            # 인자를 비우면 요청마다 'Logging error' 가 나므로, 이 기록만 인자를 하나씩 가린다.
+            record.args = tuple(redact(a) if isinstance(a, str) else a for a in record.args)
+            return record
         record.msg = redact(record.getMessage())
         record.args = ()
         if record.exc_info:

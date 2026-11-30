@@ -5115,6 +5115,17 @@
             "type": "boolean",
             "title": "Password Reset Available",
             "default": false
+          },
+          "consent_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Consent Version"
           }
         },
         "type": "object",

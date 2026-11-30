@@ -204,6 +204,12 @@ describe('시작·동의 흐름', () => {
     expect(await screen.findByRole('heading', { name: oj.privacy.title })).toBeInTheDocument();
     expect(hasConsent()).toBe(false);
   });
+  it('홈 주소로 바로 들어와도 이 기기의 동의가 옛 버전이면 다시 동의를 받는다 (D-072)', async () => {
+    writeLocal({ consentVersion: 'draft-1', consentAt: '2026-11-01T00:00:00Z', useMode: 'comfort', notify: 'yes' });
+    fakeServer({ ...live, consent_version: 'draft-2' }, { signedIn: true, household: true, consents: [agreed('privacy', true, 'draft-1'), agreed('notify')] });
+    render(<MemoryRouter initialEntries={['/home']}><App/></MemoryRouter>);
+    expect(await screen.findByRole('heading', { name: oj.privacy.title })).toBeInTheDocument();
+  });
   it('동의 전에는 주소를 직접 열어도 시작 화면부터 거친다', async () => {
     clearLocal();
     fakeServer(live);

@@ -548,3 +548,20 @@ def test_meta_reports_whether_reset_mail_can_be_sent(harness):
     assert client.get("/api/v1/meta").json()["password_reset_available"] is False
     app.state.mailer = lambda to, subject, body: None
     assert client.get("/api/v1/meta").json()["password_reset_available"] is True
+
+
+def test_new_consent_version_needs_a_new_agreement_before_registering(harness):
+    # D-072: 동의서 version 을 올리면 옛 동의로는 가구를 새로 등록할 수 없고, meta 로 화면에 알린다.
+    make, now = harness
+    client, app = make()
+    sign_up(client)
+    agree(client)
+    old = app.state.consent_document.version
+    assert client.get("/api/v1/meta").json()["consent_version"] == old
+    doc = app.state.consent_document
+    app.state.consent_document = doc.model_copy(update={"version": "draft-9"})
+    assert client.get("/api/v1/meta").json()["consent_version"] == "draft-9"
+    assert client.post("/api/v1/households", json=HOUSEHOLD).status_code == 403
+    now[0] += timedelta(minutes=1)
+    agree(client)
+    assert client.post("/api/v1/households", json=HOUSEHOLD).status_code == 201

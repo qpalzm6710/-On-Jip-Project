@@ -498,6 +498,7 @@ export type MetaOut = {
   region_context_status: string;
   demo_scenarios_enabled: boolean;
   password_reset_available?: boolean;
+  consent_version?: string | null;
 };
 
 export type Mode = "demo" | "live";
