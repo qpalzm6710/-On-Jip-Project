@@ -49,7 +49,7 @@
 .rm-fade.is-on { opacity: 1; }
 
 .rm-actor { position: absolute; left: 50%; bottom: -2.4%; transform: translateX(-50%); pointer-events: none; animation: rm-appear .7s ease both; } /* 처음에 투명도만 부드럽게. 위치·크기는 움직이지 않는다 */
-.rm-actor__motion, .rm-actor__still { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: transparent; transition: opacity .35s ease; }
+.rm-actor__motion, .rm-actor__still { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: transparent; color-scheme: normal; transition: opacity .35s ease; }
 .rm-actor__still { object-fit: contain; }
 @keyframes rm-appear { from { opacity: 0; } to { opacity: 1; } }
 
