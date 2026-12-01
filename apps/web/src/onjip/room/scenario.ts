@@ -142,7 +142,9 @@ export function resultOf(a: Answers): RoomResult {
   const heating: HeatingType = 'unknown';
   const goal = a.goal ?? null; const bill = a.knowsBill === 'yes' ? a.bill ?? null : null;
   return {
-    household: { dong_code: dong, housing_type: a.housing ?? 'unknown', has_cooling: cooling, heating_type: heating, pays_electricity_separately: a.elec ?? 'unknown', floor: a.floor?.n ?? null, window_direction: a.dir && a.dir !== 'unknown' ? a.dir : null, building_id: null },
+    household: { dong_code: dong, housing_type: a.housing ?? 'unknown', has_cooling: cooling, heating_type: heating, pays_electricity_separately: a.elec ?? 'unknown', floor: a.floor?.n ?? null, window_direction: a.dir && a.dir !== 'unknown' ? a.dir : null, building_id: null,
+      // 건물을 연결하지 않아도 아파트 추정에 쓰도록 준공 시기 구간과 최상층 여부를 서버에도 보낸다(D-068). 모르면 모른다고 보낸다(지어내지 않는다).
+      built_year: null, built_era: a.era && a.era !== 'unknown' ? a.era : null, is_top_floor: a.floor?.top ?? 'unknown' },
     era: a.era && a.era !== 'unknown' ? a.era : null, top: a.floor?.top ?? null,
     onboard: { worry: kindOf(a.worry), help: kindOf(a.help), habit: kindOf(a.habit), ...(notes(a) ? { notes: notes(a) } : {}) },
     mode: goal !== null ? 'saving' : 'comfort', goal, bill, kind: goal === null ? null : bill !== null ? 'save' : 'limit', notify: a.notify ?? null,

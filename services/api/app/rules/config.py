@@ -66,8 +66,11 @@ class VentilateChoice(BaseModel):
     suggest_window_days: int = Field(gt=0)
     suggest_band_c: float = Field(gt=0)
     suggest_min_answers: int = Field(gt=0)  # 이만큼 답이 모여야 제안한다
+    # D-064: 그 답이 서로 다른 날 이만큼에 걸쳐 있어야 한다(하루에 몰린 응답으로는 제안하지 않는다).
+    suggest_min_days: int = Field(default=1, gt=0)
     suggest_share: float = Field(gt=0.5, le=1)  # 그중 이 비율 이상이 같은 방향일 때
-    suggest_cooldown_days: int = Field(ge=0)  # '괜찮아요'로 넘긴 뒤 다시 묻지 않는 기간
+    # 제안을 넘기거나 수락한 뒤 다시 제안하지 않는 기간(일)
+    suggest_cooldown_days: int = Field(ge=0)
 
     def model_post_init(self, _context: object) -> None:
         if not self.min_c <= self.max_c:
@@ -94,6 +97,10 @@ class RulesConfig(BaseModel):
     # D-058: 집 안 습도를 모른 채 판단할 때(추정 실내온도, 저녁 예고) 쓰는 바깥 이슬점 상한(℃).
     # 없으면 종전대로 외기 상대습도 상한(ventilate_humidity_max_pct)을 쓴다.
     ventilate_outdoor_dewpoint_max_c: float | None = None
+    # D-065: 그 아래의 '환기 좋음' 기준(℃).
+    # 이 값과 상한 사이면 환기는 권하되 꿉꿉할 수 있다고 알린다.
+    # 오늘 '끈적해요'를 남긴 가구에는 상한 대신 이 값을 쓴다. 없으면 단계를 나누지 않는다.
+    ventilate_outdoor_dewpoint_comfort_c: float | None = None
     # [2단계] 열기 유입 사전 차단
     heat_ingress_margin_c: float = Field(gt=0)
     # [3단계] 필수 냉방 가동 (주의 임계선)
@@ -127,6 +134,15 @@ class RulesConfig(BaseModel):
             raise ValueError(
                 "4단계 임계값은 ventilate_indoor_min_c <= cooling_required_indoor_c "
                 "<= heat_guardrail_indoor_c 순서여야 한다"
+            )
+        cap, comfort = (
+            self.ventilate_outdoor_dewpoint_max_c,
+            self.ventilate_outdoor_dewpoint_comfort_c,
+        )
+        if comfort is not None and (cap is None or comfort > cap):
+            raise ValueError(
+                "ventilate_outdoor_dewpoint_comfort_c 는 "
+                "ventilate_outdoor_dewpoint_max_c 이하여야 한다"
             )
         choice = self.ventilate_choice
         if choice is not None and not (

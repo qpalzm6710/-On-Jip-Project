@@ -9,7 +9,7 @@ from app.db.models import Account, ConsentRecord
 from app.main import create_app
 from app.settings import Settings
 from fastapi.testclient import TestClient
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 DONG = "4111574000"
 HOUSEHOLD = {
@@ -53,6 +53,7 @@ def harness(tmp_path, monkeypatch):
 
 
 EMAIL = "resident@example.invalid"
+AGE = {"age_over_14": True}  # D-066
 
 
 def credentials(login_id="hyunji_01"):
@@ -62,7 +63,7 @@ def credentials(login_id="hyunji_01"):
 def sign_up(client, body=None, email=EMAIL):
     """가입하고 로그인에 쓸 아이디·비밀번호를 돌려준다."""
     body = body or credentials()
-    result = client.post("/api/v1/accounts", json={**body, "email": email})
+    result = client.post("/api/v1/accounts", json={**body, "email": email, **AGE})
     assert result.status_code == 201, result.text
     return body
 
@@ -82,6 +83,14 @@ def test_password_hash_roundtrip_and_format():
     assert accounts.verify_password("correct horse", stored)
     assert not accounts.verify_password("wrong horse", stored)
     assert not accounts.verify_password("correct horse", "not-a-hash")
+    # D-069: 비용을 올려도 저장된 값에 적힌 옛 비용(p=1)으로 만든 해시는 그대로 검증된다.
+    n, r, p = stored.split("$")[1:4]
+    assert (int(n), int(r), int(p)) == (2**14, 8, 5)
+    import hashlib
+
+    salt = bytes(16)
+    old = hashlib.scrypt(b"correct horse", salt=salt, n=2**14, r=8, p=1, dklen=32)
+    assert accounts.verify_password("correct horse", f"scrypt$16384$8$1${salt.hex()}${old.hex()}")
 
 
 def test_full_flow_signup_consent_household(harness):
@@ -173,7 +182,7 @@ def test_invalid_login_id_is_rejected(harness, login_id):
     client, _ = make()
     result = client.post(
         "/api/v1/accounts",
-        json={"login_id": login_id, "password": secrets.token_urlsafe(12), "email": EMAIL},
+        json={"login_id": login_id, "password": secrets.token_urlsafe(12), "email": EMAIL, **AGE},
     )
     assert result.status_code == 422
 
@@ -184,7 +193,7 @@ def test_short_password_and_duplicate_id(harness):
     assert (
         client.post(
             "/api/v1/accounts",
-            json={"login_id": "hyunji_01", "password": "short", "email": EMAIL},
+            json={"login_id": "hyunji_01", "password": "short", "email": EMAIL, **AGE},
         )
     ).status_code == 422
     body = sign_up(client)
@@ -195,6 +204,7 @@ def test_short_password_and_duplicate_id(harness):
             "login_id": body["login_id"].upper(),
             "password": secrets.token_urlsafe(12),
             "email": EMAIL,
+            **AGE,
         },
     )
     assert again.status_code == 409
@@ -270,14 +280,46 @@ def new_password():
 def test_signup_requires_a_plausible_email(harness, email):
     make, _ = harness
     client, _ = make()
-    result = client.post("/api/v1/accounts", json={**credentials(), "email": email})
+    result = client.post("/api/v1/accounts", json={**credentials(), "email": email, **AGE})
     assert result.status_code == 422
 
 
 def test_signup_without_email_is_rejected(harness):
     make, _ = harness
     client, _ = make()
-    assert client.post("/api/v1/accounts", json=credentials()).status_code == 422
+    assert client.post("/api/v1/accounts", json={**credentials(), **AGE}).status_code == 422
+
+
+@pytest.mark.parametrize("age", [{}, {"age_over_14": False}])
+def test_signup_requires_age_over_14_confirmation(harness, age):
+    """D-066: "만 14세 이상입니다"를 확인하지 않으면 가입을 받지 않는다."""
+    make, _ = harness
+    client, app = make()
+    result = client.post("/api/v1/accounts", json={**credentials(), "email": EMAIL, **age})
+    assert result.status_code == 422 and "만 14세" in result.text
+    with app.state.session_factory() as db:
+        assert db.scalar(select(func.count()).select_from(Account)) == 0  # 아무것도 저장하지 않는다
+
+
+def test_signup_records_when_age_was_confirmed(harness):
+    make, _ = harness
+    client, app = make()
+    sign_up(client)
+    with app.state.session_factory() as db:
+        assert db.scalars(select(Account)).one().age_confirmed_at is not None
+
+
+def test_consent_document_states_age_and_optional_effects(harness):
+    make, _ = harness
+    client, _ = make()
+    document = client.get("/api/v1/consent-document").json()
+    assert "만 14세" in document["age_requirement"]
+    effects = {e["item"]: e for e in document["optional_effects"]}
+    # 서버 동작과 같아야 한다: 집 안 온도가 없으면 냉방·위험 판단을 하지 않는다(D-051).
+    assert (
+        "28℃" in effects["집 안 온도·습도"]["lose"] and "30℃" in effects["집 안 온도·습도"]["lose"]
+    )
+    assert {i["name"] for i in document["optional_items"]} >= set(effects)
 
 
 def test_reset_flow_changes_the_password_and_ends_old_sessions(harness):
@@ -484,7 +526,8 @@ def test_deleting_the_account_erases_everything_of_that_household_only(harness):
     }
     assert neighbour.get("/api/v1/households/current").status_code == 200
     # 같은 아이디로 다시 가입할 수 있다.
-    assert client.post("/api/v1/accounts", json={**body, "email": EMAIL}).status_code == 201
+    again = client.post("/api/v1/accounts", json={**body, "email": EMAIL, **AGE})
+    assert again.status_code == 201
 
 
 def test_account_without_a_household_can_be_deleted(harness):
@@ -496,3 +539,29 @@ def test_account_without_a_household_can_be_deleted(harness):
         == 204
     )
     assert client.post("/api/v1/login", json=body).status_code == 401
+
+
+def test_meta_reports_whether_reset_mail_can_be_sent(harness):
+    # D-069: 메일 발송 수단이 없으면 화면이 '메일을 보냈어요'라고 하지 않게 서버가 알려 준다.
+    make, _ = harness
+    client, app = make()
+    assert client.get("/api/v1/meta").json()["password_reset_available"] is False
+    app.state.mailer = lambda to, subject, body: None
+    assert client.get("/api/v1/meta").json()["password_reset_available"] is True
+
+
+def test_new_consent_version_needs_a_new_agreement_before_registering(harness):
+    # D-072: 동의서 version 을 올리면 옛 동의로는 가구를 새로 등록할 수 없고, meta 로 화면에 알린다.
+    make, now = harness
+    client, app = make()
+    sign_up(client)
+    agree(client)
+    old = app.state.consent_document.version
+    assert client.get("/api/v1/meta").json()["consent_version"] == old
+    doc = app.state.consent_document
+    app.state.consent_document = doc.model_copy(update={"version": "draft-9"})
+    assert client.get("/api/v1/meta").json()["consent_version"] == "draft-9"
+    assert client.post("/api/v1/households", json=HOUSEHOLD).status_code == 403
+    now[0] += timedelta(minutes=1)
+    agree(client)
+    assert client.post("/api/v1/households", json=HOUSEHOLD).status_code == 201

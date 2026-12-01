@@ -77,6 +77,26 @@ class Backoff(BaseModel):
         )
 
 
+class MeasurePrompt(BaseModel):
+    """D-063 온도 재기 요청 알림.
+
+    직접 잰 집 안 온도가 없는 가구는 [3단계] 냉방·[4단계] 위험 안내를 받지 못한다
+    (추정으로는 판단하지 않는다).
+    추정이 '더울 수 있음'을 가리키면 냉방을 권하는 대신 온도를 한 번 재 달라고 하루 한 번 알린다.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    enabled: bool = False
+    window_start: time  # 이 시간대(한국 시간)에만 보낸다
+    window_end: time
+
+    @field_validator("window_start", "window_end", mode="before")
+    @classmethod
+    def _parse_time(cls, value):
+        return time.fromisoformat(value) if isinstance(value, str) else value
+
+
 class NotifyConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -99,6 +119,11 @@ class NotifyConfig(BaseModel):
     feedback_actions: bool = False
     # D-056: 반응이 없으면 알림을 줄인다. 없으면 줄이지 않는다.
     backoff: Backoff | None = None
+    # D-062: 같은 행동의 권고 알림을 이 시간(분) 안에 다시 보내지 않는다. 없으면 제한하지 않는다.
+    # 먼지 등급이 보통↔나쁨을 오갈 때 '열기 → 닫기 → 열기'가 되풀이되는 것을 막는다.
+    repeat_gap_min: int | None = Field(default=None, gt=0)
+    # D-063: 집 안 온도를 재 달라는 알림. 없으면 보내지 않는다.
+    measure_prompt: "MeasurePrompt | None" = None
 
     @field_validator("quiet_start", "quiet_end", mode="before")
     @classmethod
@@ -199,6 +224,7 @@ def decide(
     config: NotifyConfig,
     prefs: HouseholdPrefs | None = None,
     backoff_hold: bool = False,
+    last_same_action_sent_at: datetime | None = None,
 ) -> Decision:
     """이 권고를 지금 알릴지 정한다. 입력은 모두 호출하는 쪽이 DB에서 읽어 넘긴다."""
     prefs = prefs or HouseholdPrefs()
@@ -229,6 +255,14 @@ def decide(
     if backoff_hold:
         # D-056: 반응 없이 알림이 쌓였다. 잠시 쉰다(기준점은 그대로 — 쉬는 시간이 지나면 알린다).
         return Decision(False, "backoff")
+    if (
+        config.repeat_gap_min is not None
+        and last_same_action_sent_at is not None
+        and now - last_same_action_sent_at < timedelta(minutes=config.repeat_gap_min)
+    ):
+        # D-062: 방금 같은 행동을 알렸다. 기준점은 그대로 둔다.
+        # 간격이 지난 뒤에도 달라져 있으면 그때 알린다.
+        return Decision(False, "repeat_gap")
     if sent_today >= config.daily_cap:
         return Decision(False, "daily_cap")
     return Decision(True, "transition", rebase=True)
@@ -270,9 +304,10 @@ PREVIEW_ACTION = "EVENING_PREVIEW"
 class Preview:
     at: datetime  # 창문 열기 좋아지는 첫 예보 시각
     temp_c: float
+    muggy: bool = False  # D-065: 환기는 되지만 바깥 공기가 조금 습하다
 
 
-def find_preview(*, forecast_hours, threshold_c: float, dry_enough, now: datetime):
+def find_preview(*, forecast_hours, threshold_c: float, dry_enough, now: datetime, muggy=None):
     """예보에서 '바깥이 충분히 시원하고 비가 없고 습하지 않은' 첫 시각을 찾는다. 없으면 None.
 
     기온·강수·습도 가운데 하나라도 확인되지 않은 시각은 조건이 성립한 것으로 보지 않는다.
@@ -287,7 +322,11 @@ def find_preview(*, forecast_hours, threshold_c: float, dry_enough, now: datetim
             and hour.pty == 0
             and dry_enough(hour.temp_c, hour.humidity_pct)
         ):
-            return Preview(hour.valid_at, hour.temp_c)
+            return Preview(
+                hour.valid_at,
+                hour.temp_c,
+                bool(muggy and muggy(hour.temp_c, hour.humidity_pct)),
+            )
     return None
 
 
@@ -321,7 +360,9 @@ def build_preview_payload(preview: Preview, *, demo: bool = False) -> str:
         {
             "title": (DEMO_PREFIX if demo else "") + "오늘 밤 창문 열기 좋은 시간이 와요",
             "body": f"{hour}시쯤 바깥이 {preview.temp_c:g}℃까지 내려갈 것으로 예보됐어요. "
-            "집 안이 덥다면 자기 전에 창문을 열어 두세요. 비가 오거나 먼지가 나쁘면 닫아 주세요.",
+            "집 안이 덥다면 자기 전에 창문을 열어 두세요. "
+            + ("바깥 공기가 조금 습해서 꿉꿉할 수 있어요. " if preview.muggy else "")
+            + "비가 오거나 먼지가 나쁘면 닫아 주세요.",
             "url": "/home",
             "tag": "onjip-preview",
         },
@@ -331,12 +372,52 @@ def build_preview_payload(preview: Preview, *, demo: bool = False) -> str:
 
 DEMO_PREFIX = "[시연] "
 
+MEASURE_ACTION = "MEASURE_PROMPT"
+
+
+def decide_measure(
+    *,
+    now: datetime,
+    config: NotifyConfig,
+    prefs: HouseholdPrefs,
+    sent_today: int,
+    sent_measure_today: bool,
+) -> str | None:
+    """온도 재기 요청을 보낼 수 없는 사유. 보내도 되면 None. 해당 없으면 "off"."""
+    cfg = config.measure_prompt
+    if cfg is None or not cfg.enabled or not prefs.recommendation:
+        return "off"
+    if not in_quiet(now, cfg.window_start, cfg.window_end):  # '시간대 안인가' 계산을 함께 쓴다
+        return "off"
+    if sent_measure_today:
+        return "off"
+    if prefs.is_quiet(now, config):
+        return "measure_quiet_hours"
+    if sent_today >= config.daily_cap:
+        return "measure_daily_cap"
+    return None
+
+
+def build_measure_payload(*, demo: bool = False) -> str:
+    """온도 재기 요청. 추정 온도 숫자는 싣지 않고, 냉방을 권하지도 않는다(D-051·D-063)."""
+    return json.dumps(
+        {
+            "title": (DEMO_PREFIX if demo else "") + "집 안 온도를 한 번 재 주세요",
+            "body": "지금 집 안이 더울 수 있어요(추정). 온도계로 재서 알려 주시면 "
+            "냉방이 필요한지 정확하게 안내할게요.",
+            "url": "/home",
+            "tag": "onjip-measure",
+        },
+        ensure_ascii=False,
+    )
+
 
 # D-056: 알림에서 바로 답하는 체감 버튼. 값은 ComfortFeeling 과 같아야 한다.
+# D-062: 두 개만 싣는다. 크롬은 알림 버튼을 두 개까지만 보여 주고(Notification.maxActions),
+# 여름 안내에 붙는 버튼이라 '추워요'는 앱에서 답하게 한다. 이름은 화면의 체감 탭과 같다.
 FEEDBACK_ACTIONS = (
     {"action": "hot", "title": "더워요"},
-    {"action": "ok", "title": "딱 좋아요"},
-    {"action": "cold", "title": "추워요"},
+    {"action": "ok", "title": "좋아요"},
 )
 
 
@@ -381,7 +462,7 @@ class SendResult:
 def build_test_payload(*, demo: bool = False) -> str:
     return json.dumps(
         {
-            "title": (DEMO_PREFIX if demo else "") + "온집 알림이 켜졌어요",
+            "title": (DEMO_PREFIX if demo else "") + "시온 알림이 켜졌어요",
             "body": "할 일이 바뀔 때만 알려 드릴게요.",
             "url": "/settings",
             "tag": "onjip-test",

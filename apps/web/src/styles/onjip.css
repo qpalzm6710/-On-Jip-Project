@@ -342,7 +342,8 @@ html:has([data-heat='on']) body { background: #f7dccb; }
 .tc__cap { font: 400 0.8125rem/1.4 var(--v3-font); color: var(--v3-text-sub); }
 .tc-level { font: 500 3rem/1.1 var(--v3-font); letter-spacing: -0.03em; }
 .tc--detail .tc-level { font-size: 1.5rem; padding: 2px 12px; border-radius: 99px; letter-spacing: 0; }
-.tc-level--high { color: #a8300f; } .tc--detail .tc-level--high { background: #ffe1d1; }
+/* 멘토 피드백(2026-11-26): 추정 수준의 '높음'은 위험 신호가 아니다. 빨강·주황 같은 경고색을 쓰지 않고 짙기로만 구분한다. */
+.tc-level--high { color: #2f3342; } .tc--detail .tc-level--high { background: #dcdfe8; }
 .tc-level--mid { color: #3d4150; } .tc--detail .tc-level--mid { background: #ececf0; }
 .tc-level--low { color: #1f5a3a; } .tc--detail .tc-level--low { background: #dff3e6; }
 .tc-level--none { color: #6b6e7a; font-size: 1.5rem; }
@@ -358,13 +359,13 @@ html:has([data-heat='on']) body { background: #f7dccb; }
 .tc-scale__fill::after { content: ''; position: absolute; inset: 0 auto 0 0; border-radius: 99px; width: 0; }
 .tc-scale__fill--low::after { width: 28%; background: #7cc79a; }
 .tc-scale__fill--mid::after { width: 58%; background: #d9b45a; }
-.tc-scale__fill--high::after { width: 88%; background: #e8863a; }
+.tc-scale__fill--high::after { width: 88%; background: #6f778f; }
 .tc-scale ol { display: flex; justify-content: space-between; font: 400 0.75rem/1.4 var(--v3-font); color: var(--v3-text-sub); }
 .tc__sub { font: 500 0.9375rem/1.4 var(--v3-font); margin-top: 6px; }
 .tc-periods { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .tc-periods li { display: flex; flex-direction: column; gap: 4px; font: 400 0.8125rem/1.4 var(--v3-font); color: var(--v3-text-sub); }
 .tc-lv { align-self: flex-start; padding: 2px 10px; border-radius: 99px; font: 500 0.8125rem/1.5 var(--v3-font); }
-.tc-lv--high { background: #ffe1d1; color: #a8300f; } .tc-lv--mid { background: #ececf0; color: #3d4150; }
+.tc-lv--high { background: #dcdfe8; color: #2f3342; } .tc-lv--mid { background: #ececf0; color: #3d4150; }
 .tc-lv--low { background: #dff3e6; color: #1f5a3a; } .tc-lv--none { background: #f3f3f6; color: #9a9da6; }
 .tc__tip { font: 400 0.9375rem/1.55 var(--v3-font); color: var(--v3-text-strong); }
 .tc__link { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 14px; border: 1px solid #ececf0; border-radius: 18px; color: inherit; text-decoration: none; }

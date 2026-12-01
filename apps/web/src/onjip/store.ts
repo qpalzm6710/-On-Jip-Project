@@ -26,8 +26,8 @@ export type OnjipLocal = {
   builtBand: BuiltBand | null; // 서버에 필드 없음(건축연도)
   floorBand: FloorBand | null; // 서버 floor는 숫자라 구간을 임의 숫자로 바꾸지 않는다
   eraCode: EraCode | null; // 연식 구간(A~E). 입력한 준공연도에서 나눈 것이거나, 연도는 모르고 구간만 고른 값. 모르면 null
-  builtYear: number | null; // 준공연도(입력). 서버 필드 없음 — 예측에는 건물을 찾아 연결해야(서버가 건물의 사용승인연도를 읽는다) 쓰인다
-  topFloor: TopFloor | null; // 최상층 여부(입력). 서버 필드 없음 — 서버는 건물 층수로 직접 계산한다
+  builtYear: number | null; // 준공연도(입력). 서버 가구의 built_year 로도 보낸다(D-068). 연결한 건물이 있으면 서버는 건물의 사용승인연도를 먼저 쓴다
+  topFloor: TopFloor | null; // 최상층 여부(입력). 서버 가구의 is_top_floor 로도 보낸다(D-068). 연결한 건물이 있으면 서버는 건물 층수로 계산한다
   windowType: WindowType | null; // 창문 유형. 서버 필드 없음
   coolingKind: CoolingKind | null; // 에어컨 유형. 서버 필드 없음(소비전력 cooling_power_w만 있다)
   useMode: UseMode | null; // 사용 모드(이 기기에만 저장)

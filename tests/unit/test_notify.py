@@ -40,7 +40,8 @@ def decide(recommendation=None, *, now=NOON, **kw):
 
 
 def test_config_values_are_loaded_from_yaml():
-    assert CONFIG.daily_cap == 2
+    assert CONFIG.daily_cap == 4  # D-062: 되풀이 간격이 따로 있어 상한은 '퓨즈'로만 둔다
+    assert CONFIG.repeat_gap_min == 120
     assert ActionCode.VENTILATE in CONFIG.notify_actions
     # 답만 요구하는 행동·보류·유지는 알리지 않는다.
     for silent in (

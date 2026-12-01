@@ -1,4 +1,4 @@
-// /notifications: 알림 설정(D-052). 종류별 켜고 끄기, 밤에 쉬는 시간, 창문 열기를 권하는 집 안 온도.
+// /notifications: 알림 설정(D-052). 종류별 켜고 끄기, 방해 금지 시간(D-078), 창문 열기를 권하는 집 안 온도.
 // 위험 안내는 끌 수 없다(항상 보낸다). 기준값의 범위·추천값·제안은 모두 서버가 준다. 화면이 숫자를 정하지 않는다.
 // 체감 응답으로 기준을 저절로 바꾸지 않는다. 서버가 근거와 함께 제안하면 사람이 수락해야 바뀐다.
 import { useEffect, useId, useState } from 'react';
@@ -32,6 +32,10 @@ export function NotifyPrefsPage({ meta, onError }: { meta: MetaOut; onError: (e:
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
+  // D-078: 방해 금지 시각은 고르는 동안 화면에만 두고 '시간 저장'으로 한 번에 보낸다.
+  // (고를 때마다 저장하면 휴대폰 시각 선택기를 돌리는 도중에 저장이 끼어든다.)
+  const [quietDraft, setQuietDraft] = useState<{ start: string; end: string }>();
+  useEffect(() => { if (prefs) setQuietDraft({ start: prefs.quiet.start, end: prefs.quiet.end }); }, [prefs?.quiet.start, prefs?.quiet.end]);
 
   async function load() {
     setError('');
@@ -92,11 +96,17 @@ export function NotifyPrefsPage({ meta, onError }: { meta: MetaOut; onError: (e:
           <SwitchRow label={t.quiet} text={prefs.quiet.enabled ? t.quietText(prefs.quiet.start, prefs.quiet.end) : onOff(false)} checked={prefs.quiet.enabled} disabled={busy || !on}
             onChange={next => void save({ quiet_enabled: next })}/>
         </div>
-        {prefs.quiet.enabled && <div className="gl-picker">
+        {prefs.quiet.enabled && quietDraft && <div className="gl-picker">
           <div className="gl-field"><label htmlFor={`${id}-qs`} className="gl-field__label">{t.quietStart}</label>
-            <div className="gl-field__row"><input id={`${id}-qs`} type="time" value={prefs.quiet.start} disabled={busy} onChange={e => e.target.value && void save({ quiet_start: e.target.value })}/></div></div>
+            <div className="gl-field__row"><input id={`${id}-qs`} type="time" step={600} value={quietDraft.start} disabled={busy || !on} onChange={e => e.target.value && setQuietDraft({ ...quietDraft, start: e.target.value })}/></div></div>
           <div className="gl-field"><label htmlFor={`${id}-qe`} className="gl-field__label">{t.quietEnd}</label>
-            <div className="gl-field__row"><input id={`${id}-qe`} type="time" value={prefs.quiet.end} disabled={busy} onChange={e => e.target.value && void save({ quiet_end: e.target.value })}/></div></div>
+            <div className="gl-field__row"><input id={`${id}-qe`} type="time" step={600} value={quietDraft.end} disabled={busy || !on} onChange={e => e.target.value && setQuietDraft({ ...quietDraft, end: e.target.value })}/></div></div>
+          {quietDraft.start === quietDraft.end && <p role="alert" className="gl-hint">{t.quietSame}</p>}
+          {(quietDraft.start !== prefs.quiet.start || quietDraft.end !== prefs.quiet.end) && quietDraft.start !== quietDraft.end &&
+            <Button disabled={busy} onClick={() => void save({ quiet_start: quietDraft.start, quiet_end: quietDraft.end }, t.quietSaved(quietDraft.start, quietDraft.end))}>{t.quietSave}</Button>}
+          <p className="gl-hint">{t.quietDefault(prefs.quiet.default_start, prefs.quiet.default_end)} {t.quietSafety}</p>
+          {!prefs.quiet.is_default && <Button variant="secondary" disabled={busy || !on}
+            onClick={() => void save({ quiet_start: null, quiet_end: null }, t.quietSaved(prefs.quiet.default_start, prefs.quiet.default_end))}>{t.quietReset}</Button>}
         </div>}
         {vent && <section className="dash-card" aria-labelledby={`${id}-vent`}>
           <div className="dash-card__head"><h2 id={`${id}-vent`}>{t.vent}</h2></div>

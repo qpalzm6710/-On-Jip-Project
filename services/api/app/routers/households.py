@@ -54,6 +54,9 @@ def household_out(household, request):
         floor=household.floor,
         window_direction=household.window_direction,
         building_id=household.building_id,
+        built_year=household.built_year,
+        built_era=household.built_era,
+        is_top_floor=household.is_top_floor,
         meter_reading_day=household.meter_reading_day,
         bill_discount_won=household.bill_discount_won,
         last_bill_won=household.last_bill_won,
@@ -72,6 +75,9 @@ NULLABLE_FIELDS = (
     "floor",
     "window_direction",
     "building_id",
+    "built_year",
+    "built_era",
+    "is_top_floor",
     "meter_reading_day",
     "bill_discount_won",
     "last_bill_won",
@@ -120,7 +126,10 @@ def create_household(body: HouseholdIn, request: Request, response: Response, db
         if account.household_id is not None:
             fail(409, "이미 등록한 가구가 있어요.")
         privacy = latest_consents(db, account.id).get("privacy")
-        if privacy is None or not privacy.agreed:
+        current = request.app.state.consent_document.version
+        # D-072: 동의서 version 이 바뀌면 옛 동의로는 새로 등록하지 않는다
+        # (consent_v1.yaml 머리말의 약속).
+        if privacy is None or not privacy.agreed or privacy.version != current:
             fail(403, "개인정보 수집·이용에 동의한 뒤에 등록할 수 있어요.")
     elif code is None and settings.app_mode == Mode.LIVE:
         fail(401, "로그인하거나 참여 코드를 먼저 입력해 주세요.")

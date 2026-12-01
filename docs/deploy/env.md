@@ -29,6 +29,7 @@ Root Directory는 저장소 루트이며 프로젝트를 `onjip-demo`, `onjip-li
 | ADMIN_SESSION_TTL_S | 필요 시 | 필요 시 | 담당자 세션 기본 1800초 | |
 | CODE_PENDING_TTL_S | 필요 시 | 필요 시 | 등록 전 참여 코드 기본 3600초 | |
 | LOGIN_MAX_FAILURES | 필요 시 | 필요 시 | 기기별 실패 기본 5회; 팀 접근도 별도 카운터로 사용 | |
+| INSIGHT_MIN_HOUSEHOLDS | 필요 시 | 필요 시 | 담당자 익명 체감 집계에서 숫자를 보이는 최소 가구 수, 기본 5(최소 2) (D-077) | |
 | LOGIN_IP_MAX_FAILURES | 필요 시 | 필요 시 | IP별 실패 기본 30회 | |
 | LOGIN_LOCK_S | 필요 시 | 필요 시 | 잠금 기본 300초; DB에 영속 저장 | |
 | DB_POOL_SIZE | 필요 시 | 필요 시 | 인스턴스별 연결 풀 기본 1 | |

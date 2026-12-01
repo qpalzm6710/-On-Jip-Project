@@ -11,7 +11,7 @@ import { PushSheet, usePush } from '../components/PushSheet';
 import type { HomeResponse, MetaOut } from '../contracts';
 import { ko } from '../copy/ko';
 import { clock, clockShort, degrees } from '../format';
-import { headline, outdoorTemp } from '../home-model';
+import { headline, indoorTemp, outdoorTemp } from '../home-model';
 import { oj } from '../onjip/copy';
 import { modeOf, SAMPLE_EXPECTED_WON, won } from '../onjip/Goal';
 import { heatAlert } from '../onjip/heat';
@@ -25,6 +25,7 @@ import { readLocal } from '../onjip/store';
 import { thermalView } from '../onjip/thermal';
 import { useHome } from '../onjip/useHome';
 import { WarmChart } from '../onjip/WarmChart';
+import { IndoorSheet } from './HomePage';
 import { HeatSheet } from './OnjipHome';
 
 const MORE = [
@@ -47,14 +48,19 @@ export function WarmHome({ meta, onError }: { meta: MetaOut; onError: (e: unknow
     </main>
     <BottomNav current="home"/>
   </div>;
-  return <WarmView key={home.recommendation.recommendation_id} home={home} error={error} loading={loading} refresh={refresh}/>;
+  return <WarmView key={home.recommendation.recommendation_id} home={home} error={error} loading={loading} refresh={refresh} onError={onError}/>;
 }
 
-function WarmView({ home, error, loading, refresh }: { home: HomeResponse; error: string; loading: boolean; refresh: () => Promise<void> }) {
+function WarmView({ home, error, loading, refresh, onError }: { home: HomeResponse; error: string; loading: boolean; refresh: () => Promise<void>; onError: (e: unknown) => void }) {
   const w = oj.warm, h = oj.home;
   const push = usePush();
   const [pushOpen, setPushOpen] = useState(false);
   const [heatOpen, setHeatOpen] = useState(false);
+  // 집 안 온도 입력(D-063). 직접 잰 온도가 있어야 냉방(28℃)·위험(30℃) 안내가 나간다. 추정으로는 판단하지 않는다.
+  const [indoorOpen, setIndoorOpen] = useState(false);
+  const indoor = indoorTemp(home);
+  const measure = home.indoor_thermal?.measure_suggested === true;
+  const estimated = home.indoor_thermal?.valid === true; // 서버의 추정 수준인가(재지 않은 값)
   const [more, setMore] = useState(false);
   // 출석은 홈을 열었다고 자동으로 기록하지 않는다. '숨숨이네 집'(/garden)에서 버튼을 눌러 놀러 가야 기록되고 선물을 받는다. 홈은 날씨·환기 같은 서비스 기능만 맡는다.
   const closet = useCloset();
@@ -101,18 +107,24 @@ function WarmView({ home, error, loading, refresh }: { home: HomeResponse; error
         <h2 id="wm-c" className="wm-sec__title">{w.chartTitle}<span className="wm-tag">{w.forecastTag}</span></h2>
         <WarmChart hours={hours} hot={hot} label={w.chartLabel(hotText, hot ? degrees(hot.temp_c as number) : null)} hotLabel={hot ? w.hotKey(degrees(hot.temp_c as number)) : undefined}/>
         <p className="wm-note">{hotText ? <>{w.recoHot(hotText)} </> : null}<Link to="/hourly" className="wm-link">{w.recoHourly}</Link></p>
-        {level && <p className="wm-note wm-est">{w.thermalNow(oj.dash.thermal.levels[level] ?? '')}<br/>{prediction.kind === 'sample' ? w.estSample : prediction.kind === 'model' ? w.estModel : w.estServer}{updated ? ` · ${w.updated(updated)}` : ''}</p>}
+        {level && <p className="wm-note wm-est">{(estimated ? w.thermalNowEstimate : w.thermalNow)(oj.dash.thermal.levels[level] ?? '')}<br/>{prediction.kind === 'sample' ? w.estSample : prediction.kind === 'model' ? w.estModel : w.estServer}{updated ? ` · ${w.updated(updated)}` : ''}</p>}
       </section> : !holding && <p className="wm-state">{w.noForecast}</p>}
+
+      {measure && <section className="wm-sec wm-measure" aria-label={w.indoorRow}>
+        <p className="wm-line">{w.measureAsk}</p>
+        <p className="wm-note">{w.measureWhy} <button type="button" className="wm-link" aria-haspopup="dialog" onClick={() => setIndoorOpen(true)}>{w.indoorEnter}</button></p>
+      </section>}
 
       {mode === 'saving' && !alert && local.savingGoalWon !== null && home.mode === 'demo' && (() => { const pct = Math.round(SAMPLE_EXPECTED_WON / local.savingGoalWon * 100); return <section className="wm-sec" aria-label="이번 달 목표">
         <p className="wm-goal-bar__row"><span>이번 달 목표 {won(local.savingGoalWon)} · 예상 {won(SAMPLE_EXPECTED_WON)}<span className="wm-tag">예시</span></span><b>{pct}%</b></p>
         <div className="wm-progress" style={{ height: 6, borderRadius: 3, background: '#dde8d0', overflow: 'hidden' }} role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100, pct)} aria-label="이번 달 목표 대비 예상 요금(예시)"><i style={{ display: 'block', height: '100%', borderRadius: 3, background: '#a9bf92', width: `${Math.min(100, pct)}%` }}/></div>
       </section>; })()}
       <ul className="wm-list">
+        <li><button type="button" onClick={() => setIndoorOpen(true)} aria-haspopup="dialog"><span>{w.indoorRow}</span><b>{indoor !== null ? w.indoorEntered(degrees(indoor), clockShort(home.indoor?.entered_at)) : w.indoorEnter}</b></button></li>
         <li><Link to="/garden"><span>숨숨이네 집</span><b>{gifts ? '새 선물' : visited ? '다녀왔어요' : '출석하기'}</b></Link></li>
         <li><Link to="/closet"><span>숨숨이 꾸미기</span><b>{gifts ? '새 선물' : '꾸미기'}</b></Link></li>
         <li><Link to="/mode"><span>{w.guideWay}</span><b>{mode === 'saving' ? (local.savingGoalWon !== null ? w.waySavingGoal(won(local.savingGoalWon)) : w.waySaving) : w.wayComfort}</b></Link></li>
-        {(local.notify === 'yes' && push.status === 'off') && <li><button type="button" onClick={() => setPushOpen(true)} aria-haspopup="dialog"><span>{h.pushCard}</span><b>{h.pushCardButton}</b></button></li>}
+        {(local.notify === 'yes' && (push.status === 'off' || push.status === 'needsInstall')) && <li><button type="button" onClick={() => setPushOpen(true)} aria-haspopup="dialog"><span>{h.pushCard}</span><b>{h.pushCardButton}</b></button></li>}
         {local.interests === null && <li><Link to="/interests"><span>{h.personalize}</span><b>{h.personalizeButton}</b></Link></li>}
         {more && MORE.map(m => <li key={m.to}><Link to={m.to}><span>{m.label}</span><b aria-hidden="true">›</b></Link></li>)}
       </ul>
@@ -124,6 +136,7 @@ function WarmView({ home, error, loading, refresh }: { home: HomeResponse; error
     </main>
     {heatOpen && <HeatSheet home={home} hotText={hotText} onClose={() => setHeatOpen(false)}/>}
     {pushOpen && <PushSheet push={push} onClose={() => setPushOpen(false)}/>}
+    {indoorOpen && <IndoorSheet home={home} disabled={false} refresh={refresh} onError={onError} onClose={() => setIndoorOpen(false)}/>}
     <BottomNav current="home"/>
   </div>;
 }

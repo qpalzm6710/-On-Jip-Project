@@ -61,7 +61,11 @@ def test_recommendation_alert_carries_feeling_buttons(push):  # noqa: F811
     indoor(client, 27.0)
     assert tick(client, secret)["outcomes"] == {"transition": 1}
     ((_, payload),) = sender.sent
-    assert [a["action"] for a in payload["actions"]] == ["hot", "ok", "cold"]
+    # D-062: 크롬이 보여 주는 두 개만 싣는다. 이름은 화면의 체감 탭과 같다.
+    assert payload["actions"] == [
+        {"action": "hot", "title": "더워요"},
+        {"action": "ok", "title": "좋아요"},
+    ]
     # 버튼이 보내는 요청과 같은 모양으로 저장하면 그 권고에 체감이 한 번만 기록된다.
     recommendation_id = payload["recommendation_id"]
     body = {
@@ -155,8 +159,8 @@ def test_three_ignored_alerts_lower_todays_cap_to_one(push, monkeypatch):  # noq
     tick(client, secret)
     advance(now, minutes=61)
     rain(monkeypatch, True)
-    # 원래 상한은 2지만, 반응 없이 4건이 쌓여 1로 내려가 있다.
-    assert client.app.state.notify_config.daily_cap == 2
+    # 원래 상한은 4지만, 반응 없이 4건이 쌓여 1로 내려가 있다.
+    assert client.app.state.notify_config.daily_cap == 4
     assert tick(client, secret)["outcomes"] == {"daily_cap": 1}
     assert len(sender.sent) == 1
 
@@ -239,3 +243,45 @@ def test_hold_blocks_ordinary_alerts_only_when_set(hold):
     assert decision.send is (not hold)
     assert decision.reason == ("backoff" if hold else "transition")
     assert decision.rebase is (not hold)  # 쉬는 동안에는 기준점을 그대로 둔다
+
+
+# ---------- D-062 알림을 눌러 앱을 연 것도 반응 ----------
+
+
+def test_opening_a_notification_counts_as_a_response(push):  # noqa: F811
+    make, now, _, _ = push
+    client = make()
+    register(client)
+    subscribe(client)
+    seed_ignored(client, [now[0] - timedelta(hours=h) for h in (30, 20, 10)])
+    assert streak(client)[0] == 3
+    assert client.post("/api/v1/push/opened").status_code == 204
+    assert streak(client)[0] == 0  # 앱을 열었으니 '반응 없음'이 아니다
+    # 같은 알림을 연달아 눌러도 기록은 한 줄이다.
+    assert client.post("/api/v1/push/opened").status_code == 204
+    with client.app.state.session_factory() as db:
+        opened = [e for e in db.query(NotificationEvent).all() if e.kind == "opened"]
+    assert len(opened) == 1
+
+
+def test_opened_requires_a_session(push):  # noqa: F811
+    make, *_ = push
+    assert make().post("/api/v1/push/opened").status_code == 401
+
+
+def test_opened_record_does_not_move_the_baseline(push, monkeypatch):  # noqa: F811
+    """'열었어요' 기록이 권고 알림의 기준점이나 하루 발송 수로 세어지지 않는다."""
+    make, now, sender, secret = push
+    client = make()
+    register(client)
+    subscribe(client)
+    tick(client, secret)
+    advance(now, minutes=15)
+    indoor(client, 27.0)
+    assert tick(client, secret)["outcomes"] == {"transition": 1}
+    advance(now, minutes=5)
+    assert client.post("/api/v1/push/opened").status_code == 204
+    advance(now, minutes=10)
+    indoor(client, 27.0)
+    assert tick(client, secret)["outcomes"] == {"same_action": 1}  # 기준점은 여전히 '환기'
+    assert len(sender.sent) == 1

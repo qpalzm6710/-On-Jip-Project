@@ -15,7 +15,7 @@ function response(data: unknown, status = 200) { return { ok: status >= 200 && s
 const live = { ...mockMeta, mode: 'live' as const, demo_scenarios_enabled: false };
 const prefs = (over: Partial<PreferencesOut> = {}): PreferencesOut => ({
   notify: { safety: true, recommendation: true, living: true },
-  quiet: { enabled: true, start: '22:30', end: '07:00', is_default: true },
+  quiet: { enabled: true, start: '22:30', end: '07:00', is_default: true, default_start: '22:30', default_end: '07:00' },
   vent_start: { value_c: 26, recommended_c: 26, is_default: true, min_c: 25, max_c: 27, step_c: 0.5, suggestion: null },
   ...over,
 });
@@ -50,6 +50,42 @@ describe('알림 설정', () => {
     expect(calls.find(c => c.method === 'PATCH')?.body).toEqual({ notify_recommendation: false });
     expect(screen.getByRole('status').textContent).toMatch(/\d+년 \d+월 \d+일 지금 할 일 알림을 껐습니다\./);
     expect(screen.queryByRole('switch', { name: '생활 정보' })).toBeNull(); // 빨래·열대야 같은 생활 알림은 하지 않는다
+  });
+  it('방해 금지 시각은 골라도 바로 저장하지 않고, 시간 저장을 누르면 시작·끝을 함께 보낸다 (D-078)', async () => {
+    writeLocal({ notify: 'yes' });
+    let state = prefs();
+    const calls = stub({ '/preferences': c => {
+      if (c.method === 'PATCH') {
+        const b = c.body as { quiet_start: string | null; quiet_end: string | null };
+        state = prefs({ quiet: { ...state.quiet, start: b.quiet_start ?? '22:30', end: b.quiet_end ?? '07:00', is_default: b.quiet_start === null } });
+      }
+      return state;
+    } });
+    render(<MemoryRouter initialEntries={['/notifications']}><App/></MemoryRouter>);
+    const start = await screen.findByLabelText(oc.prefs.quietStart);
+    expect(screen.getByText(oc.prefs.quietDefault('22:30', '07:00'), { exact: false })).toBeInTheDocument();
+    expect(screen.getByText(oc.prefs.quietSafety, { exact: false })).toBeInTheDocument(); // 위험 안내는 이 시간에도 온다
+    expect(screen.queryByRole('button', { name: oc.prefs.quietReset })).toBeNull(); // 기본값이면 되돌리기 버튼이 없다
+
+    fireEvent.change(start, { target: { value: '23:00' } });
+    fireEvent.change(screen.getByLabelText(oc.prefs.quietEnd), { target: { value: '06:30' } });
+    expect(calls.some(c => c.method === 'PATCH')).toBe(false); // 고르는 동안에는 보내지 않는다
+    fireEvent.click(screen.getByRole('button', { name: oc.prefs.quietSave }));
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent(oc.prefs.quietSaved('23:00', '06:30')));
+    expect(calls.filter(c => c.method === 'PATCH').map(c => c.body)).toEqual([{ quiet_start: '23:00', quiet_end: '06:30' }]);
+    expect(screen.getByRole('switch', { name: oc.prefs.quiet })).toHaveAccessibleDescription(/오후 11시부터 다음 날 오전 6:30까지/);
+
+    fireEvent.click(screen.getByRole('button', { name: oc.prefs.quietReset }));
+    await waitFor(() => expect(calls.filter(c => c.method === 'PATCH').at(-1)?.body).toEqual({ quiet_start: null, quiet_end: null }));
+  });
+  it('방해 금지 시각의 시작과 끝이 같으면 저장 버튼 대신 이유를 보인다 (D-078)', async () => {
+    writeLocal({ notify: 'yes' });
+    const calls = stub({ '/preferences': () => prefs() });
+    render(<MemoryRouter initialEntries={['/notifications']}><App/></MemoryRouter>);
+    fireEvent.change(await screen.findByLabelText(oc.prefs.quietStart), { target: { value: '07:00' } });
+    expect(screen.getByRole('alert')).toHaveTextContent(oc.prefs.quietSame);
+    expect(screen.queryByRole('button', { name: oc.prefs.quietSave })).toBeNull();
+    expect(calls.some(c => c.method === 'PATCH')).toBe(false);
   });
   it('창문 열기 온도는 서버가 준 범위에서만 고르고, 추천값을 고르면 기본값으로 되돌린다', async () => {
     let state = prefs();
@@ -178,6 +214,43 @@ describe('열환경: 그날 안에서의 상대 수준', () => {
     const card = container.querySelector('.tc') as HTMLElement;
     expect(within(card).getByText(oj.dash.sample)).toBeInTheDocument();
     expect(card.textContent).not.toMatch(/3\d(\.\d)?°/); // 추정 온도 숫자는 없다(바깥 기온 20°만 숫자)
+    setTheme('classic');
+  });
+});
+
+describe('집 안 온도 입력과 온도 재기 요청 (D-063)', () => {
+  const thermal = (over: object) => ({ valid: true, model_version: '2026-11-18', scenario: 'NOAC_NIGHTVENT', current: 'high' as const, reason: null, inputs_used: [], used_for_advice: false, sample: false, periods: [], current_relative: null, peak_period: null, measure_suggested: false, year_source: 'entered' as const, ...over });
+  it('지금 쓰는 홈에서 집 안 온도를 입력할 수 있고, 입력하면 서버에 저장한다', async () => {
+    setTheme('warm'); writeLocal({ consentVersion: 'draft-3', consentAt: '2026-11-29T00:00:00Z' });
+    const home = { ...makeMockHome('ventilate_ok'), mode: 'live' as const, indoor: null };
+    const calls = stub({ '/home': () => home, '/indoor-observations': () => ({}) });
+    render(<MemoryRouter initialEntries={['/home']}><App/></MemoryRouter>);
+    const row = await screen.findByRole('button', { name: new RegExp(`${oj.warm.indoorRow}.*${oj.warm.indoorEnter}`) });
+    fireEvent.click(row);
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.change(within(dialog).getByRole('spinbutton', { name: /온도/ }), { target: { value: '29.5' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: /저장|입력/ }));
+    await waitFor(() => expect(calls.find(c => c.path.endsWith('/indoor-observations') && c.method === 'POST')?.body).toMatchObject({ temperature_c: 29.5 }));
+    setTheme('classic');
+  });
+  it('추정으로는 더울 수 있는데 잰 온도가 없으면 냉방을 권하지 않고 한 번 재 달라고 한다', async () => {
+    setTheme('warm'); writeLocal({ consentVersion: 'draft-3', consentAt: '2026-11-29T00:00:00Z' });
+    const home = { ...makeMockHome('ventilate_ok'), mode: 'live' as const, indoor: null, indoor_thermal: thermal({ measure_suggested: true }) };
+    stub({ '/home': () => home });
+    const { container } = render(<MemoryRouter initialEntries={['/home']}><App/></MemoryRouter>);
+    expect(await screen.findByText(oj.warm.measureAsk)).toBeInTheDocument();
+    expect(screen.getByText(new RegExp(oj.warm.measureWhy))).toBeInTheDocument();
+    expect(container.querySelector('.wm-measure')!.textContent).not.toMatch(/냉방을 켜/); // 추정으로 냉방을 권하지 않는다
+    expect(container.querySelector('.wm-measure')!.textContent).not.toMatch(/\d+(\.\d)?\s?[℃°]/); // 추정 온도 숫자는 없다
+    setTheme('classic');
+  });
+  it('신호가 없으면 재 달라는 안내를 띄우지 않는다', async () => {
+    setTheme('warm'); writeLocal({ consentVersion: 'draft-3', consentAt: '2026-11-29T00:00:00Z' });
+    const home = { ...makeMockHome('ventilate_ok'), mode: 'live' as const, indoor_thermal: thermal({ measure_suggested: false }) };
+    stub({ '/home': () => home });
+    render(<MemoryRouter initialEntries={['/home']}><App/></MemoryRouter>);
+    expect(await screen.findByRole('button', { name: new RegExp(oj.warm.indoorRow) })).toBeInTheDocument();
+    expect(screen.queryByText(oj.warm.measureAsk)).toBeNull();
     setTheme('classic');
   });
 });
