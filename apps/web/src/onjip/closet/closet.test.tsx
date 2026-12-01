@@ -1,6 +1,6 @@
 import { render, screen, fireEvent, cleanup } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ClosetPage } from './ClosetPage';
 import { ITEMS, SITUATIONS, SITUATION_OF_KIND, itemKey, type Situation } from './items';
 import { GiftSheet } from './GiftSheet';
@@ -10,7 +10,8 @@ const meta = { mode: 'demo' } as never;
 const run = (n: number, from = 1) => { for (let i = 0; i < n; i++) checkIn(`2026-07-${String(from + i).padStart(2, '0')}`); };
 const has = (id: string) => isOwned(readCloset(), { slot: id.split(':')[0] as never, id: id.split(':')[1] });
 const item = (id: string) => ITEMS.find(i => i.id === id)!;
-beforeEach(() => { cleanup(); window.localStorage.clear(); resetCloset(); });
+beforeEach(() => { vi.stubEnv('VITE_CLOSET', 'on'); cleanup(); window.localStorage.clear(); resetCloset(); }); // 꾸미기는 기본으로 꺼 두므로 이 시험에서는 켠다
+afterEach(() => vi.unstubAllEnvs());
 
 describe('보상표', () => {
   it('소품은 8개이고, 모두 서비스와 이어진 설명과 나오는 상황이 있다', () => {
@@ -199,5 +200,17 @@ describe('보상 안내(선물 상자)', () => {
     fireEvent.click(screen.getByRole('button', { name: '선물 상자 열기' }));
     expect(screen.getByText('특별 보상')).toBeInTheDocument();
     expect(screen.getByText('수박 파라솔')).toBeInTheDocument();
+  });
+});
+
+describe('꾸미기를 꺼 둔 상태(기본)', () => {
+  it('소품·선물이 나오지 않는다. 출석 기록과 받은 소품은 그대로 저장되어 켜면 이어진다', () => {
+    vi.stubEnv('VITE_CLOSET', '');
+    for (let i = 1; i <= 7; i++) checkIn('2026-07-0' + i);
+    expect(readCloset().owned.length).toBeGreaterThan(0); // 소품은 조용히 쌓인다
+    expect(propsFor(readCloset(), 'heat')).toEqual({}); // 숨숨이에게 소품이 붙지 않는다
+    expect(untold(readCloset())).toEqual([]); // 선물 안내도 없다
+    vi.stubEnv('VITE_CLOSET', 'on');
+    expect(Object.keys(propsFor(readCloset(), 'heat')).length).toBeGreaterThan(0); // 켜면 이어서 나온다
   });
 });

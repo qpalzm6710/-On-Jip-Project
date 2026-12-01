@@ -18,7 +18,7 @@ import { heatAlert } from '../onjip/heat';
 import { activePredictor, hottestHour, usableHours } from '../onjip/predict';
 import { reasonOf } from '../onjip/reason';
 import { Sumsum } from '../onjip/Sumsum';
-import { dayKey, untold } from '../onjip/closet/store';
+import { closetOn, dayKey, untold } from '../onjip/closet/store';
 import { useCloset } from '../onjip/closet/useCloset';
 import { sumsumFor } from '../onjip/sumsumKind';
 import { readLocal } from '../onjip/store';
@@ -96,8 +96,8 @@ function WarmView({ home, error, loading, refresh, onError }: { home: HomeRespon
 
       <section className="wm-hero" aria-labelledby="wm-h">
         <Sumsum kind={sumsumFor(home)}/>
-        <h1 id="wm-h" className="wm-headline">{holding ? title : reason ? `${reason}.` : w.leadFallback}</h1>
         <p className="wm-temp"><span aria-label={out !== null ? degrees(out) : ko.common.missing}>{out !== null ? degrees(out) : '–'}</span><small>{w.outdoorNow}{observed ? ` · ${observed}` : ''}</small></p>
+        <h1 id="wm-h" className="wm-headline">{holding ? title : reason ? `${reason}.` : w.leadFallback}</h1>
         {stale && <p className="wm-state">{w.staleTemp}</p>}
         <p className="wm-action">{holding ? body : title}</p>
         {alert && <button type="button" className="wm-link wm-link--alert" aria-haspopup="dialog" onClick={() => setHeatOpen(true)}><span className="wm-alert__title">{h.alertTitle}</span><span className="wm-alert__cta">{h.alertText}<span aria-hidden="true" className="wm-alert__arrow">›</span></span></button>}
@@ -122,7 +122,7 @@ function WarmView({ home, error, loading, refresh, onError }: { home: HomeRespon
       <ul className="wm-list">
         <li><button type="button" onClick={() => setIndoorOpen(true)} aria-haspopup="dialog"><span>{w.indoorRow}</span><b>{indoor !== null ? w.indoorEntered(degrees(indoor), clockShort(home.indoor?.entered_at)) : w.indoorEnter}</b></button></li>
         <li><Link to="/garden"><span>숨숨이네 집</span><b>{gifts ? '새 선물' : visited ? '다녀왔어요' : '출석하기'}</b></Link></li>
-        <li><Link to="/closet"><span>숨숨이 꾸미기</span><b>{gifts ? '새 선물' : '꾸미기'}</b></Link></li>
+        {closetOn() && <li><Link to="/closet"><span>숨숨이 꾸미기</span><b>{gifts ? '새 선물' : '꾸미기'}</b></Link></li>}
         <li><Link to="/mode"><span>{w.guideWay}</span><b>{mode === 'saving' ? (local.savingGoalWon !== null ? w.waySavingGoal(won(local.savingGoalWon)) : w.waySaving) : w.wayComfort}</b></Link></li>
         {(local.notify === 'yes' && (push.status === 'off' || push.status === 'needsInstall')) && <li><button type="button" onClick={() => setPushOpen(true)} aria-haspopup="dialog"><span>{h.pushCard}</span><b>{h.pushCardButton}</b></button></li>}
         {local.interests === null && <li><Link to="/interests"><span>{h.personalize}</span><b>{h.personalizeButton}</b></Link></li>}

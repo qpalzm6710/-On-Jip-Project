@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { checkIn, dayKey, isOwned, readCloset, resetCloset, untold } from '../closet/store';
 import { GardenPage, nextReward } from './GardenPage';
 import { WEEK, weekFilled } from './stages';
@@ -8,7 +8,8 @@ import { WEEK, weekFilled } from './stages';
 const meta = { mode: 'demo' } as never;
 const show = (path = '/garden') => render(<MemoryRouter initialEntries={[path]}><GardenPage meta={meta}/></MemoryRouter>);
 const dates = (n: number, start = '2026-01-01') => Array.from({ length: n }, (_, i) => dayKey(new Date(Date.UTC(+start.slice(0, 4), +start.slice(5, 7) - 1, +start.slice(8, 10) + i, 12))));
-beforeEach(() => { cleanup(); window.localStorage.clear(); resetCloset(); });
+beforeEach(() => { vi.stubEnv('VITE_CLOSET', 'on'); cleanup(); window.localStorage.clear(); resetCloset(); }); // 꾸미기는 기본으로 꺼 두므로 이 시험에서는 켠다
+afterEach(() => vi.unstubAllEnvs());
 
 describe('여정 칸 계산', () => {
   it('이번 여정에서 채운 칸 수: 오늘 다녀왔으면 오늘까지, 아니면 지난 여정이 끝났으면 새로 시작', () => {

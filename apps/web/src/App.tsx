@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ClosetPage } from './onjip/closet/ClosetPage';
+import { closetOn } from './onjip/closet/store';
 import { GardenPage } from './onjip/garden/GardenPage';
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { api, authRequired, messageOf, mockEnabled } from './api';
@@ -64,7 +65,7 @@ export function App() {
       <Route path="/dash" element={<ThemeEntry theme="dash"/>}/>
       <Route path="/warm" element={<ThemeEntry theme="warm"/>}/>
       <Route path="/mono" element={<ThemeEntry theme="mono"/>}/>
-      <Route path="/closet" element={<ClosetPage meta={meta}/>}/>
+      <Route path="/closet" element={closetOn() ? <ClosetPage meta={meta}/> : <Navigate to="/garden" replace/>}/>
       <Route path="/garden" element={<GardenPage meta={meta}/>}/>
       <Route path="/guide" element={<GuidePage/>}/>
       {/* 기록 탭은 체감 탭에 합쳤다. 예전 주소로 들어와도 체감 탭으로 보낸다. */}

@@ -46,6 +46,11 @@ function Preview() {
   const [start, setStart] = useState('/start');
   const [scene, setScene] = useState('ventilate_ok');
   const go = (path: string) => { setStart(path); setEpoch(e => e + 1); };
+  // 주소 끝에 #/closet 처럼 붙이면 그 화면을 바로 연다(시험용). 홈 화면 확인에 필요한 모의 가구·동의는 '홈 바로 보기'와 같이 먼저 채운다.
+  useEffect(() => {
+    const open = () => { const h = window.location.hash.replace(/^#/, ''); if (h.startsWith('/')) { void ensureHousehold().then(() => { writeLocal({ consentVersion: CONSENT_VERSION, consentAt: new Date().toISOString(), notify: 'no', useMode: 'comfort' }); go(h); }); } };
+    open(); window.addEventListener('hashchange', open); return () => window.removeEventListener('hashchange', open);
+  }, []);
   const fromStart = () => { clearLocal(); go('/start'); };
   // 가입 흐름을 거치지 않고 바로 볼 때는 모의 가구를 먼저 만들어 둔다(가입한 뒤에는 가구가 없는 상태일 수 있다).
   const ensureHousehold = async () => { try { await api('/api/v1/households/current'); } catch { try { await api('/api/v1/households', 'POST', { housing_type: 'apartment', has_cooling: 'yes' }); } catch { /* 모의 자료 실패는 화면에서 보인다 */ } } };

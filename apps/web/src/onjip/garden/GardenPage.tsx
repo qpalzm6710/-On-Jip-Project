@@ -12,7 +12,7 @@ import { GiftSheet } from '../closet/GiftSheet';
 import { ITEMS, WIRED_ACTIVITIES, type Item } from '../closet/items';
 import { Miniature } from '../closet/Miniature';
 import { SumsumStage } from '../closet/SumsumStage';
-import { checkIn, dayKey, isOwned, markTold, propsFor, streaks, untold, type ClosetState } from '../closet/store';
+import { checkIn, closetOn, dayKey, isOwned, markTold, propsFor, streaks, untold, type ClosetState } from '../closet/store';
 import { useCloset } from '../closet/useCloset';
 import { GiftIcon, StampPath } from './StampJourney';
 import { WEEK, weekFilled } from './stages';
@@ -59,7 +59,7 @@ export function GardenPage({ meta }: { meta: MetaOut }) {
   const filled = weekFilled(total, done);
   const arrived = filled === WEEK && done;
   const gifts = preview ? [] : untold(s);
-  const next = preview ? null : nextReward(s, realTotal, cur);
+  const next = preview || !closetOn() ? null : nextReward(s, realTotal, cur);
   const round = Math.floor((Math.max(0, total - (done ? 1 : 0))) / WEEK) + 1;
   // 이번 여정에서 찍힌 도장의 실제 출석 날짜(가장 최근 filled 개)
   const dates = useMemo(() => (preview || filled === 0 ? [] : [...new Set(s.days)].sort().slice(-filled).map(md)), [preview, filled, s.days]);
@@ -75,7 +75,8 @@ export function GardenPage({ meta }: { meta: MetaOut }) {
 
   function visit() {
     if (done || preview) return;
-    const { state, fresh: got } = checkIn(today);
+    const { state, fresh } = checkIn(today);
+    const got = closetOn() ? fresh : []; // 꾸미기를 꺼 둔 동안에는 보상 안내를 하지 않는다
     const f = weekFilled(new Set(state.days).size, true);
     setFresh(f - 1);
     if (f === WEEK) { setArrive(n => n + 1); setLine('어서 와! 드디어 만났다.'); setNote('도장 7개를 모두 모아 숨숨이네 집에 도착했어요'); }
@@ -91,7 +92,7 @@ export function GardenPage({ meta }: { meta: MetaOut }) {
     <header className="sj-top">
       <IconButton icon="back" label={ko.common.back} onClick={() => navigate('/home')}/>
       <h1 className="sj-top__h">숨숨이네 집</h1>
-      <Link to="/closet" className="sj-top__link">숨숨이 꾸미기{gifts.length > 0 && <i aria-label="새 선물이 있어요"/>}</Link>
+      {closetOn() ? <Link to="/closet" className="sj-top__link">숨숨이 꾸미기{gifts.length > 0 && <i aria-label="새 선물이 있어요"/>}</Link> : <span/>}
     </header>
     <main id="main" tabIndex={-1} className="sj-main">
       <section className="sj-card" aria-labelledby="sj-title">
@@ -131,7 +132,7 @@ export function GardenPage({ meta }: { meta: MetaOut }) {
           <Button onClick={visit} disabled={done || !!preview}>{done ? '출석 완료' : '출석하기'}</Button>
         </div>
       </section>
-      <p className="sj-small">쉬어도 괜찮아요. 받은 소품은 그대로 남아요. 기록은 이 기기에만 저장돼요.</p>
+      <p className="sj-small">{closetOn() ? '쉬어도 괜찮아요. 받은 소품은 그대로 남아요. 기록은 이 기기에만 저장돼요.' : '쉬어도 괜찮아요. 기록은 이 기기에만 저장돼요.'}</p>
       <p className="sr-only" role="status">{note || line}</p>
     </main>
     {sheet && gifts.length > 0 && <GiftSheet items={gifts} onClose={closeGift}/>}

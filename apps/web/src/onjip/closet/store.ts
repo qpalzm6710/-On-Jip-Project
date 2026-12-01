@@ -71,6 +71,9 @@ export function condMet(c: Cond, s: Pick<ClosetState, 'days' | 'activity'>, toda
 }
 
 /** 오늘 출석을 기록하고, 새로 조건을 채운 소품을 가진 것으로 넣는다. 새 소품 목록을 함께 돌려준다. */
+/** 숨숨이 꾸미기(소품·선물·꾸미기 화면)를 보여 줄지. 지금은 꺼 두었다(VITE_CLOSET=on 으로 켠다). 출석 기록과 받은 소품은 그대로 저장되어, 켜면 이어서 쓴다. */
+export const closetOn = (): boolean => import.meta.env.VITE_CLOSET === 'on';
+
 export function checkIn(today: string = dayKey(new Date())): { state: ClosetState; fresh: Item[] } {
   const s = readCloset();
   const days = s.days.includes(today) ? s.days : [...s.days, today].sort();
@@ -89,7 +92,7 @@ export function bumpActivity(key: ActivityKey, today: string = dayKey(new Date()
 
 export const isOwned = (s: ClosetState, i: Pick<Item, 'slot' | 'id'>) => s.owned.includes(itemKey(i));
 /** 아직 보상 안내를 보여 주지 않은, 가진 소품 */
-export const untold = (s: ClosetState) => ITEMS.filter(i => isOwned(s, i) && !s.told.includes(itemKey(i)));
+export const untold = (s: ClosetState) => !closetOn() ? [] : ITEMS.filter(i => isOwned(s, i) && !s.told.includes(itemKey(i)));
 export function markTold(items: Item[]) { const s = readCloset(); return write({ ...s, told: [...new Set([...s.told, ...items.map(itemKey)])] }); }
 
 /** 이 소품을 쓰는 상황: 사용자가 바꿨으면 그것, 아니면 소품의 기본 상황 */
@@ -97,6 +100,7 @@ export const usedIn = (s: ClosetState, i: Item): Situation[] => s.use[itemKey(i)
 /** 한 상황에서 보여 줄 소품(자리 → 소품 id). 가진 소품만 나오고, 같은 자리에 둘이 겹치면 먼저 받은 것이 나온다. */
 export function propsFor(s: ClosetState, sit: Situation): Partial<Record<Slot, string>> {
   const out: Partial<Record<Slot, string>> = {};
+  if (!closetOn()) return out;
   for (const i of ITEMS) if (isOwned(s, i) && usedIn(s, i).includes(sit) && !out[i.slot]) out[i.slot] = i.id;
   return out;
 }

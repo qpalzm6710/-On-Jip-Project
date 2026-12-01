@@ -93,7 +93,7 @@ html[data-skin='mono'] .wm-sumsum__stage { position: relative; display: block; a
 /* 다크 모드: 같은 구성에 네이비 바탕 */
 html[data-mode='dark'] .cl, html[data-mode='dark'] .dh-scrim {
   --cl-ink: #eef2fb; --cl-sub: #aab7d6; --cl-bg: #15213d; --cl-card: #1f2f55; --cl-line: rgb(255 255 255 / .12); --cl-panel: #2a3d68;
-  --cl-sage: #9ec1f5; --cl-sage-ink: #b9d4fb; --cl-sage-soft: rgb(158 193 245 / .2); --cl-rose: #f0a3b6;
+  --cl-sage: #9ec1f5; --cl-sage-ink: #b9d4fb; --cl-sage-soft: rgb(158 193 245 / .2); --cl-rose: #f6b3c4;
 }
 html[data-mode='dark'] .cl-chip[aria-checked='true'] { background: var(--cl-sage); border-color: var(--cl-sage); color: #0f1b36; }
 html[data-mode='dark'] .cl-item__txt b i { background: rgb(240 163 182 / .2); }

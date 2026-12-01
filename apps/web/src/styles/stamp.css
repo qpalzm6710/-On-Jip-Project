@@ -53,8 +53,7 @@
 .sj-stamp--today .sj-stamp__ring { stroke: var(--sj-sage); stroke-dasharray: 4 3; transform-origin: center; animation: sj-spin 18s linear infinite; }
 .sj-stamp--today .sj-stamp__art { stroke: var(--sj-sage-ink); opacity: .55; }
 .sj-stamp--today .sj-stamp__face { fill: #eef2e4; }
-.sj-stamp--done { color: var(--sj-sage-ink); transform: rotate(-4deg); }
-.sj-cell:nth-child(even) .sj-stamp--done { transform: rotate(3deg); }
+.sj-stamp--done { color: var(--sj-sage-ink); }
 .sj-stamp--done .sj-stamp__face { fill: #e3ecd7; }
 .sj-stamp--done .sj-stamp__tick, .sj-stamp--done .sj-stamp__ring, .sj-stamp--done .sj-stamp__art { stroke: var(--sj-sage-ink); }
 .sj-stamp--done.is-new { animation: sj-stamp .5s cubic-bezier(.2, .9, .3, 1.2) both; }
@@ -92,7 +91,7 @@
 .sj-foot .btn:disabled { background: var(--sj-faint); color: #fff; opacity: 1; }
 .sj-small { margin: 0; font-size: 12px; color: var(--sj-sub); text-align: center; text-wrap: balance; }
 
-@keyframes sj-stamp { 0% { transform: scale(1.9) rotate(-16deg); opacity: 0; } 55% { transform: scale(.9) rotate(-6deg); opacity: 1; } 100% { transform: scale(1) rotate(-4deg); } }
+@keyframes sj-stamp { 0% { transform: scale(1.9) rotate(-16deg); opacity: 0; } 55% { transform: scale(.9) rotate(-4deg); opacity: 1; } 100% { transform: scale(1) rotate(0); } }
 @keyframes sj-nudge { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2px); } }
 @keyframes sj-spin { to { transform: rotate(360deg); } }
 @keyframes sj-bump { 0% { transform: scale(1); } 40% { transform: scale(1.12); } 100% { transform: scale(1); } }

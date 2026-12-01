@@ -138,7 +138,7 @@ describe('시작·동의 흐름', () => {
     expect(server.consents).toEqual([expect.objectContaining({ kind: 'privacy', version: 'draft-2', agreed: true })]);
     expect(hasConsent()).toBe(true);
     // 알림 수신 동의는 가입 마지막의 알림 설정 한 화면에서 한다(개인정보 동의와 분리)
-    expect(screen.getByRole('status')).toHaveTextContent('나는 숨숨이야'); // 숨숨이가 먼저 말을 건다
+    expect(screen.getByRole('status')).toHaveTextContent('저는 숨숨이예요'); // 숨숨이가 먼저 말을 건다
     expect(screen.queryByRole('switch', { name: oj.notify.master })).toBeNull(); // 알림 설정은 마지막에 한 번만
     expect(readLocal().notify).toBeNull();
     expect(ask).not.toHaveBeenCalled(); // 이 단계에서 브라우저 권한을 묻지 않는다

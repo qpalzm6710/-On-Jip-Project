@@ -31,6 +31,13 @@ export function setTheme(t: Theme) {
 }
 export function initTheme() {
   apply(getTheme());
+  // 공유 미리보기(아티팩트)처럼 바깥 화면이 <html data-theme>를 'light'/'dark'로 덮어쓰면 따뜻한 미니멀 색 변수가 사라져 글자가 배경에 묻힌다.
+  // 우리 화면은 data-theme 로 디자인을, data-mode 로 라이트/다크를 정하므로, 바깥에서 바뀌면 곧바로 우리 값으로 되돌린다.
+  try {
+    const want = () => (getTheme() === 'mono' ? 'warm' : getTheme());
+    new MutationObserver(() => { const el = document.documentElement; if (el.dataset.theme !== want()) el.dataset.theme = want(); })
+      .observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  } catch { /* 지원하지 않으면 건너뜀 */ }
   try { // 직접 고르지 않았다면 기기의 라이트/다크 설정이 바뀔 때 따라간다
     window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (!storedMode()) { applyMode(getMode()); modeListeners.forEach(l => l()); } });
   } catch { /* 지원하지 않으면 건너뜀 */ }
