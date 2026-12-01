@@ -7,7 +7,8 @@ import { MemoryRouter } from 'react-router-dom';
 import { App } from '../src/App';
 import { api } from '../src/api';
 import { clearLocal, CONSENT_VERSION, writeLocal } from '../src/onjip/store';
-import { initTheme, setTheme } from '../src/onjip/theme';
+import { initTheme, setMode, setTheme, useMode } from '../src/onjip/theme';
+import { debugAddDay, resetCloset } from '../src/onjip/closet/store';
 import '../src/styles/tokens.css';
 import '../src/styles/layout.css';
 import '../src/styles/typography.css';
@@ -18,6 +19,8 @@ import '../src/styles/warm.css';
 import '../src/styles/modesetup.css';
 import '../src/styles/mono.css';
 import '../src/styles/room.css';
+import '../src/styles/closet.css';
+import '../src/styles/stamp.css';
 import './preview.css';
 
 const SCENES: { id: string; label: string }[] = [
@@ -31,6 +34,7 @@ const SCENES: { id: string; label: string }[] = [
 ];
 
 function Preview() {
+  const mode = useMode();
   const [epoch, setEpoch] = useState(0);
   const bar = useRef<HTMLElement>(null);
   // 숨숨이의 방은 화면 전체를 쓰므로, 위 조작 줄 높이만큼 내려 앉혀 가려지지 않게 한다.
@@ -71,6 +75,10 @@ function Preview() {
           <button type="button" onClick={fromStart}>처음부터(동의 화면)</button>
           <button type="button" onClick={() => void toTutorial()}>숨숨이 튜토리얼</button>
           <button type="button" onClick={toHome}>홈 바로 보기</button>
+          <button type="button" onClick={() => setMode(mode === 'dark' ? 'light' : 'dark')} title="화면 모드를 바꿔 봐요(실제 앱은 마이 > 화면 모드)">{mode === 'dark' ? '라이트로' : '다크로'}</button>
+          <button type="button" onClick={() => go('/garden')}>숨숨이네 집(출석)</button>
+          <button type="button" onClick={() => { debugAddDay(); go("/garden"); }} title="시험용: 출석을 하루 더한 것처럼 만들어요">출석 +1일(시험)</button>
+          <button type="button" onClick={() => { resetCloset(); go("/home"); }} title="시험용: 옷장 기록을 지워요">옷장 초기화(시험)</button>
           <label className="pv-bar__sel">상황
             <select id="pv-scene" value={scene} onChange={e => void pick(e.target.value)}>{SCENES.map(s => <option key={s.id} value={s.id}>{s.label}</option>)}</select>
           </label>

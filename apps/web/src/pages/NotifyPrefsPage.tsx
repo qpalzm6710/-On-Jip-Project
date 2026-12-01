@@ -100,10 +100,10 @@ export function NotifyPrefsPage({ meta, onError }: { meta: MetaOut; onError: (e:
         </div>}
         {vent && <section className="dash-card" aria-labelledby={`${id}-vent`}>
           <div className="dash-card__head"><h2 id={`${id}-vent`}>{t.vent}</h2></div>
-          <p className="type-caption text-sub">{t.ventText(degrees(vent.recommended_c))}</p>
           <div className="tabs" role="radiogroup" aria-labelledby={`${id}-vent`}>
             {choices.map(v => <button key={v} type="button" role="radio" className="chip" aria-checked={v === vent.value_c} disabled={busy} onClick={() => void save({ vent_start_c: v === vent.recommended_c ? null : v })}>{degrees(v)}</button>)}
           </div>
+          <p className="type-caption text-sub">{t.ventText(degrees(vent.recommended_c))}</p>
           <p className="gl-hint">{t.ventRange(degrees(vent.min_c), degrees(vent.max_c))}</p>
           {suggestion && <aside className="draft-note" aria-live="polite">
             <p className="type-body-medium">{t.suggestTitle}</p>

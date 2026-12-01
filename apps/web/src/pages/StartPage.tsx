@@ -167,9 +167,15 @@ function PrivacyStep({ document, busy, error, onRetry, onAgree, onDecline }: { d
   const pending = <span className="tag tag--pending">{c.pending}</span>;
   return <main id="main" tabIndex={-1} className="setup__main">
     <div className="page-title"><h1 className="type-title">{p.title}</h1><p className="type-body text-sub">{p.lead}</p></div>
-    {document.status === 'draft' && <aside className="draft-note"><p className="type-body-medium">{c.draftTitle}</p><p className="type-caption">{c.draftText}</p></aside>}
+    <dl className="cs-sum">
+      <div><dt>{p.sumGet}</dt><dd>{(() => { const n = document.required_items.map(r => r.name); return n.slice(0, 3).join(', ') + (n.length > 3 ? ` 외 ${n.length - 3}가지` : ''); })()}</dd></div>
+      {document.purposes[0] && <div><dt>{p.sumUse}</dt><dd>{document.purposes[0]}</dd></div>}
+      {(document.not_collected ?? []).length > 0 && <div><dt>{p.sumNever}</dt><dd>{(document.not_collected ?? []).join(', ')}</dd></div>}
+    </dl>
+    {document.status === 'draft' && <details className="draft-note draft-note--fold"><summary className="type-body-medium">{c.draftTitle}</summary><p className="type-caption">{c.draftText}</p></details>}
+    <p className="cs-more type-caption text-sub">{p.more}</p>
     <div className="acc">
-      <details className="acc__item" open>
+      <details className="acc__item">
         <summary className="type-body-medium">{c.items}<Icon name="chevronDown" size={20}/></summary>
         <ul className="acc__rows">
           {document.required_items.map(r => <li key={r.name}><span className="tag tag--required">{c.required}</span><span className="type-body-medium">{r.name}</span><span className="type-caption text-sub">{r.note}</span></li>)}

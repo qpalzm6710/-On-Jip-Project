@@ -18,6 +18,8 @@ import { heatAlert } from '../onjip/heat';
 import { activePredictor, hottestHour, usableHours } from '../onjip/predict';
 import { reasonOf } from '../onjip/reason';
 import { Sumsum } from '../onjip/Sumsum';
+import { dayKey, untold } from '../onjip/closet/store';
+import { useCloset } from '../onjip/closet/useCloset';
 import { sumsumFor } from '../onjip/sumsumKind';
 import { readLocal } from '../onjip/store';
 import { thermalView } from '../onjip/thermal';
@@ -54,6 +56,10 @@ function WarmView({ home, error, loading, refresh }: { home: HomeResponse; error
   const [pushOpen, setPushOpen] = useState(false);
   const [heatOpen, setHeatOpen] = useState(false);
   const [more, setMore] = useState(false);
+  // 출석은 홈을 열었다고 자동으로 기록하지 않는다. '숨숨이네 집'(/garden)에서 버튼을 눌러 놀러 가야 기록되고 선물을 받는다. 홈은 날씨·환기 같은 서비스 기능만 맡는다.
+  const closet = useCloset();
+  const visited = closet.days.includes(dayKey(new Date()));
+  const gifts = untold(closet).length;
   const hours = usableHours(home).slice(0, 10);
   const hot = hottestHour(hours);
   const prediction = activePredictor({ home, hours: usableHours(home), mode: home.mode });
@@ -103,6 +109,8 @@ function WarmView({ home, error, loading, refresh }: { home: HomeResponse; error
         <div className="wm-progress" style={{ height: 6, borderRadius: 3, background: '#dde8d0', overflow: 'hidden' }} role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100, pct)} aria-label="이번 달 목표 대비 예상 요금(예시)"><i style={{ display: 'block', height: '100%', borderRadius: 3, background: '#a9bf92', width: `${Math.min(100, pct)}%` }}/></div>
       </section>; })()}
       <ul className="wm-list">
+        <li><Link to="/garden"><span>숨숨이네 집</span><b>{gifts ? '새 선물' : visited ? '다녀왔어요' : '출석하기'}</b></Link></li>
+        <li><Link to="/closet"><span>숨숨이 꾸미기</span><b>{gifts ? '새 선물' : '꾸미기'}</b></Link></li>
         <li><Link to="/mode"><span>{w.guideWay}</span><b>{mode === 'saving' ? (local.savingGoalWon !== null ? w.waySavingGoal(won(local.savingGoalWon)) : w.waySaving) : w.wayComfort}</b></Link></li>
         {(local.notify === 'yes' && push.status === 'off') && <li><button type="button" onClick={() => setPushOpen(true)} aria-haspopup="dialog"><span>{h.pushCard}</span><b>{h.pushCardButton}</b></button></li>}
         {local.interests === null && <li><Link to="/interests"><span>{h.personalize}</span><b>{h.personalizeButton}</b></Link></li>}

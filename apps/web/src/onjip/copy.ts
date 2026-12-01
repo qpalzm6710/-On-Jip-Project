@@ -10,7 +10,8 @@ export const oj = {
   steps: (n: number, total: number) => `${n} / ${total}`,
   privacy: {
     title: '개인정보 수집·이용 동의',
-    lead: '시온이 어떤 정보를 왜 쓰는지 먼저 알려 드려요. 하나씩 눌러 확인해 보세요.',
+    lead: '꼭 필요한 정보만 받아요. 자세한 내용은 눌러서 볼 수 있어요.',
+    sumGet: '받는 정보', sumUse: '쓰는 곳', sumNever: '받지 않는 정보', more: '자세히 보기',
     draftTitle: '초안 · 확정 전 문구',
     draftText: '아래 내용은 현재 서비스가 실제로 받는 항목을 정리한 초안이에요. 법적 동의 문구는 아직 확정되지 않았고, [확정 필요]로 표시한 부분은 책임자 검토 뒤 채워져요.',
     pending: '확정 필요',

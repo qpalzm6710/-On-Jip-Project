@@ -1,34 +1,34 @@
 /* 새 디자인(대시보드). <html data-theme="dash">일 때만 색 토큰을 바꾼다. 기존 디자인(classic)에는 영향이 없다.
    그리고 .dash* 클래스는 새 홈·시간대별 화면에서만 쓴다. */
 html[data-theme='dash'] {
-  --v3-bg-surface: #eef1e2;
-  --v3-bg-muted: #f9f9ef;
-  --v3-green-soft: #dde8d0;
-  --v3-green-line: #c4d5ae;
-  --v3-brand-navy: #4a6538;
-  --v3-brand-sky-top: #4a6538;
+  --v3-bg-surface: var(--mn-soft, #e2edf8);
+  --v3-bg-muted: var(--mn-bg, #eaf3fb);
+  --v3-green-soft: var(--mn-soft, #e2edf8);
+  --v3-green-line: var(--mn-track, #d3e2f2);
+  --v3-brand-navy: var(--mn-sage, #2f4f8c);
+  --v3-brand-sky-top: var(--mn-sage, #2f4f8c);
   --v3-brand-sky-bottom: #2f4326;
-  --v3-text-strong: #26301f;
-  --v3-text-body: #3b4733;
-  --v3-text-sub: #66705c;
-  --v3-line-default: #e6e9d6;
-  --v3-line-strong: #cdd6bb;
-  --v3-action-primary: #4a6538;
-  --v3-accent-dot: #4a6538;
+  --v3-text-strong: var(--mn-accent, #1b2c52);
+  --v3-text-body: var(--mn-accent, #1b2c52);
+  --v3-text-sub: var(--mn-muted, #5f7191);
+  --v3-line-default: var(--mn-track, #d3e2f2);
+  --v3-line-strong: var(--mn-track, #d3e2f2);
+  --v3-action-primary: var(--mn-sage, #2f4f8c);
+  --v3-accent-dot: var(--mn-sage, #2f4f8c);
   --v3-thermal-cool: #8fae7a;
-  --dash-navy: #4a6538; --dash-charcoal: #3b4733; --dash-tan: #fad77b; --dash-sage: #a9bf92;
-  --dash-surface: #ffffff; --dash-surface-2: #f9f9ef; --dash-line: #e6e9d6; --dash-tick: #cdd6bb;
-  --dash-text: #4a6538; --dash-sub: #7b8270;
+  --dash-navy: var(--mn-sage, #2f4f8c); --dash-charcoal: var(--mn-accent, #1b2c52); --dash-tan: #fad77b; --dash-sage: #a9bf92;
+  --dash-surface: #ffffff; --dash-surface-2: var(--mn-bg, #eaf3fb); --dash-line: var(--mn-track, #d3e2f2); --dash-tick: var(--mn-track, #d3e2f2);
+  --dash-text: var(--mn-sage, #2f4f8c); --dash-sub: #7b8270;
 }
-html[data-theme='dash'] body { background: #eef1e2; }
-html[data-theme='dash'] .start { background: linear-gradient(180deg, #eef1e2 0%, #e0e3ec 100%); }
+html[data-theme='dash'] body { background: var(--mn-soft, #e2edf8); }
+html[data-theme='dash'] .start { background: linear-gradient(180deg, var(--mn-soft, #e2edf8) 0%, #e0e3ec 100%); }
 html[data-theme='dash'] .start::before, html[data-theme='dash'] .start::after { display: none; }
 html[data-theme='dash'] .oj-hero, html[data-theme='dash'] .oj-note, html[data-theme='dash'] .oj-goal { background: #fff; }
 
 /* 하단 메뉴: 흰 알약 안의 둥근 버튼. 글자는 화면 낭독용으로만 남긴다. */
 html[data-theme='dash'] .bottom-nav { left: 50%; bottom: 10px; width: calc(100% - 24px); max-width: calc(var(--v3-content-max) - 24px); min-height: 72px; padding: 10px 12px; border-radius: 32px; background: #fff; box-shadow: 0 8px 26px rgb(60 70 100 / 0.14); align-items: center; }
-html[data-theme='dash'] .bottom-nav__item { width: 48px; height: 48px; min-width: 48px; min-height: 48px; margin: 0 auto; justify-content: center; border-radius: 50%; color: #4a6538; }
-html[data-theme='dash'] .bottom-nav__item[aria-current='page'] { background: #4a6538; color: #fff; }
+html[data-theme='dash'] .bottom-nav__item { width: 48px; height: 48px; min-width: 48px; min-height: 48px; margin: 0 auto; justify-content: center; border-radius: 50%; color: var(--mn-sage, #2f4f8c); }
+html[data-theme='dash'] .bottom-nav__item[aria-current='page'] { background: var(--mn-sage, #2f4f8c); color: #fff; }
 html[data-theme='dash'] .bottom-nav__item > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 html[data-theme='dash'] .bottom-nav__dot { display: none; }
 
@@ -37,7 +37,7 @@ html[data-theme='dash'] .bottom-nav__dot { display: none; }
 .dash__main { display: flex; flex-direction: column; gap: 12px; }
 .dash-top { display: flex; align-items: center; justify-content: space-between; height: 60px; padding: 0 9px; border-radius: 30px; background: var(--dash-surface); }
 .dash-top__title { font: 500 1rem/1 var(--v3-font); color: var(--dash-text); }
-.dash-circle { position: relative; display: inline-flex; align-items: center; justify-content: center; flex: none; width: 42px; height: 42px; border: 0; border-radius: 50%; background: #eef1e2; color: var(--dash-text); text-decoration: none; }
+.dash-circle { position: relative; display: inline-flex; align-items: center; justify-content: center; flex: none; width: 42px; height: 42px; border: 0; border-radius: 50%; background: var(--mn-soft, #e2edf8); color: var(--dash-text); text-decoration: none; }
 .dash-circle--ghost { background: transparent; }
 .dash-circle--dot::after { content: ''; position: absolute; right: 1px; top: 1px; width: 11px; height: 11px; border-radius: 50%; background: #d9605a; border: 2px solid #fff; }
 .dash-alert { display: flex; align-items: center; gap: 12px; width: 100%; padding: 14px 16px; border: 0; border-radius: 26px; background: #fff3ea; color: #8f3a0e; text-align: left; font: 400 0.875rem/1.4 var(--v3-font); }
@@ -56,20 +56,20 @@ html[data-theme='dash'] .bottom-nav__dot { display: none; }
 
 .dash-card { border-radius: 30px; padding: 14px 16px 14px; background: var(--dash-surface); box-shadow: 0 10px 28px rgb(60 70 100 / 0.08); }
 .dash-card__head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-.dash-card__head h2 { font: 400 0.875rem/1.4 var(--v3-font); color: #3b4733; }
+.dash-card__head h2 { font: 400 0.875rem/1.4 var(--v3-font); color: var(--mn-accent, #1b2c52); }
 .dash-tag { flex: none; padding: 2px 9px; border: 1px solid #e4e4ea; border-radius: 99px; font: 400 0.6875rem/1.5 var(--v3-font); color: var(--dash-sub); }
 .dash-card__pending { text-align: center; font: 500 0.9375rem/1.4 var(--v3-font); color: var(--dash-text); margin: -4px 0 8px; }
 .dash-card .dial { display: block; margin-top: 4px; font-family: var(--v3-font); }
 .dash-ans { display: inline-flex; align-items: center; gap: 8px; margin-top: 10px; padding: 9px 16px; border-radius: 99px; background: var(--dash-sage); color: #fff; font: 400 0.8125rem/1.4 var(--v3-font); }
-.dash-card__link { display: flex; align-items: center; justify-content: flex-end; gap: 2px; margin-top: 10px; color: #66705c; text-decoration: none; font: 400 0.8125rem/1.4 var(--v3-font); }
+.dash-card__link { display: flex; align-items: center; justify-content: flex-end; gap: 2px; margin-top: 10px; color: var(--mn-muted, #5f7191); text-decoration: none; font: 400 0.8125rem/1.4 var(--v3-font); }
 
 .cmp { position: relative; height: 44px; margin-top: 2px; }
-.cmp__track { position: absolute; left: 0; right: 0; top: 24px; height: 6px; border-radius: 9px; background: #e6e9d6; }
+.cmp__track { position: absolute; left: 0; right: 0; top: 24px; height: 6px; border-radius: 9px; background: var(--mn-track, #d3e2f2); }
 .cmp__seg { position: absolute; top: 24px; height: 6px; border-radius: 9px; background: var(--dash-tan); }
 .cmp__dot { position: absolute; top: 17px; width: 20px; height: 20px; margin-left: -10px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 2px 6px rgb(60 70 100 / 0.28); }
 .cmp__dot--out { background: #8b97b4; }
 .cmp__dot--in { background: var(--dash-navy); }
-.cmp__x { position: absolute; top: 0; font: 400 0.6875rem/1.4 var(--v3-font); color: #66705c; white-space: nowrap; }
+.cmp__x { position: absolute; top: 0; font: 400 0.6875rem/1.4 var(--v3-font); color: var(--mn-muted, #5f7191); white-space: nowrap; }
 
 .dash-pills { display: flex; gap: 8px; }
 .dash-pill { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 2px; min-height: 76px; padding: 12px 16px; border-radius: 28px; color: #fff; text-decoration: none; }
@@ -93,7 +93,7 @@ html[data-theme='dash'] .bottom-nav__dot { display: none; }
 /* ── 시간대별 막대 그래프 ─────────────────── */
 .bars { display: flex; align-items: flex-end; justify-content: space-between; gap: 6px; height: 190px; margin-top: 14px; }
 .bars__col { position: relative; flex: 1; display: flex; align-items: flex-end; justify-content: center; height: 100%; }
-.bars__col i { display: block; width: min(19px, 100%); border-radius: 99px; background: #f4f4f6; border: 1px solid #e6e9d6; }
+.bars__col i { display: block; width: min(19px, 100%); border-radius: 99px; background: #f4f4f6; border: 1px solid var(--mn-track, #d3e2f2); }
 .bars__col.is-on i { background: #f3e5d2; border-color: var(--dash-tan); }
 .bars__bub { position: absolute; top: -6px; left: 50%; transform: translateX(-50%); padding: 5px 12px; border-radius: 99px; background: var(--dash-tan); color: #fff; font: 500 0.75rem/1.2 var(--v3-font); white-space: nowrap; }
 .bars__x { display: flex; justify-content: space-between; gap: 6px; margin-top: 8px; font: 400 0.6875rem/1.4 var(--v3-font); color: var(--dash-sub); }
@@ -112,7 +112,7 @@ html[data-theme='dash'] .gl-hero--setup .gl-hint, html[data-theme='dash'] .gl-he
 html[data-theme='dash'] .gl-more { background: rgb(255 255 255 / 0.12); }
 html[data-theme='dash'] .gl-more summary { color: #fff; }
 html[data-theme='dash'] .gl-hero .gl-tag--input { background: rgb(255 255 255 / 0.2); color: #fff; }
-html[data-theme='dash'] .gl-hero .btn--primary { background: var(--dash-tan); color: #26301f; }
+html[data-theme='dash'] .gl-hero .btn--primary { background: var(--dash-tan); color: var(--mn-accent, #1b2c52); }
 html[data-theme='dash'] .gl-card { background: #fff; box-shadow: 0 10px 28px rgb(60 70 100 / 0.08); }
 
 /* 새 디자인 홈(간결판): 숫자 한 줄과 아이콘 바로가기 */
