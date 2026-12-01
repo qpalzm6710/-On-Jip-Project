@@ -106,7 +106,7 @@ export function StartPage({ meta }: { meta: MetaOut }) {
     <main id="main" tabIndex={-1} className="start__main">
       <div className="start__brand">
         <h1 className="start__wordmark"><Logo size="lg"/><span className="start__brandname" aria-hidden="true">{ko.brand}</span></h1>
-        <p className="type-body start__meaning"><b>시원한 온도</b>이자, 환기·냉난방을 켜야 할 가장 알맞은 <b>시</b>(時)간과 <b>온</b>(溫)도</p>
+        <p className="type-body start__meaning"><b>시원한 온도</b>이자,<br/>환기·냉난방을 켜야 할 가장 알맞은 <b>시</b>(時)간과 <b>온</b>(溫)도</p>
         <p className="type-caption start__slogan">{oj.slogan}</p>
       </div>
       <section className="start__cta"><Button onClick={() => (account ? void advance(account) : setStep('tour'))}>{oj.intro.start}</Button></section>

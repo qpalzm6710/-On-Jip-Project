@@ -307,3 +307,7 @@ html[data-skin='mono'] :is(.btn--primary, .guide__next):not(:disabled):active { 
 html[data-skin='mono'][data-skin='mono'] .sw { background: var(--mn-track); }
 html[data-skin='mono'][data-skin='mono'] .sw[aria-checked='true'] { background: var(--mn-sage); }
 html[data-skin='mono'][data-skin='mono'] .sw[aria-checked='true']::before { color: var(--mn-on-sage); }
+
+/* 로고 글자색: 라이트는 진한 블루, 다크는 연한 하늘(해는 노랑 그대로) */
+html[data-skin='mono'] { --logo-blue: #3d68b0; }
+html[data-skin='mono'][data-mode='dark'] { --logo-blue: #8fb4ee; }
