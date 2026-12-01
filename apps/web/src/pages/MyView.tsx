@@ -96,7 +96,6 @@ export function MyView(p: MyProps) {
       <li><ListRow label={ko.nav.history} to="/history"/></li>
       <li><ListRow label={ko.nav.benefits} to="/benefits"/></li>
       <li><ListRow label={ko.settings.tariff} value={tariffSummary(h)} onClick={p.onTariff} aria-haspopup="dialog"/></li>
-      {p.meta.mode === 'demo' && <li><ListRow label="같은 날씨, 다른 처방 비교 시연" value="수원 A집 vs B집" to="/demo/compare"/></li>}
       {p.meta.mode === 'demo' && p.meta.demo_scenarios_enabled && <li><ScenarioSelect variant="row" meta={p.meta} current={null} onChanged={async () => {}} onError={p.onError}/></li>}
       {p.meta.mode === 'demo' && <li><ListRow label={ko.settings.newRegistration} onClick={p.onNewRegistration} aria-haspopup="dialog"/></li>}
     </Section>

@@ -29,7 +29,6 @@ import { NotifyPrefsPage } from './pages/NotifyPrefsPage';
 import { InterestsPage } from './pages/InterestsPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { SetupPage } from './pages/SetupPage';
-import { DemoComparePage } from './pages/DemoComparePage';
 import { StartPage } from './pages/StartPage';
 
 export function App() {
@@ -47,8 +46,7 @@ export function App() {
   // 개인정보 동의 전에는 시작 화면 밖의 어떤 화면도 열지 않는다(주소를 직접 입력하거나 세션이 이미 있어도 동의부터 거친다).
   // D-072: 동의서 version 이 바뀌었으면(이 기기에 남은 동의가 옛 version) 시작 화면에서 서버 기록과 맞춰 보고 다시 받는다.
   const staleConsent = !!meta?.consent_version && readLocal().consentVersion !== meta.consent_version;
-  const demoCompare = meta?.mode === 'demo' && location.pathname.startsWith('/demo/compare');
-  const needsConsent = !admin && !demoCompare && !location.pathname.startsWith('/start') && (!hasConsent() || staleConsent);
+  const needsConsent = !admin && !location.pathname.startsWith('/start') && (!hasConsent() || staleConsent);
   const body = error ? <main id="main" tabIndex={-1} className="v3-page">
       <DataStatus title={ko.common.serverError} text={error}><Button variant="secondary" onClick={() => void loadMeta()}>{ko.common.retry}</Button></DataStatus>
     </main>
@@ -79,7 +77,6 @@ export function App() {
       <Route path="/notifications" element={<NotifyPrefsPage meta={meta} onError={onError}/>}/>
       <Route path="/history" element={<HistoryPage meta={meta} onError={onError}/>}/>
       <Route path="/benefits" element={<BenefitsPage meta={meta} onError={onError}/>}/>
-      <Route path="/demo/compare" element={<DemoComparePage meta={meta}/>}/>
       <Route path="/admin" element={<AdminPage meta={meta}/>}/>
       <Route path="*" element={<Navigate to="/start" replace/>}/>
     </Routes>;

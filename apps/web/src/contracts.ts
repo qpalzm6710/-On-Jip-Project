@@ -254,39 +254,6 @@ export type ConsentOut = {
 
 export type DataStatus = "ok" | "partial" | "insufficient";
 
-export type DemoCompareHouseOut = {
-  key: "A" | "B";
-  name: string;
-  profile_label: string;
-  era: "A" | "B" | "C" | "D" | "E";
-  floor_position: "middle" | "top";
-  window_direction: "S" | "E" | "W" | "N";
-  thermal_level: "low" | "mid" | "high";
-  action_code: ActionCode;
-  action_label: string;
-  headline: string;
-  reason_summary: string;
-  temperature_basis: string;
-  measure_suggested: boolean;
-  relative_cooler_than_a_c?: number | null;
-};
-
-export type DemoCompareOut = {
-  mode: Mode;
-  sample?: boolean;
-  region_label: string;
-  date_label: string;
-  hour_kst: number;
-  weather_app_temp_c: number;
-  cloud_tenths: number;
-  available_hours: Array<number>;
-  rule_version: string;
-  zero_hardware_note: string;
-  safety_principle_note: string;
-  assumption_note: string;
-  houses: Array<DemoCompareHouseOut>;
-};
-
 export type DemoScenario = "ventilate_ok" | "block_heat" | "cooling_required" | "heat_guardrail" | "rain_block" | "dust_block" | "heat_alert" | "cold_alert" | "no_indoor" | "laundry_ok" | "laundry_rain" | "tropical_night" | "night_vent_later" | "humid_day" | "winter_condensation" | "estimate_night";
 
 export type DemoScenarioInfo = {

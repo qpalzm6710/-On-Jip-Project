@@ -231,3 +231,26 @@ def test_built_year_out_of_range_is_rejected(harness):  # noqa: F811
     register(client)
     assert client.patch("/api/v1/households/current", json={"built_year": 1800}).status_code == 422
     assert client.patch("/api/v1/households/current", json={"built_era": "Z"}).status_code == 422
+
+
+def test_same_scene_gives_different_advice_by_house_profile(harness):  # noqa: F811
+    """D-076: 발표 시연. 같은 장면에서 집 조건이 다르면 실제 홈 판단이 갈린다.
+
+    A집(1990년 이전·최상층·남향)은 환기 알림 대상,
+    B집(2018년 이후·중간층·북향)은 체감 확인과 온도 재기 요청.
+    이 시험이 깨지면 HANDOFF 0-1의 발표 시연 순서를 다시 확인한다.
+    """
+    from fastapi.testclient import TestClient
+
+    make, _, _ = harness
+    first, app = make("demo")
+    house_a = dict(window_direction="S", built_era="A", is_top_floor="yes")
+    house_b = dict(window_direction="N", built_era="E", is_top_floor="no")
+    seen = {}
+    for name, profile, client in (("A", house_a, first), ("B", house_b, TestClient(app))):
+        register(client, housing_type="apartment", floor=8, **profile)
+        scene(client, "estimate_night")
+        body = home(client)
+        rec, thermal = body["recommendation"], body["indoor_thermal"]
+        seen[name] = (rec["action_code"], thermal["measure_suggested"])
+    assert seen == {"A": ("VENTILATE", True), "B": ("CHECK_COMFORT", True)}

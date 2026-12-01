@@ -974,48 +974,6 @@ class SunlightOut(BaseModel):
     days: list[SunDayOut] = []
 
 
-# ---------- demo compare (A집 vs B집: 같은 날씨, 다른 처방) ----------
-
-
-class DemoCompareHouseOut(BaseModel):
-    """수원 동일 여름 오후 시간대 기준, 주거 특성별 시온 판단 비교 한 가구 (시연 전용)."""
-
-    key: Literal["A", "B"]
-    name: str  # "A집" | "B집"
-    profile_label: str  # "노후(1990년 이하 준공) · 최상층 · 남향"
-    era: BuiltEra
-    floor_position: Literal["middle", "top"]
-    window_direction: Literal["S", "E", "W", "N"]
-    thermal_level: Literal["low", "mid", "high"]
-    action_code: ActionCode
-    action_label: str
-    headline: str
-    reason_summary: str
-    # 판단 근거의 온도 비교(추정 범위 vs 바깥). 엔진과 같은 식·설정값으로 계산한다(D-076).
-    temperature_basis: str
-    measure_suggested: bool
-    # B집 추정이 A집보다 몇 ℃ 낮은지(모델 추정끼리의 차이, 참고용)
-    relative_cooler_than_a_c: float | None = None
-
-
-class DemoCompareOut(BaseModel):
-    """같은 날씨(수원 동일 여름 오후), 다른 처방 비교 시연 응답 (APP_MODE=demo 전용)."""
-
-    mode: Mode
-    sample: bool = True
-    region_label: str
-    date_label: str
-    hour_kst: int
-    weather_app_temp_c: float
-    cloud_tenths: float
-    available_hours: list[int]
-    rule_version: str  # 판단에 쓴 기준 버전(홈 화면과 같은 엔진·기준)
-    zero_hardware_note: str
-    safety_principle_note: str
-    assumption_note: str  # 시연 기록에 없어 가정한 값과 그 출처
-    houses: list[DemoCompareHouseOut]
-
-
 # ---------- admin anonymized thermal insights (정책 기초 데이터 환류 구조) ----------
 
 

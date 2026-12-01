@@ -95,7 +95,6 @@ export function SettingsPage({ meta, onError }: { meta: MetaOut; onError: (e: un
             <li><ListRow label={oc.me.logout} onClick={() => void logout()}/></li>
             <li><ListRow label={oc.me.remove} onClick={() => setRemoving(true)} aria-haspopup="dialog"/></li>
           </>}
-          {meta.mode === 'demo' && <li><ListRow label="같은 날씨, 다른 처방 비교 시연" value="수원 A집 vs B집" to="/demo/compare"/></li>}
           {meta.mode === 'demo' && meta.demo_scenarios_enabled && <li><ScenarioSelect variant="row" meta={meta} current={null} onChanged={async () => {}} onError={onError}/></li>}
           {/* live는 참여 코드 1개 = 가구 1곳이라 이 기기에서 새 가구를 만들지 않는다 */}
           {meta.mode === 'demo' && <li><ListRow label={ko.settings.newRegistration} onClick={() => setConfirmNew(true)} aria-haspopup="dialog"/></li>}
