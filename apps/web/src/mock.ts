@@ -90,12 +90,12 @@ let mockAccount: AccountOut | null = null;
 // 화면 확인용 알림 설정(실제 서버가 아님). 새로고침하면 처음 값으로 돌아온다.
 let mockPrefs: PreferencesOut = { notify: { safety: true, recommendation: true, living: false }, quiet: { enabled: true, start: '22:30', end: '07:00', is_default: true, default_start: '22:30', default_end: '07:00' }, vent_start: { value_c: 26, recommended_c: 26, is_default: true, min_c: 24, max_c: 28, step_c: 1, suggestion: null } };
 const mockConsentDocument: ConsentDocument = {
-  version: 'mock-draft', status: 'draft', purposes: ['바깥 날씨와 우리 집 정보로 냉방·환기 안내를 만들어요.'],
-  required_items: [{ name: '아이디·이메일', note: '계정을 구분하고 비밀번호를 다시 정할 때만 써요.' }, { name: '동네, 냉방기 유무, 주택 유형' }],
-  optional_items: [{ name: '건축 연도, 층수', note: '입력하면 안내가 더 정확해져요.' }], not_collected: ['정확한 위치'],
-  retention: '탈퇴하면 지워요. (화면 확인용 문구)', refusal: '동의하지 않으면 서비스를 쓸 수 없어요.',
-  optional_effects: [{ item: '집 안 온도·습도', still: '바깥 날씨로 정하는 안내', lose: '냉방이 필요한 때와 위험한 때의 안내' }],
-  age_requirement: '만 14세 이상만 가입할 수 있습니다.',
+  version: 'mock-draft', status: 'draft', purposes: ['날씨·집 정보 기반 냉방·환기 안내'],
+  required_items: [{ name: '아이디·이메일', note: '계정 구분, 비밀번호 재설정' }, { name: '동네·냉방기 유무·주택 유형', note: '집에 맞는 안내' }],
+  optional_items: [{ name: '건축 연도·층수', note: '더 정확한 안내' }], not_collected: ['정확한 위치'],
+  retention: '탈퇴 시 삭제 (화면 확인용 문구)', refusal: '미동의 시 서비스 이용 불가',
+  optional_effects: [{ item: '집 안 온도·습도', still: '바깥 날씨 기반 안내', lose: '냉방·위험 시점 안내' }],
+  age_requirement: '만 14세 이상 가입 가능',
 };
 let wrongCodes = 0; let codeIssued = 0;
 const stored = new Map<string, ActionOut | ComfortOut>();

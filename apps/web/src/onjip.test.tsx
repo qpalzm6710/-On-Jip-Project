@@ -131,8 +131,8 @@ describe('시작·동의 흐름', () => {
     expect(await screen.findByRole('heading', { name: oj.privacy.title })).toBeInTheDocument();
     expect(screen.getByText('이메일')).toBeInTheDocument(); // 서버 문서의 항목
     expect(screen.getByText(consentDocument.retention)).toBeInTheDocument();
-    expect(screen.getAllByText(oc.consent.pending).length).toBe(2); // 정해지지 않은 책임자는 지어내지 않는다
-    expect(screen.getByText(oc.consent.draftTitle)).toBeInTheDocument();
+    expect(screen.queryByText(oc.consent.controller)).toBeNull(); // 처리 책임자 칸은 동의 화면에서 뺐다
+    expect(screen.queryByText(oc.consent.draftTitle)).toBeNull(); // 확정 전 초안 안내 줄은 화면에서 뺐다
     fireEvent.click(screen.getByRole('button', { name: oj.privacy.agree }));
     expect(await screen.findByRole('progressbar', { name: '진행' })).toBeInTheDocument(); // 동의 다음은 숨숨이의 방(우리 집 정보를 대화로 받는다. 모드보다 먼저)
     expect(server.consents).toEqual([expect.objectContaining({ kind: 'privacy', version: 'draft-2', agreed: true })]);

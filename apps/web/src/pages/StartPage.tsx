@@ -164,7 +164,6 @@ function PrivacyStep({ document, busy, error, onRetry, onAgree, onDecline }: { d
     <div className="setup__spacer"/>
     <Button variant="secondary" onClick={onRetry}>{ko.common.retry}</Button>
   </main>;
-  const pending = <span className="tag tag--pending">{c.pending}</span>;
   return <main id="main" tabIndex={-1} className="setup__main">
     <div className="page-title"><h1 className="type-title">{p.title}</h1><p className="type-body text-sub">{p.lead}</p></div>
     <dl className="cs-sum">
@@ -172,7 +171,6 @@ function PrivacyStep({ document, busy, error, onRetry, onAgree, onDecline }: { d
       {document.purposes[0] && <div><dt>{p.sumUse}</dt><dd>{document.purposes[0]}</dd></div>}
       {(document.not_collected ?? []).length > 0 && <div><dt>{p.sumNever}</dt><dd>{(document.not_collected ?? []).join(', ')}</dd></div>}
     </dl>
-    {document.status === 'draft' && <details className="draft-note draft-note--fold"><summary className="type-body-medium">{c.draftTitle}</summary><p className="type-caption">{c.draftText}</p></details>}
     <p className="cs-more type-caption text-sub">{p.more}</p>
     <div className="acc">
       <details className="acc__item">
@@ -191,11 +189,6 @@ function PrivacyStep({ document, busy, error, onRetry, onAgree, onDecline }: { d
       {(document.optional_effects ?? []).length > 0 && <details className="acc__item"><summary className="type-body-medium">{c.effects}<Icon name="chevronDown" size={20}/></summary>
         <ul className="acc__rows">{(document.optional_effects ?? []).map(e => <li key={e.item}><span className="tag tag--optional">{c.optional}</span><span className="type-body-medium">{e.item}</span><span className="type-caption text-sub">{c.effectStill}: {e.still}</span><span className="type-caption text-sub">{c.effectLose}: {e.lose}</span></li>)}</ul></details>}
       {document.age_requirement && <details className="acc__item"><summary className="type-body-medium">{c.age}<Icon name="chevronDown" size={20}/></summary><p className="type-body text-body">{document.age_requirement}</p></details>}
-      <details className="acc__item"><summary className="type-body-medium">{c.controller}<Icon name="chevronDown" size={20}/></summary>
-        <ul className="acc__rows">
-          <li><span className="type-caption text-body">{c.controller}</span>{document.controller ? <span className="type-body">{document.controller}</span> : pending}</li>
-          <li><span className="type-caption text-body">{c.officer}</span>{document.privacy_officer ? <span className="type-body">{document.privacy_officer}</span> : pending}</li>
-        </ul></details>
     </div>
     <div className="setup__spacer"/>
     {error && <p role="alert" className="status-error">{error}</p>}
