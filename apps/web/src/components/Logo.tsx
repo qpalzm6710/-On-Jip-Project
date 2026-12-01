@@ -1,6 +1,6 @@
 // 시온(Si°n) 로고: 푸른 계열의 둥근 글자 Si·n 과, 도(°) 자리에 놓인 노란 해. 온도와 햇빛을 한 번에 뜻한다.
-// 화면 낭독에는 '시온'으로 읽힌다. 글자색은 화면 모드에 맞춰(라이트: 진한 블루, 다크: 연한 하늘) 바뀌고, 해는 그대로 노랑이다(mono.css 의 --logo-blue).
-export const LOGO = { green: 'var(--logo-blue, #3d68b0)', sun: '#f9c96b' } as const;
+// 화면 낭독에는 '시온'으로 읽힌다. 글자색은 화면 모드에 맞춰(라이트: 세이지 그린, 다크: 연한 하늘) 바뀌고, 해는 그대로 노랑이다(mono.css 의 --logo-blue).
+export const LOGO = { green: 'var(--logo-blue, #98b283)', sun: '#f9c96b' } as const;
 const STROKE = 74;
 
 export function LogoMark({ size = 64 }: { size?: number }) {

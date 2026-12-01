@@ -171,25 +171,26 @@ function PrivacyStep({ document, busy, error, onRetry, onAgree, onDecline }: { d
       {document.purposes[0] && <div><dt>{p.sumUse}</dt><dd>{document.purposes[0]}</dd></div>}
       {(document.not_collected ?? []).length > 0 && <div><dt>{p.sumNever}</dt><dd>{(document.not_collected ?? []).join(', ')}</dd></div>}
     </dl>
-    <p className="cs-more type-caption text-sub">{p.more}</p>
-    <div className="acc">
-      <details className="acc__item">
-        <summary className="type-body-medium">{c.items}<Icon name="chevronDown" size={20}/></summary>
+    {/* '자세히 보기' 하나를 누르면 항목·목적·보관·거부 시·선택 미입력 시·가입 연령을 한꺼번에 펼친다. */}
+    <details className="cs-detail">
+      <summary className="type-body-medium">{p.more}<Icon name="chevronDown" size={20}/></summary>
+      <section className="cs-sec">
+        <h3 className="type-caption">{c.items}</h3>
         <ul className="acc__rows">
           {document.required_items.map(r => <li key={r.name}><span className="tag tag--required">{c.required}</span><span className="type-body-medium">{r.name}</span><span className="type-caption text-sub">{r.note}</span></li>)}
           {(document.optional_items ?? []).map(r => <li key={r.name}><span className="tag tag--optional">{c.optional}</span><span className="type-body-medium">{r.name}</span><span className="type-caption text-sub">{r.note}</span></li>)}
         </ul>
         {(document.not_collected ?? []).length > 0 && <p className="type-caption text-body"><b>{c.notCollected}</b> · {(document.not_collected ?? []).join(' · ')}</p>}
         {document.location_use && <p className="type-caption text-sub"><b>{c.location}</b> · {document.location_use.description}</p>}
-      </details>
-      <details className="acc__item"><summary className="type-body-medium">{c.purposes}<Icon name="chevronDown" size={20}/></summary>
-        <ul className="acc__rows">{document.purposes.map(x => <li key={x}><span className="type-body text-body">{x}</span></li>)}</ul></details>
-      <details className="acc__item"><summary className="type-body-medium">{c.retention}<Icon name="chevronDown" size={20}/></summary><p className="type-body text-body">{document.retention}</p></details>
-      <details className="acc__item"><summary className="type-body-medium">{c.refusal}<Icon name="chevronDown" size={20}/></summary><p className="type-body text-body">{document.refusal}</p></details>
-      {(document.optional_effects ?? []).length > 0 && <details className="acc__item"><summary className="type-body-medium">{c.effects}<Icon name="chevronDown" size={20}/></summary>
-        <ul className="acc__rows">{(document.optional_effects ?? []).map(e => <li key={e.item}><span className="tag tag--optional">{c.optional}</span><span className="type-body-medium">{e.item}</span><span className="type-caption text-sub">{c.effectStill}: {e.still}</span><span className="type-caption text-sub">{c.effectLose}: {e.lose}</span></li>)}</ul></details>}
-      {document.age_requirement && <details className="acc__item"><summary className="type-body-medium">{c.age}<Icon name="chevronDown" size={20}/></summary><p className="type-body text-body">{document.age_requirement}</p></details>}
-    </div>
+      </section>
+      <section className="cs-sec"><h3 className="type-caption">{c.purposes}</h3>
+        <ul className="acc__rows">{document.purposes.map(x => <li key={x}><span className="type-body text-body">{x}</span></li>)}</ul></section>
+      <section className="cs-sec"><h3 className="type-caption">{c.retention}</h3><p className="type-body text-body">{document.retention}</p></section>
+      <section className="cs-sec"><h3 className="type-caption">{c.refusal}</h3><p className="type-body text-body">{document.refusal}</p></section>
+      {(document.optional_effects ?? []).length > 0 && <section className="cs-sec"><h3 className="type-caption">{c.effects}</h3>
+        <ul className="acc__rows">{(document.optional_effects ?? []).map(e => <li key={e.item}><span className="tag tag--optional">{c.optional}</span><span className="type-body-medium">{e.item}</span><span className="type-caption text-sub">{c.effectStill}: {e.still}</span><span className="type-caption text-sub">{c.effectLose}: {e.lose}</span></li>)}</ul></section>}
+      {document.age_requirement && <section className="cs-sec"><h3 className="type-caption">{c.age}</h3><p className="type-body text-body">{document.age_requirement}</p></section>}
+    </details>
     <div className="setup__spacer"/>
     {error && <p role="alert" className="status-error">{error}</p>}
     <div className="stack"><Button disabled={busy} onClick={onAgree}>{p.agree}</Button><Button variant="secondary" disabled={busy} onClick={onDecline}>{p.decline}</Button></div>

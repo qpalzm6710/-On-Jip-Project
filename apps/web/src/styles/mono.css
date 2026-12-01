@@ -2,12 +2,12 @@
    새 디자인(스마트홈): 따뜻한 미니멀과 같은 화면·같은 데이터에 '회색 바탕 · 흰색 둥근 카드 · 검정 포인트 · 토글' 스킨을 입힌다.
    <html data-theme="warm" data-skin="mono"> 일 때만 적용된다(theme.ts 의 'mono'). 기존·대시보드·따뜻한 미니멀에는 영향이 없다. */
 /* 팔레트: 기본(맑음) + 날씨별. 날씨는 <html data-weather>(onjip/weather.ts)가 정한다. 값이 없으면 기본 팔레트다. */
-html[data-skin='mono'] { --mn-bg: #eaf3fb; --mn-card: rgb(255 255 255 / 0.9); --mn-accent: #1b2c52; --mn-on: #ffffff; --mn-track: #d3e2f2; --mn-soft: #e2edf8; --mn-muted: #5f7191; --mn-line: rgb(27 44 82 / 0.1); --mn-shadow: rgb(27 44 82 / 0.1);
-  --mn-sage: #2f4f8c; --mn-sage-rgb: 47 79 140; --mn-on-sage: #ffffff; --mn-deep: #26417a; --mn-peach: #e9a17f; --mn-mint: #7fa6dd; --mn-blob1: rgb(150 190 235 / 0.3); --mn-blob2: rgb(233 161 127 / 0.08); --mn-blob3: rgb(47 79 140 / 0.08); --mn-bg2: #dbe9f7; }
-html[data-skin='mono'][data-weather='rain'] { --mn-bg: #e3edf7; --mn-blob1: rgb(120 170 220 / 0.35); --mn-bg2: #d8e6f3; }
-html[data-skin='mono'][data-weather='snow'] { --mn-bg: #eef4fa; --mn-blob1: rgb(190 215 240 / 0.4); --mn-bg2: #e6eff8; }
-html[data-skin='mono'][data-weather='cloud'] { --mn-bg: #e8eef5; --mn-blob1: rgb(185 200 220 / 0.35); --mn-bg2: #dfe7f0; }
-html[data-skin='mono'][data-weather='heat'] { --mn-bg: #f3eeea; --mn-blob1: rgb(233 161 127 / 0.22); --mn-bg2: #eee3db; }
+html[data-skin='mono'] { --mn-bg: #f4f5ed; --mn-card: rgb(255 255 255 / 0.88); --mn-accent: #303d2d; --mn-on: #ffffff; --mn-track: #e3e9da; --mn-soft: #eaefe2; --mn-muted: #737b6e; --mn-line: rgb(48 61 45 / 0.08); --mn-shadow: rgb(48 61 45 / 0.1);
+  --mn-sage: #91aa7c; --mn-sage-rgb: 145 170 124; --mn-on-sage: #24301f; --mn-deep: #4f6a3d; --mn-peach: #e9a17f; --mn-mint: #a8c9b2; --mn-blob1: rgb(168 201 178 / 0.22); --mn-blob2: rgb(233 161 127 / 0.1); --mn-blob3: rgb(145 170 124 / 0.1); --mn-bg2: #eef1e6; }
+html[data-skin='mono'][data-weather='rain'] { --mn-bg: #eaeff0; --mn-blob1: rgb(150 180 200 / 0.3); --mn-bg2: #e4ebed; }
+html[data-skin='mono'][data-weather='snow'] { --mn-bg: #f1f4f6; --mn-blob1: rgb(190 210 230 / 0.35); --mn-bg2: #eaeff3; }
+html[data-skin='mono'][data-weather='cloud'] { --mn-bg: #eef0ec; --mn-blob1: rgb(200 205 205 / 0.35); --mn-bg2: #e8ebe6; }
+html[data-skin='mono'][data-weather='heat'] { --mn-bg: #f6efe8; --mn-blob1: rgb(233 161 127 / 0.22); --mn-bg2: #f2e7de; }
 html[data-skin='mono'][data-mode='dark'] { --mn-bg: #15213d; --mn-card: rgb(29 43 76 / 0.92); --mn-accent: #eef2fb; --mn-on: #15213d; --mn-track: #364a78; --mn-soft: #25375f; --mn-muted: #aab7d6; --mn-line: rgb(255 255 255 / 0.1); --mn-shadow: rgb(4 8 24 / 0.45); --mn-sage: #9ec1f5; --mn-sage-rgb: 158 193 245; --mn-on-sage: #0f1b36; --mn-deep: #b9d4fb; --mn-mint: #6f93cf; --mn-blob1: rgb(80 115 190 / 0.3); --mn-bg2: #0f1830; }
 html[data-mode='dark'] { color-scheme: dark; }
 html[data-skin='mono'][data-mode='dark'][data-weather='heat'] { --mn-blob1: rgb(233 161 127 / 0.22); }
@@ -133,7 +133,7 @@ html[data-skin='mono'] .bottom-nav__item[aria-current='page'] { color: var(--mn-
 /* 토글 */
 html[data-skin='mono'] .sw[aria-checked='true'] { background: var(--mn-sage); }
 html[data-skin='mono'] .sw[aria-checked='true']::before { color: var(--mn-on-sage); }
-html[data-skin='mono'] .sw__thumb { background: #fff; box-shadow: 0 1px 3px rgb(27 44 82 / 0.25); }
+html[data-skin='mono'] .sw__thumb { background: #fff; box-shadow: 0 1px 3px rgb(48 61 45 / 0.25); }
 /* 이용 모드·목표 카드, 입력 화면 */
 html[data-skin='mono'] .ms-card { background: rgb(255 255 255 / 0.78); border: 1px solid var(--mn-line); box-shadow: 0 8px 24px var(--mn-shadow); }
 html[data-skin='mono'] .ms-card.is-on { background: rgb(255 255 255 / 0.95); border: 1.5px solid var(--mn-sage); box-shadow: 0 10px 28px rgb(var(--mn-sage-rgb) / 0.3); }
@@ -228,7 +228,7 @@ html[data-skin='mono'] .my-sec__sum::before { content: attr(data-sum); }
 
 /* 가입: 만 14세 이상 확인 */
 .acc-age { display: flex; align-items: center; gap: 10px; margin-top: 12px; font: 600 0.9375rem/1.4 var(--v3-font); cursor: pointer; }
-.acc-age input { width: 22px; height: 22px; accent-color: #2f4f8c; flex: 0 0 auto; }
+.acc-age input { width: 22px; height: 22px; accent-color: #91aa7c; flex: 0 0 auto; }
 
 /* 야간: 입력칸(아이디·비밀번호·이메일·금액 등)을 어두운 칸에 밝은 글씨로 */
 html[data-skin='mono'][data-mode='dark'] input:not([type='checkbox']):not([type='radio']):not([type='range']), html[data-skin='mono'][data-mode='dark'] textarea, html[data-skin='mono'][data-mode='dark'] select { background: rgb(255 255 255 / 0.08); color: var(--mn-accent); border: 1px solid rgb(255 255 255 / 0.18); caret-color: var(--mn-sage); }
@@ -277,13 +277,23 @@ html[data-skin='mono'] .wm-hero:has(> .wm-sumsum--side[data-kind='melt']) > .wm-
 .my-look__name { font-weight: 700; font-size: 15px; }
 .my-look__opts { display: inline-flex; padding: 3px; gap: 3px; border-radius: 999px; background: var(--mn-track, #e3e9da); }
 .my-look__btn { font: inherit; font-size: 14px; min-height: 36px; padding: 0 16px; border: 0; border-radius: 999px; background: transparent; color: var(--mn-muted, #737b6e); cursor: pointer; }
-.my-look__btn[aria-checked='true'] { background: var(--mn-sage, #2f4f8c); color: var(--mn-on-sage); font-weight: 700; }
+.my-look__btn[aria-checked='true'] { background: var(--mn-sage, #91aa7c); color: var(--mn-on-sage); font-weight: 700; }
 
 /* 개인정보 동의: 핵심 세 줄만 먼저 보이고, 자세한 내용은 접어 둔다 */
 .cs-sum { display: grid; gap: 12px; margin: 4px 0 6px; padding: 16px; border-radius: 20px; background: var(--mn-card, #fff); border: 1px solid var(--mn-line, rgb(0 0 0 / .08)); }
 .cs-sum dt { margin: 0; font-size: 12px; font-weight: 700; color: var(--mn-muted, #737b6e); }
 .cs-sum dd { margin: 2px 0 0; font-size: 15px; line-height: 1.5; }
 .cs-more { margin: 10px 2px 2px; }
+/* 개인정보 동의: '자세히 보기' 하나로 전체 내용을 구역별로 펼친다 */
+.cs-detail { border-radius: 20px; background: var(--mn-card, #fff); border: 1px solid var(--mn-line, rgb(0 0 0 / .08)); padding: 0 16px; }
+.cs-detail > summary { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 52px; cursor: pointer; list-style: none; font-weight: 700; }
+.cs-detail > summary::-webkit-details-marker { display: none; }
+.cs-detail[open] > summary svg { transform: rotate(180deg); }
+.cs-detail[open] { padding-bottom: 8px; }
+.cs-sec { display: flex; flex-direction: column; gap: 8px; padding: 14px 0; border-top: 1px solid var(--mn-line, rgb(0 0 0 / .08)); }
+.cs-sec > h3 { margin: 0; font-weight: 800; letter-spacing: 0.02em; color: var(--mn-deep, #4f6a3d); }
+.cs-sec > p { margin: 0; }
+.cs-sec .acc__rows { margin: 0; }
 .draft-note--fold summary { cursor: pointer; font-size: 14px; }
 .draft-note--fold p { margin: 6px 0 0; }
 
@@ -309,5 +319,18 @@ html[data-skin='mono'][data-skin='mono'] .sw[aria-checked='true'] { background: 
 html[data-skin='mono'][data-skin='mono'] .sw[aria-checked='true']::before { color: var(--mn-on-sage); }
 
 /* 로고 글자색: 라이트는 진한 블루, 다크는 연한 하늘(해는 노랑 그대로) */
-html[data-skin='mono'] { --logo-blue: #3d68b0; }
+html[data-skin='mono'] { --logo-blue: #98b283; }
 html[data-skin='mono'][data-mode='dark'] { --logo-blue: #8fb4ee; }
+
+/* 체감 탭 '지금 체감 남기기' 세 버튼: 라이트·다크 모두 팔레트 변수로(글자가 배경에 묻히지 않게) */
+html[data-skin='mono'][data-skin='mono'] .ft-now__btn { background: var(--mn-soft); color: var(--mn-accent); box-shadow: inset 0 0 0 1px var(--mn-line); }
+html[data-skin='mono'][data-skin='mono'] .ft-now__btn[aria-pressed='true'] { background: rgb(var(--mn-sage-rgb) / 0.24); box-shadow: inset 0 0 0 2px rgb(var(--mn-sage-rgb) / 0.7); color: var(--mn-deep); }
+
+/* 라이트 모드: 처음의 따뜻한 아이보리·화이트·세이지 팔레트. 글자·아이콘으로 쓰는 진한 초록은 그대로 두고, 다크는 건드리지 않는다. */
+html[data-skin='mono']:not([data-mode='dark']) {
+  --v3-bg-surface: #eef1e2; --v3-bg-muted: #f9f9ef; --v3-green-soft: #dde8d0; --v3-green-line: #c4d5ae; --v3-brand-navy: #4a6538; --v3-brand-sky-top: #4a6538;
+  --v3-text-strong: #26301f; --v3-text-body: #3b4733; --v3-text-sub: #66705c; --v3-line-default: #e6e9d6; --v3-line-strong: #cdd6bb; --v3-action-primary: #4a6538; --v3-accent-dot: #4a6538;
+  --dash-navy: #4a6538; --dash-charcoal: #3b4733; --dash-surface-2: #f9f9ef; --dash-line: #e6e9d6; --dash-tick: #cdd6bb; --dash-text: #4a6538;
+}
+html[data-skin='mono'][data-theme='dash']:not([data-mode='dark']) .bottom-nav__item { color: #4a6538; }
+html[data-skin='mono'][data-theme='dash']:not([data-mode='dark']) .bottom-nav__item[aria-current='page'] { background: #4a6538; color: #fff; }

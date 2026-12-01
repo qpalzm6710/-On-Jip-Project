@@ -1089,6 +1089,20 @@ describe('마이 탭(따뜻한 미니멀)', () => {
     expect(screen.getByRole('link', { name: new RegExp(oj.my.vent) })).toHaveAttribute('href', '/notifications');
     expect(screen.getByRole('link', { name: new RegExp(oj.my.quiet) })).toHaveAttribute('href', '/notifications');
   });
+  it('알림을 놓쳐도 체감 탭 맨 위에서 바로 체감을 남길 수 있다', async () => {
+    ready();
+    const fetcher = vi.fn((p: string, _init?: RequestInit) => Promise.resolve( // eslint-disable-line @typescript-eslint/no-unused-vars
+      p.endsWith('/meta') ? response(live) : p.includes('/history') ? response({ mode: 'live', items: [], next_cursor: null })
+        : p.endsWith('/comfort-feedback') ? response({ comfort_feedback_id: 'c1', recommendation_id: 'mock-recommendation-1', feeling: 'hot', created_at: '2026-11-25T00:00:00Z' })
+          : response(homeWith('live', fc('live')))));
+    vi.stubGlobal('fetch', fetcher);
+    render(<MemoryRouter initialEntries={['/feedback']}><App/></MemoryRouter>);
+    expect(await screen.findByRole('heading', { name: oj.feelTab.nowTitle })).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole('button', { name: oj.feedback.options.hot.label }));
+    const call = await waitFor(() => { const c = fetcher.mock.calls.find(([q]) => q.endsWith('/comfort-feedback')); expect(c).toBeTruthy(); return c!; });
+    expect(JSON.parse(call[1]!.body as string)).toMatchObject({ feeling: 'hot' });
+    expect(await screen.findByText(oj.feelTab.nowSaved(oj.feedback.options.hot.label))).toBeInTheDocument();
+  });
   it('알림 수신 동의 변경은 서버에 기록하고 그 결과만 반영한다(저장하지 못하면 바뀐 것처럼 보이지 않는다)', async () => {
     ready();
     const calls: { path: string; method?: string }[] = [];

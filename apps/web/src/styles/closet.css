@@ -2,8 +2,8 @@
    · 화면의 중심은 숨숨이와 소품 목록 하나뿐이다. 방·가구·액자 같은 배경은 없다.
    · 자기 변수(--cl-*, --dh-*)를 써서 낮·밤 스킨과 상관없이 같다. */
 .cl, .dh-scrim {
-  --cl-ink: #1b2c52; --cl-sub: #5f7191; --cl-bg: #eaf3fb; --cl-card: #ffffff; --cl-line: #d3e2f2; --cl-panel: #dce9f6;
-  --cl-sage: #7fa3d8; --cl-sage-ink: #26417a; --cl-sage-soft: #d7e6f8; --cl-rose: #c0697e;
+  --cl-ink: #303d2d; --cl-sub: #737b6e; --cl-bg: #f4f5ed; --cl-card: #ffffff; --cl-line: #e3e9da; --cl-panel: #eef1e6;
+  --cl-sage: #91aa7c; --cl-sage-ink: #4f6a3d; --cl-sage-soft: #e3ecd7; --cl-rose: #c0697e;
   --dh-ink: var(--cl-ink); --dh-sub: var(--cl-sub); --dh-line: var(--cl-line); --dh-rose: var(--cl-rose);
 }
 .cl { background: var(--cl-bg); color: var(--cl-ink); }

@@ -1,8 +1,8 @@
 /* 출석 화면(/garden): 숨숨이네 집으로 가는 7일 도장 여정. 카드 하나, 같은 모양의 도장 7개, 길 끝의 숨숨이네 집.
    색은 앱의 세이지·크림 톤을 따르고, 그림자와 장식은 최소로 둔다. 자기 변수(--sj-*)를 써서 낮·밤 스킨과 상관없이 같다. */
 .sj {
-  --sj-ink: #1b2c52; --sj-sub: #5f7191; --sj-bg: #eaf3fb; --sj-card: #ffffff; --sj-line: #d3e2f2; --sj-panel: #dce9f6;
-  --sj-sage: #7fa3d8; --sj-sage-ink: #26417a; --sj-sage-soft: #d7e6f8; --sj-rose: #c0697e; --sj-faint: #aebfd8; --st: min(64px, 100%);
+  --sj-ink: #303d2d; --sj-sub: #737b6e; --sj-bg: #f4f5ed; --sj-card: #ffffff; --sj-line: #e3e9da; --sj-panel: #eef1e6;
+  --sj-sage: #91aa7c; --sj-sage-ink: #4f6a3d; --sj-sage-soft: #e3ecd7; --sj-rose: #c0697e; --sj-faint: #c9d3be; --st: min(64px, 100%);
   background: var(--sj-bg); color: var(--sj-ink);
 }
 .sj-top { display: flex; align-items: center; gap: 8px; padding: 10px 16px 4px; }
@@ -52,10 +52,10 @@
 .sj-stamp--today .sj-stamp__tick { stroke: var(--sj-sage); }
 .sj-stamp--today .sj-stamp__ring { stroke: var(--sj-sage); stroke-dasharray: 4 3; transform-origin: center; animation: sj-spin 18s linear infinite; }
 .sj-stamp--today .sj-stamp__art { stroke: var(--sj-sage-ink); opacity: .55; }
-.sj-stamp--today .sj-stamp__face { fill: #eaf2fc; }
+.sj-stamp--today .sj-stamp__face { fill: #eef2e4; }
 .sj-stamp--done { color: var(--sj-sage-ink); transform: rotate(-4deg); }
 .sj-cell:nth-child(even) .sj-stamp--done { transform: rotate(3deg); }
-.sj-stamp--done .sj-stamp__face { fill: #dbe8f8; }
+.sj-stamp--done .sj-stamp__face { fill: #e3ecd7; }
 .sj-stamp--done .sj-stamp__tick, .sj-stamp--done .sj-stamp__ring, .sj-stamp--done .sj-stamp__art { stroke: var(--sj-sage-ink); }
 .sj-stamp--done.is-new { animation: sj-stamp .5s cubic-bezier(.2, .9, .3, 1.2) both; }
 .sj-cell[data-state='today'] > svg { filter: drop-shadow(0 0 0 transparent); animation: sj-nudge 2.4s ease-in-out infinite; }
@@ -69,7 +69,7 @@
 .sj-home__name { margin: 0; font-size: 15px; font-weight: 800; }
 .sj-home__say { margin: 4px 0 0; font-size: 13px; color: var(--sj-ink); text-wrap: balance; }
 .sj-home__state { margin: 6px 0 0; font-size: 12px; color: var(--sj-sage-ink); font-weight: 700; }
-.sj-home.is-arrived { background: #d3e3f7; }
+.sj-home.is-arrived { background: #dbe5cc; }
 .sj-home.is-arrived .sj-home__who canvas { animation: sj-hop .9s ease-out 1, sj-wait 3.2s ease-in-out .9s infinite; }
 .sj-home__spark { position: absolute; left: 50%; margin-left: -84px; top: 8px; width: 168px; height: 90px; pointer-events: none; font-style: normal; }
 .sj-home__spark b { position: absolute; font-size: 14px; color: var(--sj-rose); opacity: 0; animation: sj-spark 1.1s ease-out .35s both; }
