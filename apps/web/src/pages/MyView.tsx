@@ -63,9 +63,9 @@ export function MyView(p: MyProps) {
     <Section id="my-home" title={t.home} summary={h.region ? regionLabel(h.region) : undefined}>
       <li><ListRow label={ko.settings.dong} value={h.region ? regionLabel(h.region) : unknown} to="/setup?edit=1&k=dong"/></li>
       <li><ListRow label={ko.settings.housing} value={ko.options.housing_type[h.housing_type]} to="/setup?edit=1&k=housing"/></li>
-      <li><ListRow label={oj.settingsExtra.built} value={`${l.builtYear ? `${l.builtYear}년${l.eraCode ? ` · ${eraLabel(l.eraCode)}(${l.eraCode})` : ''}` : l.eraCode ? `${eraLabel(l.eraCode)}(${l.eraCode}) · 연도 미입력` : l.builtBand ? oj.setup.built[l.builtBand] : unknown} · ${oj.settingsExtra.deviceOnly}`} to="/setup?edit=1&k=built"/></li>
+      <li><ListRow label={oj.settingsExtra.built} value={h.built_year ? `${h.built_year}년${h.built_era ? ` · ${eraLabel(h.built_era)}(${h.built_era})` : ''}` : h.built_era ? `${eraLabel(h.built_era)}(${h.built_era}) · 연도 미입력` : l.builtYear ? `${l.builtYear}년${l.eraCode ? ` · ${eraLabel(l.eraCode)}(${l.eraCode})` : ''}` : l.eraCode ? `${eraLabel(l.eraCode)}(${l.eraCode}) · 연도 미입력` : l.builtBand ? `${oj.setup.built[l.builtBand]} · ${oj.settingsExtra.deviceOnly}` : unknown} to="/setup?edit=1&k=built"/></li>
       <li><ListRow label={t.floor} value={ko.sunlight.summary(h.floor ?? null, null) === '정보 필요' ? `${l.floorBand ? oj.setup.floor[l.floorBand] : unknown} · ${oj.settingsExtra.deviceOnly}` : ko.sunlight.summary(h.floor ?? null, null)} onClick={p.onSunlight} aria-haspopup="dialog"/></li>
-      <li><ListRow label={t.top} value={`${l.topFloor ? oj.house.top[l.topFloor] : unknown} · ${oj.settingsExtra.deviceOnly}`} to="/setup?edit=1&k=floor"/></li>
+      <li><ListRow label={t.top} value={h.is_top_floor ? oj.house.top[h.is_top_floor] : l.topFloor ? `${oj.house.top[l.topFloor]} · ${oj.settingsExtra.deviceOnly}` : unknown} to="/setup?edit=1&k=floor"/></li>
       <li><ListRow label={t.windowDir} value={h.window_direction ? `${ko.sunlight.directions[h.window_direction]}향` : unknown} onClick={p.onSunlight} aria-haspopup="dialog"/></li>
       <li><ListRow label={t.windowType} value={`${l.windowType ? oj.house.windowTypes[l.windowType] : unknown} · ${oj.settingsExtra.deviceOnly}`} to="/setup?edit=1&k=window"/></li>
       <li><ListRow label={ko.settings.cooling} value={ko.options.has_cooling[h.has_cooling]} to="/setup?edit=1&k=cooling"/></li>
@@ -96,6 +96,7 @@ export function MyView(p: MyProps) {
       <li><ListRow label={ko.nav.history} to="/history"/></li>
       <li><ListRow label={ko.nav.benefits} to="/benefits"/></li>
       <li><ListRow label={ko.settings.tariff} value={tariffSummary(h)} onClick={p.onTariff} aria-haspopup="dialog"/></li>
+      {p.meta.mode === 'demo' && <li><ListRow label="같은 날씨, 다른 처방 비교 시연" value="수원 A집 vs B집" to="/demo/compare"/></li>}
       {p.meta.mode === 'demo' && p.meta.demo_scenarios_enabled && <li><ScenarioSelect variant="row" meta={p.meta} current={null} onChanged={async () => {}} onError={p.onError}/></li>}
       {p.meta.mode === 'demo' && <li><ListRow label={ko.settings.newRegistration} onClick={p.onNewRegistration} aria-haspopup="dialog"/></li>}
     </Section>

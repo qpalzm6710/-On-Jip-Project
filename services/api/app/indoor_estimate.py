@@ -188,6 +188,17 @@ def _entered_era(household) -> str | None:
     return getattr(household, "built_era", None)
 
 
+def era_of(household, building_index) -> str | None:
+    """가구의 준공연대 구간.
+
+    추정과 같은 순서: 연결한 건물의 사용승인연도 → 직접 넣은 연도·구간 (D-068).
+    """
+    building = _from_building(household, building_index)
+    if building is not None:
+        return era_code(building[0])
+    return _entered_era(household)
+
+
 def year_source(household, building_index) -> str | None:
     """추정에 쓰는 준공연도의 출처: 연결한 건물("building") | 직접 입력("entered") | 없음."""
     if _from_building(household, building_index) is not None:

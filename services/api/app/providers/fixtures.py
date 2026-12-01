@@ -236,6 +236,14 @@ def _values(scenario: DemoScenario, keys: tuple[EnvKey, ...], now: datetime):
     }
 
 
+def demo_env_values(scenario: DemoScenario, keys: tuple[EnvKey, ...], now: datetime):
+    """시연 장면의 합성 환경값(장면 공급자와 같은 값).
+
+    비교 시연(D-076)이 같은 가정값을 쓰도록 연다.
+    """
+    return _values(DemoScenario(scenario), keys, now)
+
+
 class DemoWeatherProvider:
     def __init__(self, scenario: DemoScenario):
         self.scenario = DemoScenario(scenario)

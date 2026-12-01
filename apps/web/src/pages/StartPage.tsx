@@ -109,7 +109,10 @@ export function StartPage({ meta }: { meta: MetaOut }) {
         <p className="type-body start__meaning"><b>시원한 온도</b>이자, 환기·냉난방을 켜야 할 가장 알맞은 <b>시</b>(時)간과 <b>온</b>(溫)도</p>
         <p className="type-caption start__slogan">{oj.slogan}</p>
       </div>
-      <section className="start__cta"><Button onClick={() => (account ? void advance(account) : setStep('tour'))}>{oj.intro.start}</Button></section>
+      <section className="start__cta">
+        <Button onClick={() => (account ? void advance(account) : setStep('tour'))}>{oj.intro.start}</Button>
+        {meta.mode === 'demo' && <Button variant="secondary" onClick={() => navigate('/demo/compare')}>같은 날씨, 다른 처방 비교 시연 (A집 vs B집)</Button>}
+      </section>
     </main>
   </div>;
 

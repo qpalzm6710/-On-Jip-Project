@@ -26,6 +26,8 @@ from app.domain.api import (
     AdminRecentRecords,
     AdminRecord,
     AdminSummary,
+    AdminThermalBucket,
+    AdminThermalInsights,
     ErrorResponse,
 )
 from app.domain.enums import (
@@ -343,4 +345,81 @@ def admin_issue_code(
         household=body.household,
         issued_at=utc(row.created_at),
         sessions_ended=ended,
+    )
+
+
+@router.get(
+    "/thermal-insights",
+    response_model=AdminThermalInsights,
+    responses={401: {"model": ErrorResponse}},
+)
+def admin_thermal_insights(request: Request, db: Session = DB_DEP, authorized: None = ADMIN_DEP):
+    """주거유형·준공연대별 체감 응답 익명 집계 (정책 기초 자료 환류용, D-077).
+
+    가구 식별자는 응답에 넣지 않는다. 가구 수가 설정값(insight_min_households)보다 적은 칸은
+    숫자를 숨기고 숨긴 칸 수만 알린다. 준공연대는 추정과 같은 순서로 정한다(연결 건물 → 직접 입력).
+    """
+    from app.indoor_estimate import era_of
+
+    state = request.app.state
+    mode = state.settings.app_mode
+    min_households = state.settings.insight_min_households
+    rows = db.execute(
+        select(Household, ComfortFeedback.feeling)
+        .join(ComfortFeedback, ComfortFeedback.household_id == Household.id)
+        .where(Household.mode == mode, ComfortFeedback.mode == mode)
+    ).all()
+
+    grouped: dict[tuple[str, str], dict] = {}
+    for household, feeling in rows:
+        era = era_of(household, getattr(state, "building_index", None)) or "unknown"
+        housing = household.housing_type
+        h_label = str(housing.value if hasattr(housing, "value") else housing)
+        bucket = grouped.setdefault(
+            (h_label, era), {"households": set(), "hot": 0, "ok": 0, "cold": 0}
+        )
+        bucket["households"].add(household.id)
+        f_val = feeling.value if hasattr(feeling, "value") else str(feeling)
+        if f_val in ("hot", "ok", "cold"):
+            bucket[f_val] += 1
+
+    buckets: list[AdminThermalBucket] = []
+    total_comfort = 0
+    suppressed = 0
+    for (h_label, era), stats in sorted(
+        grouped.items(),
+        key=lambda kv: (-(kv[1]["hot"] + kv[1]["ok"] + kv[1]["cold"]), kv[0]),
+    ):
+        cnt = stats["hot"] + stats["ok"] + stats["cold"]
+        total_comfort += cnt
+        if len(stats["households"]) < min_households:
+            suppressed += 1
+            continue
+        buckets.append(
+            AdminThermalBucket(
+                housing_type=h_label,
+                built_era=era,
+                household_count=len(stats["households"]),
+                comfort_count=cnt,
+                hot_count=stats["hot"],
+                ok_count=stats["ok"],
+                cold_count=stats["cold"],
+                hot_rate=round(stats["hot"] / cnt, 3) if cnt else None,
+            )
+        )
+
+    return AdminThermalInsights(
+        mode=mode,
+        total_comfort_count=total_comfort,
+        min_households=min_households,
+        suppressed_bucket_count=suppressed,
+        buckets=buckets,
+        policy_note=(
+            "가구 식별자 없이 주거유형과 준공연대 단위로 묶은 체감 응답입니다. "
+            f"가구가 {min_households}곳보다 적은 묶음은 누구 응답인지 드러날 수 있어 "
+            "숫자를 숨겼습니다. "
+            "응답한 가구만 모은 값이라 지역 전체를 대표하지 않습니다. 표본이 쌓이면 노후 주택 등 "
+            "실내 더위 취약 유형을 살피는 참고 자료로 쓸 수 있습니다."
+        ),
+        generated_at=state.now(),
     )

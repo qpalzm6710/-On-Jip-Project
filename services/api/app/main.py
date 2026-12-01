@@ -351,6 +351,7 @@ def create_app(settings: Settings | None = None, *, deps_overrides=None) -> Fast
         from app.routers import demo
 
         app.include_router(demo.router)
+        app.include_router(demo.compare_router)
 
     @app.api_route(
         "/{path:path}",
@@ -398,4 +399,5 @@ def build_contract_app() -> FastAPI:
         demo,
     ):
         app.include_router(router.router)
+    app.include_router(demo.compare_router)
     return app

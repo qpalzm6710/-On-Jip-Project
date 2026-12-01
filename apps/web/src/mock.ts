@@ -1,6 +1,7 @@
 // Development-only, in-memory UI fixtures for the demo flow. Not a rule engine or a live fallback.
 // 값은 전부 mode=demo, source=demo이며 화면 확인용이다. 운영 빌드에는 포함되지 않는다(api.ts 참고).
 import { ApiError } from './api';
+import { DEMO_COMPARE_MOCK } from './mock-compare';
 import type { PreferencesOut, PreferencesPatch, AccountOut, ConsentDocument, ConsentIn, ConsentOut, ActionCode, ActionIn, ActionOut, AdminCodeIssued, AdminCodeList, AdminRecentRecords, AdminSummary, ComfortIn, ComfortOut, DemoScenario, DemoScenarioInfo, EnvKey, EnvValueOut, HistoryItem, HomeResponse, HouseholdIn, HouseholdOut, IndoorIn, IndoorOut, LivingCardDoneOut, MetaOut, PushConfigOut, RegionOut, SunlightOut, BenefitsOut, ReportOut } from './contracts';
 
 const stamp = () => new Date().toISOString();
@@ -119,6 +120,12 @@ export async function mockRequest(path: string, method: string, body?: unknown):
   await new Promise(resolve => setTimeout(resolve, 250));
   const url = new URL(path, 'http://mock.invalid'); const route = url.pathname;
   if (route.endsWith('/meta')) return structuredClone(mockMeta);
+  if (route.endsWith('/demo/compare')) {
+    const hour = url.searchParams.get('hour') ?? '17';
+    const found = DEMO_COMPARE_MOCK[hour];
+    if (!found) throw new ApiError(422, 'VALIDATION_ERROR', '지원하지 않는 비교 시각입니다.');
+    return found;
+  }
   if (route.endsWith('/preferences') && method === 'GET') return structuredClone(mockPrefs);
   if (route.endsWith('/preferences') && method === 'PATCH') {
     const b = body as PreferencesPatch;
