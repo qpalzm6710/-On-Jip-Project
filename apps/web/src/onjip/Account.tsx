@@ -17,10 +17,10 @@ function Field({ label, hint, ...input }: { label: string; hint?: string } & Rea
   </div>;
 }
 
-export function AccountStep({ onSignedIn }: { onSignedIn: (account: AccountOut) => void }) {
+export function AccountStep({ onSignedIn, resetAvailable = false }: { onSignedIn: (account: AccountOut) => void; resetAvailable?: boolean }) {
   const t = oc.account;
   const [view, setView] = useState<View>('signup');
-  const [age14, setAge14] = useState(false); // 만 14세 이상 확인. 화면에서만 확인하고 서버에는 아직 기록하지 않는다(서버 연동 필요)
+  const [age14, setAge14] = useState(false); // 만 14세 이상 확인(D-066). 서버가 다시 확인하고 확인 시각을 계정에 남긴다
   const [loginId, setLoginId] = useState('');
   const [password, setPassword] = useState('');
   const [email, setEmail] = useState('');
@@ -34,7 +34,7 @@ export function AccountStep({ onSignedIn }: { onSignedIn: (account: AccountOut) 
     setBusy(true); setError('');
     try {
       const account = view === 'signup'
-        ? await api<AccountOut>('/api/v1/accounts', 'POST', { login_id: loginId, password, email })
+        ? await api<AccountOut>('/api/v1/accounts', 'POST', { login_id: loginId, password, email, age_over_14: age14 })
         : await api<AccountOut>('/api/v1/login', 'POST', { login_id: loginId, password });
       onSignedIn(account);
     } catch (e) { setError(messageOf(e)); }
@@ -64,7 +64,8 @@ export function AccountStep({ onSignedIn }: { onSignedIn: (account: AccountOut) 
           <li data-ok={loginId.trim().length >= 4}>{t.needId}</li><li data-ok={password.length >= 8}>{t.needPassword}</li><li data-ok={email.includes('@')}>{t.needEmail}</li><li data-ok={age14}>{t.needAge14}</li>
         </ul>}
         <Button type="submit" disabled={!ready || busy}>{busy ? t.busy : signup ? t.signup : t.login}</Button>
-        {!signup && <Button variant="text" onClick={() => { setError(''); setView('reset'); }}>{t.forgot}</Button>}
+        {/* D-069: 재설정 메일을 보낼 수 없는 동안에는 '보냈어요'라고 하지 않고 준비 중임을 알린다 */}
+        {!signup && <Button variant="text" onClick={() => { setError(''); if (resetAvailable) setView('reset'); else setNotice(t.resetUnavailable); }}>{t.forgot}</Button>}
         {signup && <p className="type-caption text-sub" style={{ textAlign: 'center' }}>{t.notCollected}</p>}
       </div>
     </form>

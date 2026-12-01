@@ -30,7 +30,7 @@ export function ThermalCard({ view, outdoor, icon = 'cloud', variant = 'home', d
   const sample = view.source === 'sample';
   const hasPeriods = view.periods.some(p => p.level !== null);
   const tip = view.peak ? t.tipHigh(t.periods[view.peak]!) : lv === 'high' ? t.tipNowHigh : hasPeriods ? t.tipFlat : null; // 지금이 높은데 '크게 높아지지 않는다'고 말하지 않는다
-  const head = <div className="tc__head"><h2 id="tc-title">{t.title}</h2>{sample && <span className="dash-tag">{oj.dash.sample}</span>}</div>;
+  const head = <div className="tc__head"><h2 id="tc-title">{t.title}</h2>{sample ? <span className="dash-tag">{oj.dash.sample}</span> : view.source === 'model' && <span className="dash-tag">{oc.thermal.estimateTag}</span>}</div>;
   const level = <span className={`tc-level tc-level--${lv ?? 'none'}`} aria-label={lv ? `${t.current} ${t.levels[lv]}` : t.pending}>{lv ? t.levels[lv] : t.pending}</span>;
   if (variant === 'detail') {
     return <section className={`tc tc--detail tc--${lv ?? 'none'}`} aria-labelledby="tc-title">

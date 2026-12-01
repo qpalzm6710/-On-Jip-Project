@@ -24,7 +24,7 @@ describe('시나리오 데이터', () => {
   });
   it('답을 기존 가구 저장 형식으로 바꾼다: 모르는 값은 모른다고 두고, 목표가 있으면 비용 절감 모드', () => {
     const none = resultOf({ housing: 'apartment', dong: 'unknown', era: 'unknown', floor: { top: 'unknown', n: null }, dir: 'unknown', habit: 'fan', cooling: 'unknown', elec: 'unknown', goalAsk: 'none' });
-    expect(none.household).toEqual({ dong_code: null, housing_type: 'apartment', has_cooling: 'unknown', heating_type: 'unknown', pays_electricity_separately: 'unknown', floor: null, window_direction: null, building_id: null });
+    expect(none.household).toEqual({ dong_code: null, housing_type: 'apartment', has_cooling: 'unknown', heating_type: 'unknown', pays_electricity_separately: 'unknown', floor: null, window_direction: null, building_id: null, built_year: null, built_era: null, is_top_floor: 'unknown' });
     expect(none).toMatchObject({ era: null, top: 'unknown', mode: 'comfort', goal: null, bill: null, kind: null });
     const full = resultOf({ housing: 'officetel', era: 'D', floor: { top: 'yes', n: 12 }, dir: 'W', habit: 'ac', elec: 'yes', goalAsk: 'set', knowsBill: 'yes', bill: 52000, goal: 40000, help: 'save' });
     expect(full.household).toMatchObject({ housing_type: 'officetel', has_cooling: 'yes', floor: 12, window_direction: 'W', pays_electricity_separately: 'yes' });
@@ -88,7 +88,7 @@ describe('숨숨이의 방 대화', () => {
     click(/숨숨이와 함께 시작하기/);
     await waitFor(() => expect(onDone).toHaveBeenCalled());
     const post = calls.find(c => c.path.endsWith('/households') && c.method === 'POST')!;
-    expect(post.body).toEqual({ dong_code: null, housing_type: 'apartment', has_cooling: 'yes', heating_type: 'unknown', pays_electricity_separately: 'yes', floor: 12, window_direction: 'W', building_id: null });
+    expect(post.body).toEqual({ dong_code: null, housing_type: 'apartment', has_cooling: 'yes', heating_type: 'unknown', pays_electricity_separately: 'yes', floor: 12, window_direction: 'W', building_id: null, built_year: null, built_era: 'D', is_top_floor: 'yes' }); // 준공 시기 구간·최상층 여부도 서버로 보낸다(D-068)
     expect(calls.find(c => c.path.endsWith('/consents'))?.body).toMatchObject({ kind: 'notify', agreed: false });
     expect(calls.some(c => c.method === 'PATCH')).toBe(false); // 목표가 없으면 목표를 서버에 보내지 않는다
     expect(readLocal()).toMatchObject({ eraCode: 'D', topFloor: 'yes', useMode: 'comfort', notify: 'no', onboard: { worry: null, help: 'all', habit: 'ac' } });

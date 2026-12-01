@@ -28,6 +28,7 @@ DIRECTION_TO_MODEL = {
     "S": "S", "SE": "S", "SW": "S", "E": "E", "NE": "E", "W": "W", "NW": "W", "N": "N",
 }  # fmt: skip
 INPUTS_USED = ["outdoor_temp", "sky", "approval_year", "floor", "window_direction"]
+ERA_CODES = ("A", "B", "C", "D", "E")
 
 
 @dataclass(frozen=True)
@@ -169,22 +170,72 @@ def load_history(db, mode, nx: int, ny: int, now: datetime, max_gap_h: int):
     return history
 
 
-def model_inputs(household, building_index):
-    """가구 정보 → (준공연대, 층 위치, 창 방향). 못 바꾸면 (None, 사유)."""
-    if household.housing_type != HousingType.APARTMENT:
-        return None, "UNSUPPORTED_BUILDING"
-    if household.floor is None or household.window_direction is None or not household.building_id:
-        return None, "INPUT_MISSING"
+def _from_building(household, building_index):
+    """연결한 건물에서 읽은 (사용승인연도, 건물 층수). 쓸 수 없으면 None."""
+    if not household.building_id:
+        return None
     building = building_index.get(household.building_id) if building_index else None
     if building is None or building.approval_year is None or building.floors is None:
+        return None
+    return building.approval_year, building.floors
+
+
+def _entered_era(household) -> str | None:
+    """가구가 직접 넣은 준공연도(없으면 고른 연식 구간) → 준공연대 구간 (D-068)."""
+    year = getattr(household, "built_year", None)
+    if year is not None:
+        return era_code(year)
+    return getattr(household, "built_era", None)
+
+
+def era_of(household, building_index) -> str | None:
+    """가구의 준공연대 구간.
+
+    추정과 같은 순서: 연결한 건물의 사용승인연도 → 직접 넣은 연도·구간 (D-068).
+    """
+    building = _from_building(household, building_index)
+    if building is not None:
+        return era_code(building[0])
+    return _entered_era(household)
+
+
+def year_source(household, building_index) -> str | None:
+    """추정에 쓰는 준공연도의 출처: 연결한 건물("building") | 직접 입력("entered") | 없음."""
+    if _from_building(household, building_index) is not None:
+        return "building"
+    return "entered" if _entered_era(household) is not None else None
+
+
+def model_inputs(household, building_index):
+    """가구 정보 → (준공연대, 층 위치, 창 방향). 못 바꾸면 (None, 사유).
+
+    준공연대와 층 위치는 연결한 건물의 자료(사용승인연도, 건물 층수)가 먼저다.
+    건물을 연결하지 않은 가구는 직접 넣은 준공연도(또는 연식 구간)와
+    '최상층인가요' 답을 쓴다(D-068).
+    건물 자료가 수원 장안구에만 있어서, 이 길이 없으면 다른 구의 아파트는 추정을 받을 수 없다.
+    어느 쪽도 없으면 기본값으로 대신하지 않고 계산하지 않는다(AGENTS.md 3).
+    """
+    if household.housing_type != HousingType.APARTMENT:
+        return None, "UNSUPPORTED_BUILDING"
+    if household.floor is None or household.window_direction is None:
         return None, "INPUT_MISSING"
-    if household.floor <= 1 or household.floor > building.floors:
-        return None, "UNSUPPORTED_BUILDING"  # 1층·반지하, 건물 층수와 맞지 않는 층
-    position = "top" if household.floor == building.floors else "middle"
     direction = DIRECTION_TO_MODEL.get(str(household.window_direction))
     if direction is None:
         return None, "INPUT_MISSING"
-    return (era_code(building.approval_year), position, direction), None
+    building = _from_building(household, building_index)
+    if building is not None:
+        approval_year, floors = building
+        if household.floor <= 1 or household.floor > floors:
+            return None, "UNSUPPORTED_BUILDING"  # 1층·반지하, 건물 층수와 맞지 않는 층
+        position = "top" if household.floor == floors else "middle"
+        return (era_code(approval_year), position, direction), None
+    era = _entered_era(household)
+    top = getattr(household, "is_top_floor", None)
+    if era is None or top not in ("yes", "no"):
+        return None, "INPUT_MISSING"
+    if household.floor <= 1:
+        return None, "UNSUPPORTED_BUILDING"  # 1층·반지하는 모델 범위 밖이다
+    return (era, "top" if top == "yes" else "middle", direction), None
 
 
 def estimate_now(db, state, household, region, now: datetime) -> EstimateResult | None:

@@ -1270,6 +1270,38 @@
         }
       }
     },
+    "/api/v1/admin/thermal-insights": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Admin Thermal Insights",
+        "description": "주거유형·준공연대별 체감 응답 익명 집계 (정책 기초 자료 환류용, D-077).\n\n가구 식별자는 응답에 넣지 않는다. 가구 수가 설정값(insight_min_households)보다 적은 칸은\n숫자를 숨기고 숨긴 칸 수만 알린다. 준공연대는 추정과 같은 순서로 정한다(연결 건물 → 직접 입력).",
+        "operationId": "admin_thermal_insights_api_v1_admin_thermal_insights_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminThermalInsights"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/push/config": {
       "get": {
         "tags": [
@@ -1351,6 +1383,31 @@
           },
           "422": {
             "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/push/opened": {
+      "post": {
+        "tags": [
+          "push"
+        ],
+        "summary": "Notification Opened",
+        "description": "D-062: 알림을 눌러 앱을 열었다. '반응'으로 센다(반응 없을 때 알림 줄이기, D-056).\n\n서비스 워커가 알림 본문을 눌렀을 때 부른다. 어떤 알림이었는지는 받지 않는다(시각만 남긴다).",
+        "operationId": "notification_opened_api_v1_push_opened_post",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Unauthorized",
             "content": {
               "application/json": {
                 "schema": {
@@ -2638,6 +2695,108 @@
         "title": "AdminSummary",
         "description": "Top-level counts are cumulative for this mode; `today` is what the 현황 screen shows."
       },
+      "AdminThermalBucket": {
+        "properties": {
+          "housing_type": {
+            "type": "string",
+            "title": "Housing Type"
+          },
+          "built_era": {
+            "type": "string",
+            "title": "Built Era"
+          },
+          "household_count": {
+            "type": "integer",
+            "title": "Household Count"
+          },
+          "comfort_count": {
+            "type": "integer",
+            "title": "Comfort Count"
+          },
+          "hot_count": {
+            "type": "integer",
+            "title": "Hot Count"
+          },
+          "ok_count": {
+            "type": "integer",
+            "title": "Ok Count"
+          },
+          "cold_count": {
+            "type": "integer",
+            "title": "Cold Count"
+          },
+          "hot_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hot Rate"
+          }
+        },
+        "type": "object",
+        "required": [
+          "housing_type",
+          "built_era",
+          "household_count",
+          "comfort_count",
+          "hot_count",
+          "ok_count",
+          "cold_count"
+        ],
+        "title": "AdminThermalBucket",
+        "description": "익명화된 주거유형·준공연대별 체감 응답 집계(개인·가구 식별자 없음)."
+      },
+      "AdminThermalInsights": {
+        "properties": {
+          "mode": {
+            "$ref": "#/components/schemas/Mode"
+          },
+          "total_comfort_count": {
+            "type": "integer",
+            "title": "Total Comfort Count"
+          },
+          "min_households": {
+            "type": "integer",
+            "title": "Min Households"
+          },
+          "suppressed_bucket_count": {
+            "type": "integer",
+            "title": "Suppressed Bucket Count",
+            "default": 0
+          },
+          "buckets": {
+            "items": {
+              "$ref": "#/components/schemas/AdminThermalBucket"
+            },
+            "type": "array",
+            "title": "Buckets"
+          },
+          "policy_note": {
+            "type": "string",
+            "title": "Policy Note"
+          },
+          "generated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Generated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "mode",
+          "total_comfort_count",
+          "min_households",
+          "buckets",
+          "policy_note",
+          "generated_at"
+        ],
+        "title": "AdminThermalInsights",
+        "description": "주거유형·준공연대별 실내 체감 더위 익명 집계 (시범/정책 참고용)."
+      },
       "BenefitLink": {
         "properties": {
           "label": {
@@ -3144,6 +3303,25 @@
             "type": "string",
             "minLength": 1,
             "title": "Refusal"
+          },
+          "optional_effects": {
+            "items": {
+              "$ref": "#/components/schemas/OptionalEffect"
+            },
+            "type": "array",
+            "title": "Optional Effects",
+            "default": []
+          },
+          "age_requirement": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Age Requirement"
           },
           "controller": {
             "anyOf": [
@@ -4055,6 +4233,47 @@
             ],
             "title": "Building Id"
           },
+          "built_year": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 2100.0,
+                "minimum": 1950.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Built Year"
+          },
+          "built_era": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "A",
+                  "B",
+                  "C",
+                  "D",
+                  "E"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Built Era"
+          },
+          "is_top_floor": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/YesNoUnknown"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "meter_reading_day": {
             "anyOf": [
               {
@@ -4239,6 +4458,45 @@
               }
             ],
             "title": "Building Id"
+          },
+          "built_year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Built Year"
+          },
+          "built_era": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "A",
+                  "B",
+                  "C",
+                  "D",
+                  "E"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Built Era"
+          },
+          "is_top_floor": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/YesNoUnknown"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "meter_reading_day": {
             "anyOf": [
@@ -4427,6 +4685,47 @@
               }
             ],
             "title": "Building Id"
+          },
+          "built_year": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 2100.0,
+                "minimum": 1950.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Built Year"
+          },
+          "built_era": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "A",
+                  "B",
+                  "C",
+                  "D",
+                  "E"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Built Era"
+          },
+          "is_top_floor": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/YesNoUnknown"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "meter_reading_day": {
             "anyOf": [
@@ -4780,6 +5079,26 @@
               }
             ],
             "title": "Peak Period"
+          },
+          "measure_suggested": {
+            "type": "boolean",
+            "title": "Measure Suggested",
+            "default": false
+          },
+          "year_source": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "building",
+                  "entered"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year Source"
           }
         },
         "type": "object",
@@ -4925,6 +5244,22 @@
           "demo_scenarios_enabled": {
             "type": "boolean",
             "title": "Demo Scenarios Enabled"
+          },
+          "password_reset_available": {
+            "type": "boolean",
+            "title": "Password Reset Available",
+            "default": false
+          },
+          "consent_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Consent Version"
           }
         },
         "type": "object",
@@ -5033,6 +5368,34 @@
           "living"
         ],
         "title": "NotifyPrefsOut"
+      },
+      "OptionalEffect": {
+        "properties": {
+          "item": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Item"
+          },
+          "still": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Still"
+          },
+          "lose": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Lose"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "item",
+          "still",
+          "lose"
+        ],
+        "title": "OptionalEffect",
+        "description": "선택 항목을 넣지 않았을 때 달라지는 것 (거부 시 불이익을 항목별로 밝힌다, D-066)."
       },
       "Outcome": {
         "type": "string",
@@ -5360,6 +5723,11 @@
             "type": "integer",
             "title": "Daily Cap"
           },
+          "quiet_enabled": {
+            "type": "boolean",
+            "title": "Quiet Enabled",
+            "default": true
+          },
           "quiet_start": {
             "type": "string",
             "title": "Quiet Start"
@@ -5495,6 +5863,14 @@
           "is_default": {
             "type": "boolean",
             "title": "Is Default"
+          },
+          "default_start": {
+            "type": "string",
+            "title": "Default Start"
+          },
+          "default_end": {
+            "type": "string",
+            "title": "Default End"
           }
         },
         "type": "object",
@@ -5502,7 +5878,9 @@
           "enabled",
           "start",
           "end",
-          "is_default"
+          "is_default",
+          "default_start",
+          "default_end"
         ],
         "title": "QuietPrefsOut"
       },
@@ -5919,6 +6297,11 @@
             "type": "string",
             "maxLength": 254,
             "title": "Email"
+          },
+          "age_over_14": {
+            "type": "boolean",
+            "title": "Age Over 14",
+            "default": false
           }
         },
         "type": "object",
@@ -6473,6 +6856,11 @@
           "matching": {
             "type": "integer",
             "title": "Matching"
+          },
+          "days": {
+            "type": "integer",
+            "title": "Days",
+            "default": 0
           }
         },
         "type": "object",

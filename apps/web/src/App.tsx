@@ -21,7 +21,7 @@ import { HourlyPage } from './pages/HourlyPage';
 import { WeatherDefs } from './onjip/WeatherIcon';
 import { WeatherFx } from './onjip/WeatherFx';
 import { isWarmFamily, setTheme, useTheme } from './onjip/theme';
-import { hasConsent } from './onjip/store';
+import { hasConsent, readLocal } from './onjip/store';
 import { ReportPage } from './pages/ReportPage';
 import { InfoPage } from './pages/InfoPage';
 import { ModePage } from './pages/ModePage';
@@ -44,7 +44,9 @@ export function App() {
 
   const admin = location.pathname.startsWith('/admin');
   // 개인정보 동의 전에는 시작 화면 밖의 어떤 화면도 열지 않는다(주소를 직접 입력하거나 세션이 이미 있어도 동의부터 거친다).
-  const needsConsent = !admin && !location.pathname.startsWith('/start') && !hasConsent();
+  // D-072: 동의서 version 이 바뀌었으면(이 기기에 남은 동의가 옛 version) 시작 화면에서 서버 기록과 맞춰 보고 다시 받는다.
+  const staleConsent = !!meta?.consent_version && readLocal().consentVersion !== meta.consent_version;
+  const needsConsent = !admin && !location.pathname.startsWith('/start') && (!hasConsent() || staleConsent);
   const body = error ? <main id="main" tabIndex={-1} className="v3-page">
       <DataStatus title={ko.common.serverError} text={error}><Button variant="secondary" onClick={() => void loadMeta()}>{ko.common.retry}</Button></DataStatus>
     </main>

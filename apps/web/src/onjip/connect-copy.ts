@@ -1,5 +1,6 @@
 // 서버 연결(D-050~D-060)로 새로 생긴 화면의 문구. 기존 문구(onjip/copy.ts)와 섞이지 않게 따로 둔다.
 // 숫자·기준값은 문구에 적지 않고 서버 응답으로 채운다.
+import { quietRange } from '../copy/ko';
 export const oc = {
   account: {
     signupTitle: '시온 계정 만들기',
@@ -14,12 +15,13 @@ export const oc = {
     email: '이메일',
     emailHint: '비밀번호를 다시 정할 때 안내를 보내는 데만 써요.',
     age14: '만 14세 이상입니다 (필수)',
-    age14Hint: '만 14세 미만은 가입할 수 없어요. 확인은 이 화면에서만 하고, 서버에는 아직 기록되지 않아요(서버 연동 필요).',
+    age14Hint: '만 14세 미만은 가입할 수 없어요. 만 14세 미만이라면 보호자가 가입해 주세요.',
     signup: '계정 만들기',
     needTitle: '계정을 만들려면', needId: '아이디 4자 이상 (영문 소문자·숫자·밑줄)', needPassword: '비밀번호 8자 이상', needEmail: '이메일 (@ 포함)', needAge14: '만 14세 이상 확인',
     login: '로그인',
     busy: '확인하고 있어요',
     forgot: '비밀번호를 잊었어요',
+    resetUnavailable: '비밀번호 재설정 메일은 아직 준비 중이에요. 지금은 이 화면에서 비밀번호를 다시 정할 수 없어요.',
     notCollected: '이름·전화번호는 받지 않아요.',
   },
   reset: {
@@ -46,6 +48,7 @@ export const oc = {
     purposes: '쓰는 목적',
     retention: '보관 기간',
     refusal: '동의하지 않으면',
+    effects: '선택 항목을 넣지 않으면', effectStill: '그래도 받는 것', effectLose: '받지 못하는 것', age: '가입할 수 있는 나이',
     controller: '처리 책임자',
     officer: '개인정보 보호책임자',
     saveFailed: '동의를 저장하지 못했어요. 다시 시도해 주세요.',
@@ -62,10 +65,17 @@ export const oc = {
     safetyText: '집 안이 위험한 온도일 때의 알림은 안전을 위해 항상 보내요.',
     recommendation: '지금 할 일',
     recommendationText: '창문 열기·닫기, 냉방처럼 할 일이 바뀔 때',
-    quiet: '밤에는 쉬기',
-    quietText: (start: string, end: string) => `${start} ~ 다음 날 ${end}에는 알림을 보내지 않아요.`,
-    quietStart: '쉬기 시작',
-    quietEnd: '쉬기 끝',
+    // D-078: 마이 화면과 같은 이름. 시각은 고른 뒤 '저장'을 눌러야 바뀐다.
+    quiet: '방해 금지 시간',
+    quietText: (start: string, end: string) => `${quietRange(start, end)}는 알림을 보내지 않아요.`,
+    quietStart: '시작',
+    quietEnd: '끝',
+    quietDefault: (start: string, end: string) => `기본은 ${quietRange(start, end)}예요.`,
+    quietSafety: '집 안이 위험할 만큼 더울 때의 위험 안내는 이 시간에도 보내요.',
+    quietSave: '시간 저장',
+    quietReset: '기본 시간으로',
+    quietSame: '시작과 끝을 다르게 골라 주세요. 알림을 계속 받으려면 방해 금지 시간을 꺼 주세요.',
+    quietSaved: (start: string, end: string) => `방해 금지 시간을 ${quietRange(start, end)}로 바꿨어요.`,
     vent: '창문 열기를 권하는 집 안 온도',
     ventText: (recommended: string) => `추천은 ${recommended}예요. 더위를 많이 타면 낮추고, 덜 타면 높여 보세요.`,
     ventRange: (min: string, max: string) => `${min} ~ ${max} 사이에서 고를 수 있어요. 냉방 권고와 위험 안내의 기준은 바뀌지 않아요.`,
@@ -115,14 +125,15 @@ export const oc = {
   thermal: {
     relativeTitle: '오늘 안에서 보면',
     relative: { low: '덜 더운 때', mid: '중간', high: '가장 더운 때' } as const,
-    modelNote: '집 안 온도를 재지 않고 시뮬레이션으로 추정한 값이에요.',
+    modelNote: '집 안 온도를 재지 않고 시뮬레이션으로 추정한 값이에요. 위험 신호가 아니에요.',
+    estimateTag: '추정',
     sampleNote: '시연용 예시예요. 2026년 8월 폭염 때의 날씨로 계산했어요.',
     reasons: {
       OUT_OF_SEASON: '여름철(6~9월)에만 보여 드려요.',
       INSUFFICIENT_HISTORY: '날씨 기록이 사흘 치 쌓이면 보여 드려요.',
       UNSUPPORTED_BUILDING: '이 유형의 집은 아직 계산하지 못해요.',
       UNSUPPORTED_REGION: '아직 수원에서만 계산해요.',
-      INPUT_MISSING: '건물·층·창 방향을 알려 주시면 보여 드려요.',
+      INPUT_MISSING: '층·창 방향과 함께, 건물을 연결하거나 준공연도·최상층 여부를 알려 주시면 보여 드려요.',
     } as Record<string, string>,
   },
   building: {

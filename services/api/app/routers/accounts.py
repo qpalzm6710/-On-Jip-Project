@@ -1,7 +1,8 @@
 """회원가입·로그인·동의 기록 (D-050).
 
 순서: 가입(또는 로그인) → 개인정보 동의 → 알림 선택 → 주거 정보(가구 등록).
-받는 것은 아이디와 비밀번호뿐이다. 이름·전화번호·이메일은 받지 않는다.
+받는 것은 아이디·비밀번호·이메일(D-059)과 "만 14세 이상" 확인(D-066)이다.
+이름·전화번호는 받지 않는다.
 """
 
 import hmac
@@ -109,6 +110,9 @@ def _sign_in(db, request, response, account):
 )
 def sign_up(body: SignUpIn, request: Request, response: Response, db: Session = DB_DEP):
     settings = request.app.state.settings
+    if not body.age_over_14:
+        # D-066: 만 14세 미만의 개인정보는 법정대리인 동의 없이 받지 않는다.
+        fail(422, "만 14세 이상만 가입할 수 있어요. 만 14세 미만이라면 보호자가 가입해 주세요.")
     login_id = accounts.normalize_login_id(body.login_id)
     if login_id is None:
         fail(422, "아이디는 영문 소문자·숫자·밑줄로 4~20자여야 해요.")
@@ -128,6 +132,7 @@ def sign_up(body: SignUpIn, request: Request, response: Response, db: Session = 
         login_id=login_id,
         password_hash=accounts.hash_password(body.password),
         email=email,
+        age_confirmed_at=request.app.state.now(),
         created_at=request.app.state.now(),
     )
     db.add(account)
@@ -254,9 +259,9 @@ def request_password_reset(
     db.commit()
     mailer(
         to=account.email,
-        subject="[온집] 비밀번호 재설정 안내",
+        subject="[시온] 비밀번호 재설정 안내",
         body=(
-            "온집 비밀번호 재설정을 요청하셨어요.\n"
+            "시온 비밀번호 재설정을 요청하셨어요.\n"
             "아래 코드를 재설정 화면에 입력해 주세요. "
             f"{accounts.RESET_TTL_MIN}분 동안만 쓸 수 있어요.\n\n"
             f"{token}\n\n"

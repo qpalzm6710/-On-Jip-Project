@@ -54,3 +54,21 @@ def test_log_installation_is_idempotent():
     factory = logging.getLogRecordFactory()
     install_log_redaction(settings)
     assert logging.getLogRecordFactory() is factory
+
+
+def test_uvicorn_access_log_keeps_its_arguments_but_redacts_them():
+    # uvicorn 의 접속 기록 형식기는 인자 5개를 꺼내 쓴다. 비우면 요청마다 로그 오류가 난다.
+    from uvicorn.logging import AccessFormatter
+
+    settings = SimpleNamespace(
+        kma_service_key=None, airkorea_service_key=None, ggclimate_api_key=None
+    )
+    install_log_redaction(settings)
+    secret = "abcDEF1234567890secret"
+    record = logging.getLogger("uvicorn.access").makeRecord(
+        "uvicorn.access", logging.INFO, __file__, 1, '%s - "%s %s HTTP/%s" %d',
+        ("127.0.0.1:1", "GET", f"/x?serviceKey={secret}", "1.1", 200), None,
+    )
+    text = AccessFormatter(use_colors=False).format(record)
+    assert '"GET /x?serviceKey=[REDACTED] HTTP/1.1" 200' in text
+    assert secret not in text

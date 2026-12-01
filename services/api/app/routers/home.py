@@ -3,7 +3,7 @@ from types import SimpleNamespace
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, Request
-from sqlalchemy import exists, or_, select
+from sqlalchemy import exists, func, or_, select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
@@ -34,9 +34,10 @@ from app.domain.api import (
     RegionContextOut,
     ThermalPeriodOut,
 )
-from app.domain.enums import Mode, Quality, RecommendationStatus
+from app.domain.enums import Mode, Quality, RecommendationStatus, Stickiness
 from app.domain.env import IndoorReading
 from app.domain.recommendation import ComfortContext
+from app.notify import kst_day_start
 from app.routers.deps import current_household, get_db, utc
 from app.routers.guide import benefit_out
 from app.routers.households import household_out
@@ -124,10 +125,24 @@ def comfort_context(db, household, rules, now):
         .order_by(ComfortFeedback.created_at.desc(), ComfortFeedback.id.desc())
         .limit(1)
     )
+    # D-065: 오늘(한국 날짜) '끈적해요'를 남겼는가.
+    sticky_today = bool(
+        db.scalar(
+            select(func.count())
+            .select_from(IndoorObservation)
+            .where(
+                IndoorObservation.household_id == household.id,
+                IndoorObservation.mode == household.mode,
+                IndoorObservation.stickiness == Stickiness.STICKY,
+                IndoorObservation.entered_at >= kst_day_start(now),
+            )
+        )
+    )
     return ComfortContext(
         feeling=row.feeling if row else None,
         has_cooling=household.has_cooling,
         heating_type=household.heating_type,
+        sticky_today=sticky_today,
     )
 
 
@@ -179,12 +194,32 @@ def comfort_band_out(snapshot, rules, chosen_c=None):
     )
 
 
-def indoor_thermal_out(thermal, recommendation, rules):
+def measure_suggested(state, resolved, now) -> bool:
+    """D-063: 추정으로는 집 안이 더울 수 있는데 직접 잰 온도가 없는가.
+
+    추정값으로 냉방·위험을 판단하지 않는다(D-051). 대신 '한 번 재 달라'는 신호로만 쓴다.
+    시연 예시(sample)이면서 판단에 쓰지 않는 장면에서는 켜지 않는다.
+    """
+    thermal = resolved.thermal
+    if thermal is None or thermal.estimate is None or not thermal.for_advice:
+        return False
+    rules = state.rules
+    indoor = resolved.indoor
+    if indoor is not None and builder.indoor_quality(indoor, rules, now) == Quality.VALID:
+        return False
+    return thermal.estimate.value_c >= rules.cooling_required_indoor_c
+
+
+def indoor_thermal_out(
+    thermal, recommendation, rules, *, measure_suggested: bool = False, year_source=None
+):
     """D-051: 추정 실내 열환경 수준. 추정 온도 숫자는 내보내지 않는다."""
     if thermal is None:
         return None
     estimate = thermal.estimate
     return IndoorThermalOut(
+        measure_suggested=measure_suggested,
+        year_source=year_source if estimate is not None and not thermal.sample else None,
         valid=estimate is not None,
         model_version=indoor_estimate.MODEL_VERSION,
         scenario=rules.indoor_estimate.scenario,
@@ -255,6 +290,8 @@ def get_meta(request: Request):
         rule_version=state.rules.rule_version,
         region_context_status=state.region_provider.status(),
         demo_scenarios_enabled=state.settings.app_mode == Mode.DEMO,
+        password_reset_available=getattr(state, "mailer", None) is not None,
+        consent_version=state.consent_document.version,
     )
 
 
@@ -545,7 +582,13 @@ async def get_home(request: Request, household: Household = HOUSEHOLD_DEP, db: S
         ),
         indoor=indoor_out,
         comfort_band=comfort_band_out(snapshot, state.rules, household.vent_start_c),
-        indoor_thermal=indoor_thermal_out(resolved.thermal, recommendation, state.rules),
+        indoor_thermal=indoor_thermal_out(
+            resolved.thermal,
+            recommendation,
+            state.rules,
+            measure_suggested=measure_suggested(state, resolved, now),
+            year_source=indoor_estimate.year_source(household, state.building_index),
+        ),
         region_context=RegionContextOut(
             status=region_status,
             display_text="지역 열환경 자료 준비 중" if not context else "우리 동네 더위 강도",
