@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { clearLocal } from './onjip/store';
 import { describe, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
 import { App } from './App';
@@ -195,31 +196,29 @@ describe('내 기록', () => {
 });
 
 describe('세션과 설정', () => {
-  it('home AUTH_REQUIRED면 시작 화면(참여 코드 시트)으로 이동한다', async () => {
+  it('home AUTH_REQUIRED면 시작 화면(소개)으로 이동한다', async () => {
+    clearLocal(); // 처음 쓰는 기기: 저장된 동의가 없어야 소개부터 보인다
     vi.stubGlobal('fetch', vi.fn((path: string) => Promise.resolve(path.endsWith('/meta') ? response(mockMeta) : response({ error: { code: 'AUTH_REQUIRED', message: '세션 만료' } }, 401))));
     render(<MemoryRouter initialEntries={['/home']}><App/></MemoryRouter>);
-    // [참여 코드 로그인] 만료 문구 대신 이 화면으로 돌아오고, 같은 코드로 다시 들어가면 기록이 이어진다
-    expect(await screen.findByRole('heading', { name: '참여 코드를 입력해 주세요' })).toBeInTheDocument();
+    expect(await screen.findByText('밖의 날씨를 넘어, 우리 집의 온도를 생각하다.')).toBeInTheDocument();
   });
   it('관리자 AUTH_REQUIRED면 비밀번호 화면을 보여 준다', async () => {
     vi.stubGlobal('fetch', vi.fn((path: string) => Promise.resolve(path.endsWith('/meta') ? response(mockMeta) : response({ error: { code: 'AUTH_REQUIRED', message: '인증 필요' } }, 401))));
     render(<MemoryRouter initialEntries={['/admin']}><App/></MemoryRouter>);
     expect(await screen.findByLabelText('비밀번호')).toBeInTheDocument();
   });
-  it('기존 가구를 불러와 5단계를 거쳐 PATCH로 저장한다 (5단계: 전기요금 따로 내는지)', async () => {
+  it('우리 집에서 항목 하나만 고쳐 PATCH로 저장한다 (전기요금 따로 내는지)', async () => {
     const home = makeMockHome('ventilate_ok');
     const fetcher = vi.fn((path: string, init?: RequestInit) => Promise.resolve(path.endsWith('/meta') ? response({ ...mockMeta, mode: 'live' }) : path.endsWith('/home') ? response(home) : response(init && home.household)));
     vi.stubGlobal('fetch', fetcher);
-    render(<MemoryRouter initialEntries={['/setup?edit=1']}><App/></MemoryRouter>);
-    expect(await screen.findByLabelText(/^잘 모르겠어요/)).toBeChecked();
-    for (let i = 0; i < 4; i++) fireEvent.click(screen.getByRole('button', { name: '다음' }));
-    expect(screen.getByRole('heading', { name: ko.setup.electricity.title })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: '저장하고 안내 보기' })).toBeDisabled();
+    render(<MemoryRouter initialEntries={['/setup?edit=1&k=electricity']}><App/></MemoryRouter>);
+    expect(await screen.findByRole('heading', { name: ko.setup.electricity.title })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: '저장' })).toBeDisabled();
     fireEvent.click(screen.getByLabelText(ko.options.pays_electricity_separately.yes));
-    fireEvent.click(screen.getByRole('button', { name: '저장하고 안내 보기' }));
+    fireEvent.click(screen.getByRole('button', { name: '저장' }));
     await waitFor(() => expect(fetcher.mock.calls.some(([, init]) => init?.method === 'PATCH')).toBe(true));
     const call = fetcher.mock.calls.find(([, init]) => init?.method === 'PATCH')!;
-    expect(JSON.parse(call[1]!.body as string)).toEqual({ dong_code: null, has_cooling: 'unknown', heating_type: 'unknown', housing_type: 'unknown', pays_electricity_separately: 'yes' });
+    expect(JSON.parse(call[1]!.body as string)).toEqual({ pays_electricity_separately: 'yes' });
   });
 });
 
@@ -309,38 +308,27 @@ describe('안심·절약 기록 리포트', () => {
     expect(durationText(0)).toBe('0분');
   });
 
-  it('요금 환산 근거가 없으면 금액 대신 기준 확인 중을 보여 준다', () => {
-    render(<ReportCard report={base}/>);
-    expect(screen.getByText('요금 환산 기준 확인 중')).toBeInTheDocument();
+  it('우리 집 값을 입력하지 않았으면 금액 대신 입력을 권한다(평균 가구 기준으로 계산하지 않는다)', () => {
+    const edit = vi.fn();
+    render(<ReportCard report={{ ...base, saved_won: 12345, tariff_basis: 'assumed' }} onEditTariff={edit}/>); // 서버가 평균 기준 금액을 줘도 보이지 않는다
     expect(screen.queryByText(/원 아낀/)).not.toBeInTheDocument();
-    expect(screen.getByText('3시간')).toBeInTheDocument();  // 시간은 그대로 보여 준다
+    expect(screen.getByText(ko.history.report.savedWonNeedsInput)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: ko.history.report.editTariff }));
+    expect(edit).toHaveBeenCalledTimes(1);
+    expect(screen.getByText('3시간')).toBeInTheDocument(); // 시간은 그대로 보여 준다
     expect(screen.getByText('환기 3번 실천')).toBeInTheDocument();
   });
 
-  it('근거가 확정되면 금액을 보여 준다', () => {
-    render(<ReportCard report={{ ...base, saved_won: 12345, tariff_confirmed: true }}/>);
-    expect(screen.getByText('약 12,345원 아낀 것으로 보여요')).toBeInTheDocument();
-  });
-
-  it('[D-030] 금액의 근거를 밝히고, 가정값이면 우리 집 값으로 계산하기를 권한다', () => {
-    const edit = vi.fn();
-    const money = { ...base, saved_won: 12345, tariff_confirmed: true };
-    const { rerender } = render(<ReportCard report={{ ...money, tariff_basis: 'assumed' }} onEditTariff={edit}/>);
-    expect(screen.getByText(ko.history.report.assumption)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: ko.history.report.editTariff }));
-    expect(edit).toHaveBeenCalledTimes(1);
-    rerender(<ReportCard report={{ ...money, tariff_basis: 'partial' }} onEditTariff={edit}/>);
-    expect(screen.getByText(ko.history.report.basisPartial)).toBeInTheDocument();
+  it('일부만 입력했을 때(partial)도 평균 가구 기준이 섞이므로 금액을 보여 주지 않는다', () => {
+    render(<ReportCard report={{ ...base, saved_won: 12345, tariff_basis: 'partial' }} onEditTariff={() => {}}/>);
+    expect(screen.queryByText(/원 아낀/)).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: ko.history.report.editTariff })).toBeInTheDocument();
-    rerender(<ReportCard report={{ ...money, tariff_basis: 'household' }} onEditTariff={edit}/>);
-    expect(screen.getByText(ko.history.report.basisHousehold)).toBeInTheDocument();
-    expect(screen.queryByText(ko.history.report.assumption)).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: ko.history.report.editTariff })).not.toBeInTheDocument();
   });
 
-  it('[D-030] 금액이 없으면 근거 문구도 계산하기 버튼도 보이지 않는다', () => {
-    render(<ReportCard report={base} onEditTariff={() => {}}/>);
-    expect(screen.queryByText(ko.history.report.assumption)).not.toBeInTheDocument();
+  it('우리 집 값으로 계산됐으면(household) 금액과 근거를 보여 주고 계산하기 버튼은 없다', () => {
+    render(<ReportCard report={{ ...base, saved_won: 12345, tariff_basis: 'household', tariff_confirmed: true }} onEditTariff={() => {}}/>);
+    expect(screen.getByText(ko.history.report.savedWon(12345))).toBeInTheDocument(); // '덜 든 것으로 어림돼요'처럼 단정하지 않는 표현
+    expect(screen.getByText(ko.history.report.basisHousehold)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: ko.history.report.editTariff })).not.toBeInTheDocument();
   });
 

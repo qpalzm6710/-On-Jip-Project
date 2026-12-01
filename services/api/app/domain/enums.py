@@ -107,6 +107,10 @@ class ReasonCode(StrEnum):
     )
     # D-036: 집 안 습도를 몰라 이슬점 비교를 할 수 없어 창문 환기 판단을 보류함
     INDOOR_HUMIDITY_UNKNOWN = "INDOOR_HUMIDITY_UNKNOWN"
+    # D-051: 직접 입력한 집 안 온도가 없어 예측식의 추정값으로 판단했다 (환기·열기 차단만)
+    INDOOR_ESTIMATED = "INDOOR_ESTIMATED"
+    # D-065: 바깥 이슬점이 '환기 좋음' 기준과 상한 사이다. 환기는 권하되 꿉꿉할 수 있다고 알린다.
+    OUTDOOR_MUGGY = "OUTDOOR_MUGGY"
     HEAT_INGRESS = "HEAT_INGRESS"  # [2단계] 바깥이 더 더워 열기가 들어옴
     COOLING_REQUIRED = "COOLING_REQUIRED"  # [3단계] 환기 불가 + 주의 임계선 도달
     HEAT_RISK_GUARDRAIL = "HEAT_RISK_GUARDRAIL"  # [4단계] 위험 임계선 도달
@@ -236,6 +240,8 @@ class DemoScenario(StrEnum):
     NIGHT_VENT_LATER = "night_vent_later"  # 곧 시원해지는 밤
     HUMID_DAY = "humid_day"  # 눅눅한 날 (제습)
     WINTER_CONDENSATION = "winter_condensation"  # 겨울 결로
+    # D-055: 집 안 온도를 입력하지 않은 가구에 추정 실내온도로 환기를 권하는 장면
+    ESTIMATE_NIGHT = "estimate_night"
 
 
 class LivingCardKind(StrEnum):

@@ -90,7 +90,8 @@ def test_scenario_list_covers_every_enum_value_with_text(harness):  # noqa: F811
     assert client.post("/api/v1/households", json={"dong_code": "4111574000"}).status_code == 201
     items = client.get("/api/v1/demo/scenarios").json()["items"]
     assert [i["id"] for i in items] == [s.value for s in DemoScenario]
-    assert len(items) == len(list_scenarios()) == 15  # D-046: shelter_needed 제외
+    # D-046: shelter_needed 제외, D-055: estimate_night 추가
+    assert len(items) == len(list_scenarios()) == 16
     assert all(i["label"] and i["description"] for i in items)
     assert sum(i["label"].startswith("생활: ") for i in items) == 6
 

@@ -315,7 +315,7 @@ def test_demo_keeps_codeless_start_and_codes_are_per_mode(harness):
     assert enter(make("live")[0], demo_code).status_code == 401
 
 
-def test_pending_code_expires(harness):
+def test_pending_code_expires(harness, monkeypatch):
     make, now, password = harness
     staff, _ = make()
     admin(staff, password)
@@ -323,11 +323,12 @@ def test_pending_code_expires(harness):
     phone, _ = make()
     enter(phone, code)
     now[0] += timedelta(hours=2)  # CODE_PENDING_TTL_S default 1 hour
-    # the signed cookie's own timestamp is real time; expire it through the server setting
-    phone.app.state.settings.code_pending_ttl_s = 1
-    import time
+    # 서명 쿠키의 시각은 itsdangerous 가 실제 시계로 잰다. 실제로 기다리면 부하에 따라 흔들리므로
+    # 서명 검증 쪽 시계만 2시간 뒤로 옮겨 만료시킨다(서버 설정 1시간은 그대로).
+    from itsdangerous.timed import TimestampSigner
 
-    time.sleep(2)
+    real = TimestampSigner.get_timestamp
+    monkeypatch.setattr(TimestampSigner, "get_timestamp", lambda self: real(self) + 7200)
     assert phone.post("/api/v1/households", json={}).status_code == 401
     assert enter(phone, code).status_code == 204  # the code itself still works
     assert phone.post("/api/v1/households", json={}).status_code == 201

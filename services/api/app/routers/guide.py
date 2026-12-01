@@ -3,13 +3,14 @@
 둘 다 포인트·쿠폰 없이 '앱을 계속 쓸 이유'가 되는 무료 정보 기능이다 (D-035).
 """
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Query, Request
 
 from app import benefits, sunlight
 from app.db.models import Household
 from app.domain.api import (
     BenefitOut,
     BenefitsOut,
+    BuildingDongsOut,
     BuildingLookupIn,
     BuildingLookupOut,
     BuildingOut,
@@ -96,6 +97,30 @@ def lookup_buildings(
     """지금 위치로 우리 건물 후보를 찾는다. 위치는 저장하지도 기록하지도 않는다(POST 본문)."""
     index = _index_or_404(request.app.state, household)
     found = index.candidates(body.lon, body.lat, LOOKUP_RADIUS_M, LOOKUP_LIMIT)
+    return BuildingLookupOut(pilot_area="수원시 장안구", items=[building_out(b) for b in found])
+
+
+@router.get("/buildings/dongs", response_model=BuildingDongsOut, responses={**AUTH, 404: {}})
+def list_building_dongs(request: Request, household: Household = HOUSEHOLD_DEP):
+    """D-060: 건물 자료가 있는 동 목록. 위치 없이 건물을 찾을 때 먼저 동을 고른다."""
+    index = _index_or_404(request.app.state, household)
+    return BuildingDongsOut(pilot_area="수원시 장안구", dongs=index.dongs())
+
+
+@router.get(
+    "/buildings/search",
+    response_model=BuildingLookupOut,
+    responses={**AUTH, 404: {"model": ErrorResponse}},
+)
+def search_buildings(
+    request: Request,
+    dong: str = Query(min_length=1, max_length=20),
+    q: str = Query(min_length=2, max_length=40),
+    household: Household = HOUSEHOLD_DEP,
+):
+    """D-060: 위치를 쓰지 않고 동과 건물 이름으로 우리 건물 후보를 찾는다."""
+    index = _index_or_404(request.app.state, household)
+    found = index.search(dong, q, LOOKUP_LIMIT)
     return BuildingLookupOut(pilot_area="수원시 장안구", items=[building_out(b) for b in found])
 
 

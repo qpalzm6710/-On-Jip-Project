@@ -1,28 +1,30 @@
-/* Figma 변수 컬렉션 "Onjip Theme v3" (파일 1jrbYkrOg4Z1P3DMhCrum2). 이름은 Figma 이름의 '/'를 '-'로 바꾼 것.
-   v2 "Onjip Tokens"는 담당자 화면까지 v3로 옮겨 더 쓰지 않으므로 지웠다(docs/design/progress.md). */
+/* 시온 UX 재설계 테마: 연한 아이보리 바탕 + 세이지 초록 + 노랑 포인트 + 주의(주황).
+   변수 이름(--v3-*)은 기존 컴포넌트가 그대로 쓰므로 유지하고 값만 새 팔레트로 바꿨다. */
 :root {
-  --v3-brand-sky-top: #4a78bc;
-  --v3-brand-sky-bottom: #0d1a4a;
-  --v3-brand-navy: #13235e;
-  --v3-bg-surface: #ffffff;
-  --v3-bg-muted: #f4f5f7;
-  --v3-bg-frost: #141a33;
-  --v3-text-strong: #1c1c1e;
-  --v3-text-body: #3c3f45;
-  --v3-text-sub: #646973;
+  --v3-brand-sky-top: #a9bf92;
+  --v3-brand-sky-bottom: #4a6538;
+  --v3-brand-navy: #4a6538;
+  --v3-bg-surface: #f9f9ef;
+  --v3-bg-muted: #eef2e2;
+  --v3-bg-frost: #2a3822;
+  --v3-text-strong: #26301f;
+  --v3-text-body: #3b4733;
+  --v3-text-sub: #66705c;
   --v3-text-on-dark: #ffffff;
-  --v3-line-default: #e6e8ec;
-  --v3-line-strong: #d3d6dc;
-  --v3-action-primary: #1c1c1e;
-  --v3-accent-dot: #e5484d;
-  --v3-thermal-cool: #5b8def;
-  --v3-thermal-warm: #f08a4b;
-  --v3-status-caution: #b45309;
-  --v3-status-caution-soft: #fef3e2;
-  --v3-status-missing-soft: #f1f2f4;
+  --v3-line-default: #e6e9d6;
+  --v3-line-strong: #cdd6bb;
+  --v3-action-primary: #4a6538;
+  --v3-accent-dot: #fad77b;
+  --v3-thermal-cool: #8fae7a;
+  --v3-thermal-warm: #c4551b;
+  --v3-status-caution: #a8470a;
+  --v3-status-caution-soft: #fdeedd;
+  --v3-status-missing-soft: #f1f2e4;
+  --v3-green-soft: #dde8d0;
+  --v3-green-line: #c4d5ae;
 
   --v3-radius-sm: 12px;
-  --v3-radius-md: 16px;
+  --v3-radius-md: 18px;
   --v3-radius-lg: 24px;
   --v3-radius-xl: 28px;
   --v3-radius-full: 999px;

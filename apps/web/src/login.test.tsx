@@ -1,4 +1,5 @@
 // 참여 코드 로그인(디자인 v1): 입력 규칙, 오류·잠금 문구, 흐름, 접근성, 담당자 발급
+import { clearLocal } from './onjip/store';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
@@ -98,11 +99,12 @@ describe('코드 분실·시연 링크', () => {
     expect(screen.queryByRole('link', { name: ko.login.demo })).not.toBeInTheDocument();
     expect(screen.getByText(ko.login.foot)).toBeInTheDocument();
   });
-  it('live 시작 화면: 세션이 없으면 시트, 시연 링크 없음', async () => {
+  it('소개 화면(동의 전)에는 참여 코드 입력이 없다', async () => {
+    clearLocal(); // 처음 쓰는 기기: 저장된 동의가 없어야 소개부터 보인다
     vi.stubGlobal('fetch', vi.fn((path: string) => Promise.resolve(path.endsWith('/meta') ? response(live) : err(401, 'AUTH_REQUIRED'))));
     render(<MemoryRouter initialEntries={['/start']}><App/></MemoryRouter>);
-    expect(await screen.findByRole('heading', { name: ko.login.title })).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: ko.login.demo })).not.toBeInTheDocument();
+    expect(await screen.findByText('밖의 날씨를 넘어, 우리 집의 온도를 생각하다.')).toBeInTheDocument();
+    expect(screen.queryByLabelText(ko.login.inputLabel)).not.toBeInTheDocument();
   });
   it('live 우리 집에는 새로 등록하기가 없다(코드 1개 = 가구 1곳)', async () => {
     const home = makeMockHome('ventilate_ok');

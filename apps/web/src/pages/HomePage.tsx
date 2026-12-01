@@ -190,7 +190,7 @@ function IndoorPill({ v }: { v: HomeShared }) {
 }
 
 /** 고치기는 현재 값으로 채워 열고, 저장하면 새 관측으로 기록한다(기존 값을 덮어쓰지 않음). */
-function IndoorSheet({ home, disabled, refresh, onError, onClose }: { home: HomeResponse; disabled: boolean; refresh: () => Promise<void>; onError: (e: unknown) => void; onClose: () => void }) {
+export function IndoorSheet({ home, disabled, refresh, onError, onClose }: { home: HomeResponse; disabled: boolean; refresh: () => Promise<void>; onError: (e: unknown) => void; onClose: () => void }) {
   const current = indoorTemp(home);
   const currentHumidity = home.indoor?.source === 'manual' ? home.indoor.humidity_pct ?? null : null;
   const [value, setValue] = useState(current === null ? '' : String(current));

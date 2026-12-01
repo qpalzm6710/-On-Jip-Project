@@ -77,6 +77,7 @@ async def test_parses_hours_and_requests_the_documented_parameters(provider, pay
         humidity_pct=80.0,
         pty=0.0,
         wind_ms=1.2,
+        sky=1.0,  # D-051: 하늘상태 코드도 읽는다
     )
     assert (third.temp_c, third.pty) == (27.0, 1.0)
     assert [h.valid_at for h in result.hours] == sorted(h.valid_at for h in result.hours)

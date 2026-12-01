@@ -1,4 +1,5 @@
 // QA 2026-10-26 회귀 시험(docs/qa/2026-10-26-aside-final.md의 ID별)
+import { clearLocal } from './onjip/store';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
@@ -182,17 +183,22 @@ describe('X7 문구', () => {
 describe('X2 시작·새로 등록', () => {
   it('유효한 세션이 있으면 /start는 /home으로 보낸다', async () => {
     const home = makeMockHome('ventilate_ok');
-    vi.stubGlobal('fetch', vi.fn((path: string) => Promise.resolve(path.endsWith('/meta') ? response(mockMeta) : path.endsWith('/home') ? response(home) : path.endsWith('/demo/scenarios') ? response({ current: 'ventilate_ok', items: [] }) : response(home.household))));
+    // 로그인돼 있고 동의·알림 선택·가구 등록을 마친 계정(D-050). 서버 기록으로 판단한다.
+    const consent = (kind: string) => ({ kind, version: 'draft-2', agreed: true, created_at: '2026-11-20T00:00:00Z' });
+    const account = { login_id: 'hyunji_01', has_household: true, email_masked: null, consents: [consent('privacy'), consent('notify')] };
+    vi.stubGlobal('fetch', vi.fn((path: string) => Promise.resolve(path.endsWith('/meta') ? response(mockMeta) : path.endsWith('/home') ? response(home) : path.endsWith('/account') ? response(account)
+      : path.endsWith('/consent-document') ? response({ version: 'draft-2', status: 'draft', purposes: ['x'], required_items: [{ name: 'x' }], retention: 'x', refusal: 'x' })
+      : path.endsWith('/demo/scenarios') ? response({ current: 'ventilate_ok', items: [] }) : response(home.household))));
     render(<MemoryRouter initialEntries={['/start']}><App/></MemoryRouter>);
-    expect(await screen.findByRole('heading', { level: 1, name: '창문을 열어 환기해 보세요' })).toBeInTheDocument();
+    expect((await screen.findAllByText('창문을 열어 환기해 보세요')).length).toBeGreaterThan(0);
     expect(screen.queryByRole('heading', { name: ko.login.title })).not.toBeInTheDocument();
   });
   it('세션이 없으면 시작 화면, demo는 시연임을 밝힌다', async () => {
+    clearLocal(); // 처음 쓰는 기기: 저장된 동의가 없어야 소개부터 보인다
     vi.stubGlobal('fetch', vi.fn((path: string) => Promise.resolve(path.endsWith('/meta') ? response(mockMeta) : response({ error: { code: 'AUTH_REQUIRED', message: 'x' } }, 401))));
     render(<MemoryRouter initialEntries={['/start']}><App/></MemoryRouter>);
-    // [참여 코드 로그인] '시작하기' 자리에 참여 코드 시트. demo는 코드 없이 시연 보기도 있다
-    expect(await screen.findByRole('heading', { name: ko.login.title })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: ko.login.demo })).toHaveAttribute('href', '/setup');
+    expect(await screen.findByText('밖의 날씨를 넘어, 우리 집의 온도를 생각하다.')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: ko.login.demo })).not.toBeInTheDocument(); // 코드 없이 시연 보기 링크도 없다
     // [v3] 시작 화면 설명 목록을 없앴고, 맨 위 공지 알약이 시연임을 밝힌다.
     expect(screen.getByRole('complementary', { name: '시연 데이터' })).toHaveTextContent('시연 데이터 · 실제 날씨가 아니에요');
     expect(screen.queryByText('실시간 날씨와 미세먼지')).not.toBeInTheDocument();
@@ -208,8 +214,15 @@ describe('X2 시작·새로 등록', () => {
     expect(within(dialog).getByText(ko.newRegistration.text)).toBeInTheDocument();
     fireEvent.click(within(dialog).getByRole('button', { name: '새로 등록' }));
     fireEvent.click(await screen.findByLabelText(/^잘 모르겠어요/));
-    for (let i = 0; i < 4; i++) { fireEvent.click(screen.getByRole('button', { name: '다음' })); fireEvent.click(await screen.findByLabelText(/^잘 모르겠어요/)); }
-    fireEvent.click(screen.getByRole('button', { name: '저장하고 안내 보기' }));
+    fireEvent.click(screen.getByRole('button', { name: '다음' })); // 지역 → 주거 형태
+    fireEvent.click(await screen.findByLabelText(/^잘 모르겠어요/));
+    fireEvent.click(screen.getByRole('button', { name: '다음' })); // 주거 형태 → 준공연도(선택)
+    for (let n = 0; n < 3; n++) fireEvent.click(await screen.findByRole('button', { name: '건너뛰기' })); // 준공연도·층·창문(선택)
+    fireEvent.click(await screen.findByLabelText(ko.options.has_cooling.unknown)); // 냉방기기(건너뛸 수 없다. 모르면 '잘 모르겠어요')
+    fireEvent.click(screen.getByRole('button', { name: '다음' }));
+    fireEvent.click(await screen.findByLabelText(ko.options.pays_electricity_separately.unknown)); // 전기요금을 따로 내는지
+    fireEvent.click(screen.getByRole('button', { name: '다음' }));
+    fireEvent.click(await screen.findByRole('button', { name: '저장하고 다음' })); // 요약에서 저장
     await waitFor(() => expect(fetcher.mock.calls.some(([p, init]) => p === '/api/v1/households' && init?.method === 'POST')).toBe(true));
     expect(fetcher.mock.calls.some(([, init]) => init?.method === 'PATCH' || init?.method === 'DELETE')).toBe(false);
   });
@@ -447,7 +460,7 @@ describe('제도 안내', () => {
   });
 
   it('제도 안내 화면은 항목과 확인일, 전기요금 질문 안내를 보여 준다', async () => {
-    const data = { benefits_version: 'v', checked_at: '2026-11-11', lead: '온집은 지원 대상인지 판단하지 않아요.', hidden_for_unanswered: true,
+    const data = { benefits_version: 'v', checked_at: '2026-11-11', lead: '시온은 지원 대상인지 판단하지 않아요.', hidden_for_unanswered: true,
       items: [{ code: 'ENERGY_VOUCHER', title: '에너지바우처', summary: '냉·난방비에 쓸 수 있는 이용권이에요.', details: ['신청은 12월 31일까지예요.'], contact: '사는 곳 행정복지센터', links: [{ label: '안내', url: 'https://example.invalid/a' }], show_until: '2026-12-31' }] };
     vi.stubGlobal('fetch', vi.fn((path: string) => Promise.resolve(response(path.endsWith('/meta') ? live : data))));
     render(<MemoryRouter initialEntries={['/benefits']}><App/></MemoryRouter>);
@@ -455,8 +468,8 @@ describe('제도 안내', () => {
     expect(screen.getByText('신청은 12월 31일까지예요.')).toBeInTheDocument();
     expect(screen.getByText(ko.benefits.contact('사는 곳 행정복지센터'))).toBeInTheDocument();
     expect(screen.getByText(ko.benefits.checked('2026-11-11'))).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: ko.benefits.hiddenAction })).toHaveAttribute('href', '/setup?edit=1&step=5');
-    expect(screen.getByRole('link', { name: ko.nav.benefits })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: ko.benefits.hiddenAction })).toHaveAttribute('href', '/setup?edit=1&k=electricity');
+    expect(screen.getByRole('link', { name: '우리 집' })).toHaveAttribute('aria-current', 'page'); // 제도 안내는 '우리 집' 안에 있다
   });
 });
 

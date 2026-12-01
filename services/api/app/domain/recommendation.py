@@ -28,6 +28,8 @@ class ComfortContext(BaseModel):
     feeling: ComfortFeeling | None = None
     has_cooling: YesNoUnknown = YesNoUnknown.UNKNOWN
     heating_type: HeatingType = HeatingType.UNKNOWN
+    # D-065: 오늘 '끈적해요'를 남겼는가. 집 안 습도를 모른 채 환기를 볼 때 더 엄격한 기준을 쓴다.
+    sticky_today: bool = False
 
 
 class RecommendationDraft(BaseModel):

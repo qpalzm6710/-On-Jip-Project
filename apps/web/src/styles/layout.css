@@ -21,12 +21,12 @@
   --v3-nav-h: 80px;
   --v3-content-max: 480px;      /* 주민 화면 최대 폭 */
   --v3-admin-max: 1280px;
-  --v3-frost: rgb(20 26 51 / 0.55);          /* 3절 6항 */
-  --v3-frost-solid: rgb(20 26 51 / 0.85);    /* 흐림 미지원·투명도 줄이기 */
+  --v3-frost: rgb(27 42 34 / 0.55);          /* 3절 6항 */
+  --v3-frost-solid: rgb(27 42 34 / 0.85);    /* 흐림 미지원·투명도 줄이기 */
   --v3-glass: rgb(255 255 255 / 0.22);       /* 그림 위 아이콘 버튼·알약 */
   --v3-glass-start: rgb(255 255 255 / 0.14); /* 시작 화면 알약 */
   --v3-scrim: color-mix(in srgb, var(--v3-brand-sky-bottom) 45%, transparent);
-  --v3-nav-shadow: 0 -4px 20px rgb(13 20 51 / 0.08);
+  --v3-nav-shadow: 0 -4px 20px rgb(23 56 43 / 0.08);
   --v3-select-shadow: 0 6px 16px rgb(0 0 0 / 0.18);
   --v3-light: rgb(255 210 122 / 0.9);        /* 창문 불빛 */
   --motion: 180ms;              /* 카드 넘김·칩·시트·탭만 150~220ms */

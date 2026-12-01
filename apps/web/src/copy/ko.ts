@@ -9,8 +9,13 @@ export function hhmm(value: string): string {
   return `${hour < 12 ? '오전' : '오후'} ${h}${minute ? `:${String(minute).padStart(2, '0')}` : '시'}`;
 }
 
+/** 방해 금지 시간 범위를 말로: 자정을 넘으면 "다음 날"을 붙인다(D-078). "22:30","07:00" → "오후 10:30부터 다음 날 오전 7시까지". */
+export function quietRange(start: string, end: string): string {
+  return `${hhmm(start)}부터 ${start > end ? '다음 날 ' : ''}${hhmm(end)}까지`;
+}
+
 export const ko = {
-  brand: '온집',
+  brand: '시온',
   skipLink: '본문으로 바로 가기', // [Figma 외]
 
   // ModePill: "라벨 · 문구". 시연 상황을 고른 화면은 라벨 자리에 시연 상황 이름이 들어간다.
@@ -360,18 +365,16 @@ export const ko = {
     report: {
       title: (days: number) => `최근 ${days}일 우리 집 기록`,
       note: '남겨 주신 응답으로 계산한 예상값이에요.',
-      assumption: '평균적인 가구 기준으로 계산했어요. 실제 요금은 집마다 달라요.',
       // [D-030] 금액이 무엇을 기준으로 계산됐는지. 가구가 입력한 값이 있으면 그 사실을 밝힌다.
       basisHousehold: '입력하신 지난달 사용량과 에어컨 소비전력으로 계산했어요. 실제 요금과는 다를 수 있어요.',
-      basisPartial: '입력하신 값과 평균적인 가구 기준을 함께 써서 계산했어요. 실제 요금은 집마다 달라요.',
       editTariff: '우리 집 값으로 계산하기',
-      savedTitle: '창문 환기로 아낀 시간',
+      savedTitle: '환기로 냉방을 쉰 시간(어림)',
       savedCount: (n: number) => `환기 ${n}번 실천`,
-      savedWon: (won: number) => `약 ${won.toLocaleString('ko-KR')}원 아낀 것으로 보여요`,
-      savedKwh: (kwh: number) => `전기 ${kwh.toFixed(1)}kWh 절약`,
-      savedWonPending: '요금 환산 기준 확인 중',
+      savedWon: (won: number) => `약 ${won.toLocaleString('ko-KR')}원 덜 든 것으로 어림돼요`,
+      savedKwh: (kwh: number) => `전기 약 ${kwh.toFixed(1)}kWh 덜 쓴 것으로 어림돼요`,
+      savedWonNeedsInput: '우리 집 값을 입력하면 금액을 계산해 드려요',
       protectedTitle: '더위를 피한 건강 보호 시간',
-      protectedCount: (n: number) => `냉방·쉼터 안내 ${n}번 실천`,
+      protectedCount: (n: number) => `냉방 안내 ${n}번 실천`, // 쉼터 안내는 하지 않는다(D-046)
       comfortTitle: '집 안이 딱 좋았던 비율',
       comfortRate: (pct: number) => `${pct}%`,
       comfortNone: '아직 체감을 남기지 않으셨어요',
@@ -415,7 +418,7 @@ export const ko = {
     sunlight: '우리 집 창 일조', // [D-038]
   },
 
-  // [D-037] 제도 안내. 온집이 주는 혜택이 아니라 이미 있는 제도로 연결한다. 대상 여부를 판단하지 않는다.
+  // [D-037] 제도 안내. 시온이 주는 혜택이 아니라 이미 있는 제도로 연결한다. 대상 여부를 판단하지 않는다.
   benefits: {
     title: '제도 안내',
     pageLead: '경기도민이 이미 받을 수 있는 제도예요',
@@ -424,7 +427,7 @@ export const ko = {
     contact: (c: string) => `물어볼 곳: ${c}`,
     hiddenHint: '전기요금을 따로 내는지 알려 주시면 전기요금 관련 제도도 함께 보여 드려요.',
     hiddenAction: '답하러 가기',
-    notOurs: '온집은 포인트나 쿠폰을 드리지 않아요. 대신 받을 수 있는 제도를 찾아 드려요.',
+    notOurs: '시온은 포인트나 쿠폰을 드리지 않아요. 대신 받을 수 있는 제도를 찾아 드려요.',
   },
 
   // [D-038] 우리 집 창 일조 (수원 장안구 시범). 맑은 날 건물 그림자만 본 값이다.
@@ -476,7 +479,8 @@ export const ko = {
   // [D-031] 알림(Web Push). 하루 횟수·밤 시간은 서버 설정값을 받아 채운다.
   push: {
     sheetTitle: '알림',
-    lead: (cap: number, quietStart: string, quietEnd: string) => `할 일이 바뀔 때와 빨래·열대야처럼 날씨로 미리 알 수 있는 날에 알려 드려요. 하루에 많아야 ${cap}번이고, ${hhmm(quietStart)}부터 ${hhmm(quietEnd)}까지는 보내지 않아요.`,
+    // D-078: 가구가 정한 방해 금지 시간(꺼 두었으면 그 문장을 뺀다).
+    lead: (cap: number, quietStart: string, quietEnd: string, quietOn = true) => `할 일이 바뀔 때 알려 드려요. 하루에 많아야 ${cap}번이에요.${quietOn ? ` ${quietRange(quietStart, quietEnd)}는 보내지 않아요.` : ''}`,
     safety: '집 안이 위험할 만큼 더울 때는 밤에도 알려 드려요.',
     // AGENTS.md 7: 특보를 받은 것처럼 안내하지 않는다.
     notAlert: '기상청 폭염·한파 특보를 전하는 알림은 아니에요.',
@@ -486,7 +490,7 @@ export const ko = {
     hint: {
       unavailable: '준비되면 이 화면에서 켤 수 있어요.',
       unsupported: '휴대전화의 Chrome이나 삼성 인터넷, 아이폰은 Safari에서 열어 주세요.',
-      needsInstall: 'Safari 아래쪽 공유 버튼에서 "홈 화면에 추가"를 누른 뒤, 홈 화면에 생긴 온집을 열고 이 화면에서 알림을 켜 주세요.',
+      needsInstall: 'Safari 아래쪽 공유 버튼에서 "홈 화면에 추가"를 누른 뒤, 홈 화면에 생긴 시온을 열고 이 화면에서 알림을 켜 주세요.',
       denied: '브라우저 설정에서 이 사이트의 알림을 허용한 뒤 다시 열어 주세요.',
     },
     enable: '알림 켜기',
@@ -503,7 +507,7 @@ export const ko = {
   // [D-030] 전기요금 계산 기준 입력 시트
   tariff: {
     sheetTitle: '전기요금 계산 기준',
-    sheetLead: '아는 것만 적어 주세요. 비워 두면 평균적인 가구 기준으로 계산해요.',
+    sheetLead: '지난달 전기 사용량과 에어컨 소비전력을 적으면 우리 집 값으로 계산해요. 둘 다 적기 전에는 금액을 보여 드리지 않아요.',
     usageLabel: '지난달 전기 사용량(kWh)',
     usageHint: '전기요금 고지서의 "사용량"에 적혀 있어요. 요금(원)이 아니에요.',
     powerLabel: '에어컨 소비전력(W)',

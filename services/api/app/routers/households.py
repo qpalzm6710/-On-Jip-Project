@@ -12,7 +12,16 @@ from app.domain.api import (
     RegionSearchResponse,
 )
 from app.domain.enums import Mode
-from app.routers.deps import PENDING_CODE_COOKIE, current_household, fail, get_db, open_session, utc
+from app.routers.deps import (
+    PENDING_CODE_COOKIE,
+    account_from_cookie,
+    current_household,
+    fail,
+    get_db,
+    latest_consents,
+    open_session,
+    utc,
+)
 from app.routers.participation import pending_code
 
 DB_DEP = Depends(get_db)
@@ -45,6 +54,13 @@ def household_out(household, request):
         floor=household.floor,
         window_direction=household.window_direction,
         building_id=household.building_id,
+        built_year=household.built_year,
+        built_era=household.built_era,
+        is_top_floor=household.is_top_floor,
+        meter_reading_day=household.meter_reading_day,
+        bill_discount_won=household.bill_discount_won,
+        last_bill_won=household.last_bill_won,
+        monthly_budget_won=household.monthly_budget_won,
     )
 
 
@@ -59,6 +75,13 @@ NULLABLE_FIELDS = (
     "floor",
     "window_direction",
     "building_id",
+    "built_year",
+    "built_era",
+    "is_top_floor",
+    "meter_reading_day",
+    "bill_discount_won",
+    "last_bill_won",
+    "monthly_budget_won",
 )
 
 
@@ -85,15 +108,31 @@ def search_regions(request: Request, q: str = Query(min_length=1, max_length=40)
     "/households",
     response_model=HouseholdOut,
     status_code=status.HTTP_201_CREATED,
-    responses={401: {"model": ErrorResponse}, 422: {"model": ErrorResponse}},
+    responses={
+        401: {"model": ErrorResponse},
+        403: {"model": ErrorResponse},
+        409: {"model": ErrorResponse},
+        422: {"model": ErrorResponse},
+    },
 )
 def create_household(body: HouseholdIn, request: Request, response: Response, db: Session = DB_DEP):
     validate_dong(body.dong_code, request)
     validate_building(body.building_id, request)
     settings = request.app.state.settings
-    code = pending_code(request, db)
-    if code is None and settings.app_mode == Mode.LIVE:
-        fail(401, "참여 코드를 먼저 입력해 주세요.")
+    # D-050: 로그인한 계정이 있으면 계정으로 등록한다. 참여 코드는 종전대로도 받는다.
+    account = account_from_cookie(request, db)
+    code = pending_code(request, db) if account is None else None
+    if account is not None:
+        if account.household_id is not None:
+            fail(409, "이미 등록한 가구가 있어요.")
+        privacy = latest_consents(db, account.id).get("privacy")
+        current = request.app.state.consent_document.version
+        # D-072: 동의서 version 이 바뀌면 옛 동의로는 새로 등록하지 않는다
+        # (consent_v1.yaml 머리말의 약속).
+        if privacy is None or not privacy.agreed or privacy.version != current:
+            fail(403, "개인정보 수집·이용에 동의한 뒤에 등록할 수 있어요.")
+    elif code is None and settings.app_mode == Mode.LIVE:
+        fail(401, "로그인하거나 참여 코드를 먼저 입력해 주세요.")
     now = request.app.state.now()
     household = Household(
         id=str(uuid4()),
@@ -107,7 +146,16 @@ def create_household(body: HouseholdIn, request: Request, response: Response, db
     if code is not None:
         code.household_id = household.id  # one code = one household from now on
         response.delete_cookie(PENDING_CODE_COOKIE)
-    open_session(db, request, response, household.id, code_id=code.id if code else None)
+    if account is not None:
+        account.household_id = household.id  # 한 계정 = 한 가구
+    open_session(
+        db,
+        request,
+        response,
+        household.id,
+        code_id=code.id if code else None,
+        account_id=account.id if account else None,
+    )
     return household_out(household, request)
 
 

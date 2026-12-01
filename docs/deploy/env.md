@@ -29,6 +29,7 @@ Root Directory는 저장소 루트이며 프로젝트를 `onjip-demo`, `onjip-li
 | ADMIN_SESSION_TTL_S | 필요 시 | 필요 시 | 담당자 세션 기본 1800초 | |
 | CODE_PENDING_TTL_S | 필요 시 | 필요 시 | 등록 전 참여 코드 기본 3600초 | |
 | LOGIN_MAX_FAILURES | 필요 시 | 필요 시 | 기기별 실패 기본 5회; 팀 접근도 별도 카운터로 사용 | |
+| INSIGHT_MIN_HOUSEHOLDS | 필요 시 | 필요 시 | 담당자 익명 체감 집계에서 숫자를 보이는 최소 가구 수, 기본 5(최소 2) (D-077) | |
 | LOGIN_IP_MAX_FAILURES | 필요 시 | 필요 시 | IP별 실패 기본 30회 | |
 | LOGIN_LOCK_S | 필요 시 | 필요 시 | 잠금 기본 300초; DB에 영속 저장 | |
 | DB_POOL_SIZE | 필요 시 | 필요 시 | 인스턴스별 연결 풀 기본 1 | |
@@ -53,6 +54,8 @@ Root Directory는 저장소 루트이며 프로젝트를 `onjip-demo`, `onjip-li
 | SUNLIGHT_PATH | 기본 사용 | 기본 사용 | config/sunlight_v1.yaml (창 일조 계산 기준, 가정값. D-038) | |
 | BUILDINGS_PATH | 기본 사용 | 기본 사용 | data/reference/suwon_jangan_buildings.json.gz (수원 장안구 건물). 빈 값은 무시되어 기본값을 쓴다. 기능을 끄려면 config/sunlight_v1.yaml의 enabled_modes에서 모드를 뺀다(D-038 정정) | |
 | RULES_PATH | 기본 사용 | 기본 사용 | config/rules_v0.yaml (4단계 임계값) | |
+| CONSENT_PATH | 기본 사용 | 기본 사용 | config/consent_v1.yaml (개인정보 수집·이용 동의 문서. D-060) | |
+| INDOOR_MODEL_PATH | 기본 사용 | 기본 사용 | data/reference/indoor_model (실내온도 예측식 계수·일사 표·시연용 기상. D-051, D-055). 파일이 없으면 추정 기능만 꺼진다 | |
 | REPORT_PATH | 기본 사용 | 기본 사용 | config/report_v1.yaml (안심·절약 기록 기준) | |
 | REGION_CSV_PATH | 기본 사용 | 기본 사용 | data/reference/gyeonggi_dong_grid.csv | |
 | WEB_DIST_PATH | 기본 사용 | 기본 사용 | apps/web/dist | |

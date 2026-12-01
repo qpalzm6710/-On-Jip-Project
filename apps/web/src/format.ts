@@ -17,6 +17,12 @@ export function clock(value: string | null | undefined): string | null {
   return `${half} ${h}:${String(minute).padStart(2, '0')}`;
 }
 
+/** 오전/오후만. 막대 그래프 눈금처럼 시각 숫자만 있을 때 구분용으로 쓴다. */
+export function halfOf(value: string | null | undefined): '오전' | '오후' | null {
+  if (!valid(value)) return null;
+  return parts(value).hour < 12 ? '오전' : '오후';
+}
+
 /** "8:20" (오전·오후 없이, 04 숫자 줄) */
 export function clockBare(value: string | null | undefined): string | null {
   return clock(value)?.replace(/^오[전후] /, '') ?? null;
@@ -67,4 +73,10 @@ export function spaceSigungu(name: string): string {
 /** 동네 표시 이름(Figma 02 "수원시 팔달구 행궁동"). 도 이름은 경기도뿐이라 생략한다. */
 export function regionLabel(r: { sigungu: string; eupmyeondong: string }): string {
   return `${spaceSigungu(r.sigungu)} ${r.eupmyeondong}`;
+}
+
+/** "2026년 11월 24일" (한국 날짜). 동의·설정 변경 확인 문구에 쓴다. */
+export function koreanDate(value: string | Date): string {
+  const d = typeof value === 'string' ? new Date(value) : value;
+  return new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', year: 'numeric', month: 'long', day: 'numeric' }).format(d);
 }

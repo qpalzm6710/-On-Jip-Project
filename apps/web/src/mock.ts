@@ -1,7 +1,7 @@
 // Development-only, in-memory UI fixtures for the demo flow. Not a rule engine or a live fallback.
 // 값은 전부 mode=demo, source=demo이며 화면 확인용이다. 운영 빌드에는 포함되지 않는다(api.ts 참고).
 import { ApiError } from './api';
-import type { ActionCode, ActionIn, ActionOut, AdminCodeIssued, AdminCodeList, AdminRecentRecords, AdminSummary, ComfortIn, ComfortOut, DemoScenario, DemoScenarioInfo, EnvKey, EnvValueOut, HistoryItem, HomeResponse, HouseholdIn, HouseholdOut, IndoorIn, IndoorOut, LivingCardDoneOut, MetaOut, PushConfigOut, RegionOut, SunlightOut, BenefitsOut } from './contracts';
+import type { PreferencesOut, PreferencesPatch, AccountOut, ConsentDocument, ConsentIn, ConsentOut, ActionCode, ActionIn, ActionOut, AdminCodeIssued, AdminCodeList, AdminRecentRecords, AdminSummary, ComfortIn, ComfortOut, DemoScenario, DemoScenarioInfo, EnvKey, EnvValueOut, HistoryItem, HomeResponse, HouseholdIn, HouseholdOut, IndoorIn, IndoorOut, LivingCardDoneOut, MetaOut, PushConfigOut, RegionOut, SunlightOut, BenefitsOut, ReportOut } from './contracts';
 
 const stamp = () => new Date().toISOString();
 const scenarioItems: DemoScenarioInfo[] = [
@@ -11,9 +11,9 @@ const scenarioItems: DemoScenarioInfo[] = [
   { id: 'heat_guardrail', label: '4단계 폭염 안전 가드레일', description: '절감보다 건강을 먼저 안내하는 시연이에요.' },
   { id: 'rain_block', label: '비', description: '시연용 비 상황이에요.' },
   { id: 'dust_block', label: '비·미세먼지', description: '시연용 미세먼지 상황이에요.' },
-  { id: 'heat_alert', label: '폭염 주의', description: '실제 기상특보가 아니에요.' },
   { id: 'cold_alert', label: '한파 주의', description: '실제 기상특보가 아니에요.' },
   { id: 'no_indoor', label: '실내 정보 없음', description: '집 안 온도를 표시하지 않는 상황이에요.' },
+  { id: 'estimate_night', label: '추정으로 환기 안내', description: '집 안 온도를 입력하지 않은 집에 추정으로 환기를 안내해요.' },
   // [D-041] 생활 카드 장면. 모의 서버는 생활 카드를 만들지 않는다(실제 서버만 판단한다).
   { id: 'laundry_ok', label: '생활: 빨래 널기 좋은 날', description: '아침 장면이에요.' },
   { id: 'laundry_rain', label: '생활: 비 예보가 있는 날', description: '아침 장면이에요.' },
@@ -54,11 +54,13 @@ const fixtures: Record<DemoScenario, { values: Values; indoor: number | null; ac
   night_vent_later: { values: { temp_c: 27, humidity_pct: 60, pty: 0, wind_ms: 1.0, pm10_grade: 1, pm25_grade: 1 }, indoor: 27, action: 'KEEP_SETTING', reasons: ['NO_CONDITION_MATCHED'], withheld: [] },
   humid_day: { values: { temp_c: 25, humidity_pct: 92, pty: 0, wind_ms: 1.0, pm10_grade: 1, pm25_grade: 1 }, indoor: 26.5, action: 'KEEP_SETTING', reasons: ['NO_CONDITION_MATCHED'], withheld: [] },
   winter_condensation: { values: { temp_c: -5, humidity_pct: 50, pty: 0, wind_ms: 1.0, pm10_grade: 1, pm25_grade: 1 }, indoor: 20, action: 'KEEP_SETTING', reasons: ['NO_CONDITION_MATCHED'], withheld: [] },
+  // D-055: 집 안 온도 입력 없이 추정 실내온도로 환기를 권하는 장면(실제 서버 값과 같은 입력).
+  estimate_night: { values: { temp_c: 26, humidity_pct: 65, pty: 0, wind_ms: 1.0, pm10_grade: 1, pm25_grade: 1 }, indoor: null, action: 'VENTILATE', reasons: ['OUTDOOR_COOLER', 'INDOOR_ESTIMATED'], withheld: [] },
 };
 
 // [D-037] 화면 확인용 제도 안내. 실제 내용은 서버 config/benefits_v1.yaml 에 있다.
 const mockBenefits: BenefitsOut = {
-  benefits_version: 'mock', checked_at: '2026-11-11', lead: '온집은 지원 대상인지 판단하지 않아요. 해당되는지는 적힌 곳에 물어봐 주세요.', hidden_for_unanswered: true,
+  benefits_version: 'mock', checked_at: '2026-11-11', lead: '시온은 지원 대상인지 판단하지 않아요. 해당되는지는 적힌 곳에 물어봐 주세요.', hidden_for_unanswered: true,
   items: [{ code: 'GG_CLIMATE_INSURANCE', title: '경기 기후보험', summary: '경기도민은 따로 신청하지 않아도 자동으로 가입돼 있어요.', details: ['보험금은 직접 청구해야 해요.'], contact: '경기 기후보험 콜센터 02-2078-4548', links: [{ label: '경기도 기후보험 안내', url: 'https://www.gg.go.kr/gg_insure' }], show_until: '2027-04-10', safety_notice: '더위나 추위로 진료를 받았다면 경기 기후보험으로 진단비를 청구할 수 있어요.' }],
 };
 
@@ -79,10 +81,22 @@ export function makeMockHome(scenario: DemoScenario = 'no_indoor'): HomeResponse
   };
 }
 
-let home = makeMockHome('ventilate_ok'); let householdExists = false; let admin = false; let sequence = 1;
+let home = makeMockHome('ventilate_ok'); let householdExists = import.meta.env.VITE_MOCK_HOUSEHOLD === '1'; let admin = false; let sequence = 1;
 const events: HistoryItem[] = [];
 // 모의 참여 코드: HJK247 = 등록된 가구, NEW234 = 등록 전. 다섯 번 틀리면 잠금
 const MOCK_CODES = { registered: 'HJK247', fresh: 'NEW234' };
+// 화면 확인용 계정·동의(실제 서버가 아님). 새로고침하면 사라진다. 로그인은 방금 만든 계정이나 아무 아이디·비밀번호로 된다.
+let mockAccount: AccountOut | null = null;
+// 화면 확인용 알림 설정(실제 서버가 아님). 새로고침하면 처음 값으로 돌아온다.
+let mockPrefs: PreferencesOut = { notify: { safety: true, recommendation: true, living: false }, quiet: { enabled: true, start: '22:30', end: '07:00', is_default: true, default_start: '22:30', default_end: '07:00' }, vent_start: { value_c: 26, recommended_c: 26, is_default: true, min_c: 24, max_c: 28, step_c: 1, suggestion: null } };
+const mockConsentDocument: ConsentDocument = {
+  version: 'mock-draft', status: 'draft', purposes: ['바깥 날씨와 우리 집 정보로 냉방·환기 안내를 만들어요.'],
+  required_items: [{ name: '아이디·이메일', note: '계정을 구분하고 비밀번호를 다시 정할 때만 써요.' }, { name: '동네, 냉방기 유무, 주택 유형' }],
+  optional_items: [{ name: '건축 연도, 층수', note: '입력하면 안내가 더 정확해져요.' }], not_collected: ['정확한 위치'],
+  retention: '탈퇴하면 지워요. (화면 확인용 문구)', refusal: '동의하지 않으면 서비스를 쓸 수 없어요.',
+  optional_effects: [{ item: '집 안 온도·습도', still: '바깥 날씨로 정하는 안내', lose: '냉방이 필요한 때와 위험한 때의 안내' }],
+  age_requirement: '만 14세 이상만 가입할 수 있습니다.',
+};
 let wrongCodes = 0; let codeIssued = 0;
 const stored = new Map<string, ActionOut | ComfortOut>();
 function applyScenario(scenario: DemoScenario) {
@@ -105,6 +119,24 @@ export async function mockRequest(path: string, method: string, body?: unknown):
   await new Promise(resolve => setTimeout(resolve, 250));
   const url = new URL(path, 'http://mock.invalid'); const route = url.pathname;
   if (route.endsWith('/meta')) return structuredClone(mockMeta);
+  if (route.endsWith('/preferences') && method === 'GET') return structuredClone(mockPrefs);
+  if (route.endsWith('/preferences') && method === 'PATCH') {
+    const b = body as PreferencesPatch;
+    mockPrefs = { ...mockPrefs, notify: { ...mockPrefs.notify, recommendation: b.notify_recommendation ?? mockPrefs.notify.recommendation, living: b.notify_living ?? mockPrefs.notify.living },
+      quiet: { ...mockPrefs.quiet, enabled: b.quiet_enabled ?? mockPrefs.quiet.enabled, start: b.quiet_start === null ? '22:30' : b.quiet_start ?? mockPrefs.quiet.start, end: b.quiet_end === null ? '07:00' : b.quiet_end ?? mockPrefs.quiet.end, is_default: b.quiet_start === null && b.quiet_end === null },
+      vent_start: mockPrefs.vent_start ? { ...mockPrefs.vent_start, value_c: b.vent_start_c ?? mockPrefs.vent_start.recommended_c, is_default: b.vent_start_c == null } : null };
+    return structuredClone(mockPrefs);
+  }
+  if (route.includes('/preferences/vent-suggestion/dismiss')) return undefined;
+  // 화면 확인용 건물 찾기(실제 건물 자료가 아니다)
+  if (route.endsWith('/buildings/dongs')) return { dongs: ['행궁동', '정자동'] };
+  if (route.endsWith('/buildings/search')) return { items: [{ building_id: 'mock-building-1', dong: url.searchParams.get('dong') ?? '행궁동', name: `${url.searchParams.get('q') ?? ''} 아파트(예시)`, floors: 15, height_m: 45, approval_year: 2008 }] };
+  if (route.endsWith('/consent-document')) return structuredClone(mockConsentDocument);
+  if (route.endsWith('/accounts') && method === 'POST') { const b = body as { login_id: string }; householdExists = false; mockAccount = { login_id: b.login_id, has_household: false, email_masked: null, consents: [] }; return structuredClone(mockAccount); }
+  if (route.endsWith('/login') && method === 'POST') { mockAccount = mockAccount ?? { login_id: (body as { login_id: string }).login_id, has_household: householdExists, email_masked: null, consents: [] }; return structuredClone(mockAccount); }
+  if (route.endsWith('/account') && method === 'GET') { if (!mockAccount) throw new ApiError(401, 'AUTH_REQUIRED', '로그인이 필요해요.'); return structuredClone({ ...mockAccount, has_household: householdExists }); }
+  if (route.endsWith('/consents') && method === 'POST') { const b = body as ConsentIn; const c: ConsentOut = { kind: b.kind, version: b.version, agreed: b.agreed, created_at: stamp() }; mockAccount = mockAccount ?? { login_id: 'mock', has_household: householdExists, email_masked: null, consents: [] }; mockAccount.consents = [...mockAccount.consents.filter(x => x.kind !== b.kind), c]; return c; }
+  if (route.endsWith('/password-reset') || route.endsWith('/password-reset/confirm')) return undefined;
   if (route.endsWith('/regions')) { const q = url.searchParams.get('q') ?? ''; return { items: regions.filter(r => r.label.includes(q)) }; }
   if (route.endsWith('/session') && !route.includes('/admin/')) {
     const code = String((body as { code: string }).code).toUpperCase().replace(/[^A-Z0-9]/g, '');
@@ -140,14 +172,16 @@ export async function mockRequest(path: string, method: string, body?: unknown):
   if (route.endsWith('/households') && method === 'POST') { householdExists = true; setHousehold(body as HouseholdIn); recommendation(); return structuredClone(home.household); }
   if (!householdExists) throw new ApiError(401, 'AUTH_REQUIRED', '참여 코드(모의 HJK247)를 넣거나 코드 없이 시연 보기로 모의 가구를 만들어 주세요.');
   if (route.endsWith('/households/current')) { if (method === 'PATCH') { setHousehold(body as HouseholdIn); recommendation(); } return structuredClone(home.household); }
-  if (route.endsWith('/home')) return structuredClone(home);
+  if (route.endsWith('/home')) { const h = structuredClone(home); h.outdoor.forecast = mockForecast(h.generated_at); return h; }
+  // 모의 리포트: 시연용 예시 값이며 실제 기록이 아니다.
+  if (route.endsWith('/report')) return { report_version: 'mock', period_days: 7, ventilation_done_count: 3, saved_cooling_minutes: 150, saved_kwh: 0.9, saved_won: 270, tariff_basis: 'assumed', protected_minutes: 120, protective_done_count: 2, comfort_total: 4, comfort_ok_count: 3, comfort_ok_rate: 0.75, hot_to_ok_count: 2 } satisfies ReportOut;
   if (route.endsWith('/benefits')) return structuredClone(mockBenefits);
   // [D-038] 모의 서버에는 건물 자료가 없다.
   if (route.endsWith('/sunlight')) return { status: 'not_available' } satisfies SunlightOut;
   if (route.endsWith('/buildings/lookup')) throw new ApiError(404, 'NOT_FOUND', '건물 자료가 없는 지역이에요.');
   if (route.includes('/living-cards/') && method === 'POST') { const code = route.split('/').at(-2)!; return { code, already_done: false } as LivingCardDoneOut; }
   // [D-031] 모의 서버는 알림을 보내지 않는다. 화면 확인용으로 '준비 중' 상태만 돌려준다.
-  if (route.endsWith('/push/config')) return { enabled: false, public_key: null, subscription_count: 0, daily_cap: 2, quiet_start: '22:30', quiet_end: '07:00' } satisfies PushConfigOut;
+  if (route.endsWith('/push/config')) return { enabled: false, public_key: null, subscription_count: 0, daily_cap: 4, quiet_enabled: mockPrefs.quiet.enabled, quiet_start: mockPrefs.quiet.start, quiet_end: mockPrefs.quiet.end } satisfies PushConfigOut;
   if (route.endsWith('/demo/scenarios')) return scenarios();
   if (route.endsWith('/demo/scenario') && method === 'PUT') { applyScenario((body as { scenario: DemoScenario }).scenario); recommendation(); return scenarios(); }
   if (route.endsWith('/indoor-observations') && method === 'POST') { home.indoor = { observation_id: `mock-indoor-${events.length}`, temperature_c: (body as IndoorIn).temperature_c, humidity_pct: (body as IndoorIn).humidity_pct ?? null, stickiness: (body as IndoorIn).stickiness ?? null, source: (body as IndoorIn).method === 'display' ? 'display' : 'manual', observed_at: stamp(), entered_at: stamp(), quality: 'valid' }; events.unshift({ type: 'indoor', id: home.indoor.observation_id!, occurred_at: stamp(), temperature_c: home.indoor.temperature_c }); recommendation(); return structuredClone(home.indoor); }
@@ -163,4 +197,12 @@ export async function mockRequest(path: string, method: string, body?: unknown):
   }
   if (route.endsWith('/history')) return structuredClone({ mode: 'demo', items: events, next_cursor: null });
   throw new ApiError(404, 'NOT_FOUND', '모의 기능이 없는 경로입니다.');
+}
+
+// 개발용 모의 예보(6시간). 시연 화면에서 시간대 카드가 보이게 하는 값이며 실제 예보가 아니다.
+function mockForecast(at: string) {
+  const start = new Date(at); start.setMinutes(0, 0, 0);
+  const temps = [29, 31, 32, 33, 32, 30];
+  return { source: 'demo', issued_at: at, fetched_at: at, quality: 'valid' as const, mode: 'demo' as const,
+    hours: temps.map((temp_c, i) => ({ valid_at: new Date(start.getTime() + (i + 1) * 3600000).toISOString(), temp_c, humidity_pct: 60, pty: 0, wind_ms: 1.5 })) };
 }

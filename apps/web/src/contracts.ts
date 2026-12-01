@@ -1,4 +1,20 @@
 // Generated from docs/openapi_p0.json. Run npm run types.
+export type AccountDeleteIn = {
+  password: string;
+};
+
+export type AccountIn = {
+  login_id: string;
+  password: string;
+};
+
+export type AccountOut = {
+  login_id: string;
+  has_household: boolean;
+  email_masked?: string | null;
+  consents: Array<ConsentOut>;
+};
+
 export type ActionCode = "VENTILATE" | "BLOCK_HEAT" | "CLOSE_WINDOW" | "USE_COOLING" | "GO_SHELTER" | "HEAT_WARNING" | "USE_HEATING" | "CHECK_COMFORT" | "KEEP_SETTING" | "HOLD_DATA_MISSING";
 
 export type ActionIn = {
@@ -100,6 +116,27 @@ export type AdminSummary = {
   generated_at: string;
 };
 
+export type AdminThermalBucket = {
+  housing_type: string;
+  built_era: string;
+  household_count: number;
+  comfort_count: number;
+  hot_count: number;
+  ok_count: number;
+  cold_count: number;
+  hot_rate?: number | null;
+};
+
+export type AdminThermalInsights = {
+  mode: Mode;
+  total_comfort_count: number;
+  min_households: number;
+  suppressed_bucket_count?: number;
+  buckets: Array<AdminThermalBucket>;
+  policy_note: string;
+  generated_at: string;
+};
+
 export type BenefitLink = {
   label: string;
   url: string;
@@ -122,6 +159,11 @@ export type BenefitsOut = {
   lead: string;
   hidden_for_unanswered: boolean;
   items: Array<BenefitOut>;
+};
+
+export type BuildingDongsOut = {
+  pilot_area: string;
+  dongs: Array<string>;
 };
 
 export type BuildingLookupIn = {
@@ -174,9 +216,45 @@ export type ComfortOut = {
   duplicate: boolean;
 };
 
+export type ConsentDocument = {
+  version: string;
+  status: "draft" | "final";
+  purposes: Array<string>;
+  required_items: Array<ConsentItem>;
+  optional_items?: Array<ConsentItem>;
+  not_collected?: Array<string>;
+  location_use?: LocationUse | null;
+  retention: string;
+  refusal: string;
+  optional_effects?: Array<OptionalEffect>;
+  age_requirement?: string | null;
+  controller?: string | null;
+  privacy_officer?: string | null;
+};
+
+export type ConsentIn = {
+  kind: ConsentKind;
+  version: string;
+  agreed: boolean;
+};
+
+export type ConsentItem = {
+  name: string;
+  note?: string | null;
+};
+
+export type ConsentKind = "privacy" | "notify";
+
+export type ConsentOut = {
+  kind: ConsentKind;
+  version: string;
+  agreed: boolean;
+  created_at: string;
+};
+
 export type DataStatus = "ok" | "partial" | "insufficient";
 
-export type DemoScenario = "ventilate_ok" | "block_heat" | "cooling_required" | "heat_guardrail" | "rain_block" | "dust_block" | "heat_alert" | "cold_alert" | "no_indoor" | "laundry_ok" | "laundry_rain" | "tropical_night" | "night_vent_later" | "humid_day" | "winter_condensation";
+export type DemoScenario = "ventilate_ok" | "block_heat" | "cooling_required" | "heat_guardrail" | "rain_block" | "dust_block" | "heat_alert" | "cold_alert" | "no_indoor" | "laundry_ok" | "laundry_rain" | "tropical_night" | "night_vent_later" | "humid_day" | "winter_condensation" | "estimate_night";
 
 export type DemoScenarioInfo = {
   id: DemoScenario;
@@ -194,6 +272,11 @@ export type DemoScenarioSelect = {
 };
 
 export type DifficultReason = "no_device" | "cost_concern" | "window_hard" | "device_broken" | "heating_unavailable" | "other";
+
+export type EmailChangeIn = {
+  email: string;
+  password: string;
+};
 
 export type EnvKey = "temp_c" | "humidity_pct" | "pty" | "wind_ms" | "pm10" | "pm25" | "pm10_grade" | "pm25_grade";
 
@@ -226,6 +309,7 @@ export type ForecastHourOut = {
   humidity_pct?: number | null;
   pty?: number | null;
   wind_ms?: number | null;
+  sky?: number | null;
 };
 
 export type ForecastOut = {
@@ -275,6 +359,7 @@ export type HomeResponse = {
   indoor: IndoorOut | null;
   region_context: RegionContextOut;
   comfort_band?: ComfortBandOut | null;
+  indoor_thermal?: IndoorThermalOut | null;
   notices: Array<Notice>;
   rule_version: string;
   my_responses: MyResponses;
@@ -297,6 +382,13 @@ export type HouseholdIn = {
   floor?: number | null;
   window_direction?: WindowDirection | null;
   building_id?: string | null;
+  built_year?: number | null;
+  built_era?: "A" | "B" | "C" | "D" | "E" | null;
+  is_top_floor?: YesNoUnknown | null;
+  meter_reading_day?: number | null;
+  bill_discount_won?: number | null;
+  last_bill_won?: number | null;
+  monthly_budget_won?: number | null;
 };
 
 export type HouseholdOut = {
@@ -316,6 +408,13 @@ export type HouseholdOut = {
   floor?: number | null;
   window_direction?: WindowDirection | null;
   building_id?: string | null;
+  built_year?: number | null;
+  built_era?: "A" | "B" | "C" | "D" | "E" | null;
+  is_top_floor?: YesNoUnknown | null;
+  meter_reading_day?: number | null;
+  bill_discount_won?: number | null;
+  last_bill_won?: number | null;
+  monthly_budget_won?: number | null;
 };
 
 export type HouseholdPatch = {
@@ -330,6 +429,13 @@ export type HouseholdPatch = {
   floor?: number | null;
   window_direction?: WindowDirection | null;
   building_id?: string | null;
+  built_year?: number | null;
+  built_era?: "A" | "B" | "C" | "D" | "E" | null;
+  is_top_floor?: YesNoUnknown | null;
+  meter_reading_day?: number | null;
+  bill_discount_won?: number | null;
+  last_bill_won?: number | null;
+  monthly_budget_won?: number | null;
 };
 
 export type HousingType = "apartment" | "row_multiplex" | "detached" | "officetel" | "other" | "unknown";
@@ -366,6 +472,22 @@ export type IndoorOut = {
   stickiness?: Stickiness | null;
 };
 
+export type IndoorThermalOut = {
+  valid: boolean;
+  model_version: string;
+  scenario: string;
+  current?: ThermalLevel | null;
+  reason?: string | null;
+  inputs_used?: Array<string>;
+  used_for_advice?: boolean;
+  sample?: boolean;
+  periods?: Array<ThermalPeriodOut>;
+  current_relative?: ThermalLevel | null;
+  peak_period?: "morning" | "afternoon" | "evening" | null;
+  measure_suggested?: boolean;
+  year_source?: "building" | "entered" | null;
+};
+
 export type LivingCardCode = "LAUNDRY_OK" | "LAUNDRY_HOLD" | "NIGHT_SETPOINT" | "NIGHT_TROPICAL" | "NIGHT_VENT_LATER" | "DEHUMIDIFY" | "DEHUMIDIFIER_NOT_AT_NIGHT" | "CONDENSATION_VENT";
 
 export type LivingCardDoneOut = {
@@ -385,11 +507,19 @@ export type LivingCardOut = {
   done_today?: boolean;
 };
 
+export type LocationUse = {
+  description: string;
+  stored: boolean;
+  legal_review: "pending" | "done";
+};
+
 export type MetaOut = {
   mode: Mode;
   rule_version: string;
   region_context_status: string;
   demo_scenarios_enabled: boolean;
+  password_reset_available?: boolean;
+  consent_version?: string | null;
 };
 
 export type Mode = "demo" | "live";
@@ -407,6 +537,18 @@ export type Notice = {
 
 export type NoticeCode = "ALERTS_NOT_CONNECTED" | "HEAT_RULES_V1" | "DEMO_DATA" | "REGION_UNKNOWN" | "REGION_CONTEXT_PENDING" | "REGION_CONTEXT_UNCONFIRMED" | "PROVIDER_KEY_PENDING";
 
+export type NotifyPrefsOut = {
+  safety?: boolean;
+  recommendation: boolean;
+  living: boolean;
+};
+
+export type OptionalEffect = {
+  item: string;
+  still: string;
+  lose: string;
+};
+
 export type Outcome = "advice" | "hold" | "no_match";
 
 export type OutdoorOut = {
@@ -419,6 +561,32 @@ export type OutdoorOut = {
 
 export type ParticipationCodeIn = {
   code: string;
+};
+
+export type PasswordResetConfirmIn = {
+  token: string;
+  new_password: string;
+};
+
+export type PasswordResetRequestIn = {
+  login_id: string;
+  email: string;
+};
+
+export type PreferencesOut = {
+  notify: NotifyPrefsOut;
+  quiet: QuietPrefsOut;
+  vent_start: VentStartPrefsOut | null;
+};
+
+export type PreferencesPatch = {
+  notify_recommendation?: boolean | null;
+  notify_living?: boolean | null;
+  quiet_enabled?: boolean | null;
+  quiet_start?: string | null;
+  quiet_end?: string | null;
+  vent_start_c?: number | null;
+  accept_suggestion?: boolean;
 };
 
 export type ProviderErrorOut = {
@@ -436,6 +604,7 @@ export type PushConfigOut = {
   public_key?: string | null;
   subscription_count?: number;
   daily_cap: number;
+  quiet_enabled?: boolean;
   quiet_start: string;
   quiet_end: string;
 };
@@ -464,6 +633,15 @@ export type PushUnsubscribeIn = {
 };
 
 export type Quality = "valid" | "stale" | "missing" | "suspect" | "imputed";
+
+export type QuietPrefsOut = {
+  enabled: boolean;
+  start: string;
+  end: string;
+  is_default: boolean;
+  default_start: string;
+  default_end: string;
+};
 
 export type RecommendationOut = {
   recommendation_id: string;
@@ -530,6 +708,13 @@ export type ReportOut = {
   hot_to_ok_count?: number;
 };
 
+export type SignUpIn = {
+  login_id: string;
+  password: string;
+  email: string;
+  age_over_14?: boolean;
+};
+
 export type StationOut = {
   station_name: string;
   addr?: string | null;
@@ -567,12 +752,61 @@ export type SunlightOut = {
   days?: Array<SunDayOut>;
 };
 
+export type TariffPlanOut = {
+  tariff_source: string;
+  tariff_effective_from: string;
+  period_start: string;
+  period_end: string;
+  period_basis: "meter_day" | "calendar_month";
+  prorated: boolean;
+  contract_type: "low_voltage" | "high_voltage";
+  contract_basis: "household" | "assumed";
+  discount_won: number;
+  last_usage_kwh?: number | null;
+  last_usage_basis?: "entered_kwh" | "from_bill" | null;
+  budget_won?: number | null;
+  budget_kwh?: number | null;
+  budget_too_low?: boolean;
+  delta_kwh?: number | null;
+  delta_cooling_hours?: number | null;
+  delta_cooling_hours_per_day?: number | null;
+};
+
+export type ThermalLevel = "low" | "mid" | "high";
+
+export type ThermalPeriodOut = {
+  key: "morning" | "afternoon" | "evening";
+  level?: ThermalLevel | null;
+  relative?: ThermalLevel | null;
+};
+
 export type ValidationError = {
   loc: Array<string | number>;
   msg: string;
   type: string;
   input?: unknown;
   ctx?: Record<string, unknown>;
+};
+
+export type VentStartPrefsOut = {
+  value_c: number;
+  recommended_c: number;
+  is_default: boolean;
+  min_c: number;
+  max_c: number;
+  step_c: number;
+  suggestion?: VentSuggestionOut | null;
+};
+
+export type VentSuggestionOut = {
+  suggested_c: number;
+  direction: "lower" | "raise";
+  window_days: number;
+  from_c: number;
+  to_c: number;
+  answers: number;
+  matching: number;
+  days?: number;
 };
 
 export type WindowDirection = "N" | "NE" | "E" | "SE" | "S" | "SW" | "W" | "NW";

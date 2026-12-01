@@ -13,11 +13,14 @@ from fastapi.responses import FileResponse, JSONResponse
 from sqlalchemy.engine import make_url
 from starlette.exceptions import HTTPException
 
+from app import indoor_estimate
 from app.benefits import load_benefits_config
+from app.consent import load_consent_document
 from app.db.recorder import DatabaseCallRecorder
 from app.db.session import create_database
 from app.domain.enums import Mode
 from app.domain.regions import RegionRegistry
+from app.indoor_model import IndoorModel
 from app.living import load_living_config
 from app.notify import load_notify_config, send_webpush
 from app.participation import LoginLimiter
@@ -25,6 +28,7 @@ from app.providers.ggclimate import GgClimateRegionProvider, NullRegionProvider
 from app.report import load_report_config
 from app.routers import (
     access,
+    accounts,
     actions,
     admin,
     feedback,
@@ -35,7 +39,9 @@ from app.routers import (
     indoor,
     living_cards,
     participation,
+    preferences,
     push,
+    tariff,
 )
 from app.rules import engine as rule_engine
 from app.settings import Settings, SettingsError, load_settings
@@ -93,6 +99,11 @@ def install_log_redaction(settings):
 
     def factory(*args, **kwargs):
         record = previous(*args, **kwargs)
+        if record.name == "uvicorn.access" and isinstance(record.args, tuple):
+            # uvicorn 접속 기록의 형식기는 인자 5개(주소·메서드·경로·버전·상태)를 꺼내 쓴다.
+            # 인자를 비우면 요청마다 'Logging error' 가 나므로, 이 기록만 인자를 하나씩 가린다.
+            record.args = tuple(redact(a) if isinstance(a, str) else a for a in record.args)
+            return record
         record.msg = redact(record.getMessage())
         record.args = ()
         if record.exc_info:
@@ -197,8 +208,22 @@ def create_app(settings: Settings | None = None, *, deps_overrides=None) -> Fast
     state.notify_config = notify_config
     state.living_config = living_config
     state.benefits_config = benefits_config
+    state.consent_document = load_consent_document(settings.consent_path)
     state.sunlight_config = sunlight_config
     state.building_index = building_index
+    # D-051: 실내온도 예측식. 파일이 없으면 추정 기능만 꺼지고 서버는 그대로 동작한다.
+    model_dir = settings.indoor_model_path
+    state.indoor_model = (
+        IndoorModel(model_dir / "model.json", model_dir / "solar_table.json")
+        if (model_dir / "model.json").is_file() and (model_dir / "solar_table.json").is_file()
+        else None
+    )
+    demo_history = model_dir / "demo_history_2026.json"
+    state.demo_history = (
+        indoor_estimate.load_demo_history(demo_history)
+        if settings.app_mode == Mode.DEMO and demo_history.is_file()
+        else None
+    )
     # 테스트는 push_sender 를 바꿔 끼워 외부 호출 없이 돈다.
     state.push_sender = overrides.get("push_sender") or (
         lambda subscription, payload: send_webpush(
@@ -206,6 +231,10 @@ def create_app(settings: Settings | None = None, *, deps_overrides=None) -> Fast
         )
     )
     state.login_limiter = LoginLimiter(settings)
+    # D-059: 비밀번호 재설정 메일을 보내는 함수(to, subject, body).
+    # 메일 서비스가 정해지기 전에는 없다.
+    # 없으면 재설정 요청은 받되 메일을 보내지 않는다.
+    state.mailer = overrides.get("mailer")
     state.registry = RegionRegistry.from_csv(settings.region_csv_path)
     state.weather_provider = overrides.get("weather_provider")
     state.air_provider = overrides.get("air_provider")
@@ -303,6 +332,7 @@ def create_app(settings: Settings | None = None, *, deps_overrides=None) -> Fast
 
     for router in (
         participation,
+        accounts,
         households,
         home,
         indoor,
@@ -311,6 +341,8 @@ def create_app(settings: Settings | None = None, *, deps_overrides=None) -> Fast
         history,
         admin,
         push,
+        preferences,
+        tariff,
         living_cards,
         guide,
     ):
@@ -350,6 +382,7 @@ def build_contract_app() -> FastAPI:
     app = FastAPI(title="On-Jip P0 internal API", version="0.1.0")
     for router in (
         participation,
+        accounts,
         households,
         home,
         indoor,
@@ -358,6 +391,8 @@ def build_contract_app() -> FastAPI:
         history,
         admin,
         push,
+        preferences,
+        tariff,
         living_cards,
         guide,
         demo,

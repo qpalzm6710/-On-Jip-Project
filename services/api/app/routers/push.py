@@ -19,7 +19,16 @@ from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
 from app import notify
-from app.db.models import Household, NotificationEvent, PushSubscription
+from app.context import builder
+from app.db.models import (
+    ActionEvent,
+    ComfortFeedback,
+    Household,
+    IndoorObservation,
+    LivingCardEvent,
+    NotificationEvent,
+    PushSubscription,
+)
 from app.domain.api import (
     ErrorResponse,
     PushConfigOut,
@@ -28,10 +37,17 @@ from app.domain.api import (
     PushTestOut,
     PushUnsubscribeIn,
 )
-from app.domain.enums import Mode
+from app.domain.enums import ActionCode, Mode, Quality
 from app.routers.access import TICK_PATH
 from app.routers.deps import current_household, fail, get_db, utc
-from app.routers.home import has_response, living_cards_for, resolve_recommendation
+from app.routers.home import (
+    has_response,
+    living_cards_for,
+    measure_suggested,
+    resolve_recommendation,
+)
+from app.routers.preferences import quiet_window
+from app.rules import engine as rule_engine
 from app.settings import push_enabled
 
 DB_DEP = Depends(get_db)
@@ -65,13 +81,15 @@ def push_config(request: Request, household: Household = HOUSEHOLD_DEP, db: Sess
     settings = request.app.state.settings
     config = request.app.state.notify_config
     enabled = push_enabled(settings)
+    quiet_on, quiet_start, quiet_end = quiet_window(db.get(Household, household.id), config)
     return PushConfigOut(
         enabled=enabled,
         public_key=settings.vapid_public_key if enabled else None,
         subscription_count=_count(db, household),
         daily_cap=config.daily_cap,
-        quiet_start=config.quiet_start.strftime("%H:%M"),
-        quiet_end=config.quiet_end.strftime("%H:%M"),
+        quiet_enabled=quiet_on,
+        quiet_start=quiet_start,
+        quiet_end=quiet_end,
     )
 
 
@@ -117,6 +135,38 @@ def subscribe(
         db.delete(old)
     db.commit()
     return PushSubscriptionOut(subscribed=True, subscription_count=_count(db, household))
+
+
+OPENED_KIND = "opened"
+OPENED_MIN_GAP = timedelta(minutes=1)  # 같은 알림을 여러 번 눌러도 한 번만 남긴다
+
+
+@router.post("/push/opened", status_code=204, responses=AUTH)
+def notification_opened(
+    request: Request, household: Household = HOUSEHOLD_DEP, db: Session = DB_DEP
+):
+    """D-062: 알림을 눌러 앱을 열었다. '반응'으로 센다(반응 없을 때 알림 줄이기, D-056).
+
+    서비스 워커가 알림 본문을 눌렀을 때 부른다. 어떤 알림이었는지는 받지 않는다(시각만 남긴다).
+    """
+    now = request.app.state.now()
+    last = _latest_event(db, household, OPENED_KIND)
+    if last is None or now - utc(last.created_at) >= OPENED_MIN_GAP:
+        db.add(
+            NotificationEvent(
+                id=str(uuid4()),
+                household_id=household.id,
+                mode=household.mode,
+                recommendation_id=None,
+                action_code="OPENED",
+                kind=OPENED_KIND,
+                reason="opened",
+                delivered=0,
+                notify_version=request.app.state.notify_config.notify_version,
+                created_at=now,
+            )
+        )
+        db.commit()
 
 
 @router.post("/push/unsubscribe", response_model=PushSubscriptionOut, responses=AUTH)
@@ -182,6 +232,59 @@ def _latest_event(db, household, *kinds):
     )
 
 
+GENERAL_KINDS = ("sent", "living", "preview", "measure")
+
+
+def _ignored_streak(db, household):
+    """(마지막 반응 뒤로 보낸 일반 알림 수, 가장 최근 일반 알림 시각) (D-056)."""
+
+    def latest(model, column):
+        return db.scalar(
+            select(func.max(column)).where(
+                model.household_id == household.id, model.mode == household.mode
+            )
+        )
+
+    responses = [
+        latest(ActionEvent, ActionEvent.created_at),
+        latest(ComfortFeedback, ComfortFeedback.created_at),
+        latest(IndoorObservation, IndoorObservation.entered_at),
+        latest(LivingCardEvent, LivingCardEvent.created_at),
+        # D-062: 알림을 눌러 앱을 연 것도 반응이다.
+        db.scalar(
+            select(func.max(NotificationEvent.created_at)).where(
+                NotificationEvent.household_id == household.id,
+                NotificationEvent.mode == household.mode,
+                NotificationEvent.kind == OPENED_KIND,
+            )
+        ),
+    ]
+    last_response = max((utc(r) for r in responses if r is not None), default=None)
+    query = select(NotificationEvent.created_at).where(
+        NotificationEvent.household_id == household.id,
+        NotificationEvent.mode == household.mode,
+        NotificationEvent.kind.in_(GENERAL_KINDS),
+    )
+    if last_response is not None:
+        query = query.where(NotificationEvent.created_at > last_response)
+    sent = [utc(at) for at in db.scalars(query).all()]
+    return len(sent), max(sent, default=None)
+
+
+def _felt_today(db, household, now) -> bool:
+    return bool(
+        db.scalar(
+            select(func.count())
+            .select_from(ComfortFeedback)
+            .where(
+                ComfortFeedback.household_id == household.id,
+                ComfortFeedback.mode == household.mode,
+                ComfortFeedback.created_at >= notify.kst_day_start(now),
+            )
+        )
+    )
+
+
 async def _check_household(state, db, household, now):
     """한 가구를 살펴 필요하면 알린다. 결과 사유(집계용 문자열)를 돌려준다."""
     config = state.notify_config
@@ -196,8 +299,25 @@ async def _check_household(state, db, household, now):
         .where(
             NotificationEvent.household_id == household.id,
             NotificationEvent.mode == household.mode,
-            NotificationEvent.kind.in_(("sent", "living")),
+            NotificationEvent.kind.in_(GENERAL_KINDS),
             NotificationEvent.created_at >= notify.kst_day_start(now),
+        )
+    )
+    # D-056: 반응 없이 쌓인 일반 알림 수에 따라 상한을 낮추거나 잠시 쉰다.
+    ignored, last_general_at = _ignored_streak(db, household)
+    backoff = config.backoff
+    hold = bool(backoff and backoff.hold(ignored, last_general_at, now))
+    if backoff is not None:
+        config = config.model_copy(
+            update={"daily_cap": backoff.daily_cap(ignored, config.daily_cap)}
+        )
+    # D-062: 지금 행동과 같은 행동을 마지막으로 알린 시각 (되풀이 알림 간격).
+    last_same = db.scalar(
+        select(func.max(NotificationEvent.created_at)).where(
+            NotificationEvent.household_id == household.id,
+            NotificationEvent.mode == household.mode,
+            NotificationEvent.kind == "sent",
+            NotificationEvent.action_code == recommendation.action_code,
         )
     )
     decision = notify.decide(
@@ -209,6 +329,9 @@ async def _check_household(state, db, household, now):
         last_safety_action=last_safety.action_code if last_safety else None,
         now=now,
         config=config,
+        prefs=notify.household_prefs(household),
+        backoff_hold=hold,
+        last_same_action_sent_at=utc(last_same) if last_same else None,
     )
     delivered = 0
     recommendation_id = recommendation.id if resolved.persisted else None
@@ -218,7 +341,14 @@ async def _check_household(state, db, household, now):
             resolved = await resolve_recommendation(state, db, household, now)
             recommendation = resolved.recommendation
             recommendation_id = recommendation.id
-        payload = notify.build_payload(recommendation, demo=state.settings.app_mode == Mode.DEMO)
+        payload = notify.build_payload(
+            recommendation,
+            demo=state.settings.app_mode == Mode.DEMO,
+            # D-056: 오늘 체감을 남기지 않은 가구에만, 안전 알림이 아닐 때 답 버튼을 붙인다.
+            ask_feeling=config.feedback_actions
+            and not decision.safety
+            and not _felt_today(db, household, now),
+        )
         delivered = await _deliver(state, db, household, payload)
         if delivered == 0:
             # 기준점을 옮기지 않는다. 다음 tick에서 여전히 달라져 있으면 다시 시도한다.
@@ -242,16 +372,164 @@ async def _check_household(state, db, household, now):
                 created_at=created_at,
             )
         )
+    if not decision.send and hold:
+        return decision.reason if decision.reason != "same_action" else "backoff"
     if not decision.send:
-        living_reason = await _check_living(state, db, household, resolved, now, sent_today)
+        preview_reason = await _check_preview(
+            state, db, household, resolved, now, sent_today, config
+        )
+        if preview_reason is not None:
+            return preview_reason
+        measure_reason = await _check_measure(
+            state, db, household, resolved, now, sent_today, config
+        )
+        if measure_reason is not None:
+            return measure_reason
+        living_reason = await _check_living(state, db, household, resolved, now, sent_today, config)
         if living_reason is not None:
             return living_reason
     return decision.reason
 
 
-async def _check_living(state, db, household, resolved, now, sent_today):
+async def _check_preview(state, db, household, resolved, now, sent_today, config):
+    """D-054: 저녁 예고 알림. 보냈거나 막힌 사유가 있으면 그 사유, 해당 없으면 None."""
+    rules = state.rules
+    prefs = notify.household_prefs(household)
+    sent_preview_today = bool(
+        db.scalar(
+            select(func.count())
+            .select_from(NotificationEvent)
+            .where(
+                NotificationEvent.household_id == household.id,
+                NotificationEvent.mode == household.mode,
+                NotificationEvent.kind == "preview",
+                NotificationEvent.created_at >= notify.kst_day_start(now),
+            )
+        )
+    )
+    blocked = notify.decide_preview(
+        now=now,
+        config=config,
+        prefs=prefs,
+        sent_today=sent_today,
+        sent_preview_today=sent_preview_today,
+    )
+    if blocked == "off":
+        return None
+    recommendation = resolved.recommendation
+    # 이미 환기를 권하고 있거나 위험 단계면 예고가 필요 없다.
+    if recommendation.action_code == ActionCode.VENTILATE or any(
+        code in config.safety_reason_codes for code in recommendation.reason_codes
+    ):
+        return None
+    snapshot = resolved.snapshot
+    forecast = snapshot.forecast
+    if forecast is None or forecast.quality != Quality.VALID:
+        return None
+    start_c, _ = rule_engine.ventilation_start_c(snapshot, rules, household.vent_start_c)
+    indoor = resolved.indoor
+    if (
+        indoor is not None
+        and builder.indoor_quality(indoor, rules, now) == Quality.VALID
+        and indoor.temperature_c < start_c
+    ):
+        return None  # 직접 잰 집 안이 이미 선선하다
+    preview = notify.find_preview(
+        forecast_hours=forecast.hours,
+        threshold_c=start_c - rules.ventilate_temp_margin_c,
+        # D-065: 오늘 '끈적해요'를 남긴 가구에는 '환기 좋음' 단계의 시각만 예고한다.
+        dry_enough=lambda temp, humidity: rule_engine.outdoor_air_dry_enough(
+            temp, humidity, rules, strict=bool(resolved.comfort and resolved.comfort.sticky_today)
+        ),
+        muggy=lambda temp, humidity: rule_engine.outdoor_dew_tier(temp, humidity, rules) == "muggy",
+        now=now,
+    )
+    if preview is None:
+        return None
+    if blocked is not None:
+        return blocked
+    payload = notify.build_preview_payload(preview, demo=state.settings.app_mode == Mode.DEMO)
+    delivered = await _deliver(state, db, household, payload)
+    if delivered == 0:
+        return "preview_send_failed"
+    db.add(
+        NotificationEvent(
+            id=str(uuid4()),
+            household_id=household.id,
+            mode=household.mode,
+            recommendation_id=None,
+            action_code=notify.PREVIEW_ACTION,
+            kind="preview",
+            reason="preview",
+            delivered=delivered,
+            notify_version=config.notify_version,
+            created_at=now,
+        )
+    )
+    return "preview"
+
+
+async def _check_measure(state, db, household, resolved, now, sent_today, config):
+    """D-063: 온도 재기 요청 알림. 보냈거나 막힌 사유가 있으면 그 사유, 해당 없으면 None."""
+
+    def count_today(model, column, *extra):
+        return db.scalar(
+            select(func.count())
+            .select_from(model)
+            .where(
+                model.household_id == household.id,
+                model.mode == household.mode,
+                column >= notify.kst_day_start(now),
+                *extra,
+            )
+        )
+
+    blocked = notify.decide_measure(
+        now=now,
+        config=config,
+        prefs=notify.household_prefs(household),
+        sent_today=sent_today,
+        sent_measure_today=bool(
+            count_today(
+                NotificationEvent, NotificationEvent.created_at, NotificationEvent.kind == "measure"
+            )
+        ),
+    )
+    if blocked == "off":
+        return None
+    recommendation = resolved.recommendation
+    if any(code in config.safety_reason_codes for code in recommendation.reason_codes):
+        return None
+    if not measure_suggested(state, resolved, now):
+        return None
+    # 오늘 이미 온도를 넣은 가구에는 다시 묻지 않는다.
+    if count_today(IndoorObservation, IndoorObservation.entered_at):
+        return None
+    if blocked is not None:
+        return blocked
+    payload = notify.build_measure_payload(demo=state.settings.app_mode == Mode.DEMO)
+    delivered = await _deliver(state, db, household, payload)
+    if delivered == 0:
+        return "measure_send_failed"
+    db.add(
+        NotificationEvent(
+            id=str(uuid4()),
+            household_id=household.id,
+            mode=household.mode,
+            recommendation_id=None,
+            action_code=notify.MEASURE_ACTION,
+            kind="measure",
+            reason="measure",
+            delivered=delivered,
+            notify_version=config.notify_version,
+            created_at=now,
+        )
+    )
+    return "measure"
+
+
+async def _check_living(state, db, household, resolved, now, sent_today, config):
     """D-039: 권고 알림을 보내지 않은 tick 에서 생활 카드 하나를 알린다. 알릴 것이 없으면 None."""
-    config = state.notify_config
     if not config.living_push_cards:
         return None
     cards = living_cards_for(state, resolved, now)
@@ -268,7 +546,12 @@ async def _check_living(state, db, household, resolved, now, sent_today):
         ).all()
     )
     card, reason = notify.pick_living_card(
-        cards=cards, pushed_today=pushed_today, sent_today=sent_today, now=now, config=config
+        cards=cards,
+        pushed_today=pushed_today,
+        sent_today=sent_today,
+        now=now,
+        config=config,
+        prefs=notify.household_prefs(household),
     )
     if card is None:
         return reason
@@ -329,7 +612,7 @@ async def run_tick(state, now):
                 outcome = "error"
             checked += 1
             outcomes[outcome] += 1
-    sent = outcomes["transition"] + outcomes["safety"] + outcomes["living"]
+    sent = sum(outcomes[k] for k in ("transition", "safety", "living", "preview", "measure"))
     return {
         "checked": checked,
         "sent": sent,

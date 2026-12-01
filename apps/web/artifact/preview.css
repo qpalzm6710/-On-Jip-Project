@@ -1,0 +1,17 @@
+/* 미리보기 조작 줄. 앱 화면 자체는 앱의 색(밝은 단일 룩)을 그대로 쓴다. */
+.pv-bar { position: sticky; top: 0; z-index: 30; background: #fff; border-bottom: 1px solid #e0e1e7; }
+.pv-bar__in { max-width: 960px; margin: 0 auto; padding: 10px 16px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; font: 400 0.8125rem/1.4 'Noto Sans KR', system-ui, sans-serif; color: #2f3342; }
+.pv-bar__name { display: flex; flex-direction: column; min-width: 0; }
+.pv-bar__name b { font-weight: 500; font-size: 0.9375rem; }
+.pv-bar__name span { color: #6b6e7a; }
+.pv-bar__ctl { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.pv-bar button, .pv-bar select { min-height: 36px; padding: 0 12px; border: 1px solid #d3d6e0; border-radius: 99px; background: #f6f6f8; color: #2f3342; font: inherit; cursor: pointer; }
+.pv-bar button[aria-pressed='true'] { background: #43506f; border-color: #43506f; color: #fff; }
+.pv-bar button:focus-visible, .pv-bar select:focus-visible { outline: 2px solid #43506f; outline-offset: 2px; }
+.pv-bar__sel { display: inline-flex; align-items: center; gap: 6px; color: #6b6e7a; }
+/* 야간 모드의 입력칸 색(어두운 칸+밝은 글씨)이 이 위쪽 조작 줄에는 번지지 않게 한다 */
+html[data-skin='mono'][data-weather] .pv-bar select, html[data-skin='mono'][data-weather] .pv-bar button { background: #f6f6f8; color: #2f3342; border: 1px solid #d3d6e0; }
+html[data-skin='mono'][data-weather] .pv-bar select option { color: #2f3342; background: #fff; }
+
+/* 숨숨이의 방(온보딩)은 화면 전체를 쓰므로 위 조작 줄 아래에서 시작한다 */
+.rm-wrap { top: var(--pv-bar-h, 0px); }

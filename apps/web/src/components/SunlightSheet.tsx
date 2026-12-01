@@ -1,9 +1,11 @@
 // [D-038] 우리 집 창 일조 (수원 장안구 시범). 층·창 방향·건물을 받아 맑은 날 해가 드는 시간을 보여 준다.
+// 건물은 먼저 동네와 건물 이름으로 찾는다(위치를 쓰지 않는다, D-060). '지금 위치로 찾기'는 그 아래에 두는 보조 방법이며,
 // 위치는 건물 후보를 찾는 데 한 번만 쓰고 저장하지 않는다(서버에도 건물 ID만 저장된다).
 import { useEffect, useId, useState, type FormEvent } from 'react';
 import { api, messageOf } from '../api';
-import type { BuildingLookupOut, BuildingOut, HouseholdOut, HouseholdPatch, SunDayOut, SunlightOut, WindowDirection } from '../contracts';
+import type { BuildingDongsOut, BuildingLookupOut, BuildingOut, HouseholdOut, HouseholdPatch, SunDayOut, SunlightOut, WindowDirection } from '../contracts';
 import { ko } from '../copy/ko';
+import { oc } from '../onjip/connect-copy';
 import { Button, ChoiceList, type Choice } from './basics';
 import { ChipGroup } from './Chip';
 import { Sheet, SheetActions } from './DifficultySheet';
@@ -24,7 +26,23 @@ export function SunlightSheet({ household, onSaved, onError, onClose }: { househ
   const [geo, setGeo] = useState<Geo>('idle');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
-  const floorId = useId(), directionId = useId();
+  const floorId = useId(), directionId = useId(), dongId = useId(), nameId = useId();
+  // D-060: 위치 없이 찾기. 동 목록은 서버가 준다.
+  const [dongs, setDongs] = useState<string[]>([]);
+  const [dong, setDong] = useState('');
+  const [query, setQuery] = useState('');
+  const [searching, setSearching] = useState(false);
+  useEffect(() => { api<BuildingDongsOut>('/api/v1/buildings/dongs').then(r => setDongs(Array.isArray(r?.dongs) ? r.dongs : []), () => setDongs([])); }, []);
+  async function searchBuilding() {
+    if (!dong || query.trim().length < 2 || searching) return;
+    setSearching(true);
+    try {
+      const r = await api<BuildingLookupOut>(`/api/v1/buildings/search?dong=${encodeURIComponent(dong)}&q=${encodeURIComponent(query.trim())}`);
+      setCandidates(r.items); setGeo(r.items.length ? 'idle' : 'none');
+      if (r.items.length) setBuilding(r.items[0].building_id);
+    } catch (e) { onError(e); setGeo('none'); }
+    finally { setSearching(false); }
+  }
 
   async function load() {
     setLoadError('');
@@ -77,7 +95,16 @@ export function SunlightSheet({ household, onSaved, onError, onClose }: { househ
         options={DIRECTIONS.map(d => ({ value: d, label: t.directions[d] }))}/>
       <p className="type-body-medium">{t.buildingLabel}</p>
       {buildingChoices.length > 0 && <ChoiceList name="building_id" legend={t.pickBuilding} choices={buildingChoices} value={building} onChange={setBuilding} disabled={busy}/>}
-      <Button variant="secondary" disabled={busy || geo === 'finding'} onClick={findBuilding}>{geo === 'finding' ? t.finding : t.findBuilding}</Button>
+      {dongs.length > 0 && <div className="stack compact">
+        <p className="type-caption text-sub">{oc.building.searchTitle}</p>
+        <label htmlFor={dongId} className="sr-only">{oc.building.dong}</label>
+        <div className="field"><select id={dongId} value={dong} onChange={e => setDong(e.target.value)} disabled={busy}><option value="">{oc.building.dong}</option>{dongs.map(d => <option key={d} value={d}>{d}</option>)}</select></div>
+        <label htmlFor={nameId} className="sr-only">{oc.building.name}</label>
+        <div className="field"><input id={nameId} type="search" placeholder={oc.building.name} maxLength={40} value={query} onChange={e => setQuery(e.target.value)} disabled={busy}
+          onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); void searchBuilding(); } }}/></div>
+        <Button variant="secondary" disabled={busy || searching || !dong || query.trim().length < 2} onClick={() => void searchBuilding()}>{oc.building.search}</Button>
+      </div>}
+      <Button variant="text" disabled={busy || geo === 'finding'} onClick={findBuilding}>{geo === 'finding' ? t.finding : t.findBuilding}</Button>
       <p className="type-caption text-sub">{t.privacy}</p>
       {geo === 'denied' && <p role="alert" className="status-error">{t.geoDenied}</p>}
       {geo === 'unsupported' && <p role="alert" className="status-error">{t.geoUnsupported}</p>}

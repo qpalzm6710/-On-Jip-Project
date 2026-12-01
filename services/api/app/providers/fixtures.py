@@ -43,6 +43,8 @@ class ScenarioDef:
     # 화면에 보이는 시각은 모두 실제 시각 기준이다.
     indoor_humidity_pct: float | None = None
     living_hour_kst: int | None = None
+    # D-055: 추정 실내온도로 환기·열기 차단을 판단하는 장면인가(집 안 온도 입력이 없는 장면).
+    use_estimate: bool = False
 
 
 def stored_scenario(raw: str | None) -> DemoScenario:
@@ -107,6 +109,11 @@ def get_scenario(s: DemoScenario) -> ScenarioDef:
             "바깥 -5°, 집 안 20°·습도 60%. 벽과 창에 물이 맺히기 쉬운 상황의 환기 안내입니다. "
             "난방은 권하지 않습니다.",
         ),
+        DemoScenario.ESTIMATE_NIGHT: (
+            "추정으로 환기 안내",
+            "집 안 온도를 입력하지 않은 집. 2026년 8월 폭염 기간의 밤 10시, 바깥 26°. "
+            "시뮬레이션으로 추정한 집 안 더위로 창문 환기를 안내합니다.",
+        ),
     }
     label, description = labels[s]
     return ScenarioDef(
@@ -117,9 +124,10 @@ def get_scenario(s: DemoScenario) -> ScenarioDef:
             heat_alert=s == DemoScenario.HEAT_ALERT,
             cold_alert=s == DemoScenario.COLD_ALERT,
         ),
-        None if s == DemoScenario.NO_INDOOR else _DEMO_INDOOR_C.get(s, 28.0),
+        None if s in _NO_INDOOR_INPUT else _DEMO_INDOOR_C.get(s, 28.0),
         _DEMO_INDOOR_RH.get(s),
         _DEMO_LIVING_HOUR.get(s),
+        use_estimate=s == DemoScenario.ESTIMATE_NIGHT,
     )
 
 
@@ -132,6 +140,9 @@ def demo_observed_at(now: datetime) -> datetime:
     hour see identical inputs (recommendation reuse) while staying fresh."""
     return now.replace(minute=0, second=0, microsecond=0)
 
+
+# 집 안 온도 입력이 없는 장면.
+_NO_INDOOR_INPUT = (DemoScenario.NO_INDOOR, DemoScenario.ESTIMATE_NIGHT)
 
 # 시연용 합성 값이다. 규칙 임계값이 아니다(임계값은 config/rules_v0.yaml 에만 있다).
 # 각 시나리오가 4단계 중 어디에 걸리는지는 엔진이 정한다. 아래는 그 입력일 뿐이다.
@@ -147,8 +158,11 @@ _DEMO_TEMP_C = {
     DemoScenario.NIGHT_VENT_LATER: 27.0,
     DemoScenario.HUMID_DAY: 25.0,
     DemoScenario.WINTER_CONDENSATION: -5.0,
+    # D-055: 시연용 외기 이력(2026-08-08 22시)의 기온과 같은 값이다.
+    DemoScenario.ESTIMATE_NIGHT: 26.0,
 }
 _DEMO_HUMIDITY_PCT = {
+    DemoScenario.ESTIMATE_NIGHT: 65.0,
     DemoScenario.LAUNDRY_OK: 55.0,
     DemoScenario.LAUNDRY_RAIN: 60.0,
     DemoScenario.TROPICAL_NIGHT: 75.0,
@@ -170,6 +184,7 @@ _DEMO_LIVING_HOUR = {
     DemoScenario.WINTER_CONDENSATION: 9,
     DemoScenario.TROPICAL_NIGHT: 21,
     DemoScenario.NIGHT_VENT_LATER: 21,
+    DemoScenario.ESTIMATE_NIGHT: 22,
 }
 # 시간에 따라 변하는 시연 예보(앞으로 1~6시간). 없는 항목은 지금 값이 이어진다.
 _DEMO_FORECAST = {

@@ -63,6 +63,11 @@ class Settings(BaseSettings):
         validation_alias="COOKIE_SECURE",
     )
 
+    # D-051: 실내온도 예측식의 계수와 맑은 날 일사 표가 있는 폴더.
+    indoor_model_path: Path = Field(
+        default=REPO_ROOT / "data" / "reference" / "indoor_model",
+        validation_alias="INDOOR_MODEL_PATH",
+    )
     rules_path: Path = Field(
         default=REPO_ROOT / "config" / "rules_v0.yaml", validation_alias="RULES_PATH"
     )
@@ -76,6 +81,9 @@ class Settings(BaseSettings):
         default=REPO_ROOT / "config" / "living_v1.yaml", validation_alias="LIVING_PATH"
     )
     # D-037 제도 안내, D-038 우리 집 창 일조
+    consent_path: Path = Field(
+        default=REPO_ROOT / "config" / "consent_v1.yaml", validation_alias="CONSENT_PATH"
+    )
     benefits_path: Path = Field(
         default=REPO_ROOT / "config" / "benefits_v1.yaml", validation_alias="BENEFITS_PATH"
     )
@@ -147,6 +155,11 @@ class Settings(BaseSettings):
     login_ip_max_failures: int = Field(default=30, validation_alias="LOGIN_IP_MAX_FAILURES", gt=0)
     login_lock_s: int = Field(default=300, validation_alias="LOGIN_LOCK_S", gt=0)
     code_pending_ttl_s: int = Field(default=3600, validation_alias="CODE_PENDING_TTL_S", gt=0)
+    # D-077: 담당자용 익명 체감 집계에서 한 칸(주거유형×준공연대)을 보여 주는 최소 가구 수.
+    # 이보다 적은 칸은 숫자를 숨긴다(가구 수가 적으면 집계여도 누구 응답인지 드러난다).
+    insight_min_households: int = Field(
+        default=5, validation_alias="INSIGHT_MIN_HOUSEHOLDS", ge=2
+    )
     # Proxies in front of the app that append to X-Forwarded-For (0 = use the socket peer).
     # The client IP is the entry this many places from the right; set it to the real hop count,
     # otherwise a client can spoof the header to dodge the IP cap.

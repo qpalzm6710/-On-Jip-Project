@@ -70,7 +70,7 @@ export function PushSheet({ push, device = browserPush, onClose }: { push: PushS
     return t.testSent;
   });
   const hint = status === 'on' || status === 'off' || status === 'loading' ? '' : t.hint[status];
-  return <Sheet title={t.sheetTitle} lead={config?.enabled ? t.lead(config.daily_cap, config.quiet_start, config.quiet_end) : undefined} onClose={onClose}>
+  return <Sheet title={t.sheetTitle} lead={config?.enabled ? t.lead(config.daily_cap, config.quiet_start, config.quiet_end, config.quiet_enabled ?? true) : undefined} onClose={onClose}>
     <div className="stack">
       {config?.enabled && <ul className="type-caption text-sub push-notes">
         <li>{t.safety}</li>
