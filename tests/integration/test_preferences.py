@@ -45,7 +45,10 @@ def test_defaults_come_from_config(push):  # noqa: F811
     register(client)
     body = prefs(client)
     assert body["notify"] == {"safety": True, "recommendation": True, "living": True}
-    assert body["quiet"] == {"enabled": True, "start": "22:30", "end": "07:00", "is_default": True}
+    assert body["quiet"] == {
+        "enabled": True, "start": "22:30", "end": "07:00", "is_default": True,
+        "default_start": "22:30", "default_end": "07:00",
+    }
     assert body["vent_start"] == {
         "value_c": 26.0,
         "recommended_c": 26.0,
@@ -87,7 +90,10 @@ def test_changes_are_saved_logged_and_resettable(push):  # noqa: F811
     client = make()
     register(client)
     body = patch(client, quiet_start="23:30", quiet_end="06:00", vent_start_c=25.5).json()
-    assert body["quiet"] == {"enabled": True, "start": "23:30", "end": "06:00", "is_default": False}
+    assert body["quiet"] == {
+        "enabled": True, "start": "23:30", "end": "06:00", "is_default": False,
+        "default_start": "22:30", "default_end": "07:00",
+    }
     assert (body["vent_start"]["value_c"], body["vent_start"]["is_default"]) == (25.5, False)
     events = rows(client, PreferenceEvent)
     assert {(e.field, e.old_value, e.new_value, e.source) for e in events} == {
@@ -365,3 +371,34 @@ def test_suggestion_acceptance_rate_is_counted(push):  # noqa: F811
             "dismissed": 0,
             "acceptance_rate": 1.0,
         }
+
+
+def test_quiet_start_and_end_must_differ_while_on(push):  # noqa: F811
+    """D-078: 시작=끝은 길이 0이라 알림을 막지 못한다. 켜져 있는 동안에는 받지 않는다."""
+    make, *_ = push
+    client = make()
+    register(client)
+    assert patch(client, quiet_start="07:00").status_code == 422  # 기본 끝(07:00)과 같아진다
+    assert patch(client, quiet_start="09:00", quiet_end="09:00").status_code == 422
+    assert prefs(client)["quiet"]["start"] == "22:30"  # 거절되면 아무것도 바뀌지 않는다
+    # 꺼 두면 시각은 상관없고, 다시 켤 때 같은 시각이면 거절한다.
+    off = patch(client, quiet_enabled=False, quiet_start="09:00", quiet_end="09:00")
+    assert off.status_code == 200
+    assert patch(client, quiet_enabled=True).status_code == 422
+    assert patch(client, quiet_enabled=True, quiet_end="11:00").status_code == 200
+    # 낮 시간도 고를 수 있다(자정을 넘지 않는 구간).
+    assert prefs(client)["quiet"]["start"] == "09:00" and prefs(client)["quiet"]["end"] == "11:00"
+
+
+def test_push_config_reports_the_household_quiet_hours(push):  # noqa: F811
+    """D-078: 알림 켜기 안내문이 가구가 바꾼 방해 금지 시간을 보이도록 같은 값을 준다."""
+    make, *_ = push
+    client = make()
+    register(client)
+    patch(client, quiet_start="23:00", quiet_end="06:30")
+    config = client.get("/api/v1/push/config").json()
+    assert (config["quiet_enabled"], config["quiet_start"], config["quiet_end"]) == (
+        True, "23:00", "06:30",
+    )
+    patch(client, quiet_enabled=False)
+    assert client.get("/api/v1/push/config").json()["quiet_enabled"] is False

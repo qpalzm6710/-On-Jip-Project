@@ -48,7 +48,7 @@ describe('알림 켜기', () => {
   it('안내문의 횟수와 밤 시간은 서버 설정값에서 온다', async () => {
     server(config({ daily_cap: 3, quiet_start: '21:00', quiet_end: '08:30' }));
     render(<Harness device={fakeDevice().device}/>);
-    expect(await dialog().findByText(/하루에 많아야 3번이고, 오후 9시부터 오전 8:30까지는 보내지 않아요/)).toBeInTheDocument();
+    expect(await dialog().findByText(/하루에 많아야 3번이에요. 오후 9시부터 다음 날 오전 8:30까지는 보내지 않아요/)).toBeInTheDocument();
     // 특보를 받은 것처럼 보이지 않게 한다 (AGENTS.md 7)
     expect(dialog().getByText(t.notAlert)).toBeInTheDocument();
     expect(dialog().getByText(t.safety)).toBeInTheDocument();

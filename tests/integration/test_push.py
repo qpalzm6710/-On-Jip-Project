@@ -115,6 +115,7 @@ def test_config_reports_public_key_only(push):
         "public_key": client.app.state.settings.vapid_public_key,
         "subscription_count": 0,
         "daily_cap": 4,
+        "quiet_enabled": True,
         "quiet_start": "22:30",
         "quiet_end": "07:00",
     }

@@ -5723,6 +5723,11 @@
             "type": "integer",
             "title": "Daily Cap"
           },
+          "quiet_enabled": {
+            "type": "boolean",
+            "title": "Quiet Enabled",
+            "default": true
+          },
           "quiet_start": {
             "type": "string",
             "title": "Quiet Start"
@@ -5858,6 +5863,14 @@
           "is_default": {
             "type": "boolean",
             "title": "Is Default"
+          },
+          "default_start": {
+            "type": "string",
+            "title": "Default Start"
+          },
+          "default_end": {
+            "type": "string",
+            "title": "Default End"
           }
         },
         "type": "object",
@@ -5865,7 +5878,9 @@
           "enabled",
           "start",
           "end",
-          "is_default"
+          "is_default",
+          "default_start",
+          "default_end"
         ],
         "title": "QuietPrefsOut"
       },

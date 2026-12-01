@@ -46,6 +46,7 @@ from app.routers.home import (
     measure_suggested,
     resolve_recommendation,
 )
+from app.routers.preferences import quiet_window
 from app.rules import engine as rule_engine
 from app.settings import push_enabled
 
@@ -80,13 +81,15 @@ def push_config(request: Request, household: Household = HOUSEHOLD_DEP, db: Sess
     settings = request.app.state.settings
     config = request.app.state.notify_config
     enabled = push_enabled(settings)
+    quiet_on, quiet_start, quiet_end = quiet_window(db.get(Household, household.id), config)
     return PushConfigOut(
         enabled=enabled,
         public_key=settings.vapid_public_key if enabled else None,
         subscription_count=_count(db, household),
         daily_cap=config.daily_cap,
-        quiet_start=config.quiet_start.strftime("%H:%M"),
-        quiet_end=config.quiet_end.strftime("%H:%M"),
+        quiet_enabled=quiet_on,
+        quiet_start=quiet_start,
+        quiet_end=quiet_end,
     )
 
 

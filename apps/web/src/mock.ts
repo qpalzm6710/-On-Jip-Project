@@ -88,7 +88,7 @@ const MOCK_CODES = { registered: 'HJK247', fresh: 'NEW234' };
 // 화면 확인용 계정·동의(실제 서버가 아님). 새로고침하면 사라진다. 로그인은 방금 만든 계정이나 아무 아이디·비밀번호로 된다.
 let mockAccount: AccountOut | null = null;
 // 화면 확인용 알림 설정(실제 서버가 아님). 새로고침하면 처음 값으로 돌아온다.
-let mockPrefs: PreferencesOut = { notify: { safety: true, recommendation: true, living: false }, quiet: { enabled: true, start: '22:00', end: '07:00', is_default: true }, vent_start: { value_c: 26, recommended_c: 26, is_default: true, min_c: 24, max_c: 28, step_c: 1, suggestion: null } };
+let mockPrefs: PreferencesOut = { notify: { safety: true, recommendation: true, living: false }, quiet: { enabled: true, start: '22:30', end: '07:00', is_default: true, default_start: '22:30', default_end: '07:00' }, vent_start: { value_c: 26, recommended_c: 26, is_default: true, min_c: 24, max_c: 28, step_c: 1, suggestion: null } };
 const mockConsentDocument: ConsentDocument = {
   version: 'mock-draft', status: 'draft', purposes: ['바깥 날씨와 우리 집 정보로 냉방·환기 안내를 만들어요.'],
   required_items: [{ name: '아이디·이메일', note: '계정을 구분하고 비밀번호를 다시 정할 때만 써요.' }, { name: '동네, 냉방기 유무, 주택 유형' }],
@@ -123,7 +123,7 @@ export async function mockRequest(path: string, method: string, body?: unknown):
   if (route.endsWith('/preferences') && method === 'PATCH') {
     const b = body as PreferencesPatch;
     mockPrefs = { ...mockPrefs, notify: { ...mockPrefs.notify, recommendation: b.notify_recommendation ?? mockPrefs.notify.recommendation, living: b.notify_living ?? mockPrefs.notify.living },
-      quiet: { ...mockPrefs.quiet, enabled: b.quiet_enabled ?? mockPrefs.quiet.enabled, start: b.quiet_start ?? mockPrefs.quiet.start, end: b.quiet_end ?? mockPrefs.quiet.end, is_default: false },
+      quiet: { ...mockPrefs.quiet, enabled: b.quiet_enabled ?? mockPrefs.quiet.enabled, start: b.quiet_start === null ? '22:30' : b.quiet_start ?? mockPrefs.quiet.start, end: b.quiet_end === null ? '07:00' : b.quiet_end ?? mockPrefs.quiet.end, is_default: b.quiet_start === null && b.quiet_end === null },
       vent_start: mockPrefs.vent_start ? { ...mockPrefs.vent_start, value_c: b.vent_start_c ?? mockPrefs.vent_start.recommended_c, is_default: b.vent_start_c == null } : null };
     return structuredClone(mockPrefs);
   }
@@ -181,7 +181,7 @@ export async function mockRequest(path: string, method: string, body?: unknown):
   if (route.endsWith('/buildings/lookup')) throw new ApiError(404, 'NOT_FOUND', '건물 자료가 없는 지역이에요.');
   if (route.includes('/living-cards/') && method === 'POST') { const code = route.split('/').at(-2)!; return { code, already_done: false } as LivingCardDoneOut; }
   // [D-031] 모의 서버는 알림을 보내지 않는다. 화면 확인용으로 '준비 중' 상태만 돌려준다.
-  if (route.endsWith('/push/config')) return { enabled: false, public_key: null, subscription_count: 0, daily_cap: 2, quiet_start: '22:30', quiet_end: '07:00' } satisfies PushConfigOut;
+  if (route.endsWith('/push/config')) return { enabled: false, public_key: null, subscription_count: 0, daily_cap: 4, quiet_enabled: mockPrefs.quiet.enabled, quiet_start: mockPrefs.quiet.start, quiet_end: mockPrefs.quiet.end } satisfies PushConfigOut;
   if (route.endsWith('/demo/scenarios')) return scenarios();
   if (route.endsWith('/demo/scenario') && method === 'PUT') { applyScenario((body as { scenario: DemoScenario }).scenario); recommendation(); return scenarios(); }
   if (route.endsWith('/indoor-observations') && method === 'POST') { home.indoor = { observation_id: `mock-indoor-${events.length}`, temperature_c: (body as IndoorIn).temperature_c, humidity_pct: (body as IndoorIn).humidity_pct ?? null, stickiness: (body as IndoorIn).stickiness ?? null, source: (body as IndoorIn).method === 'display' ? 'display' : 'manual', observed_at: stamp(), entered_at: stamp(), quality: 'valid' }; events.unshift({ type: 'indoor', id: home.indoor.observation_id!, occurred_at: stamp(), temperature_c: home.indoor.temperature_c }); recommendation(); return structuredClone(home.indoor); }

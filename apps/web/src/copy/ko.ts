@@ -9,6 +9,11 @@ export function hhmm(value: string): string {
   return `${hour < 12 ? '오전' : '오후'} ${h}${minute ? `:${String(minute).padStart(2, '0')}` : '시'}`;
 }
 
+/** 방해 금지 시간 범위를 말로: 자정을 넘으면 "다음 날"을 붙인다(D-078). "22:30","07:00" → "오후 10:30부터 다음 날 오전 7시까지". */
+export function quietRange(start: string, end: string): string {
+  return `${hhmm(start)}부터 ${start > end ? '다음 날 ' : ''}${hhmm(end)}까지`;
+}
+
 export const ko = {
   brand: '시온',
   skipLink: '본문으로 바로 가기', // [Figma 외]
@@ -474,7 +479,8 @@ export const ko = {
   // [D-031] 알림(Web Push). 하루 횟수·밤 시간은 서버 설정값을 받아 채운다.
   push: {
     sheetTitle: '알림',
-    lead: (cap: number, quietStart: string, quietEnd: string) => `할 일이 바뀔 때 알려 드려요. 하루에 많아야 ${cap}번이고, ${hhmm(quietStart)}부터 ${hhmm(quietEnd)}까지는 보내지 않아요.`,
+    // D-078: 가구가 정한 방해 금지 시간(꺼 두었으면 그 문장을 뺀다).
+    lead: (cap: number, quietStart: string, quietEnd: string, quietOn = true) => `할 일이 바뀔 때 알려 드려요. 하루에 많아야 ${cap}번이에요.${quietOn ? ` ${quietRange(quietStart, quietEnd)}는 보내지 않아요.` : ''}`,
     safety: '집 안이 위험할 만큼 더울 때는 밤에도 알려 드려요.',
     // AGENTS.md 7: 특보를 받은 것처럼 안내하지 않는다.
     notAlert: '기상청 폭염·한파 특보를 전하는 알림은 아니에요.',

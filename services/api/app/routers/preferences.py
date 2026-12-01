@@ -30,6 +30,35 @@ FIELDS = ("notify_recommendation", "notify_living", "quiet_enabled", "quiet_star
 RESETTABLE = ("quiet_start", "quiet_end", "vent_start_c")
 
 
+def _check_quiet(household, values: dict, config) -> None:
+    """D-078: 바뀐 뒤의 방해 금지 시간이 켜져 있는데 시작과 끝이 같으면 받지 않는다.
+
+    시작=끝은 길이 0인 구간이라 실제로는 알림을 막지 않는다(notify.in_quiet).
+    화면에는 켜져 있다고 보이는데 알림이 오는 일을 막는다. 방해 금지를 원하지 않으면 끄면 된다.
+    """
+    enabled = values.get("quiet_enabled", household.quiet_enabled)
+    if enabled is False:
+        return
+    default_start = config.quiet_start.strftime("%H:%M")
+    default_end = config.quiet_end.strftime("%H:%M")
+    start = values["quiet_start"] if "quiet_start" in values else household.quiet_start
+    end = values["quiet_end"] if "quiet_end" in values else household.quiet_end
+    if (start or default_start) == (end or default_end):
+        fail(
+            422,
+            "방해 금지 시간의 시작과 끝을 다르게 정해 주세요. "
+            "알림을 계속 받으려면 방해 금지 시간을 꺼 주세요.",
+        )
+
+
+def quiet_window(household, config) -> tuple[bool, str, str]:
+    """가구에 실제로 적용되는 방해 금지 시간: (켜짐, 시작 "HH:MM", 끝 "HH:MM")."""
+    prefs = notify.household_prefs(household)
+    start = prefs.quiet_start or config.quiet_start
+    end = prefs.quiet_end or config.quiet_end
+    return prefs.quiet_enabled, start.strftime("%H:%M"), end.strftime("%H:%M")
+
+
 def preferences_out(db, household, state, now) -> PreferencesOut:
     config = state.notify_config
     rules = state.rules
@@ -57,6 +86,8 @@ def preferences_out(db, household, state, now) -> PreferencesOut:
             start=start.strftime("%H:%M"),
             end=end.strftime("%H:%M"),
             is_default=prefs.quiet_start is None and prefs.quiet_end is None,
+            default_start=config.quiet_start.strftime("%H:%M"),
+            default_end=config.quiet_end.strftime("%H:%M"),
         ),
         vent_start=vent,
     )
@@ -106,6 +137,7 @@ def patch_preferences(
             basis = asdict(suggestion)
     elif accept:
         fail(422, "제안을 수락하려면 vent_start_c 를 함께 보내 주세요.")
+    _check_quiet(household, values, state.notify_config)
     changed = False
     for field, new in values.items():
         old = getattr(household, field)

@@ -597,6 +597,9 @@ class QuietPrefsOut(BaseModel):
     start: str  # "HH:MM" 한국 시간. 가구가 정하지 않았으면 기본값
     end: str
     is_default: bool  # 시작·끝이 서비스 기본값 그대로인가
+    # D-078: 서비스 기본값(config/notify_v1.yaml). 화면의 '기본값으로 되돌리기' 안내에 쓴다.
+    default_start: str
+    default_end: str
 
 
 class VentSuggestionOut(BaseModel):
@@ -835,7 +838,9 @@ class PushConfigOut(BaseModel):
     subscription_count: int = 0  # 이 가구에 등록된 기기 수
     # 화면 안내문이 설정값과 어긋나지 않도록 발송 기준도 함께 준다 (config/notify_v1.yaml).
     daily_cap: int
-    quiet_start: str  # "HH:MM", 한국 시간
+    # D-078: 이 가구에 실제로 적용되는 방해 금지 시간(가구가 바꿨으면 그 값). "HH:MM", 한국 시간.
+    quiet_enabled: bool = True
+    quiet_start: str
     quiet_end: str
 
 

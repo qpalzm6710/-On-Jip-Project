@@ -77,7 +77,7 @@ export function MyView(p: MyProps) {
       <li><ListRow label={t.ventNoti} value={p.prefs ? (p.prefs.notify.recommendation ? t.on : t.off) : t.prefsLoading} to="/notifications"/></li>
       <li><Static label={t.feelNoti} value={t.feelNotiText}/></li>
       <li><Static label={oc.prefs.safety} value={t.safetyText}/></li>
-      <li><ListRow label={t.quiet} value={quiet ? (quiet.enabled ? `${quiet.start} ~ ${quiet.end}` : t.off) : t.prefsLoading} to="/notifications"/></li>
+      <li><ListRow label={t.quiet} value={quiet ? (quiet.enabled ? `${quiet.start} ~ ${quiet.start > quiet.end ? '다음 날 ' : ''}${quiet.end}` : t.off) : t.prefsLoading} to="/notifications"/></li>
       <li><ListRow label={t.personal} value={vent?.suggestion ? t.suggestionHas : t.suggestionNone} to="/notifications"/></li>
       <li><ListRow label={oj.interests.settingsLabel} value={l.interests && l.interests.length ? oj.interests.summary(l.interests.length) : oj.interests.settingsNone} to="/interests"/></li>
       <li><ListRow label={ko.settings.push} value={p.pushSummary} onClick={p.onPush} aria-haspopup="dialog"/></li>

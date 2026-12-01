@@ -604,6 +604,7 @@ export type PushConfigOut = {
   public_key?: string | null;
   subscription_count?: number;
   daily_cap: number;
+  quiet_enabled?: boolean;
   quiet_start: string;
   quiet_end: string;
 };
@@ -638,6 +639,8 @@ export type QuietPrefsOut = {
   start: string;
   end: string;
   is_default: boolean;
+  default_start: string;
+  default_end: string;
 };
 
 export type RecommendationOut = {

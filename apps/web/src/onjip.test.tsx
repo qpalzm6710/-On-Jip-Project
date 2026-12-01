@@ -158,7 +158,7 @@ describe('시작·동의 흐름', () => {
     const calls: { path: string; method?: string; body?: unknown }[] = [];
     vi.stubGlobal('fetch', vi.fn((p: string, init?: RequestInit) => { calls.push({ path: p, method: init?.method, body: init?.body ? JSON.parse(init.body as string) : undefined }); return Promise.resolve(
       p.endsWith('/meta') ? response(live) : p.endsWith('/consents') ? response({ kind: 'notify', version: 'draft-2', agreed: true, created_at: '2026-11-25T00:00:00Z' })
-      : p.endsWith('/preferences') ? response({ notify: { recommendation: true, living: false, safety: true }, quiet: { enabled: true, start: '22:00', end: '07:00', is_default: true }, vent_start: { value_c: 26, recommended_c: 26, is_default: true, min_c: 24, max_c: 28, step_c: 1, suggestion: null } })
+      : p.endsWith('/preferences') ? response({ notify: { recommendation: true, living: false, safety: true }, quiet: { enabled: true, start: '22:00', end: '07:00', is_default: true, default_start: '22:30', default_end: '07:00' }, vent_start: { value_c: 26, recommended_c: 26, is_default: true, min_c: 24, max_c: 28, step_c: 1, suggestion: null } })
       : response(homeWith('live', fc('live')))); }));
     render(<MemoryRouter initialEntries={['/notifications?first=1']}><App/></MemoryRouter>);
     const master = await screen.findByRole('switch', { name: oj.notify.master });
@@ -1041,7 +1041,7 @@ const openMy = async () => {
 describe('마이 탭(따뜻한 미니멀)', () => {
   const region = { dong_code: '4111515000', sido: '경기도', sigungu: '수원시 팔달구', eupmyeondong: '행궁동', label: '수원시 팔달구 행궁동' };
   const household = { id: 'h1', mode: 'live', dong_code: '4111515000', region, has_cooling: 'yes', heating_type: 'gas_boiler', housing_type: 'apartment', created_at: 'x', updated_at: 'x', floor: 7, window_direction: 'S' };
-  const prefs = { notify: { recommendation: true, living: false, safety: true }, quiet: { enabled: true, start: '22:00', end: '07:00', is_default: true }, vent_start: { value_c: 26, recommended_c: 26, is_default: true, min_c: 24, max_c: 28, step_c: 1, suggestion: null } };
+  const prefs = { notify: { recommendation: true, living: false, safety: true }, quiet: { enabled: true, start: '22:00', end: '07:00', is_default: true, default_start: '22:30', default_end: '07:00' }, vent_start: { value_c: 26, recommended_c: 26, is_default: true, min_c: 24, max_c: 28, step_c: 1, suggestion: null } };
   const account = { login_id: 'hyunji_01', has_household: true, email_masked: 'h***@example.com', consents: [] };
   const stub = () => vi.stubGlobal('fetch', vi.fn((p: string) => Promise.resolve(
     p.endsWith('/meta') ? response(live) : p.endsWith('/account') ? response(account) : p.includes('/households/current') ? response(household) : p.endsWith('/preferences') ? response(prefs) : p.includes('/history') ? response({ mode: 'live', items: [], next_cursor: null }) : response(homeWith('live', fc('live'))))));
@@ -1084,7 +1084,7 @@ describe('마이 탭(따뜻한 미니멀)', () => {
     render(<MemoryRouter initialEntries={['/settings']}><App/></MemoryRouter>);
     await openMy();
     expect(await screen.findByText(oj.my.ventValue(26, 24, 28, true))).toBeInTheDocument();
-    expect(screen.getByText('22:00 ~ 07:00')).toBeInTheDocument();
+    expect(screen.getByText('22:00 ~ 다음 날 07:00')).toBeInTheDocument();
     expect(screen.getByText(oj.my.safetyText)).toBeInTheDocument(); // 위험 안내는 끌 수 없다는 안내
     expect(screen.getByRole('link', { name: new RegExp(oj.my.vent) })).toHaveAttribute('href', '/notifications');
     expect(screen.getByRole('link', { name: new RegExp(oj.my.quiet) })).toHaveAttribute('href', '/notifications');
@@ -1115,7 +1115,7 @@ describe('마이 탭(따뜻한 미니멀)', () => {
 describe('목표 금액은 가입 때 정하고, 리포트는 확인·관리만 한다', () => {
   const stub = () => vi.stubGlobal('fetch', vi.fn((p: string) => Promise.resolve(
     p.endsWith('/meta') ? response(live) : p.includes('/report') ? response({ report_version: 'v', period_days: 7 }) : p.includes('/history') ? response({ mode: 'live', items: [], next_cursor: null })
-      : p.endsWith('/preferences') ? response({ notify: { recommendation: true, living: false, safety: true }, quiet: { enabled: false, start: '22:00', end: '07:00', is_default: true }, vent_start: { value_c: 26, recommended_c: 26, is_default: true, min_c: 24, max_c: 28, step_c: 1, suggestion: null } })
+      : p.endsWith('/preferences') ? response({ notify: { recommendation: true, living: false, safety: true }, quiet: { enabled: false, start: '22:00', end: '07:00', is_default: true, default_start: '22:30', default_end: '07:00' }, vent_start: { value_c: 26, recommended_c: 26, is_default: true, min_c: 24, max_c: 28, step_c: 1, suggestion: null } })
       : response(homeWith('live', fc('live'))))));
   const setup = (mode: 'saving' | 'comfort', goal: number | null) => { clearLocal(); writeLocal({ consentVersion: 'draft-2', consentAt: '2026-11-20T00:00:00Z', useMode: mode, savingGoalWon: goal, goalMonth: goal === null ? null : thisMonthKey() }); setTheme('warm'); stub(); };
   afterEach(() => setTheme('classic'));
@@ -1142,7 +1142,7 @@ describe('목표 금액은 가입 때 정하고, 리포트는 확인·관리만 
   });
   it('마이 탭에서 이번 달 목표를 확인하고 변경 화면으로 갈 수 있다(쾌적 모드에서는 목표 행이 없다)', async () => {
     setup('saving', 50000);
-    vi.stubGlobal('fetch', vi.fn((p: string) => Promise.resolve(p.endsWith('/meta') ? response(live) : p.includes('/households/current') ? response({ id: 'h', mode: 'live', dong_code: null, region: null, has_cooling: 'yes', heating_type: 'unknown', housing_type: 'apartment', created_at: 'x', updated_at: 'x' }) : p.endsWith('/account') ? response({ login_id: 'u1234', has_household: true, email_masked: null, consents: [] }) : p.endsWith('/preferences') ? response({ notify: { recommendation: true, living: false }, quiet: { enabled: false, start: '22:00', end: '07:00', is_default: true }, vent_start: null }) : response(homeWith('live', fc('live'))))));
+    vi.stubGlobal('fetch', vi.fn((p: string) => Promise.resolve(p.endsWith('/meta') ? response(live) : p.includes('/households/current') ? response({ id: 'h', mode: 'live', dong_code: null, region: null, has_cooling: 'yes', heating_type: 'unknown', housing_type: 'apartment', created_at: 'x', updated_at: 'x' }) : p.endsWith('/account') ? response({ login_id: 'u1234', has_household: true, email_masked: null, consents: [] }) : p.endsWith('/preferences') ? response({ notify: { recommendation: true, living: false }, quiet: { enabled: false, start: '22:00', end: '07:00', is_default: true, default_start: '22:30', default_end: '07:00' }, vent_start: null }) : response(homeWith('live', fc('live'))))));
     render(<MemoryRouter initialEntries={['/settings']}><App/></MemoryRouter>);
     await openMy();
     expect(await screen.findByText(new RegExp('50,000원 · '))).toBeInTheDocument();

@@ -1,5 +1,6 @@
 // 서버 연결(D-050~D-060)로 새로 생긴 화면의 문구. 기존 문구(onjip/copy.ts)와 섞이지 않게 따로 둔다.
 // 숫자·기준값은 문구에 적지 않고 서버 응답으로 채운다.
+import { quietRange } from '../copy/ko';
 export const oc = {
   account: {
     signupTitle: '시온 계정 만들기',
@@ -64,10 +65,17 @@ export const oc = {
     safetyText: '집 안이 위험한 온도일 때의 알림은 안전을 위해 항상 보내요.',
     recommendation: '지금 할 일',
     recommendationText: '창문 열기·닫기, 냉방처럼 할 일이 바뀔 때',
-    quiet: '밤에는 쉬기',
-    quietText: (start: string, end: string) => `${start} ~ 다음 날 ${end}에는 알림을 보내지 않아요.`,
-    quietStart: '쉬기 시작',
-    quietEnd: '쉬기 끝',
+    // D-078: 마이 화면과 같은 이름. 시각은 고른 뒤 '저장'을 눌러야 바뀐다.
+    quiet: '방해 금지 시간',
+    quietText: (start: string, end: string) => `${quietRange(start, end)}는 알림을 보내지 않아요.`,
+    quietStart: '시작',
+    quietEnd: '끝',
+    quietDefault: (start: string, end: string) => `기본은 ${quietRange(start, end)}예요.`,
+    quietSafety: '집 안이 위험할 만큼 더울 때의 위험 안내는 이 시간에도 보내요.',
+    quietSave: '시간 저장',
+    quietReset: '기본 시간으로',
+    quietSame: '시작과 끝을 다르게 골라 주세요. 알림을 계속 받으려면 방해 금지 시간을 꺼 주세요.',
+    quietSaved: (start: string, end: string) => `방해 금지 시간을 ${quietRange(start, end)}로 바꿨어요.`,
     vent: '창문 열기를 권하는 집 안 온도',
     ventText: (recommended: string) => `추천은 ${recommended}예요. 더위를 많이 타면 낮추고, 덜 타면 높여 보세요.`,
     ventRange: (min: string, max: string) => `${min} ~ ${max} 사이에서 고를 수 있어요. 냉방 권고와 위험 안내의 기준은 바뀌지 않아요.`,
