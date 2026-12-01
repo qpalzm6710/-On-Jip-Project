@@ -120,6 +120,37 @@ _ACTION_LABEL = {
 }
 
 
+def temperature_basis(estimate, outdoor_c: float, rules, vent_start_c: float) -> str:
+    """판단 근거의 온도 비교 한 줄(D-076). 엔진과 같은 식·설정값으로 계산해 보여 주기만 한다.
+
+    습도·비·먼지 조건은 엔진이 따로 보므로 여기서는 말하지 않는다.
+    """
+    extra = rules.indoor_estimate.extra_margin_c
+    low, high = estimate.low(extra), estimate.high(extra)
+    vent_margin = rules.ventilate_temp_margin_c
+    heat_margin = rules.heat_ingress_margin_c
+    head = (
+        f"추정 {estimate.value_c:g}℃에서 오차 {estimate.plus_minus_c:g}℃와 여유 {extra:g}℃를 "
+        f"두면 {low:.1f}~{high:.1f}℃예요. "
+    )
+    if low >= vent_start_c and outdoor_c <= low - vent_margin:
+        return head + (
+            f"낮게 잡아도 바깥({outdoor_c:g}℃)보다 {vent_margin:g}℃ 넘게 더워 "
+            "창문 환기가 도움이 돼요."
+        )
+    if low >= rules.ventilate_indoor_min_c and outdoor_c >= high + heat_margin:
+        return head + f"높게 잡아도 바깥({outdoor_c:g}℃)이 더 뜨거워 열기를 막아요."
+    if outdoor_c <= low:
+        return head + (
+            f"낮게 잡은 {low:.1f}℃가 바깥({outdoor_c:g}℃)보다 {vent_margin:g}℃ 넘게 덥지는 않아, "
+            "틀리더라도 권하지 않는 쪽으로 환기를 권하지 않고 체감을 물어요."
+        )
+    return head + (
+        f"바깥({outdoor_c:g}℃)이 이 범위 안에 있어, 창문을 열지 닫을지 추정만으로 "
+        "정하지 않고 체감을 물어요."
+    )
+
+
 def build_demo_compare(model, history, rules, hour: int = DEFAULT_COMPARE_HOUR) -> DemoCompareOut:
     """같은 날씨에서 A집·B집에 시온이 실제로 내는 안내를 비교한다(D-076).
 
@@ -171,6 +202,7 @@ def build_demo_compare(model, history, rules, hour: int = DEFAULT_COMPARE_HOUR) 
     for key, name, profile_label, era, floor_pos, wdir in _COMPARE_PROFILES:
         estimate = estimates[key]
         draft = engine.evaluate(snapshot, None, rules, at, estimate=estimate)
+        vent_start_c, _ = engine.ventilation_start_c(snapshot, rules)
         houses.append(
             DemoCompareHouseOut(
                 key=key,
@@ -184,6 +216,7 @@ def build_demo_compare(model, history, rules, hour: int = DEFAULT_COMPARE_HOUR) 
                 action_label=_ACTION_LABEL.get(draft.action_code, draft.action_code.value),
                 headline=draft.title,
                 reason_summary=draft.message,
+                temperature_basis=temperature_basis(estimate, row.temp_c, rules, vent_start_c),
                 # home.measure_suggested 와 같은 조건(D-063):
                 # 추정이 냉방 기준 이상인데 직접 잰 온도가 없다.
                 measure_suggested=estimate.value_c >= rules.cooling_required_indoor_c,

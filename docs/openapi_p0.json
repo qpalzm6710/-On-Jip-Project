@@ -3581,6 +3581,10 @@
             "type": "string",
             "title": "Reason Summary"
           },
+          "temperature_basis": {
+            "type": "string",
+            "title": "Temperature Basis"
+          },
           "measure_suggested": {
             "type": "boolean",
             "title": "Measure Suggested"
@@ -3610,6 +3614,7 @@
           "action_label",
           "headline",
           "reason_summary",
+          "temperature_basis",
           "measure_suggested"
         ],
         "title": "DemoCompareHouseOut",

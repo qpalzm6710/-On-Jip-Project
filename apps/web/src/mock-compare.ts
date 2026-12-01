@@ -33,6 +33,7 @@ export const DEMO_COMPARE_MOCK: Record<string, DemoCompareOut> = {
         "action_label": "체감 확인",
         "headline": "덥거나 추운지 알려 주세요",
         "reason_summary": "최근 실내 정보가 없습니다. 바깥 정보는 참고만 하고 실내 온도나 체감을 확인해 주세요.",
+        "temperature_basis": "추정 36.1℃에서 오차 1.4℃와 여유 3℃를 두면 31.7~40.5℃예요. 바깥(33.1℃)이 이 범위 안에 있어, 창문을 열지 닫을지 추정만으로 정하지 않고 체감을 물어요.",
         "measure_suggested": true,
         "relative_cooler_than_a_c": null
       },
@@ -48,6 +49,7 @@ export const DEMO_COMPARE_MOCK: Record<string, DemoCompareOut> = {
         "action_label": "체감 확인",
         "headline": "덥거나 추운지 알려 주세요",
         "reason_summary": "최근 실내 정보가 없습니다. 바깥 정보는 참고만 하고 실내 온도나 체감을 확인해 주세요.",
+        "temperature_basis": "추정 33.2℃에서 오차 1.3℃와 여유 3℃를 두면 28.9~37.5℃예요. 바깥(33.1℃)이 이 범위 안에 있어, 창문을 열지 닫을지 추정만으로 정하지 않고 체감을 물어요.",
         "measure_suggested": true,
         "relative_cooler_than_a_c": 2.9
       }
@@ -83,6 +85,7 @@ export const DEMO_COMPARE_MOCK: Record<string, DemoCompareOut> = {
         "action_label": "창문 환기",
         "headline": "창문을 열어 환기해 보세요",
         "reason_summary": "지금은 바깥이 집 안보다 시원할 것으로 보여요. 비·먼지·바람 조건도 괜찮아요. 창문을 열어 요금 걱정 없이 열기를 식혀 보세요. 다만 바깥 공기가 조금 습해서 꿉꿉할 수 있어요. 집 안 온도는 재지 않고 추정한 값이라, 온도를 입력하면 더 정확하게 안내해요.",
+        "temperature_basis": "추정 35.2℃에서 오차 1.4℃와 여유 3℃를 두면 30.8~39.6℃예요. 낮게 잡아도 바깥(28.9℃)보다 1.5℃ 넘게 더워 창문 환기가 도움이 돼요.",
         "measure_suggested": true,
         "relative_cooler_than_a_c": null
       },
@@ -98,6 +101,7 @@ export const DEMO_COMPARE_MOCK: Record<string, DemoCompareOut> = {
         "action_label": "체감 확인",
         "headline": "덥거나 추운지 알려 주세요",
         "reason_summary": "최근 실내 정보가 없습니다. 바깥 정보는 참고만 하고 실내 온도나 체감을 확인해 주세요.",
+        "temperature_basis": "추정 32.8℃에서 오차 1.3℃와 여유 3℃를 두면 28.5~37.1℃예요. 바깥(28.9℃)이 이 범위 안에 있어, 창문을 열지 닫을지 추정만으로 정하지 않고 체감을 물어요.",
         "measure_suggested": true,
         "relative_cooler_than_a_c": 2.4
       }
@@ -133,6 +137,7 @@ export const DEMO_COMPARE_MOCK: Record<string, DemoCompareOut> = {
         "action_label": "창문 환기",
         "headline": "창문을 열어 환기해 보세요",
         "reason_summary": "지금은 바깥이 집 안보다 시원할 것으로 보여요. 비·먼지·바람 조건도 괜찮아요. 창문을 열어 요금 걱정 없이 열기를 식혀 보세요. 집 안 온도는 재지 않고 추정한 값이라, 온도를 입력하면 더 정확하게 안내해요.",
+        "temperature_basis": "추정 33.9℃에서 오차 1.4℃와 여유 3℃를 두면 29.5~38.3℃예요. 낮게 잡아도 바깥(26.7℃)보다 1.5℃ 넘게 더워 창문 환기가 도움이 돼요.",
         "measure_suggested": true,
         "relative_cooler_than_a_c": null
       },
@@ -148,6 +153,7 @@ export const DEMO_COMPARE_MOCK: Record<string, DemoCompareOut> = {
         "action_label": "체감 확인",
         "headline": "덥거나 추운지 알려 주세요",
         "reason_summary": "최근 실내 정보가 없습니다. 바깥 정보는 참고만 하고 실내 온도나 체감을 확인해 주세요.",
+        "temperature_basis": "추정 32.2℃에서 오차 1.3℃와 여유 3℃를 두면 27.9~36.5℃예요. 낮게 잡은 27.9℃가 바깥(26.7℃)보다 1.5℃ 넘게 덥지는 않아, 틀리더라도 권하지 않는 쪽으로 환기를 권하지 않고 체감을 물어요.",
         "measure_suggested": true,
         "relative_cooler_than_a_c": 1.7
       }

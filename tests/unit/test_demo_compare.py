@@ -45,6 +45,9 @@ def test_evening_prescriptions_differ_under_the_real_rules(model_and_history, ru
     # 두 집 모두 추정이 냉방 기준 이상이라 '한 번 재 주세요'를 함께 보인다(D-063).
     assert a.measure_suggested and b.measure_suggested
     assert "가정값" in result.assumption_note and "65%" in result.assumption_note
+    # 왜 갈렸는지: A집은 낮게 잡아도 바깥보다 덥고, B집은 차이가 추정 범위 안이다.
+    assert "창문 환기가 도움" in a.temperature_basis
+    assert "추정만으로" in b.temperature_basis  # 바깥 28.9℃가 B집 추정 범위(28.5~) 안
 
 
 def test_midday_heat_is_not_judged_from_the_estimate_alone(model_and_history, rules):
@@ -56,7 +59,10 @@ def test_midday_heat_is_not_judged_from_the_estimate_alone(model_and_history, ru
 def test_decisions_follow_the_config_not_the_demo_code(model_and_history, rules):
     """설정의 추정 여유를 없애면 B집도 밤에는 환기를 권한다. 판단이 코드에 박혀 있지 않다는 뜻."""
     model, history = model_and_history
-    assert actions(build_demo_compare(model, history, rules, hour=21))["B"] != "VENTILATE"
+    night = build_demo_compare(model, history, rules, hour=21)
+    assert actions(night)["B"] != "VENTILATE"
+    # 낮게 잡은 값이 바깥보다 조금만 덥다
+    assert "권하지 않는 쪽" in night.houses[1].temperature_basis
     loose = rules.model_copy(
         update={"indoor_estimate": rules.indoor_estimate.model_copy(update={"extra_margin_c": 0})}
     )

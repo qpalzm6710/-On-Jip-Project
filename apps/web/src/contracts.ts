@@ -266,6 +266,7 @@ export type DemoCompareHouseOut = {
   action_label: string;
   headline: string;
   reason_summary: string;
+  temperature_basis: string;
   measure_suggested: boolean;
   relative_cooler_than_a_c?: number | null;
 };

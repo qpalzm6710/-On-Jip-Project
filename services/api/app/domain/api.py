@@ -991,6 +991,8 @@ class DemoCompareHouseOut(BaseModel):
     action_label: str
     headline: str
     reason_summary: str
+    # 판단 근거의 온도 비교(추정 범위 vs 바깥). 엔진과 같은 식·설정값으로 계산한다(D-076).
+    temperature_basis: str
     measure_suggested: bool
     # B집 추정이 A집보다 몇 ℃ 낮은지(모델 추정끼리의 차이, 참고용)
     relative_cooler_than_a_c: float | None = None

@@ -230,6 +230,7 @@ html[data-theme='warm'] .bottom-nav { padding-left: 8px; padding-right: 8px; jus
 .dc-card--vent { border-top-color: var(--wm-deep, #5b7548); }
 .dc-card--neutral { border-top-color: var(--wm-sub, #7b8270); }
 .dc-rule { margin-top: 4px !important; font-size: 0.75rem !important; }
+.dc-card__basis { font: 600 0.8125rem/1.5 var(--v3-font); color: var(--wm-ink, #2b3326); margin: 6px 0 0; }
 .dc-card__top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .dc-card__key { font: 700 0.9375rem/1.3 var(--v3-font); color: var(--wm-ink, #2b3326); }
 .dc-card__level { font: 600 0.75rem/1.3 var(--v3-font); color: var(--wm-sub, #7b8270); }

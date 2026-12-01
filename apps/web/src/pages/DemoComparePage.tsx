@@ -98,6 +98,7 @@ export function DemoComparePage({ meta }: { meta: MetaOut }) {
                 <p className="dc-card__profile">{house.profile_label}</p>
                 <p className="dc-card__action">{house.action_label}</p>
                 <p className="dc-card__headline">{house.headline}</p>
+                <p className="dc-card__basis">{house.temperature_basis}</p>
                 <p className="dc-card__reason">{house.reason_summary}</p>
                 {house.measure_suggested && (
                   <p className="dc-card__safety">집 안 온도를 한 번 재 주세요. 냉방·위험 판단은 직접 잰 온도와 체감 응답으로만 해요.</p>
