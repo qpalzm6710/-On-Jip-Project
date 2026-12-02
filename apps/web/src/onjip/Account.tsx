@@ -5,6 +5,7 @@ import { api, messageOf } from '../api';
 import { Button } from '../components/basics';
 import type { AccountOut } from '../contracts';
 import { oc } from './connect-copy';
+import { checkPassword } from './password';
 
 type View = 'signup' | 'login' | 'reset';
 
@@ -17,12 +18,19 @@ function Field({ label, hint, ...input }: { label: string; hint?: string } & Rea
   </div>;
 }
 
+/** 걸린 규칙 하나를 문장으로 */
+function pwMessage(table: Record<string, string | ((n: number) => string)>, problem: string, minLength: number): string {
+  const m = table[problem];
+  return typeof m === 'function' ? m(minLength) : (m ?? '');
+}
+
 export function AccountStep({ onSignedIn, resetAvailable = false }: { onSignedIn: (account: AccountOut) => void; resetAvailable?: boolean }) {
   const t = oc.account;
   const [view, setView] = useState<View>('signup');
   const [age14, setAge14] = useState(false); // 만 14세 이상 확인(D-066). 서버가 다시 확인하고 확인 시각을 계정에 남긴다
   const [loginId, setLoginId] = useState('');
   const [password, setPassword] = useState('');
+  const [pwTouched, setPwTouched] = useState(false);
   const [email, setEmail] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -44,7 +52,8 @@ export function AccountStep({ onSignedIn, resetAvailable = false }: { onSignedIn
   if (view === 'reset') return <ResetForm initialId={loginId} onDone={message => { setNotice(message); setPassword(''); setView('login'); }} onBack={() => setView('login')}/>;
 
   const signup = view === 'signup';
-  const ready = loginId.trim().length >= 4 && password.length >= (signup ? 8 : 1) && (!signup || (email.includes('@') && age14));
+  const pw = signup ? checkPassword(password, loginId) : null;
+  const ready = loginId.trim().length >= 4 && (signup ? !!pw?.ok : password.length >= 1) && (!signup || (email.includes('@') && age14));
   return <main id="main" tabIndex={-1} className="setup__main">
     <div className="page-title"><h1 className="type-title">{signup ? t.signupTitle : t.loginTitle}</h1><p className="type-body text-sub">{t.lead}</p></div>
     <div className="tabs" role="radiogroup" aria-label={t.lead}>
@@ -54,14 +63,15 @@ export function AccountStep({ onSignedIn, resetAvailable = false }: { onSignedIn
     {notice && <p role="status" className="type-caption">{notice}</p>}
     <form className="stack-lg" onSubmit={e => void submit(e)} noValidate>
       <Field label={t.loginId} hint={signup ? t.loginIdHint : undefined} type="text" autoComplete="username" autoCapitalize="none" spellCheck={false} maxLength={20} value={loginId} onChange={e => setLoginId(e.target.value.toLowerCase().replace(/\s/g, ''))} disabled={busy}/>
-      <Field label={t.password} hint={signup ? t.passwordHint : undefined} type="password" autoComplete={signup ? 'new-password' : 'current-password'} maxLength={72} value={password} onChange={e => setPassword(e.target.value)} disabled={busy}/>
+      <Field label={t.password} hint={signup ? t.passwordHint : undefined} type="password" autoComplete={signup ? 'new-password' : 'current-password'} maxLength={72} value={password} onChange={e => setPassword(e.target.value)} onBlur={() => setPwTouched(true)} disabled={busy}/>
+      {signup && pwTouched && password.length > 0 && pw && !pw.ok && <p className="gl-hint" role="status">{pwMessage(t.pwProblems, pw.problems[0]!, pw.minLength)}</p>}
       {signup && <Field label={t.email} hint={t.emailHint} type="email" autoComplete="email" inputMode="email" maxLength={254} value={email} onChange={e => setEmail(e.target.value)} disabled={busy}/>}
       {signup && <label className="acc-age"><input type="checkbox" checked={age14} onChange={e => setAge14(e.target.checked)} disabled={busy}/><span>{t.age14}</span></label>}
       {signup && <p className="gl-hint">{t.age14Hint}</p>}
       {error && <p role="alert" className="status-error">{error}</p>}
       <div className="stack">
         {signup && !ready && <ul className="acc-need" aria-label={t.needTitle}>
-          <li data-ok={loginId.trim().length >= 4}>{t.needId}</li><li data-ok={password.length >= 8}>{t.needPassword}</li><li data-ok={email.includes('@')}>{t.needEmail}</li><li data-ok={age14}>{t.needAge14}</li>
+          <li data-ok={loginId.trim().length >= 4}>{t.needId}</li><li data-ok={!!pw?.ok}>{t.needPassword}</li><li data-ok={email.includes('@')}>{t.needEmail}</li><li data-ok={age14}>{t.needAge14}</li>
         </ul>}
         <Button type="submit" disabled={!ready || busy}>{busy ? t.busy : signup ? t.signup : t.login}</Button>
         {/* D-069: 재설정 메일을 보낼 수 없는 동안에는 '보냈어요'라고 하지 않고 준비 중임을 알린다 */}
@@ -79,6 +89,7 @@ function ResetForm({ initialId, onDone, onBack }: { initialId: string; onDone: (
   const [sent, setSent] = useState(false);
   const [token, setToken] = useState('');
   const [password, setPassword] = useState('');
+  const [pwTouched, setPwTouched] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -92,7 +103,7 @@ function ResetForm({ initialId, onDone, onBack }: { initialId: string; onDone: (
     } catch (e) { setError(messageOf(e)); }
     finally { setBusy(false); }
   }
-  const ready = sent ? token.trim().length > 0 && password.length >= 8 : loginId.trim().length >= 4 && email.includes('@');
+  const ready = sent ? token.trim().length > 0 && checkPassword(password, loginId).ok : loginId.trim().length >= 4 && email.includes('@');
   return <main id="main" tabIndex={-1} className="setup__main">
     <div className="page-title"><h1 className="type-title">{t.title}</h1><p className="type-body text-sub">{sent ? t.sent : t.lead}</p></div>
     <form className="stack-lg" onSubmit={e => void run(e)} noValidate>
@@ -101,7 +112,8 @@ function ResetForm({ initialId, onDone, onBack }: { initialId: string; onDone: (
         <Field label={a.email} type="email" autoComplete="email" inputMode="email" maxLength={254} value={email} onChange={e => setEmail(e.target.value)} disabled={busy}/>
       </> : <>
         <Field label={t.code} type="text" autoComplete="one-time-code" spellCheck={false} maxLength={128} value={token} onChange={e => setToken(e.target.value)} disabled={busy}/>
-        <Field label={t.newPassword} hint={a.passwordHint} type="password" autoComplete="new-password" maxLength={72} value={password} onChange={e => setPassword(e.target.value)} disabled={busy}/>
+        <Field label={t.newPassword} hint={a.passwordHint} type="password" autoComplete="new-password" maxLength={72} value={password} onChange={e => setPassword(e.target.value)} onBlur={() => setPwTouched(true)} disabled={busy}/>
+        {pwTouched && password.length > 0 && !checkPassword(password, loginId).ok && <p className="gl-hint" role="status">{pwMessage(a.pwProblems, checkPassword(password, loginId).problems[0]!, checkPassword(password, loginId).minLength)}</p>}
       </>}
       {error && <p role="alert" className="status-error">{error}</p>}
       <div className="stack">

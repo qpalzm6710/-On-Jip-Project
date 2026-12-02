@@ -105,6 +105,23 @@ describe('시작·동의 흐름', () => {
     fireEvent.click(screen.getByLabelText(oc.account.age14));
     expect(screen.getByRole('button', { name: oc.account.signup })).toBeEnabled();
   });
+  it('가입할 때 ddd처럼 쉬운 비밀번호는 만들 수 없고, 이유를 알려 준다', async () => {
+    clearLocal();
+    fakeServer(live);
+    render(<MemoryRouter initialEntries={['/start']}><App/></MemoryRouter>);
+    fireEvent.click(await screen.findByRole('button', { name: oj.intro.start }));
+    fireEvent.click(await screen.findByRole('button', { name: oj.guide.skip }));
+    fireEvent.change(await screen.findByLabelText(oc.account.loginId), { target: { value: 'hyunji_01' } });
+    fireEvent.change(screen.getByLabelText(oc.account.email), { target: { value: 'resident@example.invalid' } });
+    fireEvent.click(screen.getByLabelText(oc.account.age14));
+    fireEvent.change(screen.getByLabelText(oc.account.password), { target: { value: 'dddddddd' } });
+    expect(screen.getByRole('button', { name: oc.account.signup })).toBeDisabled();
+    expect(screen.queryByText(oc.account.pwProblems.kinds as string)).toBeNull(); // 입력하는 동안에는 안내 목록을 띄우지 않는다
+    fireEvent.blur(screen.getByLabelText(oc.account.password)); // 입력창을 벗어나면 걸린 규칙 하나만 한 줄로 알려 준다
+    expect(screen.getByText(oc.account.pwProblems.kinds as string)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(oc.account.password), { target: { value: 'Tg7!kqz9' } });
+    expect(screen.getByRole('button', { name: oc.account.signup })).toBeEnabled();
+  });
   it('서비스 시작하기를 누르면 계정 만들기 전에 앱 소개를 한 장씩 넘겨 볼 수 있다', async () => {
     clearLocal();
     fakeServer(live);
@@ -138,7 +155,7 @@ describe('시작·동의 흐름', () => {
     expect(server.consents).toEqual([expect.objectContaining({ kind: 'privacy', version: 'draft-2', agreed: true })]);
     expect(hasConsent()).toBe(true);
     // 알림 수신 동의는 가입 마지막의 알림 설정 한 화면에서 한다(개인정보 동의와 분리)
-    expect(screen.getByRole('status')).toHaveTextContent('저는 숨숨이예요'); // 숨숨이가 먼저 말을 건다
+    expect(screen.getByRole('status')).toHaveTextContent('먼저, 어떤 도움이 가장 필요하세요?'); // 숨숨이가 먼저 말을 건다
     expect(screen.queryByRole('switch', { name: oj.notify.master })).toBeNull(); // 알림 설정은 마지막에 한 번만
     expect(readLocal().notify).toBeNull();
     expect(ask).not.toHaveBeenCalled(); // 이 단계에서 브라우저 권한을 묻지 않는다

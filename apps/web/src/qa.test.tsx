@@ -1,5 +1,6 @@
 // QA 2026-10-26 회귀 시험(docs/qa/2026-10-26-aside-final.md의 ID별)
-import { clearLocal } from './onjip/store';
+import { clearLocal, writeLocal } from './onjip/store';
+import { oc } from './onjip/connect-copy';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
@@ -192,6 +193,20 @@ describe('X2 시작·새로 등록', () => {
     render(<MemoryRouter initialEntries={['/start']}><App/></MemoryRouter>);
     expect((await screen.findAllByText('창문을 열어 환기해 보세요')).length).toBeGreaterThan(0);
     expect(screen.queryByRole('heading', { name: ko.login.title })).not.toBeInTheDocument();
+  });
+  it('튜토리얼을 막 마쳤으면 알림을 골랐어도 알림·환기 시작 온도 설정 화면을 거치고, 마치면 홈으로 간다', async () => {
+    const home = makeMockHome('ventilate_ok');
+    const consent = (kind: string) => ({ kind, version: 'draft-2', agreed: true, created_at: '2026-11-20T00:00:00Z' });
+    const account = { login_id: 'hyunji_01', has_household: true, email_masked: null, consents: [consent('privacy'), consent('notify')] };
+    const prefs = { notify: { recommendation: true, quiet_hours: true }, quiet: { enabled: true, start: '22:30', end: '07:00', default_start: '22:30', default_end: '07:00', is_default: true }, vent_start: { value_c: 26, recommended_c: 26, min_c: 25, max_c: 27, step_c: 0.5, suggestion: null } };
+    vi.stubGlobal('fetch', vi.fn((path: string) => Promise.resolve(path.endsWith('/meta') ? response(mockMeta) : path.endsWith('/home') ? response(home) : path.endsWith('/account') ? response(account) : path.endsWith('/preferences') ? response(prefs)
+      : path.endsWith('/consent-document') ? response({ version: 'draft-2', status: 'draft', purposes: ['x'], required_items: [{ name: 'x' }], retention: 'x', refusal: 'x' })
+      : path.endsWith('/demo/scenarios') ? response({ current: 'ventilate_ok', items: [] }) : response(home.household))));
+    writeLocal({ notify: 'yes', notifyAt: '2026-11-20T00:00:00Z', consentVersion: 'draft-2', consentAt: '2026-11-20T00:00:00Z', useMode: 'comfort', prefsPending: true });
+    render(<MemoryRouter initialEntries={['/start']}><App/></MemoryRouter>);
+    const done = await screen.findByRole('button', { name: oc.prefs.firstDone }); // 알림·환기 시작 온도 설정 화면
+    fireEvent.click(done);
+    expect((await screen.findAllByText('창문을 열어 환기해 보세요')).length).toBeGreaterThan(0);
   });
   it('세션이 없으면 시작 화면, demo는 시연임을 밝힌다', async () => {
     clearLocal(); // 처음 쓰는 기기: 저장된 동의가 없어야 소개부터 보인다

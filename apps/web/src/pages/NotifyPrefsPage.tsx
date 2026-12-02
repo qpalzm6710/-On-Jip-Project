@@ -7,6 +7,7 @@ import { api, messageOf } from '../api';
 import { BottomNav } from '../components/BottomNav';
 import { Button, DataStatus, Icon, ModePill } from '../components/basics';
 import { SwitchRow } from '../components/Switch';
+import { WheelPicker } from '../components/WheelPicker';
 import { readLocal, writeLocal, type NotifyChoice } from '../onjip/store';
 import { oj } from '../onjip/copy';
 import type { MetaOut, PreferencesOut } from '../contracts';
@@ -83,7 +84,7 @@ export function NotifyPrefsPage({ meta, onError }: { meta: MetaOut; onError: (e:
     <ModePill mode={meta.mode}/>
     <main id="main" tabIndex={-1} className="home__main dash__main">
       {header}
-      <p className="type-body text-sub">{first ? t.firstLead : t.lead}</p>
+      <p className="type-body text-sub plan-hint">{first ? t.firstLead : t.lead}</p>
       <div className="sw-list"><SwitchRow label={oj.notify.master} text={oj.notify.masterText} checked={on} onChange={next => void setReceive(next)} disabled={busy}/></div>
       {consent === null && <p className="type-caption text-sub">{t.receiveUnset}</p>}
       {!prefs && !error && <p role="status" className="type-body text-sub">{ko.common.loading}</p>}
@@ -104,15 +105,13 @@ export function NotifyPrefsPage({ meta, onError }: { meta: MetaOut; onError: (e:
           {quietDraft.start === quietDraft.end && <p role="alert" className="gl-hint">{t.quietSame}</p>}
           {(quietDraft.start !== prefs.quiet.start || quietDraft.end !== prefs.quiet.end) && quietDraft.start !== quietDraft.end &&
             <Button disabled={busy} onClick={() => void save({ quiet_start: quietDraft.start, quiet_end: quietDraft.end }, t.quietSaved(quietDraft.start, quietDraft.end))}>{t.quietSave}</Button>}
-          <p className="gl-hint">{t.quietDefault(prefs.quiet.default_start, prefs.quiet.default_end)} {t.quietSafety}</p>
+          <p className="gl-hint plan-hint">{t.quietDefault(prefs.quiet.default_start, prefs.quiet.default_end)}{t.quietSafety}</p>
           {!prefs.quiet.is_default && <Button variant="secondary" disabled={busy || !on}
             onClick={() => void save({ quiet_start: null, quiet_end: null }, t.quietSaved(prefs.quiet.default_start, prefs.quiet.default_end))}>{t.quietReset}</Button>}
         </div>}
         {vent && <section className="dash-card" aria-labelledby={`${id}-vent`}>
           <div className="dash-card__head"><h2 id={`${id}-vent`}>{t.vent}</h2></div>
-          <div className="tabs" role="radiogroup" aria-labelledby={`${id}-vent`}>
-            {choices.map(v => <button key={v} type="button" role="radio" className="chip" aria-checked={v === vent.value_c} disabled={busy} onClick={() => void save({ vent_start_c: v === vent.recommended_c ? null : v })}>{degrees(v)}</button>)}
-          </div>
+          <WheelPicker values={choices} value={vent.value_c} format={degrees} labelledBy={`${id}-vent`} disabled={busy} onChange={v => void save({ vent_start_c: v === vent.recommended_c ? null : v })}/>
           <p className="type-caption text-sub">{t.ventText(degrees(vent.recommended_c))}</p>
           <p className="gl-hint">{t.ventRange(degrees(vent.min_c), degrees(vent.max_c))}</p>
           {suggestion && <aside className="draft-note" aria-live="polite">
@@ -127,7 +126,7 @@ export function NotifyPrefsPage({ meta, onError }: { meta: MetaOut; onError: (e:
         {notice && <p role="status" className="type-caption">{notice}</p>}
         {error && <p role="alert" className="status-error">{error}</p>}
       </>}
-      {first && <div className="stack"><p className="type-caption text-sub">{t.firstNote}</p><Button onClick={() => navigate('/home', { replace: true })}>{t.firstDone}</Button></div>}
+      {first && <div className="stack"><p className="type-caption text-sub">{t.firstNote}</p><Button onClick={() => { writeLocal({ prefsPending: false }); navigate('/home', { replace: true }); }}>{t.firstDone}</Button></div>}
     </main>
     {!first && <BottomNav current="settings"/>}
   </div>;

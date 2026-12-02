@@ -39,6 +39,10 @@ export type PlaceStep = Base & { kind: 'place'; reply: (a: Answers) => string[] 
 export type LifeStep = Base & { kind: 'life'; reply: string[] }; // 냉방 습관 + 에어컨 유무 + 전기요금 납부
 export type GoalStep = Base & { kind: 'goal'; reply: (a: Answers) => string[] }; // 목표 정할지 + 지난달 요금 + 이번 달 목표
 export type Step = ChoiceStep | DongStep | HouseStep | PlaceStep | LifeStep | GoalStep;
+/** 처음 등장할 때 숨숨이 옆 말풍선에 뜨는 인사 */
+export const GREETING = ['안녕하세요.', '저는 숨숨이예요!'];
+/** 인사 말풍선 다음, 대화방의 첫 말(인사는 대화방에 넣지 않는다) */
+export const AFTER_GREETING = ['저랑 같이 쾌적한 집을 만들어볼까요?'];
 export const sayOf = (s: Step, a: Answers): string[] => (typeof s.say === 'function' ? s.say(a) : s.say);
 export const keysOf = (s: Step): AnswerKey[] => s.keys ?? [s.id];
 export const isDone = (s: Step, a: Answers): boolean => (s.req ?? [s.id]).every(k => a[k] !== undefined);
@@ -65,7 +69,7 @@ const HELP_REPLY = ['좋아요! 원하시는 걸 기억해 둘게요.'];
 export const STEPS: Step[] = [
   // 1장 시작: 인사와 원하는 도움
   { id: 'help', label: '원하는 도움', chapter: 0, kind: 'choice', columns: 2, free: { placeholder: '받고 싶은 도움을 적어 주세요', reply: HELP_REPLY },
-    say: ['안녕하세요! 저는 숨숨이예요!', '올여름, 집이 더 쾌적해지도록 도와드릴게요!', '먼저, 어떤 도움이 가장 필요하세요?'], hint: '시원하게 지내는 방법, 전기요금 절약, 환기하기 좋은 시간까지 알려 드릴 수 있어요.', options: [
+    say: ['먼저, 어떤 도움이 가장 필요하세요?'], hint: '시원하게 지내는 방법, 전기요금 절약, 환기하기 좋은 시간까지 알려 드릴 수 있어요.', options: [
       { value: 'cool', label: '더 시원하게', reply: HELP_REPLY },
       { value: 'save', label: '전기요금 아끼기', reply: HELP_REPLY },
       { value: 'vent', label: '환기 시간 알아보기', reply: HELP_REPLY },

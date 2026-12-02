@@ -14,6 +14,11 @@ export function quietRange(start: string, end: string): string {
   return `${hhmm(start)}부터 ${start > end ? '다음 날 ' : ''}${hhmm(end)}까지`;
 }
 
+/** 한 줄용 짧은 범위: "22:30","07:00" → "오후 10:30~오전 7시" */
+export function quietShort(start: string, end: string): string {
+  return `${hhmm(start)}~${hhmm(end)}`;
+}
+
 export const ko = {
   brand: '시온',
   skipLink: '본문으로 바로 가기', // [Figma 외]

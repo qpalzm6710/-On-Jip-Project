@@ -63,7 +63,7 @@ function stubServer() {
 const click = (name: string | RegExp, role: 'button' | 'radio' = 'button') => fireEvent.click(screen.getByRole(role, { name }));
 /** 묶은 질문의 선택 칩: 같은 이름의 칩('잘 모르겠어요' 등)이 여러 질문에 있어서 질문 제목으로 범위를 좁힌다. */
 const pick = (group: string, name: string | RegExp) => fireEvent.click(within(screen.getByRole('radiogroup', { name: group })).getByRole('radio', { name }));
-const say = () => document.querySelector('.rm-dialog [role=status]')?.textContent ?? '';
+const say = () => document.querySelector('.rm-thread [role=status]')?.textContent ?? '';
 const chapter = () => document.querySelector('.rm-chap__t')?.textContent ?? '';
 function renderRoom() {
   const onDone = vi.fn(), onClassic = vi.fn(), onError = vi.fn();
@@ -82,7 +82,7 @@ describe('숨숨이의 방 대화', () => {
   it('처음부터 끝까지 선택하면 가구·알림이 저장되고 홈으로 이어진다(목표 없이 시작)', async () => {
     clearLocal();
     const calls = stubServer(); const { onDone } = renderRoom();
-    expect(say()).toContain('저는 숨숨이예요'); expect(say()).toContain('도와드릴게요'); expect(say()).toContain('먼저, 어떤 도움이 가장 필요하세요?'); // 인사와 첫 질문이 한 화면에서 이어진다
+    expect(document.querySelector('.rm-thread')?.textContent).not.toContain('저는 숨숨이예요'); /* 인사는 옆 말풍선에만 있고 대화방에는 넣지 않는다 */ expect(document.querySelector('.rm-thread')?.textContent).toContain('쾌적한 집을 만들어볼까요'); expect(say()).toContain('먼저, 어떤 도움이 가장 필요하세요?'); // 인사와 첫 질문이 한 화면에서 이어진다
     expect(chapter()).toBe('1/4장 · 시작');
     click('전부 궁금해요!');
     expect(say()).toContain('원하시는 걸 기억해 둘게요'); expect(say()).toContain('어느 동네'); expect(chapter()).toBe('2/4장 · 우리 집');
