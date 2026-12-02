@@ -18,7 +18,8 @@ import { heatAlert } from '../onjip/heat';
 import { activePredictor, hottestHour, usableHours } from '../onjip/predict';
 import { reasonOf } from '../onjip/reason';
 import { Sumsum } from '../onjip/Sumsum';
-import { closetOn, dayKey, untold } from '../onjip/closet/store';
+import { closetOn, untold } from '../onjip/closet/store';
+import { OutfitCard } from '../onjip/OutfitCard';
 import { useCloset } from '../onjip/closet/useCloset';
 import { sumsumFor } from '../onjip/sumsumKind';
 import { readLocal } from '../onjip/store';
@@ -62,9 +63,7 @@ function WarmView({ home, error, loading, refresh, onError }: { home: HomeRespon
   const measure = home.indoor_thermal?.measure_suggested === true;
   const estimated = home.indoor_thermal?.valid === true; // 서버의 추정 수준인가(재지 않은 값)
   const [more, setMore] = useState(false);
-  // 출석은 홈을 열었다고 자동으로 기록하지 않는다. '숨숨이네 집'(/garden)에서 버튼을 눌러 놀러 가야 기록되고 선물을 받는다. 홈은 날씨·환기 같은 서비스 기능만 맡는다.
   const closet = useCloset();
-  const visited = closet.days.includes(dayKey(new Date()));
   const gifts = untold(closet).length;
   const hours = usableHours(home).slice(0, 10);
   const hot = hottestHour(hours);
@@ -110,6 +109,8 @@ function WarmView({ home, error, loading, refresh, onError }: { home: HomeRespon
         {level && <p className="wm-note wm-est">{(estimated ? w.thermalNowEstimate : w.thermalNow)(oj.dash.thermal.levels[level] ?? '')}<br/>{prediction.kind === 'sample' ? w.estSample : prediction.kind === 'model' ? w.estModel : w.estServer}{updated ? ` · ${w.updated(updated)}` : ''}</p>}
       </section> : !holding && <p className="wm-state">{w.noForecast}</p>}
 
+      <OutfitCard home={home} hidden={!!alert}/>
+
       {measure && <section className="wm-sec wm-measure" aria-label={w.indoorRow}>
         <p className="wm-line">{w.measureAsk}</p>
         <p className="wm-note">{w.measureWhy} <button type="button" className="wm-link" aria-haspopup="dialog" onClick={() => setIndoorOpen(true)}>{w.indoorEnter}</button></p>
@@ -121,7 +122,6 @@ function WarmView({ home, error, loading, refresh, onError }: { home: HomeRespon
       </section>; })()}
       <ul className="wm-list">
         <li><button type="button" onClick={() => setIndoorOpen(true)} aria-haspopup="dialog"><span>{w.indoorRow}</span><b>{indoor !== null ? w.indoorEntered(degrees(indoor), clockShort(home.indoor?.entered_at)) : w.indoorEnter}</b></button></li>
-        <li><Link to="/garden"><span>숨숨이네 집</span><b>{gifts ? '새 선물' : visited ? '다녀왔어요' : '출석하기'}</b></Link></li>
         {closetOn() && <li><Link to="/closet"><span>숨숨이 꾸미기</span><b>{gifts ? '새 선물' : '꾸미기'}</b></Link></li>}
         <li><Link to="/mode"><span>{w.guideWay}</span><b>{mode === 'saving' ? (local.savingGoalWon !== null ? w.waySavingGoal(won(local.savingGoalWon)) : w.waySaving) : w.wayComfort}</b></Link></li>
         {(local.notify === 'yes' && (push.status === 'off' || push.status === 'needsInstall')) && <li><button type="button" onClick={() => setPushOpen(true)} aria-haspopup="dialog"><span>{h.pushCard}</span><b>{h.pushCardButton}</b></button></li>}

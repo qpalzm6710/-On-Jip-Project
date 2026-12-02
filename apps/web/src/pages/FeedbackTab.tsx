@@ -7,6 +7,7 @@ import { useHome } from '../onjip/useHome';
 import { useOnline, useResponses } from '../useResponses';
 import { useSearchParams } from 'react-router-dom';
 import { Button, DataStatus, Icon, ModePill } from '../components/basics';
+import { FeelFace } from '../components/FeelFace';
 import { BottomNav } from '../components/BottomNav';
 import type { ComfortFeeling, HomeResponse, MetaOut } from '../contracts';
 import { ko } from '../copy/ko';
@@ -17,7 +18,6 @@ import { keyOf, monthGrid, toMoments, todayKey } from '../onjip/record';
 import { useHistory } from '../onjip/useHistory';
 import { FeedbackOX } from './FeedbackOX';
 
-const ICON = { hot: 'flame', ok: 'smile', cold: 'thermometer' } as const;
 const WEEKDAY_LONG = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', month: 'long', day: 'numeric', weekday: 'long' });
 const longDay = (key: string) => WEEKDAY_LONG.format(new Date(`${key}T12:00:00+09:00`));
 const RECENT_DAYS = 5;
@@ -31,7 +31,7 @@ export function FeedbackTab({ meta, onError }: { meta: MetaOut; onError: (e: unk
 }
 
 function Tag({ f }: { f: Feeling }) {
-  return <span className="ft-tag" data-f={f}><Icon name={ICON[f]} size={14}/>{oj.feelTab.tab[f]}</span>;
+  return <span className="ft-tag" data-f={f}><FeelFace f={f as ComfortFeeling} size={16}/>{oj.feelTab.tab[f]}</span>;
 }
 
 /** 알림을 놓쳤을 때 여기서 바로 남긴다. 같은 안내에는 같은 응답이 한 번만 집계된다(useResponses). */
@@ -45,7 +45,7 @@ function FeelNow({ home, onError, onSaved }: { home: HomeResponse; onError: (e: 
     <p className="wm-note">{t.nowLead}</p>
     <div className="ft-now" role="group" aria-label={t.nowTitle}>
       {FEELINGS.map(f => <button key={f} type="button" className="ft-now__btn" data-f={f} aria-pressed={chosen === f} disabled={res.busy || !online} onClick={() => void res.comfort(f as ComfortFeeling)}>
-        <Icon name={ICON[f]} size={22}/><span>{o[f].label}</span>
+        <FeelFace f={f as ComfortFeeling} size={36}/><span>{o[f].label}</span>
       </button>)}
     </div>
     {st.saved && <p role="status" className="wm-note">{t.nowSaved(o[st.saved as ComfortFeeling].label)}</p>}

@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ClosetPage } from './onjip/closet/ClosetPage';
 import { closetOn } from './onjip/closet/store';
-import { GardenPage } from './onjip/garden/GardenPage';
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { api, authRequired, messageOf, mockEnabled } from './api';
 import { Button, DataStatus } from './components/basics';
@@ -10,6 +9,7 @@ import { ko } from './copy/ko';
 import { AdminPage } from './pages/AdminPage';
 import { BenefitsPage } from './pages/BenefitsPage';
 import { HistoryPage } from './pages/HistoryPage';
+import { OutfitPage } from './pages/OutfitPage';
 import { HomePage } from './pages/HomePage';
 import { FeedbackPage } from './pages/FeedbackPage';
 import { OnjipHome } from './pages/OnjipHome';
@@ -65,17 +65,16 @@ export function App() {
       <Route path="/dash" element={<ThemeEntry theme="dash"/>}/>
       <Route path="/warm" element={<ThemeEntry theme="warm"/>}/>
       <Route path="/mono" element={<ThemeEntry theme="mono"/>}/>
-      <Route path="/closet" element={closetOn() ? <ClosetPage meta={meta}/> : <Navigate to="/garden" replace/>}/>
-      <Route path="/garden" element={<GardenPage meta={meta}/>}/>
+      <Route path="/closet" element={closetOn() ? <ClosetPage meta={meta}/> : <Navigate to="/home" replace/>}/>
       <Route path="/guide" element={<GuidePage/>}/>
       {/* 기록 탭은 체감 탭에 합쳤다. 예전 주소로 들어와도 체감 탭으로 보낸다. */}
       <Route path="/record" element={<Navigate to="/feedback" replace/>}/>
       <Route path="/hourly" element={<HourlyPage meta={meta} onError={onError}/>}/>
+      <Route path="/outfit" element={<OutfitPage meta={meta} onError={onError}/>}/>
       <Route path="/info/:key" element={<InfoPage meta={meta} onError={onError}/>}/>
       <Route path="/mode" element={<ModePage meta={meta}/>}/>
       <Route path="/interests" element={<InterestsPage meta={meta}/>}/>
       <Route path="/report" element={isWarmFamily(theme) ? <ReportWarm meta={meta} onError={onError}/> : <ReportPage meta={meta} onError={onError}/>}/>
-      <Route path="/report/cost" element={<ReportPage meta={meta} onError={onError}/>}/>
       <Route path="/feedback" element={isWarmFamily(theme) ? <FeedbackTab meta={meta} onError={onError}/> : <FeedbackPage meta={meta} onError={onError}/>}/>
       <Route path="/home/*" element={<HomePage meta={meta} onError={onError}/>}/>
       <Route path="/settings" element={<SettingsPage meta={meta} onError={onError}/>}/>

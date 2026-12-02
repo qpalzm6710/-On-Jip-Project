@@ -8,7 +8,10 @@ import { App } from '../src/App';
 import { api } from '../src/api';
 import { clearLocal, CONSENT_VERSION, writeLocal } from '../src/onjip/store';
 import { initTheme, setMode, setTheme, useMode } from '../src/onjip/theme';
-import { debugAddDay, resetCloset } from '../src/onjip/closet/store';
+import { resetCloset } from '../src/onjip/closet/store';
+import { applyDemoHistory, setMockClock } from '../src/mock';
+import { DemoStage } from './demo';
+import { thisMonthKey } from '../src/onjip/monthly';
 import '../src/styles/tokens.css';
 import '../src/styles/layout.css';
 import '../src/styles/typography.css';
@@ -20,8 +23,14 @@ import '../src/styles/modesetup.css';
 import '../src/styles/mono.css';
 import '../src/styles/room.css';
 import '../src/styles/closet.css';
-import '../src/styles/stamp.css';
 import './preview.css';
+import './demo.css';
+
+// 주소 끝 #demo(또는 #/demo) = 시연 재생(폰 세로 화면 + 자막), #/embed = 시연 재생이 안에 넣어 쓰는 앱 화면(위 조작 줄 없음).
+const HASH = window.location.hash.replace('#', '').replace('/', '');
+const EMBED = HASH.startsWith('embed');
+const DEMO = HASH.startsWith('demo');
+const JANGAN = 'DEMO-JANGAN-01'; // 수원시 장안구 파장동(화면 확인용 코드)
 
 const SCENES: { id: string; label: string }[] = [
   { id: 'ventilate_ok', label: '창문 환기 좋은 때' },
@@ -48,7 +57,7 @@ function Preview() {
   const go = (path: string) => { setStart(path); setEpoch(e => e + 1); };
   // 주소 끝에 #/closet 처럼 붙이면 그 화면을 바로 연다(시험용). 홈 화면 확인에 필요한 모의 가구·동의는 '홈 바로 보기'와 같이 먼저 채운다.
   useEffect(() => {
-    const open = () => { const h = window.location.hash.replace(/^#/, ''); if (h.startsWith('/')) { void ensureHousehold().then(() => { writeLocal({ consentVersion: CONSENT_VERSION, consentAt: new Date().toISOString(), notify: 'no', useMode: 'comfort' }); go(h); }); } };
+    const open = () => { const h = window.location.hash.replace(/^#/, ''); if (h.startsWith('/') && !h.startsWith('/embed') && !h.startsWith('/demo')) { void ensureHousehold().then(() => { writeLocal({ consentVersion: CONSENT_VERSION, consentAt: new Date().toISOString(), notify: 'no', useMode: 'comfort' }); go(h); }); } };
     open(); window.addEventListener('hashchange', open); return () => window.removeEventListener('hashchange', open);
   }, []);
   const fromStart = () => { clearLocal(); go('/start'); };
@@ -66,6 +75,25 @@ function Preview() {
     go('/start');
   };
   const toHome = async () => { await ensureHousehold(); writeLocal({ consentVersion: CONSENT_VERSION, consentAt: new Date().toISOString(), notify: 'no', useMode: 'comfort' }); go('/home'); };
+  // 시연 재생(#/demo)이 부르는 조작. 시각을 2026.08 오후로 고정하고, 장안구 집과 장면을 맞춘 뒤 화면을 연다.
+  useEffect(() => {
+    document.documentElement.classList.toggle('pv-embed', EMBED);
+    const play = async (s: { now?: string; scenario?: string; route: string }) => {
+      setMockClock(s.now ?? null); applyDemoHistory(s.now ?? null); setMode('dark');
+      if (s.route === '/__tutorial') { await toTutorial(); return; }
+      await ensureHousehold();
+      try { await api('/api/v1/households/current', 'PATCH', { dong_code: JANGAN, floor: 8, window_direction: 'S' }); } catch { /* 모의 자료 실패는 화면에서 보인다 */ }
+      if (s.scenario) { try { await api('/api/v1/demo/scenario', 'PUT', { scenario: s.scenario }); } catch { /* 모의 자료 실패는 화면에서 보인다 */ } }
+      writeLocal({ consentVersion: CONSENT_VERSION, consentAt: s.now ?? new Date().toISOString(), notify: 'yes', ...(s.route === '/report' ? { useMode: 'saving' as const, savingGoalWon: 50000, goalMonth: thisMonthKey(), goalKind: 'limit' as const } : { useMode: 'comfort' as const }) });
+      go(s.route);
+    };
+    const answer = async (feeling: 'hot' | 'ok' | 'cold') => {
+      const h = await api<{ recommendation: { recommendation_id: string } }>('/api/v1/home');
+      await api('/api/v1/comfort-feedback', 'POST', { feeling, recommendation_id: h.recommendation.recommendation_id, idempotency_key: `demo-${Date.now()}` });
+    };
+    const tap = async (text: string, click: boolean) => { for (let n = 0; n < 30; n++) { const el = Array.from(document.querySelectorAll<HTMLElement>('button')).find(b => (b.textContent ?? '').includes(text)); if (el) { if (click) el.click(); else el.scrollIntoView({ block: 'center', behavior: 'smooth' }); return; } await new Promise(r => window.setTimeout(r, 200)); } };
+    (window as unknown as { __demo?: unknown }).__demo = { play, answer, tap };
+  });
   async function pick(id: string) {
     setScene(id);
     await ensureHousehold();
@@ -81,8 +109,6 @@ function Preview() {
           <button type="button" onClick={() => void toTutorial()}>숨숨이 튜토리얼</button>
           <button type="button" onClick={toHome}>홈 바로 보기</button>
           <button type="button" onClick={() => setMode(mode === 'dark' ? 'light' : 'dark')} title="화면 모드를 바꿔 봐요(실제 앱은 마이 > 화면 모드)">{mode === 'dark' ? '라이트로' : '다크로'}</button>
-          <button type="button" onClick={() => go('/garden')}>숨숨이네 집(출석)</button>
-          <button type="button" onClick={() => { debugAddDay(); go("/garden"); }} title="시험용: 출석을 하루 더한 것처럼 만들어요">출석 +1일(시험)</button>
           <button type="button" onClick={() => { resetCloset(); go("/home"); }} title="시험용: 옷장 기록을 지워요">옷장 초기화(시험)</button>
           <label className="pv-bar__sel">상황
             <select id="pv-scene" value={scene} onChange={e => void pick(e.target.value)}>{SCENES.map(s => <option key={s.id} value={s.id}>{s.label}</option>)}</select>
@@ -96,4 +122,4 @@ function Preview() {
 
 setTheme('mono');
 initTheme();
-createRoot(document.getElementById('root')!).render(<Preview/>);
+createRoot(document.getElementById('root')!).render(DEMO ? <DemoStage/> : <Preview/>);

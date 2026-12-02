@@ -12,7 +12,7 @@
   font-size: 16px; line-height: 1.6; letter-spacing: -0.01em; -webkit-font-smoothing: antialiased; transition: opacity .6s ease, transform .6s ease;
 }
 .rm button, .rm input { font-family: inherit; letter-spacing: inherit; }
-@media (min-width: 720px) { .rm-wrap { align-items: center; justify-content: center; } .rm { flex: none; height: min(840px, calc(100dvh - 90px)); border-radius: 32px; box-shadow: 0 28px 70px rgba(90, 64, 30, .2); } }
+@media (min-width: 720px) { .rm-wrap { align-items: center; justify-content: center; } .rm { flex: none; height: min(840px, calc(100dvh - var(--pv-bar-h, 0px) - 90px)); border-radius: 32px; box-shadow: 0 28px 70px rgba(90, 64, 30, .2); } .rm .rm-panel { padding-bottom: 30px; } }
 .rm--leave { opacity: 0; transform: scale(.97); }
 
 /* 창밖 하늘·햇빛은 창문 방향 답에 따라 바뀐다 */
@@ -145,7 +145,7 @@ html[data-mode='dark'] .rm-go { box-shadow: 0 8px 18px rgba(47, 79, 140, .25); }
 .rm-choice--sm { min-height: 46px; padding: 8px 8px; font-size: 15px; }
 .rm-chips--4 .rm-choice--sm { min-height: 44px; font-size: 14.5px; padding: 6px 2px; }
 .rm-chips .rm-choice--wide { grid-column: 1 / -1; min-height: 44px !important; }
-.rm-form--multi > .rm-go { position: sticky; bottom: 0; z-index: 1; box-shadow: 0 -12px 14px 4px var(--rm-panel), 0 8px 18px rgba(79, 125, 73, .25); }
+.rm-form > .rm-go { position: sticky; bottom: 0; z-index: 1; box-shadow: 0 -12px 14px 4px var(--rm-panel), 0 8px 18px rgba(79, 125, 73, .25); }
 .rm-chips--3 .rm-choice--sm { font-size: 14px; padding: 6px 2px; white-space: nowrap; letter-spacing: -0.02em; }
 html[data-mode='dark'] .rm-seg { background: rgba(158, 193, 245, .2); }
 /* 묶은 질문(선택이 많은 화면)에서는 방을 조금 낮춰 선택지가 더 보이게 한다 */

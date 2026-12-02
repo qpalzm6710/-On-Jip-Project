@@ -1,7 +1,7 @@
 // /closet: 숨숨이 꾸미기. 출석으로 받은 소품은 직접 끼우지 않는다. 날씨·상황(평상시·환기·폭염·비)이 되면 가진 소품이 저절로 나타나 그 상황에 맞게 움직인다.
 // 이 화면에서는 상황을 골라 숨숨이가 어떻게 보이는지 미리 보고, 소품마다 '이 상황에서 쓸지'만 정한다(기본값은 소품마다 정해져 있다). 방·가구는 꾸미지 않는다.
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { BottomNav } from '../../components/BottomNav';
 import { IconButton, ModePill } from '../../components/basics';
 import type { MetaOut } from '../../contracts';
@@ -64,7 +64,6 @@ export function ClosetPage({ meta }: { meta: MetaOut }) {
         <button type="button" className="cl-reset" onClick={() => { resetUse(); setMsg('기본 설정으로 되돌렸어요'); }} disabled={!changed}>기본 설정으로 되돌리기</button>
         <p className="cl-small">소품은 직접 끼우지 않아도 돼요. 같은 자리(지붕 위 등)에 두 소품이 겹치면 한 상황에는 하나만 나와요. 연속 출석이 끊겨도 받은 소품은 사라지지 않고, 기록은 이 기기에만 저장돼요.</p>
         <p className="sr-only" role="status">{msg}</p>
-        <Link to="/garden" className="cl-link">출석하러 가기</Link>
       </section>
     </main>
     <BottomNav current="home"/>

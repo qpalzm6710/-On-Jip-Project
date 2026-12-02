@@ -3,7 +3,10 @@
 import { ApiError } from './api';
 import type { PreferencesOut, PreferencesPatch, AccountOut, ConsentDocument, ConsentIn, ConsentOut, ActionCode, ActionIn, ActionOut, AdminCodeIssued, AdminCodeList, AdminRecentRecords, AdminSummary, ComfortIn, ComfortOut, DemoScenario, DemoScenarioInfo, EnvKey, EnvValueOut, HistoryItem, HomeResponse, HouseholdIn, HouseholdOut, IndoorIn, IndoorOut, LivingCardDoneOut, MetaOut, PushConfigOut, RegionOut, SunlightOut, BenefitsOut, ReportOut } from './contracts';
 
-const stamp = () => new Date().toISOString();
+// 공유 미리보기의 시연 재생이 '지금'을 8월로 고정할 때 쓴다. 정하지 않으면 실제 시각이다(개발용 모의 자료라 운영에는 없다).
+let clockOverride: Date | null = null;
+export function setMockClock(iso: string | null) { clockOverride = iso ? new Date(iso) : null; (globalThis as { __DEMO_NOW__?: string }).__DEMO_NOW__ = iso ?? undefined; }
+const stamp = () => (clockOverride ?? new Date()).toISOString();
 const scenarioItems: DemoScenarioInfo[] = [
   { id: 'ventilate_ok', label: '1단계 창문 환기 골든타임', description: '창문을 열어 요금 없이 식히는 시연이에요.' },
   { id: 'block_heat', label: '2단계 열기 유입 차단', description: '바깥이 더워 창문을 닫는 시연이에요.' },
@@ -25,6 +28,14 @@ const scenarioItems: DemoScenarioInfo[] = [
 const regions: RegionOut[] = [
   { dong_code: '4111515000', sido: '경기도', sigungu: '수원시 팔달구', eupmyeondong: '행궁동', label: '수원시 팔달구 행궁동' },
   { dong_code: '4111564000', sido: '경기도', sigungu: '수원시 팔달구', eupmyeondong: '지동', label: '수원시 팔달구 지동' },
+  // 시연 영상용 수원시 장안구(화면 확인용 코드이며 실제 행정동 코드가 아니다)
+  { dong_code: 'DEMO-JANGAN-01', sido: '경기도', sigungu: '수원시 장안구', eupmyeondong: '파장동', label: '수원시 장안구 파장동' },
+  { dong_code: 'DEMO-JANGAN-02', sido: '경기도', sigungu: '수원시 장안구', eupmyeondong: '율천동', label: '수원시 장안구 율천동' },
+  { dong_code: 'DEMO-JANGAN-03', sido: '경기도', sigungu: '수원시 장안구', eupmyeondong: '정자동', label: '수원시 장안구 정자동' },
+  { dong_code: 'DEMO-JANGAN-04', sido: '경기도', sigungu: '수원시 장안구', eupmyeondong: '영화동', label: '수원시 장안구 영화동' },
+  { dong_code: 'DEMO-JANGAN-05', sido: '경기도', sigungu: '수원시 장안구', eupmyeondong: '송죽동', label: '수원시 장안구 송죽동' },
+  { dong_code: 'DEMO-JANGAN-06', sido: '경기도', sigungu: '수원시 장안구', eupmyeondong: '조원동', label: '수원시 장안구 조원동' },
+  { dong_code: 'DEMO-JANGAN-07', sido: '경기도', sigungu: '수원시 장안구', eupmyeondong: '연무동', label: '수원시 장안구 연무동' },
 ];
 export const mockMeta: MetaOut = { mode: 'demo', rule_version: 'mock-ui-v0', region_context_status: '자료 미확보', demo_scenarios_enabled: true };
 
@@ -58,6 +69,40 @@ const fixtures: Record<DemoScenario, { values: Values; indoor: number | null; ac
   estimate_night: { values: { temp_c: 26, humidity_pct: 65, pty: 0, wind_ms: 1.0, pm10_grade: 1, pm25_grade: 1 }, indoor: null, action: 'VENTILATE', reasons: ['OUTDOOR_COOLER', 'INDOOR_ESTIMATED'], withheld: [] },
 };
 
+// 시연 시각이 정해져 있을 때(8월 시나리오) 쓰는 여름 값. 겨울 값이 든 장면(환기·비)만 여름으로 바꾼다. 실제 관측값이 아니라 시나리오 값이다.
+const summerFix: Partial<typeof fixtures> = {
+  ventilate_ok: { values: { temp_c: 25.5, humidity_pct: 62, pty: 0, wind_ms: 2.1, pm10_grade: 2, pm25_grade: 2 }, indoor: 28, action: 'VENTILATE', reasons: ['OUTDOOR_COOLER'], withheld: [] },
+  rain_block: { values: { temp_c: 24, humidity_pct: 90, pty: 1, wind_ms: 3.0, pm10_grade: 2, pm25_grade: 2 }, indoor: 27, action: 'CLOSE_WINDOW', reasons: ['PRECIPITATION'], withheld: ['VENTILATE'] },
+};
+
+// 시연 영상의 한 주(8/3~8/9) 체감 기록. 시연 시각까지의 것만 보인다. 실제 이용 기록이 아니라 시나리오 값이다.
+const demoWeek: { at: string; feeling: 'hot' | 'ok' | 'cold' }[] = [
+  { at: '2026-08-03T20:40:00+09:00', feeling: 'ok' }, { at: '2026-08-04T22:55:00+09:00', feeling: 'ok' },
+  { at: '2026-08-05T14:30:00+09:00', feeling: 'hot' }, { at: '2026-08-05T21:20:00+09:00', feeling: 'hot' },
+  { at: '2026-08-06T23:35:00+09:00', feeling: 'hot' }, { at: '2026-08-07T15:40:00+09:00', feeling: 'hot' },
+  { at: '2026-08-07T22:10:00+09:00', feeling: 'ok' }, { at: '2026-08-08T15:45:00+09:00', feeling: 'hot' },
+  { at: '2026-08-08T21:30:00+09:00', feeling: 'ok' }, { at: '2026-08-09T19:30:00+09:00', feeling: 'ok' },
+];
+// 시연용 '안내를 따랐다고 답한' 기록(환기·커튼·냉방). 시나리오 값이다.
+const demoActs: { at: string; code: 'VENTILATE' | 'BLOCK_HEAT' | 'USE_COOLING' }[] = [
+  { at: '2026-08-03T21:30:00+09:00', code: 'VENTILATE' }, { at: '2026-08-04T22:40:00+09:00', code: 'VENTILATE' },
+  { at: '2026-08-05T13:10:00+09:00', code: 'BLOCK_HEAT' }, { at: '2026-08-05T22:30:00+09:00', code: 'VENTILATE' },
+  { at: '2026-08-06T21:50:00+09:00', code: 'VENTILATE' }, { at: '2026-08-07T14:40:00+09:00', code: 'BLOCK_HEAT' },
+  { at: '2026-08-07T15:10:00+09:00', code: 'USE_COOLING' }, { at: '2026-08-08T15:20:00+09:00', code: 'USE_COOLING' },
+];
+export function applyDemoHistory(nowIso: string | null) {
+  events.length = 0;
+  if (!nowIso) return;
+  const limit = new Date(nowIso).getTime();
+  demoWeek.forEach((d, i) => { if (new Date(d.at).getTime() < limit) events.unshift({ type: 'comfort', id: `demo-comfort-${i}`, occurred_at: new Date(d.at).toISOString(), recommendation_id: null, feeling: d.feeling }); });
+  demoActs.forEach((d, i) => {
+    if (new Date(d.at).getTime() >= limit) return;
+    const at = new Date(d.at).toISOString();
+    events.unshift({ type: 'recommendation', id: `demo-rec-${i}`, recommendation_id: `demo-rec-${i}`, occurred_at: at, title: '시연 안내', action_code: d.code });
+    events.unshift({ type: 'action', id: `demo-act-${i}`, occurred_at: at, recommendation_id: `demo-rec-${i}`, response: 'done', reason: null });
+  });
+}
+
 // [D-037] 화면 확인용 제도 안내. 실제 내용은 서버 config/benefits_v1.yaml 에 있다.
 const mockBenefits: BenefitsOut = {
   benefits_version: 'mock', checked_at: '2026-11-11', lead: '시온은 지원 대상인지 판단하지 않아요. 해당되는지는 적힌 곳에 물어봐 주세요.', hidden_for_unanswered: true,
@@ -66,7 +111,7 @@ const mockBenefits: BenefitsOut = {
 
 export function makeMockHome(scenario: DemoScenario = 'no_indoor'): HomeResponse {
   const at = stamp();
-  const f = fixtures[scenario];
+  const f = (clockOverride && summerFix[scenario]) || fixtures[scenario];
   const household: HouseholdOut = { id: 'mock-household', mode: 'demo', dong_code: null, region: null, has_cooling: 'unknown', heating_type: 'unknown', housing_type: 'unknown', created_at: at, updated_at: at, pays_electricity_separately: null, floor: null, window_direction: null, building_id: null };
   const indoor: IndoorOut | null = f.indoor === null ? null : { observation_id: null, temperature_c: f.indoor, source: 'demo', observed_at: at, entered_at: at, quality: 'valid' };
   return {
@@ -99,7 +144,9 @@ const mockConsentDocument: ConsentDocument = {
 };
 let wrongCodes = 0; let codeIssued = 0;
 const stored = new Map<string, ActionOut | ComfortOut>();
+let activeScenario = 'ventilate_ok'; // 예보 모양을 장면에 맞추려고 기억한다(모의 전용)
 function applyScenario(scenario: DemoScenario) {
+  activeScenario = scenario;
   const next = makeMockHome(scenario);
   home = { ...next, household: home.household, indoor: fixtures[scenario].indoor === null ? null : next.indoor };
 }
@@ -172,7 +219,7 @@ export async function mockRequest(path: string, method: string, body?: unknown):
   if (route.endsWith('/households') && method === 'POST') { householdExists = true; setHousehold(body as HouseholdIn); recommendation(); return structuredClone(home.household); }
   if (!householdExists) throw new ApiError(401, 'AUTH_REQUIRED', '참여 코드(모의 HJK247)를 넣거나 코드 없이 시연 보기로 모의 가구를 만들어 주세요.');
   if (route.endsWith('/households/current')) { if (method === 'PATCH') { setHousehold(body as HouseholdIn); recommendation(); } return structuredClone(home.household); }
-  if (route.endsWith('/home')) { const h = structuredClone(home); h.outdoor.forecast = mockForecast(h.generated_at); return h; }
+  if (route.endsWith('/home')) { const h = structuredClone(home); const v = h.outdoor.values; h.outdoor.forecast = mockForecast(h.generated_at, typeof v.temp_c?.value === 'number' ? v.temp_c.value : null, typeof v.wind_ms?.value === 'number' ? v.wind_ms.value : null); return h; }
   // 모의 리포트: 시연용 예시 값이며 실제 기록이 아니다.
   if (route.endsWith('/report')) return { report_version: 'mock', period_days: 7, ventilation_done_count: 3, saved_cooling_minutes: 150, saved_kwh: 0.9, saved_won: 270, tariff_basis: 'assumed', protected_minutes: 120, protective_done_count: 2, comfort_total: 4, comfort_ok_count: 3, comfort_ok_rate: 0.75, hot_to_ok_count: 2 } satisfies ReportOut;
   if (route.endsWith('/benefits')) return structuredClone(mockBenefits);
@@ -200,9 +247,11 @@ export async function mockRequest(path: string, method: string, body?: unknown):
 }
 
 // 개발용 모의 예보(6시간). 시연 화면에서 시간대 카드가 보이게 하는 값이며 실제 예보가 아니다.
-function mockForecast(at: string) {
+function mockForecast(at: string, cur: number | null = null, wind: number | null = null) {
   const start = new Date(at); start.setMinutes(0, 0, 0);
-  const temps = [29, 31, 32, 33, 32, 30];
+  // 시연 시각이 있으면 8월 하루 흐름(오후 3시 전후가 가장 더움)으로, 없으면 종전 값으로 만든다.
+  const kstHour = (start.getUTCHours() + 9) % 24;
+  const temps = clockOverride ? [1, 2, 3, 4, 5, 6].map(k => { const h = (kstHour + k) % 24; return Math.round(h >= 9 ? 25 + 8 * Math.sin(Math.PI * (h - 9) / 14) : 25 - 0.3 * h); }) : (cur !== null && cur < 25 && activeScenario !== 'ventilate_ok') ? [0, 1, 2, 3, 2, 1].map(d => Math.round(cur + d)) : [29, 31, 32, 33, 32, 30]; // 기본 장면은 종전 값, 서늘한 장면은 현재 기온 근처로(장면과 예보가 엇갈리지 않게)
   return { source: 'demo', issued_at: at, fetched_at: at, quality: 'valid' as const, mode: 'demo' as const,
-    hours: temps.map((temp_c, i) => ({ valid_at: new Date(start.getTime() + (i + 1) * 3600000).toISOString(), temp_c, humidity_pct: 60, pty: 0, wind_ms: 1.5 })) };
+    hours: temps.map((temp_c, i) => ({ valid_at: new Date(start.getTime() + (i + 1) * 3600000).toISOString(), temp_c, humidity_pct: 60, pty: 0, wind_ms: wind ?? 1.5 })) };
 }
