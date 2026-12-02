@@ -8,11 +8,11 @@
   --rm-wall: #f8edd0; --rm-wall2: #f0dfb8; --rm-wood: #cf9a64; --rm-wood2: #ae7945; --rm-floor: #ecd4ab; --rm-floor2: #dcbe8f; --rm-rug: #c4d8b0; --rm-rug2: #9cba8b; --rm-leaf: #7fae6b; --rm-curtain: #b0cfa6;
   --rm-sky1: #bfe4f3; --rm-sky2: #e9f6fb; --rm-sun: #ffd96b; --rm-beam: #ffe9a8;
   position: relative; display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; width: 100%; max-width: 540px; margin: 0 auto; overflow: hidden;
-  container-type: size; background: #f8edd8; color: var(--rm-ink); font-family: 'Pretendard Variable', Pretendard, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', system-ui, sans-serif;
+  background: #f8edd8; color: var(--rm-ink); font-family: 'Pretendard Variable', Pretendard, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', system-ui, sans-serif;
   font-size: 16px; line-height: 1.6; letter-spacing: -0.01em; -webkit-font-smoothing: antialiased; transition: opacity .6s ease, transform .6s ease;
 }
 .rm button, .rm input { font-family: inherit; letter-spacing: inherit; }
-@media (min-width: 720px) { .rm-wrap { align-items: center; justify-content: center; } .rm { flex: none; height: min(840px, calc(100dvh - var(--pv-bar-h, 0px) - 90px)); border-radius: 32px; box-shadow: 0 28px 70px rgba(90, 64, 30, .2); } .rm .rm-panel { padding-bottom: 30px; } }
+@media (min-width: 720px) { .rm-wrap { align-items: center; justify-content: center; } .rm { flex: none; height: min(840px, calc(100dvh - 90px)); border-radius: 32px; box-shadow: 0 28px 70px rgba(90, 64, 30, .2); } }
 .rm--leave { opacity: 0; transform: scale(.97); }
 
 /* 창밖 하늘·햇빛은 창문 방향 답에 따라 바뀐다 */
@@ -39,7 +39,7 @@
 .rm-skip:disabled { opacity: .4; }
 
 /* 방과 숨숨이: 숨숨이를 화면의 중심에 크게. 발이 대화 시트 위에 살짝 걸친다 */
-.rm-stage { position: relative; flex: 0 0 auto; height: clamp(300px, 44dvh, 420px); height: clamp(180px, min(44cqh, calc(100cqh - 380px)), 420px); background: #e3d0ab; overflow: hidden; container-type: size; } /* 방 높이는 질문이 바뀌어도 고정: 방과 숨숨이의 크기·자리가 단계마다 달라지지 않는다 */
+.rm-stage { position: relative; flex: 0 0 auto; height: clamp(300px, 44dvh, 420px); background: #e3d0ab; overflow: hidden; container-type: size; } /* 방 높이는 질문이 바뀌어도 고정: 방과 숨숨이의 크기·자리가 단계마다 달라지지 않는다 */
 .rm-box { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); width: min(100cqw, calc(100cqh * 400 / 340)); aspect-ratio: 400 / 340; } /* 방 그림과 같은 비율의 상자: 숨숨이를 이 위에 겹쳐 크기 비율을 고정한다 */
 .rm-room { position: absolute; inset: 0; width: 100%; height: 100%; display: block; overflow: visible; }
 /* 장식은 구간이 끝날 때 한 번, 짧고 부드럽게 자리를 잡는다(살짝 위에서 내려앉듯). 마지막 조명은 투명도만 서서히 */
@@ -49,7 +49,7 @@
 .rm-fade.is-on { opacity: 1; }
 
 .rm-actor { position: absolute; left: 50%; bottom: -2.4%; transform: translateX(-50%); pointer-events: none; animation: rm-appear .7s ease both; } /* 처음에 투명도만 부드럽게. 위치·크기는 움직이지 않는다 */
-.rm-actor__motion, .rm-actor__still { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: transparent; color-scheme: normal; transition: opacity .35s ease; }
+.rm-actor__motion, .rm-actor__still { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: transparent; transition: opacity .35s ease; }
 .rm-actor__still { object-fit: contain; }
 @keyframes rm-appear { from { opacity: 0; } to { opacity: 1; } }
 
@@ -113,41 +113,3 @@
 
 @media (max-height: 700px) { .rm-panel { padding-top: 26px; gap: 8px; } .rm-line { font-size: 16.5px; } .rm-choice { min-height: 54px; } .rm-choices--n2 .rm-choice { min-height: 72px; } }
 @media (prefers-reduced-motion: reduce) { .rm *, .rm { animation: none !important; transition: none !important; } }
-
-/* 다크 모드: 같은 방을 어두운 네이비로 낮추고, 대화 시트와 버튼은 네이비·연한 하늘색으로. 라이트는 위의 크림·세이지 그대로 */
-html[data-mode='dark'] .rm-wrap { background: radial-gradient(120% 90% at 50% 0%, #1d2d52 0%, #15213d 62%, #0f1830 100%); }
-html[data-mode='dark'] .rm { --rm-bg: #15213d; --rm-panel: #1f2f55; --rm-card: #2a3d68; --rm-card-hover: #34497a; --rm-ink: #eef2fb; --rm-sub: #aab7d6; --rm-sage: #9ec1f5; --rm-sage-deep: #9ec1f5; --rm-sage-soft: rgba(158, 193, 245, .2); --rm-on-sage: #0f1b36; background: #15213d; }
-html[data-mode='dark'] .rm-stage { background: #2a2230; }
-html[data-mode='dark'] .rm-iconbtn { background: rgba(158, 193, 245, .2); color: var(--rm-ink); box-shadow: none; }
-html[data-mode='dark'] .rm-skip { color: var(--rm-ink); }
-html[data-mode='dark'] .rm-progress { background: rgba(158, 193, 245, .2); }
-html[data-mode='dark'] .rm-room { filter: brightness(.78) saturate(1.12); }
-html[data-mode='dark'] .rm-dialog { background: var(--rm-card); box-shadow: 0 0 0 1px rgba(158, 193, 245, .22); }
-html[data-mode='dark'] .rm-dialog::before { background: var(--rm-card); box-shadow: -1px -1px 0 rgba(158, 193, 245, .22); }
-html[data-mode='dark'] .rm-line { color: var(--rm-ink); }
-html[data-mode='dark'] .rm-choice { background: var(--rm-card); box-shadow: inset 0 0 0 1px rgba(158, 193, 245, .2); color: var(--rm-ink); }
-html[data-mode='dark'] .rm-choice:hover { background: var(--rm-card-hover); }
-html[data-mode='dark'] .rm-choice[aria-pressed='true'], html[data-mode='dark'] .rm-choice[aria-checked='true'] { background: #cdd9e8; color: #0f1b36; }
-html[data-mode='dark'] .rm-go { box-shadow: 0 8px 18px rgba(47, 79, 140, .25); }
-
-/* 장(챕터) 표시와 묶은 질문 */
-.rm-chap { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
-.rm-chap__t { margin: 0; font-size: 12.5px; font-weight: 600; color: var(--rm-sub); }
-.rm-segs { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; }
-.rm-seg { display: block; height: 6px; border-radius: 3px; background: rgba(79, 125, 73, .16); overflow: hidden; }
-.rm-seg i { display: block; height: 100%; background: var(--rm-sage); border-radius: 3px; transition: width .4s ease; }
-.rm-form--multi { gap: 16px; }
-.rm-q { display: flex; flex-direction: column; gap: 8px; }
-.rm-q__t { margin: 0; font-size: 13.5px; font-weight: 700; color: var(--rm-sub); }
-.rm-chips { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
-.rm-chips--3 { grid-template-columns: repeat(3, 1fr); }
-.rm-chips--4 { grid-template-columns: repeat(4, 1fr); }
-.rm-choice--sm { min-height: 46px; padding: 8px 8px; font-size: 15px; }
-.rm-chips--4 .rm-choice--sm { min-height: 44px; font-size: 14.5px; padding: 6px 2px; }
-.rm-chips .rm-choice--wide { grid-column: 1 / -1; min-height: 44px !important; }
-.rm-form > .rm-go { position: sticky; bottom: 0; z-index: 1; box-shadow: 0 -12px 14px 4px var(--rm-panel), 0 8px 18px rgba(79, 125, 73, .25); }
-.rm-chips--3 .rm-choice--sm { font-size: 14px; padding: 6px 2px; white-space: nowrap; letter-spacing: -0.02em; }
-html[data-mode='dark'] .rm-seg { background: rgba(158, 193, 245, .2); }
-/* 묶은 질문(선택이 많은 화면)에서는 방을 조금 낮춰 선택지가 더 보이게 한다 */
-.rm[data-multi='true'] .rm-stage { height: clamp(150px, min(34cqh, calc(100cqh - 420px)), 420px); transition: height .3s ease; }
-html[data-skin='mono'][data-mode='dark'] .rm .rm-input input:not([type='checkbox']):not([type='radio']):not([type='range']) { background: transparent; border: 0; box-shadow: none; color: var(--rm-ink); }

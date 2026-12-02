@@ -3,8 +3,7 @@
 import { useEffect, useRef } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { BottomNav } from '../components/BottomNav';
-import { Button, DataStatus, ModePill } from '../components/basics';
-import { FeelFace } from '../components/FeelFace';
+import { Button, DataStatus, Icon, ModePill } from '../components/basics';
 import { SaveStatus } from '../components/HomeBits';
 import type { ComfortFeeling, HomeResponse, MetaOut } from '../contracts';
 import { ko } from '../copy/ko';
@@ -58,7 +57,7 @@ function FeedbackView({ home, onError }: { home: HomeResponse; onError: (e: unkn
       <div className="page-title"><h1 className="type-title">{f.title}</h1><p className="type-body text-sub">{f.lead}</p></div>
       <div className="fb" role="group" aria-label={f.title}>
         {ORDER.map(k => <button key={k} type="button" className={`fb__btn fb__btn--${k}`} aria-pressed={chosen === k} disabled={res.busy || !online} onClick={() => void res.comfort(k)}>
-          <FeelFace f={k as ComfortFeeling} size={40}/><span className="type-heading">{f.options[k].label}</span>
+          <Icon name={f.options[k].icon} size={32}/><span className="type-heading">{f.options[k].label}</span>
         </button>)}
       </div>
       <SaveStatus status={st} savedText={st.saved ? f.saved(f.options[st.saved as ComfortFeeling].label) : null} onRetry={() => void res.retry('comfort')}/>

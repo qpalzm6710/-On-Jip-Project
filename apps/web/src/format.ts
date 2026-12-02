@@ -54,10 +54,7 @@ export function dayKey(value: string): string {
   return `${year}-${month}-${day}`;
 }
 
-/** 지금 시각. 공유 미리보기의 시연 재생이 `__DEMO_NOW__`를 정해 둘 때만 그 시각을 쓴다(운영에서는 늘 실제 시각). */
-export const nowDate = (): Date => { const o = (globalThis as { __DEMO_NOW__?: string }).__DEMO_NOW__; return o ? new Date(o) : new Date(); };
-
-export function daysAgo(value: string, now = nowDate()): number {
+export function daysAgo(value: string, now = new Date()): number {
   const a = parts(value), b = parts(now.toISOString());
   return Math.round((Date.UTC(b.year, b.month - 1, b.day) - Date.UTC(a.year, a.month - 1, a.day)) / 86400000);
 }

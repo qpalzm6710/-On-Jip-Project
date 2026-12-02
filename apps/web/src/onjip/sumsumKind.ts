@@ -13,21 +13,20 @@ const FILES = import.meta.env.VITE_MOTION_FILES === '1';
 const fromFile = (name: string) => fetch(`sumsum/${name}.html`).then(r => { if (!r.ok) throw new Error('motion file'); return r.text(); });
 
 export const MOTIONS: Record<SumsumKind, { ratio: number; msg: boolean; label: string; load: () => Promise<string> }> = {
-  melt: { ratio: 640 / 620, msg: true, label: '더위에 녹아내린 숨숨이가 "으아악!! 이제 진짜 켜야 해요!!" 하고 말해요', load: () => FILES ? fromFile('melt-msg') : import('../assets/sumsum/melt-msg.html?motion').then(m => m.default) },
-  fan: { ratio: 640 / 860, msg: true, label: '선풍기를 쐬는 숨숨이가 "슬슬 에어컨 켤 때가 된 것 같아요" 하고 말해요', load: () => FILES ? fromFile('fan-msg') : import('../assets/sumsum/fan-msg.html?motion').then(m => m.default) },
-  window: { ratio: 640 / 600, msg: true, label: '창문을 열고 바람을 쐬는 숨숨이가 환기를 권해요', load: () => FILES ? fromFile('window-msg') : import('../assets/sumsum/window-msg.html?motion').then(m => m.default) },
-  curtain: { ratio: 640 / 720, msg: true, label: '커튼을 쳐서 열기를 막는 숨숨이', load: () => FILES ? fromFile('curtain-msg') : import('../assets/sumsum/curtain-msg.html?motion').then(m => m.default) },
-  noinfo: { ratio: 640 / 760, msg: false, label: '집 안 정보가 없어 고개를 갸웃하는 숨숨이', load: () => FILES ? fromFile('noinfo') : import('../assets/sumsum/noinfo.html?motion').then(m => m.default) },
-  storm: { ratio: 640 / 800, msg: false, label: '강풍과 호우 속의 숨숨이', load: () => FILES ? fromFile('storm') : import('../assets/sumsum/storm.html?motion').then(m => m.default) },
-  rain: { ratio: 640 / 800, msg: false, label: '우산을 쓰고 비를 맞는 숨숨이', load: () => FILES ? fromFile('rain') : import('../assets/sumsum/rain.html?motion').then(m => m.default) },
-  wave: { ratio: 640 / 660, msg: false, label: '손을 흔들며 인사하는 숨숨이', load: () => FILES ? fromFile('wave') : import('../assets/sumsum/wave.html?motion').then(m => m.default) },
-  talk: { ratio: 640 / 740, msg: false, label: '말하는 숨숨이', load: () => FILES ? fromFile('talk') : import('../assets/sumsum/talk.html?motion').then(m => m.default) },
+  melt: { ratio: 640 / 620, msg: true, label: '더위에 녹아내린 숨숨이가 "으아악!! 이제 진짜 켜야 해요!!" 하고 말해요', load: () => FILES ? fromFile('melt-msg') : import('../assets/sumsum/melt-msg.html?raw').then(m => m.default) },
+  fan: { ratio: 640 / 860, msg: true, label: '선풍기를 쐬는 숨숨이가 "슬슬 에어컨 켤 때가 된 것 같아요" 하고 말해요', load: () => FILES ? fromFile('fan-msg') : import('../assets/sumsum/fan-msg.html?raw').then(m => m.default) },
+  window: { ratio: 640 / 600, msg: true, label: '창문을 열고 바람을 쐬는 숨숨이가 환기를 권해요', load: () => FILES ? fromFile('window-msg') : import('../assets/sumsum/window-msg.html?raw').then(m => m.default) },
+  curtain: { ratio: 640 / 720, msg: true, label: '커튼을 쳐서 열기를 막는 숨숨이', load: () => FILES ? fromFile('curtain-msg') : import('../assets/sumsum/curtain-msg.html?raw').then(m => m.default) },
+  noinfo: { ratio: 640 / 760, msg: false, label: '집 안 정보가 없어 고개를 갸웃하는 숨숨이', load: () => FILES ? fromFile('noinfo') : import('../assets/sumsum/noinfo.html?raw').then(m => m.default) },
+  storm: { ratio: 640 / 800, msg: false, label: '강풍과 호우 속의 숨숨이', load: () => FILES ? fromFile('storm') : import('../assets/sumsum/storm.html?raw').then(m => m.default) },
+  rain: { ratio: 640 / 800, msg: false, label: '우산을 쓰고 비를 맞는 숨숨이', load: () => FILES ? fromFile('rain') : import('../assets/sumsum/rain.html?raw').then(m => m.default) },
+  wave: { ratio: 640 / 660, msg: false, label: '손을 흔들며 인사하는 숨숨이', load: () => FILES ? fromFile('wave') : import('../assets/sumsum/wave.html?raw').then(m => m.default) },
+  talk: { ratio: 640 / 740, msg: false, label: '말하는 숨숨이', load: () => FILES ? fromFile('talk') : import('../assets/sumsum/talk.html?raw').then(m => m.default) },
 };
 
 /** 모션 파일 안의 문구 설정(주소의 ?mode=)을 srcDoc 에서도 쓰도록 박아 넣는다. 환기 모션은 이용 모드에 따라 멘트가 다르다. */
 export function withMode(html: string, mode: 'comfort' | 'saving'): string {
-  const q = `?mode=${mode}&bubble=off`; // 말풍선은 작은 자리에서 글씨가 안 읽혀서 앱이 따로 그린다(Sumsum.tsx)
-  return html.split('location.search').join(JSON.stringify(q)).replace('name="ss-search" content=""', `name="ss-search" content="${q.replace('&', '&amp;')}"`); // 인라인 스크립트(미리보기·개발)는 바로 바꾸고, 따로 뺀 스크립트(운영)는 문서 머리의 meta 값을 읽는다
+  return html.split('location.search').join(JSON.stringify(`?mode=${mode}&bubble=off`)); // 말풍선은 작은 자리에서 글씨가 안 읽혀서 앱이 따로 그린다(Sumsum.tsx)
 }
 
 const STRONG_WIND_MS = 9; // 비와 함께 이만큼 바람이 불면 강풍·호우 모션

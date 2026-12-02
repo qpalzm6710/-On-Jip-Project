@@ -131,14 +131,14 @@ describe('시작·동의 흐름', () => {
     expect(await screen.findByRole('heading', { name: oj.privacy.title })).toBeInTheDocument();
     expect(screen.getByText('이메일')).toBeInTheDocument(); // 서버 문서의 항목
     expect(screen.getByText(consentDocument.retention)).toBeInTheDocument();
-    expect(screen.queryByText(oc.consent.controller)).toBeNull(); // 처리 책임자 칸은 동의 화면에서 뺐다
-    expect(screen.queryByText(oc.consent.draftTitle)).toBeNull(); // 확정 전 초안 안내 줄은 화면에서 뺐다
+    expect(screen.getAllByText(oc.consent.pending).length).toBe(2); // 정해지지 않은 책임자는 지어내지 않는다
+    expect(screen.getByText(oc.consent.draftTitle)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: oj.privacy.agree }));
     expect(await screen.findByRole('progressbar', { name: '진행' })).toBeInTheDocument(); // 동의 다음은 숨숨이의 방(우리 집 정보를 대화로 받는다. 모드보다 먼저)
     expect(server.consents).toEqual([expect.objectContaining({ kind: 'privacy', version: 'draft-2', agreed: true })]);
     expect(hasConsent()).toBe(true);
     // 알림 수신 동의는 가입 마지막의 알림 설정 한 화면에서 한다(개인정보 동의와 분리)
-    expect(screen.getByRole('status')).toHaveTextContent('저는 숨숨이예요'); // 숨숨이가 먼저 말을 건다
+    expect(screen.getByRole('status')).toHaveTextContent('나는 숨숨이야'); // 숨숨이가 먼저 말을 건다
     expect(screen.queryByRole('switch', { name: oj.notify.master })).toBeNull(); // 알림 설정은 마지막에 한 번만
     expect(readLocal().notify).toBeNull();
     expect(ask).not.toHaveBeenCalled(); // 이 단계에서 브라우저 권한을 묻지 않는다
@@ -734,27 +734,17 @@ describe('새 디자인(대시보드)', () => {
     expect((container.querySelector('.tc') as HTMLElement).querySelector('.tc-level')?.textContent).toBe(oj.dash.thermal.pending);
     setTheme('classic');
   });
-  it('시간대별 화면(데모): 한 화면에 바깥 기온과 열환경(수준·한 문장·오전/오후/저녁)이 있고 추정 온도 숫자와 집 정보 목록은 없으며 예시로 표시된다', async () => {
+  it('시간대별 화면(데모): 열환경 상세(설명·막대·시간대·오늘의 안내)가 있고 추정 온도 숫자는 없으며 예시로 표시된다', async () => {
     setTheme('dash'); stub(homeWith('demo', fc('demo')), mockMeta);
     const { container } = render(<MemoryRouter initialEntries={['/hourly']}><App/></MemoryRouter>);
     expect(await screen.findByRole('heading', { name: oj.dash.thermal.title })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: oj.dash.hourlyChart })).toBeInTheDocument(); // 바깥 기온이 같은 화면
     const card = container.querySelector('.tc--detail') as HTMLElement;
-    expect(card.querySelector('.tc-level')?.textContent).toBeTruthy(); // 현재 수준이 먼저
-    expect(card.querySelector('.hr-lv__text')?.textContent).toBeTruthy(); // 핵심 한 문장
-    expect(within(card).getByRole('list', { name: oj.dash.thermal.periodsTitle })).toBeInTheDocument(); // 오전·오후·저녁 단계
+    expect(within(card).getByRole('img', { name: new RegExp(oj.dash.thermal.scaleLabel) })).toBeInTheDocument(); // 막대
+    expect(within(card).getByRole('heading', { name: oj.dash.thermal.periodsTitle })).toBeInTheDocument();
+    expect(within(card).getByRole('heading', { name: oj.dash.thermal.tipTitle })).toBeInTheDocument();
     expect(within(card).getByText(oj.dash.thermal.sampleNote)).toBeInTheDocument(); // 예시 데이터 구분
-    expect(card.textContent).not.toMatch(/d+.d°/); // 추정 온도 숫자 없음
-    expect(screen.queryByRole('heading', { name: oj.dash.factors.title })).toBeNull(); // 입력한 집 정보 반복 표시 없음
-    setTheme('classic');
-  });
-  it('오늘 옷차림 화면: 참고용으로 표시하고, 입는 것 한 줄과 근거를 보여 준다', async () => {
-    setTheme('dash'); stub(homeWith('demo', fc('demo')), mockMeta);
-    render(<MemoryRouter initialEntries={['/outfit']}><App/></MemoryRouter>);
-    expect(await screen.findByRole('heading', { name: oj.outfit.title })).toBeInTheDocument();
-    expect((await screen.findAllByText(oj.outfit.tag)).length).toBeGreaterThan(0); // 참고용 표시(불러온 뒤)
-    expect(screen.getByText(oj.outfit.basis[2]!)).toBeInTheDocument(); // 임시 기준이라는 안내
-    expect(screen.getByRole('heading', { name: oj.outfit.basisTitle })).toBeInTheDocument();
+    expect(card.textContent).not.toMatch(/\d+\.\d°/); // 추정 온도 숫자 없음
+    expect(screen.getByRole('heading', { name: oj.dash.factors.title })).toBeInTheDocument(); // 추정에 쓰는 정보
     setTheme('classic');
   });
   it('시간대별 화면(예측 없음): 시간대별 열환경 대신 준비 중 안내가 나온다', async () => {
@@ -763,7 +753,7 @@ describe('새 디자인(대시보드)', () => {
     await screen.findByRole('heading', { name: oj.dash.thermal.title });
     const card = container.querySelector('.tc--detail') as HTMLElement;
     expect(within(card).getAllByText(oj.dash.thermal.pendingText).length).toBeGreaterThan(0);
-    expect(within(card).queryByRole('list', { name: oj.dash.thermal.periodsTitle })).toBeNull();
+    expect(within(card).queryByRole('heading', { name: oj.dash.thermal.periodsTitle })).toBeNull();
     setTheme('classic');
   });
   it('시간대별 화면: 예보 시간만큼 막대가 그려지고 가장 더운 시간이 강조된다', async () => {
@@ -1099,20 +1089,6 @@ describe('마이 탭(따뜻한 미니멀)', () => {
     expect(screen.getByRole('link', { name: new RegExp(oj.my.vent) })).toHaveAttribute('href', '/notifications');
     expect(screen.getByRole('link', { name: new RegExp(oj.my.quiet) })).toHaveAttribute('href', '/notifications');
   });
-  it('알림을 놓쳐도 체감 탭 맨 위에서 바로 체감을 남길 수 있다', async () => {
-    ready();
-    const fetcher = vi.fn((p: string, _init?: RequestInit) => Promise.resolve( // eslint-disable-line @typescript-eslint/no-unused-vars
-      p.endsWith('/meta') ? response(live) : p.includes('/history') ? response({ mode: 'live', items: [], next_cursor: null })
-        : p.endsWith('/comfort-feedback') ? response({ comfort_feedback_id: 'c1', recommendation_id: 'mock-recommendation-1', feeling: 'hot', created_at: '2026-11-25T00:00:00Z' })
-          : response(homeWith('live', fc('live')))));
-    vi.stubGlobal('fetch', fetcher);
-    render(<MemoryRouter initialEntries={['/feedback']}><App/></MemoryRouter>);
-    expect(await screen.findByRole('heading', { name: oj.feelTab.nowTitle })).toBeInTheDocument();
-    fireEvent.click(await screen.findByRole('button', { name: oj.feedback.options.hot.label }));
-    const call = await waitFor(() => { const c = fetcher.mock.calls.find(([q]) => q.endsWith('/comfort-feedback')); expect(c).toBeTruthy(); return c!; });
-    expect(JSON.parse(call[1]!.body as string)).toMatchObject({ feeling: 'hot' });
-    expect(await screen.findByText(oj.feelTab.nowSaved(oj.feedback.options.hot.label))).toBeInTheDocument();
-  });
   it('알림 수신 동의 변경은 서버에 기록하고 그 결과만 반영한다(저장하지 못하면 바뀐 것처럼 보이지 않는다)', async () => {
     ready();
     const calls: { path: string; method?: string }[] = [];
@@ -1151,6 +1127,7 @@ describe('목표 금액은 가입 때 정하고, 리포트는 확인·관리만 
     expect(screen.getByText('50,000원')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: oj.reportWarm.goalEdit })).toHaveAttribute('href', '/mode');
     expect(screen.getByText(oj.reportWarm.expectedPending)).toBeInTheDocument(); // 실제 모드(live)에서는 예상 요금 값이 없다
+    expect(screen.getByText(oj.reportWarm.vsPending)).toBeInTheDocument();
     expect(screen.queryByText(oj.reportWarm.goalSet ?? '___')).toBeNull(); // 최초 목표 입력 안내가 아니다
   });
   it('쾌적 모드 리포트: 목표·절감 현황 없이 전력 사용량과 예상 전기요금, 비용 절감 모드 전환 안내만 보인다', async () => {

@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api, messageOf } from '../api';
 import { BottomNav } from '../components/BottomNav';
-import { Button, DataStatus, Icon, ModePill } from '../components/basics';
+import { Button, DataStatus, ModePill } from '../components/basics';
 import { ChipGroup } from '../components/Chip';
 import { HistoryList, toEntries } from '../components/HistoryList';
 import { ReportCard } from '../components/ReportCard';
@@ -49,11 +49,10 @@ export function HistoryPage({ meta, onError }: { meta: MetaOut; onError: (e: unk
   return <div className="v3-page has-nav">
     <ModePill mode={data?.mode ?? meta.mode}/>
     <main id="main" tabIndex={-1} className="page-main">
-      <header className="dash-top">
-        <button type="button" className="dash-circle" aria-label={ko.common.back} onClick={() => navigate(-1)}><Icon name="back" size={20}/></button>
-        <h1 className="dash-top__title">{ko.history.title}</h1><span className="dash-circle dash-circle--ghost" aria-hidden="true"/>
-      </header>
-      <p className="type-caption text-sub">{ko.history.lead}</p>
+      <div className="page-title">
+        <p className="type-caption text-sub">{ko.history.lead}</p>
+        <h1 className="type-title">{ko.history.title}</h1>
+      </div>
       {!data && busy && <p role="status" className="type-body text-sub">{ko.common.loading}</p>}
       {data && !entries.length && <div className="stack">
         <p className="type-body text-body">{ko.history.empty}</p>

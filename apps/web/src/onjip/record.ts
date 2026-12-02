@@ -3,7 +3,7 @@
 //  - 시스템이 만든 안내(recommendation)는 활동이 아니므로 점으로 만들지 않는다(응답이 어떤 안내에 대한 것인지 문장에만 쓴다).
 //  - 창문·에어컨의 실제 작동은 감지하지 않는다. '했다고 답했어요'처럼 사용자가 앱에서 알려 준 것만 기록한다.
 import type { ActionCode, HistoryItem } from '../contracts';
-import { degrees, nowDate } from '../format';
+import { degrees } from '../format';
 
 export type DotKind = 'vent' | 'cool' | 'hot' | 'ok' | 'cold' | 'indoor' | 'other';
 export type Group = 'feel' | 'act';
@@ -60,4 +60,4 @@ export function monthGrid(year: number, month: number): (number | null)[] {
   return [...Array<null>(first).fill(null), ...Array.from({ length: last }, (_, i) => i + 1)];
 }
 export const keyOf = (y: number, m: number, d: number) => `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-export const todayKey = (now = nowDate()) => dayFmt.format(now);
+export const todayKey = (now = new Date()) => dayFmt.format(now);

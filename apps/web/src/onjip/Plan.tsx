@@ -43,9 +43,8 @@ export function PlanLines({ plan, coolingPowerW }: { plan: TariffPlanOut; coolin
     {delta == null ? <p className="gl-hint">{t.needLast}</p>
       : <p className="type-body">{delta >= 0 ? t.room(kwhRange(delta)) : t.cut(kwhRange(delta))}</p>}
     {delta != null && daily != null && <p className="type-body">{delta >= 0 ? t.coolRoom(hoursPerDayRange(daily)) : t.coolCut(hoursPerDayRange(daily))}</p>}
-    {basis && <p className="gl-hint plan-hint">{basis}</p>}
+    {basis && <p className="gl-hint">{basis}</p>}
     {delta != null && daily != null && <p className="gl-hint">{coolingPowerW ? t.powerBasis(`${fmt(coolingPowerW)}W`) : t.powerBasisAssumed} <Link to="/settings" className="wm-link">{t.change}</Link></p>}
-    <p className="gl-hint plan-hint">{t.period(monthDay(plan.period_start), monthDay(plan.period_end))}</p>
-    <p className="gl-hint plan-hint">{t.estimate}</p>
+    <p className="gl-hint">{t.period(monthDay(plan.period_start), monthDay(plan.period_end))} · {t.estimate}</p>
   </>;
 }

@@ -15,22 +15,12 @@ import { oc } from '../onjip/connect-copy';
 import { oj } from '../onjip/copy';
 import { eraLabel } from '../onjip/era';
 import { modeOf, won } from '../onjip/Goal';
-import { setMode, useMode, type Theme } from '../onjip/theme';
+import type { Theme } from '../onjip/theme';
 import { hasConsent, type OnjipLocal } from '../onjip/store';
 
 
 function Static({ label, value, note }: { label: string; value?: string; note?: string }) {
   return <div className="list-row my-static"><span className="list-row__text"><span className="type-body-medium">{label}</span>{value && <span className="type-caption text-sub">{value}</span>}{note && <span className="type-caption my-pending">{note}</span>}</span></div>;
-}
-/** 화면 모드(라이트/다크). 시간대에 따라 저절로 바뀌지 않고, 여기서 고른 것이 저장된다. */
-function ModeSwitch() {
-  const mode = useMode();
-  return <div className="my-look" role="radiogroup" aria-label="화면 모드">
-    <span className="my-look__name">화면 모드</span>
-    <span className="my-look__opts">
-      {([['light', '라이트'], ['dark', '다크']] as const).map(([id, label]) => <button key={id} type="button" role="radio" aria-checked={mode === id} className="my-look__btn" onClick={() => setMode(id)}>{label}</button>)}
-    </span>
-  </div>;
 }
 function Section({ id, title, summary, children }: { id: string; title: string; summary?: string; children: ReactNode }) {
   const [open, setOpen] = useState(false); // 큰 묶음만 보이고, 누르면 자세한 항목이 펼쳐진다
@@ -55,8 +45,6 @@ export function MyView(p: MyProps) {
   const unknown = ko.setup.unknown;
   return <main id="main" tabIndex={-1} className="page-main my">
     <div className="page-title"><h1 className="type-title">{t.title}</h1><p className="type-caption text-sub">{t.lead}</p></div>
-
-    <ModeSwitch/>
 
     {p.account && <Section id="my-acc" title={t.account}>
       <li><Static label={t.id} value={p.account.login_id}/></li>

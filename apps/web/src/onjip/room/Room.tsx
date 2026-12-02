@@ -8,7 +8,7 @@
 const on = (stage: number, n: number, kind = 'rm-obj') => (stage >= n ? `${kind} is-on` : kind);
 
 export function Room({ stage }: { stage: number }) {
-    return <svg className="rm-room" viewBox="0 0 400 340" preserveAspectRatio="xMidYMax meet" aria-hidden="true" focusable="false">
+  return <svg className="rm-room" viewBox="0 0 400 340" preserveAspectRatio="xMidYMax meet" aria-hidden="true" focusable="false">
     <defs>
       <linearGradient id="rm-wall-b" x1="0" y1="-120" x2="0" y2="190" gradientUnits="userSpaceOnUse"><stop offset="0" stopColor="#f8edd8"/><stop offset="1" stopColor="#eedebf"/></linearGradient>
       <linearGradient id="rm-wall-l" x1="0" y1="0" x2="50" y2="0" gradientUnits="userSpaceOnUse"><stop offset="0" stopColor="#ead9b8"/><stop offset="1" stopColor="#d9c49c"/></linearGradient>

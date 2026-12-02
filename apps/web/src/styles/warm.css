@@ -99,7 +99,7 @@ html[data-theme='warm'] .bottom-nav__item > span:not(.bottom-nav__dot) { font-si
 .guide__step { flex: 1; padding-top: 12vh; }
 .guide__kicker { font: 500 0.8125rem/1.4 var(--v3-font); color: var(--wm-deep, var(--v3-brand-navy)); }
 .guide__title { margin-top: 10px; font: 600 1.5rem/1.4 var(--v3-font); letter-spacing: -0.01em; text-wrap: balance; }
-.guide__body { white-space: pre-line; margin-top: 16px; font: 400 1rem/1.7 var(--v3-font); color: var(--v3-text-body); }
+.guide__body { margin-top: 16px; font: 400 1rem/1.7 var(--v3-font); color: var(--v3-text-body); }
 .guide__go { display: inline-block; margin-top: 24px; color: var(--v3-text-strong); font: 500 0.9375rem/1.6 var(--v3-font); text-decoration: underline; text-decoration-color: var(--wm-sage, currentColor); text-underline-offset: 4px; }
 .guide__dots { display: flex; justify-content: center; gap: 0; margin: 24px 0 8px; }
 .guide__dots button { width: 28px; height: 28px; padding: 0; border: 0; background: none; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
@@ -211,10 +211,3 @@ html[data-theme='warm'] .bottom-nav { padding-left: 8px; padding-right: 8px; jus
 .my-note { margin: 8px 0 0; line-height: 1.6; }
 
 .wm-big--ink { color: var(--wm-ink, #2b3326); }
-/* 체감 탭 맨 위: 알림을 놓쳤을 때 바로 남기는 세 버튼 */
-.ft-now { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 12px; }
-.ft-now__btn { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 76px; padding: 10px 6px; border: 0; border-radius: 16px; background: var(--wm-card, #f1f3e6); box-shadow: inset 0 0 0 1px var(--wm-line, #e6e9d6); color: inherit; font: 500 0.9375rem/1.3 var(--v3-font); cursor: pointer; }
-.ft-now__btn[data-f='hot'] svg { color: #b8643d; } .ft-now__btn[data-f='ok'] svg { color: #5d7a55; } .ft-now__btn[data-f='cold'] svg { color: var(--wm-blue, #5f84a0); }
-.ft-now__btn[aria-pressed='true'] { box-shadow: inset 0 0 0 2px var(--wm-blue, #5f84a0); font-weight: 700; }
-.ft-now__btn:disabled { cursor: not-allowed; opacity: .55; }
-/* 추워요: 온도계가 오들오들 떨리는 느낌(움직임을 줄인 설정에서는 멈춘다) */

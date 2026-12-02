@@ -119,7 +119,7 @@ function Alerts() {
   const choose = (n: NotifyChoice) => { writeLocal({ notify: n, notifyAt: new Date().toISOString() }); setNotify(n); };
   return <>
     <section className="oj-block"><h2 className="oj-block__title">{t.kindsTitle}</h2>
-      <ul className="oj-bullets">{oj.notify.examples.map(e => <li key={e.title}><b>{e.title}</b><span className="oj-bullets__t">{e.text}</span></li>)}</ul>
+      <ul className="oj-bullets">{oj.notify.examples.map(e => <li key={e.title}><b>{e.title}</b> · {e.text}</li>)}</ul>
       <p className="oj-foot">{t.kindsNote}</p></section>
     <section className="oj-block oj-block--green"><p className="oj-cap">{t.wantLabel}</p>
       <div className="oj-seg" role="group" aria-label={t.wantLabel}>
