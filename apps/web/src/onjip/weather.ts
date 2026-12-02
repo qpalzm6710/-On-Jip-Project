@@ -7,14 +7,12 @@ import { usable } from '../home-model';
 import { heatAlert } from './heat';
 import { usableHours } from './predict';
 
-export type Skin = 'rain' | 'snow' | 'heat' | 'night' | 'cloud' | 'clear';
+export type Skin = 'rain' | 'snow' | 'heat' | 'cloud' | 'clear'; // 밤 색은 없다: 밤낮은 라이트/다크 모드(theme.ts)가 맡는다
 
-export function skinOf(home: HomeResponse, now: Date = new Date()): Skin {
+export function skinOf(home: HomeResponse): Skin {
   const pty = home.outdoor.values.pty;
   if (usable(pty) && pty.value > 0) return pty.value === 3 || pty.value === 7 ? 'snow' : 'rain';
   if (heatAlert(home)) return 'heat';
-  const h = now.getHours();
-  if (h >= 20 || h < 6) return 'night';
   const sky = usableHours(home)[0]?.sky;
   if (typeof sky === 'number' && sky >= 4) return 'cloud'; // 흐림
   return 'clear';

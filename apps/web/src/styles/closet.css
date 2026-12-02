@@ -1,0 +1,101 @@
+/* 숨숨이 꾸미기(/closet)와 보상 선물 상자. 방향: 출석 화면(stamp.css)과 같은 세이지·크림 톤, 카드·그림자·장식은 최소.
+   · 화면의 중심은 숨숨이와 소품 목록 하나뿐이다. 방·가구·액자 같은 배경은 없다.
+   · 자기 변수(--cl-*, --dh-*)를 써서 낮·밤 스킨과 상관없이 같다. */
+.cl, .dh-scrim {
+  --cl-ink: #303d2d; --cl-sub: #737b6e; --cl-bg: #f4f5ed; --cl-card: #ffffff; --cl-line: #e3e9da; --cl-panel: #eef1e6;
+  --cl-sage: #91aa7c; --cl-sage-ink: #4f6a3d; --cl-sage-soft: #e3ecd7; --cl-rose: #c0697e;
+  --dh-ink: var(--cl-ink); --dh-sub: var(--cl-sub); --dh-line: var(--cl-line); --dh-rose: var(--cl-rose);
+}
+.cl { background: var(--cl-bg); color: var(--cl-ink); }
+.cl-top { display: flex; align-items: center; gap: 8px; padding: 10px 16px 4px; }
+.cl-title { margin: 0; flex: 1; font-size: 18px; font-weight: 800; }
+.cl-count { font-size: 13px; color: var(--cl-sage-ink); background: var(--cl-sage-soft); border-radius: 999px; padding: 5px 12px; }
+.cl-count b { font-size: 15px; }
+.cl-main { display: flex; flex-direction: column; gap: 12px; padding: 8px 16px calc(104px + env(safe-area-inset-bottom, 0px)); max-width: 480px; margin: 0 auto; width: 100%; box-sizing: border-box; }
+
+/* 숨숨이 무대: 색 바탕 하나만 둔다 */
+.cl-stage { display: grid; place-items: center; padding: 14px 0 8px; border-radius: 24px; background: var(--cl-panel); }
+.cl-doll { width: min(96%, 405px); }
+.cl-doll canvas { display: block; width: 100%; height: auto; animation: cl-pop .45s cubic-bezier(.3, 1.5, .5, 1); transform-origin: 50% 90%; }
+.cl-poses { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.cl-chip { font: inherit; font-size: 13px; color: var(--cl-ink); background: transparent; border: 1px solid var(--cl-line); border-radius: 999px; padding: 6px 13px; min-height: 36px; cursor: pointer; }
+.cl-chip[aria-checked='true'] { background: var(--cl-sage-ink); border-color: var(--cl-sage-ink); color: #fff; font-weight: 700; }
+.cl-note { margin: 0; text-align: center; font-size: 12.5px; color: var(--cl-sub); text-wrap: balance; }
+
+/* 소품 목록: 카드 없이 한 목록, 줄 사이는 가는 선 */
+.cl-list { background: var(--cl-card); border: 1px solid var(--cl-line); border-radius: 24px; padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 6px; }
+.cl-h { margin: 0 0 2px; font-size: 16px; font-weight: 800; }
+.cl-h small { font-size: 12px; font-weight: 400; color: var(--cl-sub); margin-left: 6px; }
+.cl-list ul { list-style: none; margin: 0; padding: 0; }
+.cl-item { display: flex; align-items: center; gap: 12px; padding: 11px 0; border-top: 1px solid var(--cl-line); }
+.cl-item:first-child { border-top: 0; }
+.cl-item__img { flex: none; width: 60px; height: 60px; }
+.cl-item__img .dh-mini { width: 100%; height: 100%; display: block; }
+.cl-item__txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.cl-item__txt b { font-size: 14.5px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.cl-item__txt b i { font-style: normal; font-size: 10.5px; font-weight: 800; color: var(--cl-rose); background: #f8e4e9; border-radius: 999px; padding: 1px 7px; }
+.cl-item__txt > span { font-size: 12.5px; color: var(--cl-ink); text-wrap: balance; }
+.cl-item__txt small { font-size: 12px; color: var(--cl-sub); }
+.cl-item.is-locked .cl-item__img { opacity: .4; filter: grayscale(.9); }
+.cl-item.is-locked .cl-item__txt > b, .cl-item.is-locked .cl-item__txt > span { color: var(--cl-sub); }
+.cl-switch { flex: none; display: inline-flex; align-items: center; gap: 6px; font: inherit; font-size: 12px; color: var(--cl-sub); background: transparent; border: 1px solid var(--cl-line); border-radius: 999px; padding: 4px 10px 4px 5px; min-height: 36px; cursor: pointer; }
+.cl-switch i { width: 26px; height: 16px; border-radius: 8px; background: var(--cl-line); position: relative; transition: background .2s; }
+.cl-switch i::after { content: ""; position: absolute; left: 2px; top: 2px; width: 12px; height: 12px; border-radius: 50%; background: #fff; transition: transform .2s; }
+.cl-switch.is-on { color: var(--cl-sage-ink); border-color: var(--cl-sage); background: var(--cl-sage-soft); font-weight: 700; }
+.cl-switch.is-on i { background: var(--cl-sage-ink); }
+.cl-switch.is-on i::after { transform: translateX(10px); }
+.cl-reset { align-self: flex-start; background: none; border: 0; font: inherit; font-size: 13px; color: var(--cl-sub); text-decoration: underline; text-underline-offset: 3px; min-height: 36px; cursor: pointer; }
+.cl-reset:disabled { opacity: .4; cursor: default; }
+.cl-lock { flex: none; font-size: 12px; color: var(--cl-sub); min-width: 58px; text-align: center; }
+.cl-small { margin: 6px 0 0; font-size: 12px; color: var(--cl-sub); text-wrap: balance; }
+.cl-link { align-self: flex-start; display: inline-flex; align-items: center; min-height: 40px; font-size: 14px; font-weight: 700; color: var(--cl-sage-ink); text-decoration: underline; text-underline-offset: 3px; }
+.dh-mini { object-fit: contain; opacity: 0; transition: opacity .3s; } .dh-mini.is-ready { opacity: 1; }
+.dh-empty { display: block; width: 46px; height: 46px; border-radius: 50%; border: 2px dashed var(--cl-line); }
+@keyframes cl-pop { 0% { transform: scale(.95, 1.04); } 55% { transform: scale(1.03, .98); } 100% { transform: scale(1); } }
+
+/* ── 보상 선물 상자: 도장을 찍은 뒤 나타나 소품 이름과 설명을 보여 주고, 숨숨이 꾸미기로 이어 준다 ── */
+.dh-scrim { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; padding: 16px; background: rgb(40 48 32 / .55); animation: dh-fade .3s ease both; overflow-y: auto; }
+.dh-gift { width: min(100%, 400px); display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 22px 16px 18px; border-radius: 28px; text-align: center; background: var(--cl-card); }
+.dh-gift__title { margin: 0; font-size: 20px; font-weight: 800; color: var(--cl-ink); text-wrap: balance; }
+.dh-gift__lead { margin: 0; font-size: 14px; color: var(--cl-sub); text-wrap: balance; }
+.dh-giftbox { width: 190px; padding: 0; border: 0; background: none; cursor: pointer; }
+.dh-giftbox:disabled { cursor: default; }
+.dh-giftbox svg { display: block; width: 100%; height: auto; overflow: visible; }
+.dh-gift:not(.is-open) .dh-giftbox svg { animation: dh-wobble 1.8s ease-in-out infinite; transform-origin: 50% 90%; }
+.dh-lid, .dh-bow, .dh-tissue { transform-box: fill-box; transition: transform .65s cubic-bezier(.3, 1.4, .5, 1), opacity .5s; }
+.dh-lid { transform-origin: 0% 100%; } .dh-bow { transform-origin: 50% 80%; }
+.dh-tissue { opacity: 0; transform: translateY(18px); }
+.dh-gift.is-open .dh-lid { transform: translate(-16px, -22px) rotate(-22deg); }
+.dh-gift.is-open .dh-bow { transform: translateY(-12px) scale(.7) rotate(12deg); opacity: 0; }
+.dh-gift.is-open .dh-tissue { opacity: 1; transform: translateY(-14px); }
+.dh-star { opacity: 0; } .dh-gift.is-open .dh-star { animation: dh-twinkle 1s ease-out both; }
+.dh-gift__hint { margin: 0; font-size: 13px; color: var(--cl-sage-ink); font-weight: 700; }
+.dh-cards { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; width: 100%; }
+.dh-card { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 8px 4px; animation: dh-rise .55s cubic-bezier(.3, 1.4, .5, 1) both; }
+.dh-card__img { width: 112px; height: 112px; }
+.dh-card small { font-size: 11px; font-weight: 800; color: var(--cl-rose); }
+.dh-card b { font-size: 17px; color: var(--cl-ink); }
+.dh-card span { font-size: 13px; color: var(--cl-ink); text-wrap: balance; }
+.dh-card em { font-style: normal; font-size: 12.5px; color: var(--cl-sub); text-wrap: balance; }
+.dh-gift__actions { width: 100%; display: flex; flex-direction: column; gap: 8px; margin-top: 4px; }
+.dh-gift__actions .btn--secondary { background: #fff; color: var(--cl-ink); border: 1.5px solid var(--cl-line); box-shadow: none; }
+/* 밤 스킨(mono.css)이 보조 버튼을 '연한 글자 + 투명 바탕'으로 덮어써서 종이 위에서 안 보이므로, 이 화면에서는 항상 같은 색으로 되돌린다. */
+html[data-skin='mono'] .dh-gift__actions .btn--secondary,
+html[data-skin='mono'][data-mode='dark'] .dh-gift__actions .btn--secondary { background: #fff; color: var(--cl-ink); border: 1.5px solid var(--cl-line); box-shadow: none; }
+@keyframes dh-twinkle { 0% { opacity: 0; transform: scale(.2) rotate(0); } 40% { opacity: 1; } 100% { opacity: 0; transform: scale(1.3) rotate(40deg); } }
+@keyframes dh-wobble { 0%, 100% { transform: rotate(0); } 20% { transform: rotate(-3.5deg); } 40% { transform: rotate(3deg); } 60% { transform: rotate(-2deg); } 80% { transform: rotate(1deg); } }
+@keyframes dh-rise { from { opacity: 0; transform: translateY(26px) scale(.8); } to { opacity: 1; transform: none; } }
+@keyframes dh-fade { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .cl-doll canvas, .dh-gift:not(.is-open) .dh-giftbox svg, .dh-card, .dh-gift.is-open .dh-star { animation: none; } .dh-gift.is-open .dh-star { opacity: 1; } .dh-lid, .dh-bow, .dh-tissue { transition: none; } }
+/* 홈 숨숨이 모션을 감싸는 칸(소품은 모션 문서 안에서 그려진다) */
+html[data-skin='mono'] .wm-sumsum__stage { position: relative; display: block; align-self: flex-end; width: fit-content; }
+
+/* 다크 모드: 같은 구성에 네이비 바탕 */
+html[data-mode='dark'] .cl, html[data-mode='dark'] .dh-scrim {
+  --cl-ink: #eef2fb; --cl-sub: #aab7d6; --cl-bg: #15213d; --cl-card: #1f2f55; --cl-line: rgb(255 255 255 / .12); --cl-panel: #2a3d68;
+  --cl-sage: #9ec1f5; --cl-sage-ink: #b9d4fb; --cl-sage-soft: rgb(158 193 245 / .2); --cl-rose: #f6b3c4;
+}
+html[data-mode='dark'] .cl-chip[aria-checked='true'] { background: var(--cl-sage); border-color: var(--cl-sage); color: #0f1b36; }
+html[data-mode='dark'] .cl-item__txt b i { background: rgb(240 163 182 / .2); }
+html[data-mode='dark'] .dh-scrim { background: rgb(4 8 24 / .65); }
+html[data-skin='mono'][data-mode='dark'] .dh-gift__actions .btn--secondary { background: rgb(255 255 255 / .1); color: var(--cl-ink); border: 1.5px solid var(--cl-line); }

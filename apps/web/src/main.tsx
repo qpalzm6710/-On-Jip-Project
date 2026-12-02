@@ -17,5 +17,6 @@ import './styles/warm.css';
 import './styles/modesetup.css';
 import './styles/mono.css';
 import './styles/room.css';
+import './styles/closet.css';
 setTheme('mono'); // 화면 디자인은 새 디자인(글래스) 하나만 쓴다. 이전에 저장된 옛 디자인 값이 있어도 새 디자인으로 연다.
 createRoot(document.getElementById('root')!).render(<BrowserRouter><App/></BrowserRouter>);

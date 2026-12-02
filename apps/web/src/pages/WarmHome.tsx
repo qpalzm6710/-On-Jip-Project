@@ -18,6 +18,9 @@ import { heatAlert } from '../onjip/heat';
 import { activePredictor, hottestHour, usableHours } from '../onjip/predict';
 import { reasonOf } from '../onjip/reason';
 import { Sumsum } from '../onjip/Sumsum';
+import { closetOn, untold } from '../onjip/closet/store';
+import { OutfitCard } from '../onjip/OutfitCard';
+import { useCloset } from '../onjip/closet/useCloset';
 import { sumsumFor } from '../onjip/sumsumKind';
 import { readLocal } from '../onjip/store';
 import { thermalView } from '../onjip/thermal';
@@ -60,6 +63,8 @@ function WarmView({ home, error, loading, refresh, onError }: { home: HomeRespon
   const measure = home.indoor_thermal?.measure_suggested === true;
   const estimated = home.indoor_thermal?.valid === true; // 서버의 추정 수준인가(재지 않은 값)
   const [more, setMore] = useState(false);
+  const closet = useCloset();
+  const gifts = untold(closet).length;
   const hours = usableHours(home).slice(0, 10);
   const hot = hottestHour(hours);
   const prediction = activePredictor({ home, hours: usableHours(home), mode: home.mode });
@@ -90,8 +95,8 @@ function WarmView({ home, error, loading, refresh, onError }: { home: HomeRespon
 
       <section className="wm-hero" aria-labelledby="wm-h">
         <Sumsum kind={sumsumFor(home)}/>
-        <h1 id="wm-h" className="wm-headline">{holding ? title : reason ? `${reason}.` : w.leadFallback}</h1>
         <p className="wm-temp"><span aria-label={out !== null ? degrees(out) : ko.common.missing}>{out !== null ? degrees(out) : '–'}</span><small>{w.outdoorNow}{observed ? ` · ${observed}` : ''}</small></p>
+        <h1 id="wm-h" className="wm-headline">{holding ? title : reason ? `${reason}.` : w.leadFallback}</h1>
         {stale && <p className="wm-state">{w.staleTemp}</p>}
         <p className="wm-action">{holding ? body : title}</p>
         {alert && <button type="button" className="wm-link wm-link--alert" aria-haspopup="dialog" onClick={() => setHeatOpen(true)}><span className="wm-alert__title">{h.alertTitle}</span><span className="wm-alert__cta">{h.alertText}<span aria-hidden="true" className="wm-alert__arrow">›</span></span></button>}
@@ -104,6 +109,8 @@ function WarmView({ home, error, loading, refresh, onError }: { home: HomeRespon
         {level && <p className="wm-note wm-est">{(estimated ? w.thermalNowEstimate : w.thermalNow)(oj.dash.thermal.levels[level] ?? '')}<br/>{prediction.kind === 'sample' ? w.estSample : prediction.kind === 'model' ? w.estModel : w.estServer}{updated ? ` · ${w.updated(updated)}` : ''}</p>}
       </section> : !holding && <p className="wm-state">{w.noForecast}</p>}
 
+      <OutfitCard home={home} hidden={!!alert}/>
+
       {measure && <section className="wm-sec wm-measure" aria-label={w.indoorRow}>
         <p className="wm-line">{w.measureAsk}</p>
         <p className="wm-note">{w.measureWhy} <button type="button" className="wm-link" aria-haspopup="dialog" onClick={() => setIndoorOpen(true)}>{w.indoorEnter}</button></p>
@@ -115,6 +122,7 @@ function WarmView({ home, error, loading, refresh, onError }: { home: HomeRespon
       </section>; })()}
       <ul className="wm-list">
         <li><button type="button" onClick={() => setIndoorOpen(true)} aria-haspopup="dialog"><span>{w.indoorRow}</span><b>{indoor !== null ? w.indoorEntered(degrees(indoor), clockShort(home.indoor?.entered_at)) : w.indoorEnter}</b></button></li>
+        {closetOn() && <li><Link to="/closet"><span>숨숨이 꾸미기</span><b>{gifts ? '새 선물' : '꾸미기'}</b></Link></li>}
         <li><Link to="/mode"><span>{w.guideWay}</span><b>{mode === 'saving' ? (local.savingGoalWon !== null ? w.waySavingGoal(won(local.savingGoalWon)) : w.waySaving) : w.wayComfort}</b></Link></li>
         {(local.notify === 'yes' && (push.status === 'off' || push.status === 'needsInstall')) && <li><button type="button" onClick={() => setPushOpen(true)} aria-haspopup="dialog"><span>{h.pushCard}</span><b>{h.pushCardButton}</b></button></li>}
         {local.interests === null && <li><Link to="/interests"><span>{h.personalize}</span><b>{h.personalizeButton}</b></Link></li>}

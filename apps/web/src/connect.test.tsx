@@ -184,7 +184,7 @@ describe('목표로 쓸 수 있는 전기', () => {
     render(<MemoryRouter initialEntries={['/report']}><App/></MemoryRouter>);
     expect(await screen.findByText(oc.plan.room('45~50kWh'))).toBeInTheDocument();
     expect(screen.getByText(oc.plan.coolRoom('2시간'))).toBeInTheDocument();
-    expect(screen.getByText(oc.plan.basisBill('62,000원', '300kWh'))).toBeInTheDocument();
+    expect(screen.getByText(oc.plan.basisBill('62,000원', '300kWh'), { normalizer: t => t.replace(/s+/g, ' ').trim() })).toBeInTheDocument(); // 줄바꿈이 들어간 문장
   });
   it('역산한 지난달 사용량이 지나치게 크면 관리비 전체 금액인지 먼저 묻는다', async () => {
     stub({ '/report': () => report, '/tariff/plan': () => plan({ last_usage_kwh: 640, last_usage_basis: 'from_bill', delta_kwh: -289, delta_cooling_hours: -300, delta_cooling_hours_per_day: -10 }) });

@@ -1,12 +1,15 @@
-// /feedback (따뜻한 미니멀) '체감' 탭: 알림에서 답한 체감 응답이 자동으로 쌓이는 곳. 사용자가 여기서 직접 쓰지 않는다.
+// /feedback (따뜻한 미니멀) '체감' 탭: 알림에서 답한 체감 응답이 자동으로 쌓이는 곳. 알림을 놓친 경우에는 맨 위 '지금 체감 남기기'로 바로 남길 수 있다.
 //  위에서부터: 이번 주 요약 → 최근 체감 기록(날짜별 타임라인) → 월별 달력(응답 있는 날에 점) → 시간대별 나의 체감 패턴.
 //  값은 서버 기록(/api/v1/history)의 체감 응답만 쓴다. 기록이 없으면 예시나 그래프를 만들지 않고 안내만 보여 준다.
 //  알림이 앱 안에서 열리는 경우(/feedback?from=push, 알림 버튼을 지원하지 않는 기기)에는 기존의 간단한 응답 화면(FeedbackOX)을 먼저 보여 준다.
 import { useMemo, useState } from 'react';
+import { useHome } from '../onjip/useHome';
+import { useOnline, useResponses } from '../useResponses';
 import { useSearchParams } from 'react-router-dom';
 import { Button, DataStatus, Icon, ModePill } from '../components/basics';
+import { FeelFace } from '../components/FeelFace';
 import { BottomNav } from '../components/BottomNav';
-import type { MetaOut } from '../contracts';
+import type { ComfortFeeling, HomeResponse, MetaOut } from '../contracts';
 import { ko } from '../copy/ko';
 import { daysAgo } from '../format';
 import { oj } from '../onjip/copy';
@@ -15,7 +18,6 @@ import { keyOf, monthGrid, toMoments, todayKey } from '../onjip/record';
 import { useHistory } from '../onjip/useHistory';
 import { FeedbackOX } from './FeedbackOX';
 
-const ICON = { hot: 'flame', ok: 'smile', cold: 'thermometer' } as const;
 const WEEKDAY_LONG = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', month: 'long', day: 'numeric', weekday: 'long' });
 const longDay = (key: string) => WEEKDAY_LONG.format(new Date(`${key}T12:00:00+09:00`));
 const RECENT_DAYS = 5;
@@ -29,7 +31,26 @@ export function FeedbackTab({ meta, onError }: { meta: MetaOut; onError: (e: unk
 }
 
 function Tag({ f }: { f: Feeling }) {
-  return <span className="ft-tag" data-f={f}><Icon name={ICON[f]} size={14}/>{oj.feelTab.tab[f]}</span>;
+  return <span className="ft-tag" data-f={f}><FeelFace f={f as ComfortFeeling} size={16}/>{oj.feelTab.tab[f]}</span>;
+}
+
+/** 알림을 놓쳤을 때 여기서 바로 남긴다. 같은 안내에는 같은 응답이 한 번만 집계된다(useResponses). */
+function FeelNow({ home, onError, onSaved }: { home: HomeResponse; onError: (e: unknown) => void; onSaved: () => void }) {
+  const t = oj.feelTab, o = oj.feedback.options;
+  const online = useOnline();
+  const res = useResponses(home.recommendation.recommendation_id, home.my_responses, onError, onSaved);
+  const chosen = res.saved.comfort ?? null, st = res.status.comfort;
+  return <section className="wm-sec wm-sec--first" aria-labelledby="ft-now">
+    <h2 id="ft-now" className="wm-sec__title">{t.nowTitle}</h2>
+    <p className="wm-note">{t.nowLead}</p>
+    <div className="ft-now" role="group" aria-label={t.nowTitle}>
+      {FEELINGS.map(f => <button key={f} type="button" className="ft-now__btn" data-f={f} aria-pressed={chosen === f} disabled={res.busy || !online} onClick={() => void res.comfort(f as ComfortFeeling)}>
+        <FeelFace f={f as ComfortFeeling} size={36}/><span>{o[f].label}</span>
+      </button>)}
+    </div>
+    {st.saved && <p role="status" className="wm-note">{t.nowSaved(o[st.saved as ComfortFeeling].label)}</p>}
+    {st.error && <p role="alert" className="wm-state">{t.nowFailed} <button type="button" className="wm-link" onClick={() => void res.retry('comfort')}>{ko.common.retry}</button></p>}
+  </section>;
 }
 
 function TabView({ meta, onError }: { meta: MetaOut; onError: (e: unknown) => void }) {
@@ -41,6 +62,7 @@ function TabView({ meta, onError }: { meta: MetaOut; onError: (e: unknown) => vo
   const [shown, setShown] = useState(RECENT_DAYS);
   const { items, next, busy, error, load } = useHistory(onError, true);
   const online = typeof navigator === 'undefined' ? true : navigator.onLine;
+  const { home } = useHome(onError);
 
   const answers = useMemo(() => answersOf(toMoments(items ?? [])), [items]);
   const groups = useMemo(() => groupByDay(answers), [answers]);
@@ -59,12 +81,14 @@ function TabView({ meta, onError }: { meta: MetaOut; onError: (e: unknown) => vo
     <main id="main" tabIndex={-1} className="home__main warm__main">
       <header className="wm-top"><h1 className="wm-title">{t.title}</h1><span className="wm-date">{t.lead}</span></header>
 
+      {home && <FeelNow key={home.recommendation.recommendation_id} home={home} onError={onError} onSaved={() => void load(null)}/>}
+
       {error && <DataStatus kind={!online ? 'offline' : items ? 'stale' : 'missing'} title={t.loadFailed} text={online ? error : t.offline}><Button variant="secondary" disabled={busy} onClick={() => void load(null)}>{ko.common.retry}</Button></DataStatus>}
       {!items && !error && <p role="status" className="wm-loading">{t.loading}</p>}
       {empty && !error && <p className="wm-state">{t.empty}</p>}
 
       {items && !empty && <>
-        <section className="wm-sec wm-sec--first" aria-labelledby="ft-week">
+        <section className={`wm-sec${home ? '' : ' wm-sec--first'}`} aria-labelledby="ft-week">
           <h2 id="ft-week" className="wm-sec__title">{t.week}</h2>
           {week.total === 0 ? <p className="wm-note">{t.weekNone}</p> : <>
             <p className="ft-total">{t.weekTotal(week.total)}</p>
