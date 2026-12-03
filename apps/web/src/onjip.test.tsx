@@ -92,7 +92,7 @@ describe('시작·동의 흐름', () => {
     fakeServer(live);
     render(<MemoryRouter initialEntries={['/start']}><App/></MemoryRouter>);
     expect(await screen.findByText(oj.slogan)).toBeInTheDocument();
-    expect(oj.slogan).toBe('밖의 날씨를 넘어, 우리 집의 온도를 생각하다.');
+    expect(oj.slogan).toBe('우리 집의 쾌적한 순간을 찾다.');
     fireEvent.click(screen.getByRole('button', { name: oj.intro.start }));
     fireEvent.click(await screen.findByRole('button', { name: oj.guide.skip })); // 가입 전 앱 소개는 건너뛴다
     expect(await screen.findByRole('heading', { name: oc.account.signupTitle })).toBeInTheDocument();
@@ -155,7 +155,7 @@ describe('시작·동의 흐름', () => {
     expect(server.consents).toEqual([expect.objectContaining({ kind: 'privacy', version: 'draft-2', agreed: true })]);
     expect(hasConsent()).toBe(true);
     // 알림 수신 동의는 가입 마지막의 알림 설정 한 화면에서 한다(개인정보 동의와 분리)
-    expect(screen.getByRole('status')).toHaveTextContent('먼저, 어떤 도움이 가장 필요하세요?'); // 숨숨이가 먼저 말을 건다
+    expect(screen.getByRole('status')).toHaveTextContent('요즘 집에서 어떤 점이 가장 고민되나요?'); // 숨숨이가 먼저 말을 건다
     expect(screen.queryByRole('switch', { name: oj.notify.master })).toBeNull(); // 알림 설정은 마지막에 한 번만
     expect(readLocal().notify).toBeNull();
     expect(ask).not.toHaveBeenCalled(); // 이 단계에서 브라우저 권한을 묻지 않는다
@@ -327,7 +327,7 @@ describe('이번 달 전기요금 목표', () => {
     writeLocal({ useMode: null, savingGoalWon: null, lastMonthBillWon: null, goalKind: null });
     stub();
     render(<MemoryRouter initialEntries={['/mode']}><App/></MemoryRouter>);
-    expect(await screen.findByText(oj.modeSetup.unknownNote)).toBeInTheDocument();
+    expect(await screen.findByText(oj.modeSetup.unknownNote.replace(/\n/g, ' '))).toBeInTheDocument();
     expect(screen.queryByLabelText(oj.goal.billLabel)).toBeNull();
     expect(screen.getByLabelText(new RegExp(oj.modeSetup.kindLimit))).toBeChecked(); // 기본 선택
     expect(screen.getByLabelText(new RegExp(oj.modeSetup.kindSave))).toBeDisabled();

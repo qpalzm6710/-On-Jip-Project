@@ -11,16 +11,38 @@ export const GARMENT: Record<OutfitLevel, IconName> = { heavy: 'padding', coat: 
 
 export type OutfitView = { head: string; feel: string | null; tips: { icon: IconName; text: string }[] };
 
+const kstHour = (at: string | null): number | null => { if (!at) return null; const t = Date.parse(at); return Number.isNaN(t) ? null : new Date(t + 9 * 3600_000).getUTCHours(); };
+
+/** 오늘 옷차림 한 문장(이유 + 할 일). 우선순위: 비 > 눈 > 추운 쪽(체감·강풍·일교차·최저) > 가벼운 날 > 더운 날. */
+export function outfitLine(a: OutfitAdvice): { text: string; windUsed: boolean } {
+  const L = oj.outfit.line, act = oj.outfit.act;
+  if (a.rain) return { text: L.rain, windUsed: false };
+  if (a.snow) return { text: L.snow, windUsed: false };
+  const cold = a.level === 'heavy' || a.level === 'coat' || a.level === 'jacket' || a.level === 'light';
+  if (cold) {
+    const ac = act[a.level]!;
+    if (a.wind === 'strong' && (a.windChill || a.level !== 'light')) return { text: L.windStrong(ac), windUsed: true };
+    if (a.windChill && (a.level === 'heavy' || a.level === 'coat')) return { text: L.windChill(degrees(Math.round(a.lowFeel)), ac), windUsed: false };
+    const hh = kstHour(a.highAt), lh = kstHour(a.lowAt);
+    if (a.high !== null && a.high - a.lowTemp >= 8 && hh !== null && hh >= 11 && hh <= 17 && (a.level === 'jacket' || a.level === 'light' || a.level === 'coat')) {
+      const when = lh === null ? oj.outfit.when.now : lh < 9 ? oj.outfit.when.dawn : lh >= 18 ? oj.outfit.when.evening : null;
+      if (when) return { text: L.swing(when, ac), windUsed: false };
+    }
+    if (a.level === 'light') return { text: L.mild, windUsed: false };
+    return { text: L.low(degrees(a.lowTemp), ac), windUsed: false };
+  }
+  if (a.level === 'veryHot') return { text: L.veryHot(degrees(a.high ?? 0)), windUsed: false };
+  if (a.level === 'hot') return { text: L.hot(degrees(a.high ?? 0)), windUsed: false };
+  return { text: L.none, windUsed: false };
+}
+
 export function outfitView(a: OutfitAdvice): OutfitView {
-  const t = oj.outfit;
-  const head = a.rain ? t.head.rain : a.snow ? t.head.snow : t.head[a.level]!;
+  const t = oj.outfit, { text, windUsed } = outfitLine(a);
   const tips: OutfitView['tips'] = [];
-  if (a.rain) tips.push({ icon: 'umbrella', text: t.rainTip });
-  else if (a.snow) tips.push({ icon: 'umbrella', text: t.snowTip });
-  if (a.wind === 'strong' && a.windMs !== null) tips.push({ icon: 'wind', text: t.windStrong(`${a.windMs}m/s`) });
+  if (!windUsed && a.wind === 'strong' && a.windMs !== null) tips.push({ icon: 'wind', text: t.windStrong(`${a.windMs}m/s`) });
   else if (a.wind === 'slightly' && a.windMs !== null) tips.push({ icon: 'wind', text: t.windSlight(`${a.windMs}m/s`) });
   if (a.level === 'hot' || a.level === 'veryHot') tips.push({ icon: 'fan', text: t.coolTip });
-  return { head, feel: a.windChill ? t.feel(degrees(Math.round(a.lowFeel))) : null, tips };
+  return { head: text, feel: a.windChill ? t.feel(degrees(Math.round(a.lowFeel))) : null, tips };
 }
 
 /** 홈 카드(한 줄 모양): 옷 그림 · 한 줄 안내 · 최저/최고 숫자. 예보도 현재 기온도 없으면, 또는 위험 안내 중이면 그리지 않는다. */

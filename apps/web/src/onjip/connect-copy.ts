@@ -61,7 +61,7 @@ export const oc = {
   },
   prefs: {
     firstNote: '지금 정하지 않아도 괜찮아요. 마이에서 언제든 바꿀 수 있어요.', firstDone: '홈으로 시작하기',
-    firstLead: '알림을 받을지 정하고,\n받고 싶은 알림·방해 금지 시간·환기 기준 온도를 한 번에 정해 주세요.',
+    firstLead: '받고 싶은 알림·방해 금지 시간·환기 기준 온도를\n한 번에 정해 주세요.',
     receiveUnset: '알림 받기를 켜야 아래 알림을 고를 수 있어요. 켜지 않아도 시온의 기본 기능은 그대로 써요.',
     receiveChanged: (date: string, on: boolean) => `${date} 알림 수신을 ${on ? '동의' : '철회'}하셨습니다.`,
     title: '알림 설정',
@@ -83,7 +83,7 @@ export const oc = {
     quietSaved: (start: string, end: string) => `방해 금지 시간을 ${quietRange(start, end)}로 바꿨어요.`,
     vent: '창문 열기를 권하는 집 안 온도',
     ventText: (recommended: string) => `추천은 ${recommended}예요. 더위를 많이 타면 낮추고, 덜 타면 높여 보세요.`,
-    ventRange: (min: string, max: string) => `${min} ~ ${max} 사이에서 고를 수 있어요. 냉방 권고와 위험 안내의 기준은 바뀌지 않아요.`,
+    ventRange: (min: string, max: string) => `${min} ~ ${max} 사이에서 고를 수 있어요.\n냉방 권고와 위험 안내의 기준은 바뀌지 않아요.`,
     suggestTitle: '기준을 바꿔 볼까요?',
     suggestLower: (days: number, from: string, to: string, answers: number, matching: number, target: string) =>
       `최근 ${days}일 동안 집 안이 ${from}~${to}일 때 남긴 ${answers}번 중 ${matching}번 "더워요"라고 하셨어요. 창문 열기를 ${target}부터 권해 드릴까요?`,

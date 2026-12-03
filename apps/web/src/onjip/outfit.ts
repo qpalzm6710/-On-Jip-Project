@@ -20,7 +20,7 @@ export type OutfitAdvice = {
   level: OutfitLevel;
   rain: boolean; snow: boolean;
   wind: 'weak' | 'slightly' | 'strong' | null;
-  lowFeel: number; lowTemp: number; lowAt: string | null; high: number | null; windChill: boolean;
+  lowFeel: number; lowTemp: number; lowAt: string | null; high: number | null; highAt: string | null; windChill: boolean;
   windMs: number | null;
   lowLevel: OutfitLevel; highLevel: OutfitLevel | null;
   hourly: { at: string; temp: number; level: OutfitLevel }[];
@@ -64,13 +64,14 @@ export function outfitAdvice(home: HomeResponse): OutfitAdvice | null {
   for (const h of hours) points.push({ temp: h.temp_c as number, wind: typeof h.wind_ms === 'number' ? h.wind_ms : windNow, at: h.valid_at });
   let low = points[0]!, lowFeelValue = Infinity, chill = false;
   for (const p of points) { const f = feelTemp(p.temp, p.wind); if (f.value < lowFeelValue) { lowFeelValue = f.value; low = p; chill = f.chill; } }
-  const high = points.length ? Math.max(...points.map(p => p.temp)) : null;
+  const highPt = points.reduce<typeof points[number] | null>((m, p) => (m === null || p.temp > m.temp ? p : m), null);
+  const high = highPt ? highPt.temp : null;
   const windMax = points.reduce<number | null>((m, p) => p.wind === null ? m : m === null ? p.wind : Math.max(m, p.wind), null);
   const ptys = [ptyNow, ...hours.map(h => h.pty ?? null)].filter((x): x is number => x !== null);
   return {
     level: levelOf(lowFeelValue, high),
     rain: ptys.some(p => RAIN_PTY.has(p)), snow: ptys.some(p => SNOW_PTY.has(p)),
-    wind: windLevel(windMax), lowFeel: lowFeelValue, lowTemp: low.temp, lowAt: low.at, high, windChill: chill, windMs: windMax,
+    wind: windLevel(windMax), lowFeel: lowFeelValue, lowTemp: low.temp, lowAt: low.at, high, highAt: highPt ? highPt.at : null, windChill: chill, windMs: windMax,
     lowLevel: levelOf(lowFeelValue, low.temp), highLevel: high !== null ? levelOf(high, high) : null,
     hourly: hours.map(h => { const w = typeof h.wind_ms === 'number' ? h.wind_ms : windNow; return { at: h.valid_at, temp: h.temp_c as number, level: levelOf(feelTemp(h.temp_c as number, w).value, h.temp_c as number) }; }),
   };

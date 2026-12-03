@@ -113,7 +113,7 @@ export function NotifyPrefsPage({ meta, onError }: { meta: MetaOut; onError: (e:
           <div className="dash-card__head"><h2 id={`${id}-vent`}>{t.vent}</h2></div>
           <WheelPicker values={choices} value={vent.value_c} format={degrees} labelledBy={`${id}-vent`} disabled={busy} onChange={v => void save({ vent_start_c: v === vent.recommended_c ? null : v })}/>
           <p className="type-caption text-sub">{t.ventText(degrees(vent.recommended_c))}</p>
-          <p className="gl-hint">{t.ventRange(degrees(vent.min_c), degrees(vent.max_c))}</p>
+          <p className="gl-hint gl-hint--lines">{t.ventRange(degrees(vent.min_c), degrees(vent.max_c))}</p>
           {suggestion && <aside className="draft-note" aria-live="polite">
             <p className="type-body-medium">{t.suggestTitle}</p>
             <p className="type-caption">{(suggestion.direction === 'lower' ? t.suggestLower : t.suggestRaise)(suggestion.window_days, degrees(suggestion.from_c), degrees(suggestion.to_c), suggestion.answers, suggestion.matching, degrees(suggestion.suggested_c))}</p>

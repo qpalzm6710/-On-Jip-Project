@@ -455,3 +455,6 @@ html[data-skin='mono'][data-mode='dark'] .mode-pill--light p, html[data-skin='mo
 
 /* 스위치 줄의 설명 안 줄바꿈 표시 */
 html[data-skin='mono'] .sw-row__text .text-sub { white-space: pre-line; word-break: keep-all; }
+
+/* 폭염(melt) 숨숨이: 오른쪽으로 더 붙여서 '지금 할 수 있는 일 보기' 버튼을 가리지 않게 */
+html[data-skin='mono'] .wm-sumsum--side[data-kind='melt'] { right: -12px; }

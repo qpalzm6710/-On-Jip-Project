@@ -18,7 +18,7 @@ import stillImg from '../../assets/sumsum/talk-still.webp?inline';
 import { Room } from './Room';
 import { activeSteps, chapterOf, CHAPTERS, currentStep, DIRECTIONS, ERA_NAME, ERA_OPTIONS, GREETING, AFTER_GREETING, HABIT_OPTIONS, HOUSING_OPTIONS, isDone, keysOf, lastDone, prune, resultOf, roomStage, sayOf, STEPS, sunAt, YNU_COOLING, YNU_ELEC, type Answers, type ChoiceStep, type Step } from './scenario';
 
-const DONE_SAY = ['우와! 이제 집에 대해 조금 알게 됐어요!', '앞으로 날씨에 맞는 냉방 방법과 환기 시간도 알려 드릴게요.', '우리 함께 더 쾌적한 집을 만들어 봐요!'];
+const DONE_SAY = ['우와! 이제 우리 집에 맞는 방법을 찾아볼 수 있겠어요!', '앞으로 날씨에 맞는 냉방 방법과 환기 시간도 알려 드릴게요.', '우리 함께 더 쾌적한 집을 만들어 봐요!'];
 const TYPE_MS = 26, AUTO_NEXT_MS = 1200; // 글자는 26ms마다 두 글자씩, 다 나온 뒤 1.2초가 지나면 다음 줄(누르면 바로)
 const instantMode = () => import.meta.env.MODE === 'test' || (typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 const digits = (v: string) => v.replace(/[^0-9]/g, '');
@@ -40,7 +40,8 @@ export function RoomOnboarding({ onError, onDone, onClassic }: { onError: (e: un
   const [note, setNote] = useState(!!restored.current && Object.keys(restored.current).length > 0);
   const [log, setLog] = useState<{ bot: string[]; me: string }[]>([]); // 지나간 대화(숨숨이 말과 내 답)가 위로 쌓인다
   const panel = useRef<HTMLElement>(null);
-  const walkIn = useMemo(() => !instant && !restored.current, [instant]); // 처음 시작할 때만 걸어 들어온다(복원·테스트·모션 줄이기는 바로 서 있다)
+  const testMode = import.meta.env.MODE === 'test';
+  const walkIn = useMemo(() => !testMode && !restored.current, [testMode]); // 처음 시작할 때는 늘 인사 장면부터 나온다(복원·테스트는 바로 대화). 움직임 줄이기 설정이면 걷지 않고 서서 인사한다
   const [arrived, setArrived] = useState(!walkIn); // 숨숨이가 방 안에 도착했는지
   const [chat, setChat] = useState(!walkIn); // 인사가 끝나 방이 사라지고 대화방으로 바뀌었는지
   const [fresh] = useState(answers_count_zero(restored.current)); // 처음 시작인지(처음이면 인사가 대화방 맨 위에 남는다)
@@ -152,7 +153,7 @@ export function RoomOnboarding({ onError, onDone, onClassic }: { onError: (e: un
       <button type="button" className="rm-skip" onClick={onClassic} disabled={busy || leaving}>건너뛰기</button>
     </header>
     <div className="rm-stage" onClick={skipTyping}>
-      <div className="rm-box"><Room stage={stage}/>{walkIn ? (!chat && <WalkActor onArrive={() => setArrived(true)}/>) : <Actor greeting={answeredCount === 0 && !reply}/>}
+      <div className="rm-box"><Room stage={stage}/>{walkIn ? (!chat && <WalkActor still={instant} onArrive={() => setArrived(true)}/>) : <Actor greeting={answeredCount === 0 && !reply}/>}
         {arrived && !chat && answeredCount === 0 && !reply && <div className="rm-greet">{GREETING.map(g => <p key={g}>{g}</p>)}</div>}</div>
     </div>
     <section className="rm-panel" ref={panel} aria-label="숨숨이와 대화">
@@ -240,7 +241,7 @@ function HouseControl({ step, commitPatch }: { step: Extract<Step, { kind: 'hous
   return <div className="rm-form rm-form--multi">
     <Chips title="집 유형" cols={3} value={housing} options={HOUSING_OPTIONS} onPick={setHousing}/>
     <Chips title="지어진 시기" cols={3} value={era} options={ERA_OPTIONS} onPick={setEra}/>
-    <button type="button" className="rm-go" disabled={!ready} onClick={() => ready && commitPatch({ housing, era }, said(), step.reply)}>알려 드릴게요</button>
+    <button type="button" className="rm-go" disabled={!ready} onClick={() => ready && commitPatch({ housing, era }, said(), step.reply)}>보내기</button>
   </div>;
 }
 
@@ -270,7 +271,7 @@ function PlaceControl({ step, answers, commitPatch }: { step: Extract<Step, { ki
         <button type="button" role="radio" aria-checked={dir === 'unknown'} className="rm-choice rm-choice--sm rm-choice--wide" onClick={() => setDir('unknown')}><span>모르겠어요</span></button>
       </div>
     </div>
-    <button type="button" className="rm-go" disabled={!ready} onClick={() => ready && commitPatch({ floor: { top, n }, dir }, `${TOP_LABEL[top]}${n !== null ? ` · ${n}층` : ''} · ${dirLabel}`, step.reply({ ...answers, floor: { top, n }, dir }))}>알려 드릴게요</button>
+    <button type="button" className="rm-go" disabled={!ready} onClick={() => ready && commitPatch({ floor: { top, n }, dir }, `${TOP_LABEL[top]}${n !== null ? ` · ${n}층` : ''} · ${dirLabel}`, step.reply({ ...answers, floor: { top, n }, dir }))}>보내기</button>
   </div>;
 }
 
@@ -296,7 +297,7 @@ function LifeControl({ step, commitPatch }: { step: Extract<Step, { kind: 'life'
     {habit === 'custom' && <p className="rm-hint">쓴 내용은 이 기기에만 저장돼요.</p>}
     {needCooling && habit !== null && <Chips title="집에 에어컨이 있나요?" cols={3} value={cooling} options={YNU_COOLING} onPick={setCooling}/>}
     <Chips title="전기요금은 따로 내시나요?" cols={3} value={elec} options={YNU_ELEC} onPick={setElec}/>
-    <button type="button" className="rm-go" disabled={!ready} onClick={submit}>알려 드릴게요</button>
+    <button type="button" className="rm-go" disabled={!ready} onClick={submit}>보내기</button>
   </div>;
 }
 
@@ -330,7 +331,7 @@ function GoalControl({ step, commitPatch }: { step: Extract<Step, { kind: 'goal'
     {confirming && high
       ? <div className="rm-confirm" role="alert"><p>지난달({won(bill!)})과 같거나 더 높은 목표예요. 이대로 정할까요?</p>
         <div className="rm-row"><button type="button" className="rm-choice" onClick={() => setConfirming(false)}>다시 정하기</button><button type="button" className="rm-choice" onClick={submit}>이대로 할게</button></div></div>
-      : <button type="button" className="rm-go" disabled={!ready} onClick={() => (high ? setConfirming(true) : submit())}>알려 드릴게요</button>}
+      : <button type="button" className="rm-go" disabled={!ready} onClick={() => (high ? setConfirming(true) : submit())}>보내기</button>}
   </div>;
 }
 
@@ -344,13 +345,13 @@ function ChoiceControl({ step, selected, busy, pickChoice, commit }: { step: Cho
       <label className="rm-input"><span className="sr-only">{step.free.placeholder}</span>
         <input type="text" autoComplete="off" autoFocus maxLength={80} placeholder={step.free.placeholder} value={text} onChange={e => setText(e.target.value)}/></label>
       <p className="rm-hint">쓴 내용은 이 기기에만 저장돼요.</p>
-      <button type="submit" className="rm-go" disabled={!t}>알려 드릴게요</button>
+      <button type="submit" className="rm-go" disabled={!t}>보내기</button>
       <button type="button" className="rm-textbtn" onClick={() => setTyping(false)}>버튼으로 고르기</button>
     </form>;
   }
   const n = step.options.length;
   return <div className="rm-choicebox">
-    <div className={`rm-choices rm-choices--n${n}`} role="group" aria-label={step.label}>
+    <div className={`rm-choices rm-choices--n${n}${step.options.some(o => o.label.length > 14) ? " rm-choices--desc" : ""}`} role="group" aria-label={step.label}>
       {step.options.map(o => <button key={o.value} type="button" className="rm-choice" aria-pressed={selected === o.value} disabled={busy && selected !== o.value} onClick={() => pickChoice(step, o.value)}>
         <span className="rm-choice__label">{o.label}</span></button>)}
     </div>
@@ -362,7 +363,7 @@ function DongControl({ step, commit, onError }: { step: Extract<Step, { kind: 'd
   const [dong, setDong] = useState<Answers['dong'] | null>(null);
   return <div className="rm-form rm-form--dong">
     <DongPicker value={dong ?? null} onChange={setDong} onError={onError}/>
-    <button type="button" className="rm-go" disabled={!dong} onClick={() => dong && commit(step, dong, dong === 'unknown' ? '잘 모르겠어요' : regionLabel(dong), step.reply(dong))}>알려 드릴게요</button>
+    <button type="button" className="rm-go" disabled={!dong} onClick={() => dong && commit(step, dong, dong === 'unknown' ? '잘 모르겠어요' : regionLabel(dong), step.reply(dong))}>보내기</button>
   </div>;
 }
 

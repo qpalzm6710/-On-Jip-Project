@@ -212,7 +212,7 @@ describe('X2 시작·새로 등록', () => {
     clearLocal(); // 처음 쓰는 기기: 저장된 동의가 없어야 소개부터 보인다
     vi.stubGlobal('fetch', vi.fn((path: string) => Promise.resolve(path.endsWith('/meta') ? response(mockMeta) : response({ error: { code: 'AUTH_REQUIRED', message: 'x' } }, 401))));
     render(<MemoryRouter initialEntries={['/start']}><App/></MemoryRouter>);
-    expect(await screen.findByText('밖의 날씨를 넘어, 우리 집의 온도를 생각하다.')).toBeInTheDocument();
+    expect(await screen.findByText('우리 집의 쾌적한 순간을 찾다.')).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: ko.login.demo })).not.toBeInTheDocument(); // 코드 없이 시연 보기 링크도 없다
     // [v3] 시작 화면 설명 목록을 없앴고, 맨 위 공지 알약이 시연임을 밝힌다.
     expect(screen.getByRole('complementary', { name: '시연 데이터' })).toHaveTextContent('시연 데이터 · 실제 날씨가 아니에요');

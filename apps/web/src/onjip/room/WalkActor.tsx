@@ -51,7 +51,7 @@ function stampBadge(c: HTMLCanvasElement) {
   g.restore();
 }
 
-export function WalkActor({ onArrive, active = true }: { onArrive?: () => void; active?: boolean }) {
+export function WalkActor({ onArrive, active = true, still = false }: { onArrive?: () => void; active?: boolean; still?: boolean }) {
   const box = useRef<HTMLDivElement>(null);
   const cv = useRef<HTMLCanvasElement>(null);
   const arrive = useRef(onArrive); arrive.current = onArrive;
@@ -75,7 +75,7 @@ export function WalkActor({ onArrive, active = true }: { onArrive?: () => void; 
       const start = performance.now();
       const frame = (now: number) => {
         if (!alive) return;
-        const t = now - start - WALK_WAIT_MS;
+        const t = still ? WALK_DUR_MS + SETTLE_MS + (now - start) : now - start - WALK_WAIT_MS; // still: 움직임 줄이기 설정이면 걷지 않고 바로 서 있는다
         const k = canvas.width / W;
         ctx.setTransform(k, 0, 0, k, 0, 0); ctx.clearRect(0, 0, W, H);
         let x = -TRAVEL, theta = 0, amp = 1, idle = 0;
@@ -113,7 +113,7 @@ export function WalkActor({ onArrive, active = true }: { onArrive?: () => void; 
       raf = requestAnimationFrame(frame);
     }, () => { /* 그림을 못 읽으면 그리지 않는다(바로 도착한 것으로 처리) */ if (alive && !arrived) { arrived = true; arrive.current?.(); } });
     return () => { alive = false; cancelAnimationFrame(raf); window.removeEventListener('resize', resize); };
-  }, [active]);
+  }, [active, still]);
 
   return <div className="rm-actor rm-actor--walk" aria-hidden="true" style={{ width: `${216 / 400 * 100}%`, aspectRatio: `${W} / ${H}` }}>
     <div ref={box} className="rm-actor__walkbox" style={{ transform: `translateX(${-TRAVEL * 100}%)` }}>

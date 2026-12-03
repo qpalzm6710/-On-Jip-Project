@@ -42,7 +42,7 @@ export type Step = ChoiceStep | DongStep | HouseStep | PlaceStep | LifeStep | Go
 /** 처음 등장할 때 숨숨이 옆 말풍선에 뜨는 인사 */
 export const GREETING = ['안녕하세요.', '저는 숨숨이예요!'];
 /** 인사 말풍선 다음, 대화방의 첫 말(인사는 대화방에 넣지 않는다) */
-export const AFTER_GREETING = ['저랑 같이 쾌적한 집을 만들어볼까요?'];
+export const AFTER_GREETING = ['우리 집을 더 쾌적하게, 함께 만들어볼까요?'];
 export const sayOf = (s: Step, a: Answers): string[] => (typeof s.say === 'function' ? s.say(a) : s.say);
 export const keysOf = (s: Step): AnswerKey[] => s.keys ?? [s.id];
 export const isDone = (s: Step, a: Answers): boolean => (s.req ?? [s.id]).every(k => a[k] !== undefined);
@@ -69,11 +69,11 @@ const HELP_REPLY = ['좋아요! 원하시는 걸 기억해 둘게요.'];
 export const STEPS: Step[] = [
   // 1장 시작: 인사와 원하는 도움
   { id: 'help', label: '원하는 도움', chapter: 0, kind: 'choice', columns: 2, free: { placeholder: '받고 싶은 도움을 적어 주세요', reply: HELP_REPLY },
-    say: ['먼저, 어떤 도움이 가장 필요하세요?'], hint: '시원하게 지내는 방법, 전기요금 절약, 환기하기 좋은 시간까지 알려 드릴 수 있어요.', options: [
-      { value: 'cool', label: '더 시원하게', reply: HELP_REPLY },
-      { value: 'save', label: '전기요금 아끼기', reply: HELP_REPLY },
-      { value: 'vent', label: '환기 시간 알아보기', reply: HELP_REPLY },
-      { value: 'all', label: '전부 궁금해요!', reply: HELP_REPLY },
+    say: ['요즘 집에서 어떤 점이 가장 고민되나요?'], hint: '우리 집 환경과 바깥 날씨를 살펴보고, 지금 필요한 행동을 알려드릴게요.', options: [
+      { value: 'cool', label: '에어컨을 언제 켜고 꺼야 할지 모르겠어요', reply: HELP_REPLY },
+      { value: 'save', label: '전기요금 부담 없이 시원하게 지내고 싶어요', reply: HELP_REPLY },
+      { value: 'vent', label: '창문을 언제 열어야 할지 모르겠어요', reply: HELP_REPLY },
+      { value: 'all', label: '날씨에 따라 우리 집을 어떻게 관리해야 할지 궁금해요', reply: HELP_REPLY },
     ] },
   // 2장 우리 집: 동네 → 집 유형·준공연도 → 층·창문 방향
   // 동네는 시나리오 문안에는 없지만 가까운 관측소 날씨를 찾는 데 필요한 값이라 넣었다(모르면 '잘 모르겠어요').
@@ -86,13 +86,13 @@ export const STEPS: Step[] = [
   // 3장 생활과 요금: 냉방 습관·에어컨·전기요금 납부 → 목표
   // 에어컨 유무는 서버가 냉방을 권할지 가르는 값이라 따로 묻는다. 에어컨을 쓴다고 답했으면 '있음'으로 보고 묻지 않는다.
   { id: 'habit', label: '냉방 습관과 전기요금', chapter: 2, kind: 'life', keys: ['habit', 'cooling', 'elec'], req: ['habit', 'elec'], sun: a => sunOf(a.dir),
-    say: ['사람마다 더위를 식히는 방법이 달라요!', '평소엔 어떻게 지내시는지 알려 주세요.'], hint: '에어컨이 있는 집에만 냉방을 권해요. 관리비에 전기요금이 들어 있는 집도 있어요.', reply: ['좋아요! 생활에 맞는 방법을 찾아볼게요.'] },
+    say: ['평소 집이 더울 때 어떻게 시원하게 보내시나요?'], reply: ['좋아요! 생활에 맞는 방법을 찾아볼게요.'] },
   // 07 전기요금 목표: 정할지 → (정하면) 지난달 요금(알면) → 이번 달 목표
   { id: 'goalAsk', label: '전기요금 목표', chapter: 2, kind: 'goal', keys: ['goalAsk', 'knowsBill', 'bill', 'goal'], req: ['goalAsk'], sun: a => sunOf(a.dir),
-    say: ['시원하게 지내면서 전기요금도 아낄 수 있으면 좋겠죠?', '이번 달 전기요금 목표도 같이 정해 볼까요?'],
+    say: ['전기요금도 함께 관리해 볼까요?\n이번 달 목표 금액을 정하면, 아끼는 방법도 알려 드려요.'],
     reply: a => a.goalAsk !== 'set' ? ['좋아요! 일단 사용하면서 천천히 정하셔도 돼요.'] : a.knowsBill === 'yes' ? ['좋아요! 우리 목표를 향해 함께 노력해 봐요.'] : ['좋아요! 이 금액을 목표로 함께 관리해 봐요.'] },
   // 4장 알림
-  { id: 'notify', label: '알림', chapter: 3, kind: 'choice', columns: 2, say: ['날씨가 너무 더워지거나 환기하기 좋은 시간이 오면 제가 알려 드릴 수 있어요!', '필요할 때 알려 드릴까요?'], options: [
+  { id: 'notify', label: '알림', chapter: 3, kind: 'choice', columns: 2, say: ['날씨가 너무 더워지거나 환기하기 좋은 시간이 오면\n제가 알려 드릴 수 있어요!', '필요할 때 알려 드릴까요?'], options: [
     { value: 'yes', label: '알림 받을게요!', reply: ['좋아요! 필요한 순간에 알려 드릴게요.'] },
     { value: 'no', label: '나중에 설정할게요', reply: ['알겠어요! 언제든 설정에서 바꿀 수 있어요.'] },
   ] },
