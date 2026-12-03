@@ -53,6 +53,8 @@ class Household(Base):
     # D-052 가구별 알림·환기 설정. NULL = 기본값(config)을 쓴다.
     notify_recommendation: Mapped[bool | None] = mapped_column(Boolean)  # 행동 권고 알림
     notify_living: Mapped[bool | None] = mapped_column(Boolean)  # 생활 카드 알림
+    # F-013 (D-080): 아침 옷차림 알림. 다른 항목과 달리 NULL 은 꺼짐이다(가구가 켜야 보낸다).
+    notify_outfit: Mapped[bool | None] = mapped_column(Boolean)
     quiet_enabled: Mapped[bool | None] = mapped_column(Boolean)  # 방해 금지 시간을 쓸지
     quiet_start: Mapped[str | None] = mapped_column(String(5))  # "HH:MM" 한국 시간
     quiet_end: Mapped[str | None] = mapped_column(String(5))
@@ -248,7 +250,8 @@ class PushSubscription(Base):
 class NotificationEvent(Base):
     """알림 기준점의 변화 기록 (D-031). 가구의 가장 최근 행이 '지금 알고 있는 행동'이다.
 
-    kind: sent(일반 알림) | safety(안전 알림) | silent(보내지 않고 기준점만 옮김).
+    kind: sent(일반 알림) | safety(안전 알림) | silent(보내지 않고 기준점만 옮김)
+    | living · preview · measure · outfit(권고가 아닌 알림) | opened(알림을 눌러 앱을 엶).
     """
 
     __tablename__ = "notification_events"

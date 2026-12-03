@@ -1,4 +1,4 @@
-// /notifications: 알림 설정(D-052). 종류별 켜고 끄기, 방해 금지 시간(D-078), 창문 열기를 권하는 집 안 온도.
+// /notifications: 알림 설정(D-052). 종류별 켜고 끄기(아침 옷차림 알림 포함, F-013), 방해 금지 시간(D-078), 창문 열기를 권하는 집 안 온도.
 // 위험 안내는 끌 수 없다(항상 보낸다). 기준값의 범위·추천값·제안은 모두 서버가 준다. 화면이 숫자를 정하지 않는다.
 // 체감 응답으로 기준을 저절로 바꾸지 않는다. 서버가 근거와 함께 제안하면 사람이 수락해야 바뀐다.
 import { useEffect, useId, useState } from 'react';
@@ -15,7 +15,7 @@ import { ko } from '../copy/ko';
 import { degrees, koreanDate } from '../format';
 import { oc } from '../onjip/connect-copy';
 
-type Patch = Partial<{ notify_recommendation: boolean; quiet_enabled: boolean; quiet_start: string | null; quiet_end: string | null; vent_start_c: number | null; accept_suggestion: boolean }>;
+type Patch = Partial<{ notify_recommendation: boolean; notify_outfit: boolean; quiet_enabled: boolean; quiet_start: string | null; quiet_end: string | null; vent_start_c: number | null; accept_suggestion: boolean }>;
 const onOff = (on: boolean) => (on ? '켜짐' : '꺼짐');
 /** 서버 응답이 알림 설정 모양이 아니면(예: 잘못된 응답) 값을 지어내지 않고 오류로 다룬다. */
 function checked(p: PreferencesOut): PreferencesOut {
@@ -94,6 +94,9 @@ export function NotifyPrefsPage({ meta, onError }: { meta: MetaOut; onError: (e:
           <SwitchRow label={t.safety} text={t.safetyText} checked onChange={() => undefined} disabled/>
           <SwitchRow label={t.recommendation} text={t.recommendationText} checked={prefs.notify.recommendation} disabled={busy || !on}
             onChange={next => void save({ notify_recommendation: next }, t.changed(today(), t.recommendation, next))}/>
+          {/* F-013: 아침 옷차림 알림. 서버가 쓸 수 있다고 알려 줄 때만 보인다(시간대도 서버 값). 기본은 꺼짐 */}
+          {prefs.outfit_push && <SwitchRow label={t.outfit} text={t.outfitText(prefs.outfit_push.window_start, prefs.outfit_push.window_end)} checked={prefs.notify.outfit === true} disabled={busy || !on}
+            onChange={next => void save({ notify_outfit: next }, t.changed(today(), t.outfit, next))}/>}
           <SwitchRow label={t.quiet} text={prefs.quiet.enabled ? t.quietText(prefs.quiet.start, prefs.quiet.end) : onOff(false)} checked={prefs.quiet.enabled} disabled={busy || !on}
             onChange={next => void save({ quiet_enabled: next })}/>
         </div>

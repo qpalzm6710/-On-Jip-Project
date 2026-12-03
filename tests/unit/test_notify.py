@@ -174,10 +174,95 @@ def test_payload_is_the_recommendation_text_only():
     assert json.loads(notify.build_test_payload(demo=True))["title"].startswith("[시연] ")
 
 
+# ---------- 옷차림 알림 (F-013) ----------
+
+MORNING = datetime(2026, 7, 31, 23, 0, tzinfo=UTC)  # 08:00 KST, 시간대 안
+
+
+def decide_outfit(*, now=MORNING, prefs=None, **kw):
+    args = {
+        "now": now,
+        "config": CONFIG,
+        "prefs": prefs or notify.HouseholdPrefs(outfit=True),
+        "sent_today": 0,
+        "sent_outfit_today": False,
+        "safety_today": False,
+    }
+    return notify.decide_outfit(**{**args, **kw})
+
+
+def test_outfit_alert_is_opt_in_once_a_day_in_the_morning_window():
+    assert decide_outfit() is None  # 보내도 된다
+    assert decide_outfit(prefs=notify.HouseholdPrefs()) == "off"  # 기본은 꺼짐
+    assert decide_outfit(sent_outfit_today=True) == "off"
+    assert decide_outfit(now=MORNING - timedelta(minutes=31)) == "off"  # 07:29
+    assert decide_outfit(now=MORNING - timedelta(minutes=30)) is None  # 07:30
+    assert decide_outfit(now=MORNING + timedelta(minutes=59)) is None  # 08:59
+    assert decide_outfit(now=MORNING + timedelta(hours=1)) == "off"  # 09:00
+    off = CONFIG.model_copy(update={"outfit_push": None})
+    assert decide_outfit(config=off) == "off"
+    disabled = CONFIG.model_copy(
+        update={"outfit_push": CONFIG.outfit_push.model_copy(update={"enabled": False})}
+    )
+    assert decide_outfit(config=disabled) == "off"
+
+
+def test_outfit_alert_yields_to_safety_quiet_hours_and_the_daily_cap():
+    assert decide_outfit(safety_today=True) == "outfit_safety_first"
+    late_sleeper = notify.HouseholdPrefs(
+        outfit=True, quiet_start=notify.time(23, 0), quiet_end=notify.time(8, 30)
+    )
+    assert decide_outfit(prefs=late_sleeper) == "outfit_quiet_hours"
+    assert decide_outfit(prefs=late_sleeper, now=MORNING + timedelta(minutes=30)) is None
+    assert decide_outfit(sent_today=CONFIG.daily_cap) == "outfit_daily_cap"
+    assert decide_outfit(sent_today=CONFIG.daily_cap - 1) is None
+    # 권고 알림을 꺼 둔 가구도 옷차림 알림은 따로 켤 수 있다.
+    assert decide_outfit(prefs=notify.HouseholdPrefs(outfit=True, recommendation=False)) is None
+
+
+def test_outfit_window_stays_outside_the_default_quiet_hours():
+    """기본 설정 그대로인 가구가 켰을 때 아예 가지 않는 일이 없어야 한다."""
+    window = CONFIG.outfit_push
+    assert not notify.in_quiet(
+        MORNING - timedelta(minutes=30), CONFIG.quiet_start, CONFIG.quiet_end
+    )
+    assert window.window_start >= CONFIG.quiet_end and window.window_start < window.window_end
+
+
+def test_outfit_payload_opens_the_outfit_page_and_says_it_is_a_reference():
+    import json
+
+    payload = json.loads(notify.build_outfit_payload("겉옷을 챙기세요."))
+    assert payload == {
+        "title": "오늘 옷차림 · 참고용",
+        "body": "겉옷을 챙기세요.",
+        "url": "/outfit",
+        "tag": "onjip-outfit",
+    }
+    assert json.loads(notify.build_outfit_payload("x", demo=True))["title"].startswith("[시연] ")
+
+
+def test_household_prefs_treat_unset_outfit_as_off():
+    household = SimpleNamespace(
+        notify_recommendation=None,
+        notify_living=None,
+        notify_outfit=None,
+        quiet_enabled=None,
+        quiet_start=None,
+        quiet_end=None,
+    )
+    prefs = notify.household_prefs(household)
+    assert prefs.recommendation and not prefs.outfit  # 다른 항목은 값이 없으면 켜짐, 옷차림은 꺼짐
+    household.notify_outfit = True
+    assert notify.household_prefs(household).outfit
+
+
 def test_kst_day_start():
     # 2026-08-01 15:30 UTC = 8월 2일 00:30 KST → 그날 0시는 8월 1일 15:00 UTC
     start = notify.kst_day_start(datetime(2026, 8, 1, 15, 30, tzinfo=UTC))
     assert start.astimezone(UTC) == datetime(2026, 8, 1, 15, 0, tzinfo=UTC)
+    # D-082: DB 의 시각(UTC)과 견주므로 UTC 로 돌려준다. SQLite 는 시간대 없이 숫자만 견준다.
+    assert start.utcoffset() == timedelta(0)
 
 
 # ---------- 전송 (푸시 서비스는 부르지 않는다: 가짜 세션) ----------

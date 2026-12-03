@@ -116,8 +116,9 @@ def sign_up(body: SignUpIn, request: Request, response: Response, db: Session = 
     login_id = accounts.normalize_login_id(body.login_id)
     if login_id is None:
         fail(422, "아이디는 영문 소문자·숫자·밑줄로 4~20자여야 해요.")
-    if len(body.password) < accounts.PASSWORD_MIN:
-        fail(422, f"비밀번호는 {accounts.PASSWORD_MIN}자 이상이어야 해요.")
+    password_error = accounts.password_error(body.password, login_id)
+    if password_error:
+        fail(422, password_error)
     email = accounts.normalize_email(body.email)
     if email is None:
         fail(422, "이메일 주소를 다시 확인해 주세요.")
@@ -282,8 +283,6 @@ def confirm_password_reset(body: PasswordResetConfirmIn, request: Request, db: S
     """
     state = request.app.state
     now = state.now()
-    if len(body.new_password) < accounts.PASSWORD_MIN:
-        fail(422, f"비밀번호는 {accounts.PASSWORD_MIN}자 이상이어야 해요.")
     row = db.scalar(
         select(PasswordReset).where(
             PasswordReset.token_hash == accounts.reset_token_hash(state.settings, body.token),
@@ -293,6 +292,12 @@ def confirm_password_reset(body: PasswordResetConfirmIn, request: Request, db: S
     if row is None or row.used_at is not None or utc(row.expires_at) <= now:
         fail(400, "재설정 코드가 맞지 않거나 시간이 지났어요. 다시 요청해 주세요.")
     account = db.get(Account, row.account_id)
+    # D-081: 가입과 같은 작성 규칙. 코드가 맞는 것을 확인한 뒤에 본다(아이디가 들어갔는지 보려면
+    # 계정을 알아야 하고, 코드가 틀린 요청에는 규칙 안내 대신 코드 오류만 알린다).
+    # 규칙에 걸리면 코드는 쓰지 않은 채 남는다.
+    password_error = accounts.password_error(body.new_password, account.login_id)
+    if password_error:
+        fail(422, password_error)
     account.password_hash = accounts.hash_password(body.new_password)
     row.used_at = now
     # 이 계정으로 열린 세션을 모두 끊고, 아직 쓰지 않은 다른 재설정 코드도 못 쓰게 한다.

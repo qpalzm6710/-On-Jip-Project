@@ -590,6 +590,7 @@ class NotifyPrefsOut(BaseModel):
     safety: Literal[True] = True  # [4단계] 안전 알림은 끌 수 없다
     recommendation: bool  # 행동 권고(환기·열기 차단·창문 닫기·냉방)
     living: bool  # 생활 카드(빨래·열대야 등)
+    outfit: bool = False  # F-013: 아침 옷차림 알림(참고용). 가구가 켜야 보낸다
 
 
 class QuietPrefsOut(BaseModel):
@@ -627,10 +628,20 @@ class VentStartPrefsOut(BaseModel):
     suggestion: VentSuggestionOut | None = None
 
 
+class OutfitPushOut(BaseModel):
+    """F-013: 옷차림 알림을 보내는 시간대("HH:MM" 한국 시간). 이 사이에 하루 한 번 보낸다."""
+
+    window_start: str
+    window_end: str
+
+
 class PreferencesOut(BaseModel):
     notify: NotifyPrefsOut
     quiet: QuietPrefsOut
     vent_start: VentStartPrefsOut | None  # 환기 시작 온도를 고를 수 없는 설정이면 null
+    # F-013: 옷차림 알림을 쓸 수 없는 설정이면 null.
+    # 화면은 null 이면 켜고 끄는 항목을 보이지 않는다.
+    outfit_push: OutfitPushOut | None = None
 
 
 ClockText = Annotated[str, Field(pattern=r"^([01]\d|2[0-3]):[0-5]\d$")]
@@ -646,6 +657,7 @@ class PreferencesPatch(BaseModel):
 
     notify_recommendation: bool | None = None
     notify_living: bool | None = None
+    notify_outfit: bool | None = None
     quiet_enabled: bool | None = None
     quiet_start: ClockText | None = None
     quiet_end: ClockText | None = None

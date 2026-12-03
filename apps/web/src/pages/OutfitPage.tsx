@@ -1,6 +1,6 @@
 // /outfit: 오늘 옷차림 상세(참고용). 위는 최저·최고 때의 옷(그림+숫자)과 한 줄 안내, 가운데는 챙길 것, 아래는 시간대별(접힘)과 근거.
 // 기온별 옷 기준은 공식 기준이 없어 시온이 정한 임시 기준이며, 화면에 '참고용'으로 밝힌다(outfit.ts).
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { BottomNav } from '../components/BottomNav';
 import { Button, DataStatus, Icon, ModePill } from '../components/basics';
 import type { MetaOut } from '../contracts';
@@ -50,7 +50,7 @@ export function OutfitPage({ meta, onError }: { meta: MetaOut; onError: (e: unkn
         <div className="dash-card__head"><h2 id="of-basis">{t.basisTitle}</h2></div>
         <ul className="of-basis">{t.basis.map(b => <li key={b}>{b}</li>)}</ul>
         <p className="gl-hint">{t.note}</p>
-        <p className="gl-hint">{t.alertSoon}</p>
+        <p className="gl-hint"><Link to="/notifications" className="dash-card__link">{t.alertLink}</Link></p>
       </section>
     </main>
     <BottomNav current="home"/>

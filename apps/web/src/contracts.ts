@@ -541,6 +541,7 @@ export type NotifyPrefsOut = {
   safety?: boolean;
   recommendation: boolean;
   living: boolean;
+  outfit?: boolean;
 };
 
 export type OptionalEffect = {
@@ -557,6 +558,11 @@ export type OutdoorOut = {
   grid: Record<string, number> | null;
   errors: Array<ProviderErrorOut>;
   forecast?: ForecastOut | null;
+};
+
+export type OutfitPushOut = {
+  window_start: string;
+  window_end: string;
 };
 
 export type ParticipationCodeIn = {
@@ -577,11 +583,13 @@ export type PreferencesOut = {
   notify: NotifyPrefsOut;
   quiet: QuietPrefsOut;
   vent_start: VentStartPrefsOut | null;
+  outfit_push?: OutfitPushOut | null;
 };
 
 export type PreferencesPatch = {
   notify_recommendation?: boolean | null;
   notify_living?: boolean | null;
+  notify_outfit?: boolean | null;
   quiet_enabled?: boolean | null;
   quiet_start?: string | null;
   quiet_end?: string | null;

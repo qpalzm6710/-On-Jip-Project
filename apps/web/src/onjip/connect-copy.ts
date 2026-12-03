@@ -70,6 +70,9 @@ export const oc = {
     safetyText: '집 안이 위험한 온도일 때의 알림은 안전을 위해 항상 보내요.',
     recommendation: '지금 할 일',
     recommendationText: '창문 열기·닫기, 냉방처럼 할 일이 바뀔 때',
+    // F-013: 아침 옷차림 알림(참고용). 기본은 꺼짐. 보내는 시간대는 서버가 준다(화면이 숫자를 정하지 않는다).
+    outfit: '오늘 옷차림',
+    outfitText: (start: string, end: string) => `${quietShort(start, end)} 사이에 하루 한 번, 참고용으로 알려 드려요.`,
     // D-078: 마이 화면과 같은 이름. 시각은 고른 뒤 '저장'을 눌러야 바뀐다.
     quiet: '방해 금지 시간',
     quietText: (start: string, end: string) => `${quietShort(start, end)}에는 알림을 보내지 않아요.`,

@@ -80,6 +80,10 @@ class Settings(BaseSettings):
     living_path: Path = Field(
         default=REPO_ROOT / "config" / "living_v1.yaml", validation_alias="LIVING_PATH"
     )
+    # F-013 오늘 옷차림 기준
+    outfit_path: Path = Field(
+        default=REPO_ROOT / "config" / "outfit_v1.yaml", validation_alias="OUTFIT_PATH"
+    )
     # D-037 제도 안내, D-038 우리 집 창 일조
     consent_path: Path = Field(
         default=REPO_ROOT / "config" / "consent_v1.yaml", validation_alias="CONSENT_PATH"

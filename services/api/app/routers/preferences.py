@@ -11,6 +11,7 @@ from app.db.models import Household, PreferenceEvent
 from app.domain.api import (
     ErrorResponse,
     NotifyPrefsOut,
+    OutfitPushOut,
     PreferencesOut,
     PreferencesPatch,
     QuietPrefsOut,
@@ -25,7 +26,14 @@ AUTH = {401: {"model": ErrorResponse}}
 
 router = APIRouter(prefix="/api/v1", tags=["preferences"])
 
-FIELDS = ("notify_recommendation", "notify_living", "quiet_enabled", "quiet_start", "quiet_end")
+FIELDS = (
+    "notify_recommendation",
+    "notify_living",
+    "notify_outfit",
+    "quiet_enabled",
+    "quiet_start",
+    "quiet_end",
+)
 # null 로 보내면 기본값으로 되돌리는 항목. 켜고 끄는 항목은 true/false 만 받는다.
 RESETTABLE = ("quiet_start", "quiet_end", "vent_start_c")
 
@@ -79,8 +87,17 @@ def preferences_out(db, household, state, now) -> PreferencesOut:
             step_c=choice.step_c,
             suggestion=VentSuggestionOut(**asdict(suggestion)) if suggestion else None,
         )
+    outfit_push = config.outfit_push
     return PreferencesOut(
-        notify=NotifyPrefsOut(recommendation=prefs.recommendation, living=prefs.living),
+        notify=NotifyPrefsOut(
+            recommendation=prefs.recommendation, living=prefs.living, outfit=prefs.outfit
+        ),
+        outfit_push=OutfitPushOut(
+            window_start=outfit_push.window_start.strftime("%H:%M"),
+            window_end=outfit_push.window_end.strftime("%H:%M"),
+        )
+        if outfit_push is not None and outfit_push.enabled
+        else None,
         quiet=QuietPrefsOut(
             enabled=prefs.quiet_enabled,
             start=start.strftime("%H:%M"),
@@ -137,6 +154,9 @@ def patch_preferences(
             basis = asdict(suggestion)
     elif accept:
         fail(422, "제안을 수락하려면 vent_start_c 를 함께 보내 주세요.")
+    outfit_push = state.notify_config.outfit_push
+    if values.get("notify_outfit") and not (outfit_push and outfit_push.enabled):
+        fail(422, "옷차림 알림은 지금 켤 수 없어요.")
     _check_quiet(household, values, state.notify_config)
     changed = False
     for field, new in values.items():

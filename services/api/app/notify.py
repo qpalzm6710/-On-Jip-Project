@@ -21,7 +21,7 @@
 import json
 import logging
 from dataclasses import dataclass
-from datetime import datetime, time, timedelta
+from datetime import UTC, datetime, time, timedelta
 from pathlib import Path
 from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
@@ -97,6 +97,21 @@ class MeasurePrompt(BaseModel):
         return time.fromisoformat(value) if isinstance(value, str) else value
 
 
+class OutfitPush(BaseModel):
+    """F-013 (D-080) 아침 옷차림 알림. 켠 가구에만, 이 시간대에 하루 한 번 보낸다."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    enabled: bool = False
+    window_start: time  # 이 시간대(한국 시간)에만 보낸다
+    window_end: time
+
+    @field_validator("window_start", "window_end", mode="before")
+    @classmethod
+    def _parse_time(cls, value):
+        return time.fromisoformat(value) if isinstance(value, str) else value
+
+
 class NotifyConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -124,6 +139,8 @@ class NotifyConfig(BaseModel):
     repeat_gap_min: int | None = Field(default=None, gt=0)
     # D-063: 집 안 온도를 재 달라는 알림. 없으면 보내지 않는다.
     measure_prompt: "MeasurePrompt | None" = None
+    # F-013 (D-080): 아침 옷차림 알림. 없으면 보내지 않고, 설정 화면에도 항목이 나오지 않는다.
+    outfit_push: OutfitPush | None = None
 
     @field_validator("quiet_start", "quiet_end", mode="before")
     @classmethod
@@ -170,6 +187,8 @@ class HouseholdPrefs:
     quiet_enabled: bool = True
     quiet_start: time | None = None
     quiet_end: time | None = None
+    # F-013: 옷차림 알림은 가구가 켠 경우에만 보낸다(다른 항목과 달리 값이 없으면 꺼짐).
+    outfit: bool = False
 
     def is_quiet(self, now: datetime, config: "NotifyConfig") -> bool:
         if not self.quiet_enabled:
@@ -192,6 +211,7 @@ def household_prefs(household) -> HouseholdPrefs:
         quiet_enabled=flag(household.quiet_enabled),
         quiet_start=clock(household.quiet_start),
         quiet_end=clock(household.quiet_end),
+        outfit=bool(household.notify_outfit),
     )
 
 
@@ -200,8 +220,12 @@ def load_notify_config(path: Path) -> NotifyConfig:
 
 
 def kst_day_start(now: datetime) -> datetime:
-    """한국 시간 기준 오늘 0시(시각은 tz-aware로 돌려준다)."""
-    return now.astimezone(KST).replace(hour=0, minute=0, second=0, microsecond=0)
+    """한국 시간 기준 오늘 0시. UTC 로 바꿔 돌려준다(tz-aware).
+
+    DB 의 시각과 견주는 데 쓴다. SQLite 는 시간대를 저장하지 않고 적힌 숫자끼리 견주므로,
+    한국 시간 표기 그대로 넘기면 0~9시(UTC 로는 전날)에 남긴 기록이 '오늘'에서 빠진다(D-082).
+    """
+    return now.astimezone(KST).replace(hour=0, minute=0, second=0, microsecond=0).astimezone(UTC)
 
 
 @dataclass(frozen=True)
@@ -407,6 +431,56 @@ def build_measure_payload(*, demo: bool = False) -> str:
             "냉방이 필요한지 정확하게 안내할게요.",
             "url": "/home",
             "tag": "onjip-measure",
+        },
+        ensure_ascii=False,
+    )
+
+
+OUTFIT_ACTION = "OUTFIT"
+OUTFIT_TITLE = "오늘 옷차림 · 참고용"
+
+
+def decide_outfit(
+    *,
+    now: datetime,
+    config: NotifyConfig,
+    prefs: HouseholdPrefs,
+    sent_today: int,
+    sent_outfit_today: bool,
+    safety_today: bool,
+) -> str | None:
+    """옷차림 알림을 보낼 수 없는 사유. 보내도 되면 None. 해당 없으면 "off".
+
+    sent_today 는 오늘 보낸 일반 알림 수다(하루 상한을 함께 쓴다).
+    safety_today: 오늘 안전 알림이 나갔거나 지금 위험 단계다.
+    안전이 먼저이므로 그날은 보내지 않는다.
+    반응 없을 때 줄이기(D-056)는 적용하지 않는다.
+    읽기만 하면 되는 알림이라 누르지 않는 것이 보통이다.
+    """
+    cfg = config.outfit_push
+    if cfg is None or not cfg.enabled or not prefs.outfit:
+        return "off"
+    if not in_quiet(now, cfg.window_start, cfg.window_end):  # '시간대 안인가' 계산을 함께 쓴다
+        return "off"
+    if sent_outfit_today:
+        return "off"
+    if safety_today:
+        return "outfit_safety_first"
+    if prefs.is_quiet(now, config):
+        return "outfit_quiet_hours"
+    if sent_today >= config.daily_cap:
+        return "outfit_daily_cap"
+    return None
+
+
+def build_outfit_payload(body: str, *, demo: bool = False) -> str:
+    """옷차림 알림. 제목에 참고용임을 밝히고, 누르면 옷차림 화면(/outfit)이 열린다."""
+    return json.dumps(
+        {
+            "title": (DEMO_PREFIX if demo else "") + OUTFIT_TITLE,
+            "body": body,
+            "url": "/outfit",
+            "tag": "onjip-outfit",
         },
         ensure_ascii=False,
     )
