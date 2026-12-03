@@ -92,7 +92,7 @@ describe('시작·동의 흐름', () => {
     fakeServer(live);
     render(<MemoryRouter initialEntries={['/start']}><App/></MemoryRouter>);
     expect(await screen.findByText(oj.slogan)).toBeInTheDocument();
-    expect(oj.slogan).toBe('밖의 날씨를 넘어, 우리 집의 온도를 생각하다.');
+    expect(oj.slogan).toBe('우리 집의 쾌적한 순간을 찾다.');
     fireEvent.click(screen.getByRole('button', { name: oj.intro.start }));
     fireEvent.click(await screen.findByRole('button', { name: oj.guide.skip })); // 가입 전 앱 소개는 건너뛴다
     expect(await screen.findByRole('heading', { name: oc.account.signupTitle })).toBeInTheDocument();
@@ -103,6 +103,23 @@ describe('시작·동의 흐름', () => {
     fireEvent.change(screen.getByLabelText(oc.account.email), { target: { value: 'resident@example.invalid' } });
     expect(screen.getByRole('button', { name: oc.account.signup })).toBeDisabled(); // 만 14세 이상 확인 전에는 만들 수 없다
     fireEvent.click(screen.getByLabelText(oc.account.age14));
+    expect(screen.getByRole('button', { name: oc.account.signup })).toBeEnabled();
+  });
+  it('가입할 때 ddd처럼 쉬운 비밀번호는 만들 수 없고, 이유를 알려 준다', async () => {
+    clearLocal();
+    fakeServer(live);
+    render(<MemoryRouter initialEntries={['/start']}><App/></MemoryRouter>);
+    fireEvent.click(await screen.findByRole('button', { name: oj.intro.start }));
+    fireEvent.click(await screen.findByRole('button', { name: oj.guide.skip }));
+    fireEvent.change(await screen.findByLabelText(oc.account.loginId), { target: { value: 'hyunji_01' } });
+    fireEvent.change(screen.getByLabelText(oc.account.email), { target: { value: 'resident@example.invalid' } });
+    fireEvent.click(screen.getByLabelText(oc.account.age14));
+    fireEvent.change(screen.getByLabelText(oc.account.password), { target: { value: 'dddddddd' } });
+    expect(screen.getByRole('button', { name: oc.account.signup })).toBeDisabled();
+    expect(screen.queryByText(oc.account.pwProblems.kinds as string)).toBeNull(); // 입력하는 동안에는 안내 목록을 띄우지 않는다
+    fireEvent.blur(screen.getByLabelText(oc.account.password)); // 입력창을 벗어나면 걸린 규칙 하나만 한 줄로 알려 준다
+    expect(screen.getByText(oc.account.pwProblems.kinds as string)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(oc.account.password), { target: { value: 'Tg7!kqz9' } });
     expect(screen.getByRole('button', { name: oc.account.signup })).toBeEnabled();
   });
   it('서비스 시작하기를 누르면 계정 만들기 전에 앱 소개를 한 장씩 넘겨 볼 수 있다', async () => {
@@ -138,7 +155,7 @@ describe('시작·동의 흐름', () => {
     expect(server.consents).toEqual([expect.objectContaining({ kind: 'privacy', version: 'draft-2', agreed: true })]);
     expect(hasConsent()).toBe(true);
     // 알림 수신 동의는 가입 마지막의 알림 설정 한 화면에서 한다(개인정보 동의와 분리)
-    expect(screen.getByRole('status')).toHaveTextContent('저는 숨숨이예요'); // 숨숨이가 먼저 말을 건다
+    expect(screen.getByRole('status')).toHaveTextContent('요즘 집에서 어떤 점이 가장 고민되나요?'); // 숨숨이가 먼저 말을 건다
     expect(screen.queryByRole('switch', { name: oj.notify.master })).toBeNull(); // 알림 설정은 마지막에 한 번만
     expect(readLocal().notify).toBeNull();
     expect(ask).not.toHaveBeenCalled(); // 이 단계에서 브라우저 권한을 묻지 않는다
@@ -310,7 +327,7 @@ describe('이번 달 전기요금 목표', () => {
     writeLocal({ useMode: null, savingGoalWon: null, lastMonthBillWon: null, goalKind: null });
     stub();
     render(<MemoryRouter initialEntries={['/mode']}><App/></MemoryRouter>);
-    expect(await screen.findByText(oj.modeSetup.unknownNote)).toBeInTheDocument();
+    expect(await screen.findByText(oj.modeSetup.unknownNote.replace(/\n/g, ' '))).toBeInTheDocument();
     expect(screen.queryByLabelText(oj.goal.billLabel)).toBeNull();
     expect(screen.getByLabelText(new RegExp(oj.modeSetup.kindLimit))).toBeChecked(); // 기본 선택
     expect(screen.getByLabelText(new RegExp(oj.modeSetup.kindSave))).toBeDisabled();

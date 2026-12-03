@@ -24,10 +24,10 @@ export function Actor({ greeting }: { greeting: boolean }) {
     return () => { alive = false; };
   }, [kind]);
   const motion = doc?.kind === kind ? doc : null;
-  const shown = !!motion && ready === kind;
   const w = BOX[kind].width / 400 * 100;
   return <div className="rm-actor" aria-hidden="true" style={{ width: `${w}%`, aspectRatio: String(MOTIONS[kind].ratio) }} data-kind={kind}>
     {failed && <img className="rm-actor__still" src={stillImg} alt=""/>}
-    {motion && <iframe key={motion.kind} title={MOTIONS[motion.kind].label} srcDoc={motion.html} scrolling="no" tabIndex={-1} className="rm-actor__motion" style={{ opacity: shown ? 1 : 0 }} onLoad={() => setReady(motion.kind)}/>}
+    <span className="rm-badge">숨숨이</span>
+    {motion && <iframe key={motion.kind} title={MOTIONS[motion.kind].label} srcDoc={motion.html} scrolling="no" tabIndex={-1} className="rm-actor__motion" style={{ opacity: motion && ready === kind ? 1 : 0 }} onLoad={() => setReady(motion.kind)}/>}
   </div>;
 }

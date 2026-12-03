@@ -23,6 +23,7 @@ export type OnjipLocal = {
   consentAt: string | null;
   notify: NotifyChoice | null;
   notifyAt: string | null;
+  prefsPending: boolean; // 튜토리얼을 막 마쳐서 '알림·환기 시작 온도' 설정 화면을 아직 거치지 않았는지. 튜토리얼에서 알림을 골랐어도 이 화면은 꼭 한 번 보여 준다(이미 쓰던 사람은 해당 없음)
   builtBand: BuiltBand | null; // 서버에 필드 없음(건축연도)
   floorBand: FloorBand | null; // 서버 floor는 숫자라 구간을 임의 숫자로 바꾸지 않는다
   eraCode: EraCode | null; // 연식 구간(A~E). 입력한 준공연도에서 나눈 것이거나, 연도는 모르고 구간만 고른 값. 모르면 null
@@ -41,7 +42,7 @@ export type OnjipLocal = {
   onboard: OnboardLocal | null; // 숨숨이의 방에서 답한 고민·원하는 도움·냉방 습관(이 기기에만 저장)
 };
 const KEY = 'onjip.local.v1';
-const empty: OnjipLocal = { consentVersion: null, consentAt: null, notify: null, notifyAt: null, builtBand: null, floorBand: null, eraCode: null, builtYear: null, topFloor: null, windowType: null, coolingKind: null, useMode: null, savingGoalWon: null, goalMonth: null, goalHistory: {}, resetSkipMonth: null, goalKind: null, lastMonthBillWon: null, interests: null, onboard: null };
+const empty: OnjipLocal = { consentVersion: null, consentAt: null, notify: null, notifyAt: null, prefsPending: false, builtBand: null, floorBand: null, eraCode: null, builtYear: null, topFloor: null, windowType: null, coolingKind: null, useMode: null, savingGoalWon: null, goalMonth: null, goalHistory: {}, resetSkipMonth: null, goalKind: null, lastMonthBillWon: null, interests: null, onboard: null };
 let memory: OnjipLocal = empty;
 
 export function readLocal(): OnjipLocal {

@@ -57,8 +57,8 @@ export function StartPage({ meta }: { meta: MetaOut }) {
       if (mine?.monthly_budget_won) saveMode('saving', mine.monthly_budget_won, mine.last_bill_won ?? null);
     }
     if (!modeDone()) { setStep('mode'); return; }
-    // 알림 설정(수신 동의 포함)은 마지막에 한 화면에서 한다. 아직 답하지 않았다면 거기로 보낸다.
-    navigate(readLocal().notify === null ? '/notifications?first=1' : '/home', { replace: true });
+    // 알림 설정과 환기 시작 온도(내게 맞는 체감 온도)는 마지막에 한 화면에서 꼭 한 번 거친다. 튜토리얼에서 알림을 골랐어도 이 화면은 건너뛰지 않는다.
+    navigate(readLocal().notify === null || readLocal().prefsPending ? '/notifications?first=1' : '/home', { replace: true });
   }
   async function loadDocument() {
     try { const d = await api<ConsentDocument>('/api/v1/consent-document'); setDocument(d); setError(''); return d; }
@@ -106,8 +106,8 @@ export function StartPage({ meta }: { meta: MetaOut }) {
     <main id="main" tabIndex={-1} className="start__main">
       <div className="start__brand">
         <h1 className="start__wordmark"><Logo size="lg"/><span className="start__brandname" aria-hidden="true">{ko.brand}</span></h1>
-        <p className="type-body start__meaning"><b>시원한 온도</b>이자,<br/>환기·냉난방을 켜야 할 가장 알맞은 <b>시</b>(時)간과 <b>온</b>(溫)도</p>
         <p className="type-caption start__slogan">{oj.slogan}</p>
+        <p className="type-body start__sub">{oj.startSub[0]}<br/>{oj.startSub[1]}</p>
       </div>
       <section className="start__cta"><Button onClick={() => (account ? void advance(account) : setStep('tour'))}>{oj.intro.start}</Button></section>
     </main>
@@ -118,7 +118,7 @@ export function StartPage({ meta }: { meta: MetaOut }) {
 
   if (step === 'room' && account) return <div className="rm-wrap">
     <ModePill mode={meta.mode} tone="start"/>
-    <RoomOnboarding onError={e => { if (authRequired(e)) navigate('/start', { replace: true, state: { expired: true } }); }} onClassic={() => navigate('/setup', { replace: true })} onDone={() => void advance({ ...account, has_household: true })}/>
+    <RoomOnboarding onError={e => { if (authRequired(e)) navigate('/start', { replace: true, state: { expired: true } }); }} onClassic={() => navigate('/setup', { replace: true })} onDone={() => { writeLocal({ prefsPending: true }); void advance({ ...account, has_household: true }); }}/>
   </div>;
 
   if (step === 'account' || !account) return <div className="v3-page onb">

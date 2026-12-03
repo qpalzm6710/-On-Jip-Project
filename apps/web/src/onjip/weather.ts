@@ -24,7 +24,7 @@ const listeners = new Set<() => void>();
 export function setWeatherSkin(s: Skin) {
   if (s === current) return;
   current = s;
-  if (typeof document !== 'undefined') document.documentElement.dataset.weather = s;
+  if (typeof document !== 'undefined') { document.documentElement.dataset.weather = s; document.dispatchEvent(new Event('onjip-weather')); }
   listeners.forEach(l => l());
 }
 export const getWeatherSkin = () => current;

@@ -63,7 +63,7 @@ describe('알림 설정', () => {
     } });
     render(<MemoryRouter initialEntries={['/notifications']}><App/></MemoryRouter>);
     const start = await screen.findByLabelText(oc.prefs.quietStart);
-    expect(screen.getByText(oc.prefs.quietDefault('22:30', '07:00'), { exact: false })).toBeInTheDocument();
+    expect(screen.getByText(oc.prefs.quietDefault('22:30', '07:00').trim(), { exact: false })).toBeInTheDocument();
     expect(screen.getByText(oc.prefs.quietSafety, { exact: false })).toBeInTheDocument(); // 위험 안내는 이 시간에도 온다
     expect(screen.queryByRole('button', { name: oc.prefs.quietReset })).toBeNull(); // 기본값이면 되돌리기 버튼이 없다
 
@@ -73,7 +73,7 @@ describe('알림 설정', () => {
     fireEvent.click(screen.getByRole('button', { name: oc.prefs.quietSave }));
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent(oc.prefs.quietSaved('23:00', '06:30')));
     expect(calls.filter(c => c.method === 'PATCH').map(c => c.body)).toEqual([{ quiet_start: '23:00', quiet_end: '06:30' }]);
-    expect(screen.getByRole('switch', { name: oc.prefs.quiet })).toHaveAccessibleDescription(/오후 11시부터 다음 날 오전 6:30까지/);
+    expect(screen.getByRole('switch', { name: oc.prefs.quiet })).toHaveAccessibleDescription(/오후 11시~오전 6:30에는 알림을 보내지 않아요/);
 
     fireEvent.click(screen.getByRole('button', { name: oc.prefs.quietReset }));
     await waitFor(() => expect(calls.filter(c => c.method === 'PATCH').at(-1)?.body).toEqual({ quiet_start: null, quiet_end: null }));

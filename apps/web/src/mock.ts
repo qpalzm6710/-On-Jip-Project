@@ -133,7 +133,7 @@ const MOCK_CODES = { registered: 'HJK247', fresh: 'NEW234' };
 // 화면 확인용 계정·동의(실제 서버가 아님). 새로고침하면 사라진다. 로그인은 방금 만든 계정이나 아무 아이디·비밀번호로 된다.
 let mockAccount: AccountOut | null = null;
 // 화면 확인용 알림 설정(실제 서버가 아님). 새로고침하면 처음 값으로 돌아온다.
-let mockPrefs: PreferencesOut = { notify: { safety: true, recommendation: true, living: false }, quiet: { enabled: true, start: '22:30', end: '07:00', is_default: true, default_start: '22:30', default_end: '07:00' }, vent_start: { value_c: 26, recommended_c: 26, is_default: true, min_c: 24, max_c: 28, step_c: 1, suggestion: null } };
+let mockPrefs: PreferencesOut = { notify: { safety: true, recommendation: true, living: false }, quiet: { enabled: true, start: '22:30', end: '07:00', is_default: true, default_start: '22:30', default_end: '07:00' }, vent_start: { value_c: 26, recommended_c: 26, is_default: true, min_c: 24, max_c: 28, step_c: 0.5, suggestion: null } };
 const mockConsentDocument: ConsentDocument = {
   version: 'mock-draft', status: 'draft', purposes: ['날씨·집 정보 기반 냉방·환기 안내'],
   required_items: [{ name: '아이디·이메일', note: '계정 구분, 비밀번호 재설정' }, { name: '동네·냉방기 유무·주택 유형', note: '집에 맞는 안내' }],

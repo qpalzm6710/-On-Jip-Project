@@ -59,8 +59,7 @@ export function ModeSetup({ initialMode, submitLabel, onSubmit }: { initialMode:
       {options.map(o => <label key={o.value} className={`ms-card${mode === o.value ? ' is-on' : ''}`}>
         <input type="radio" name="use-mode" checked={mode === o.value} onChange={() => { setMode(o.value); setConfirming(false); }}/>
         <span className="ms-card__top"><b>{t[o.value].title}</b>{o.badge && <span className="ms-badge">{o.badge}</span>}<span className="ms-card__check" aria-hidden="true">{mode === o.value && <Icon name="check" size={16}/>}</span></span>
-        <span className="ms-card__icon" aria-hidden="true">{o.value === 'saving' ? '₩' : <Icon name="house" size={20}/>}</span>
-        <span className="ms-card__head">{o.card.head}</span>
+        <span className="ms-card__row"><span className="ms-card__icon" aria-hidden="true">{o.value === 'saving' ? '₩' : <Icon name="house" size={20}/>}</span><span className="ms-card__head">{o.card.head}</span></span>
         <span className="ms-card__desc">{o.card.desc}</span>
         <span className="ms-card__feat">{o.card.features.join(' · ')}</span>
       </label>)}

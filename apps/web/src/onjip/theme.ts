@@ -38,6 +38,7 @@ export function initTheme() {
     new MutationObserver(() => { const el = document.documentElement; if (el.dataset.theme !== want()) el.dataset.theme = want(); })
       .observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
   } catch { /* 지원하지 않으면 건너뜀 */ }
+  try { document.addEventListener('onjip-weather', () => { applyMode(getMode()); modeListeners.forEach(l => l()); }); } catch { /* 지원하지 않으면 건너뜀 */ }
   try { // 직접 고르지 않았다면 기기의 라이트/다크 설정이 바뀔 때 따라간다
     window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (!storedMode()) { applyMode(getMode()); modeListeners.forEach(l => l()); } });
   } catch { /* 지원하지 않으면 건너뜀 */ }
@@ -58,10 +59,12 @@ function storedMode(): ColorMode | null {
 function systemMode(): ColorMode {
   try { return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'; } catch { return 'light'; }
 }
-export function getMode(): ColorMode { return storedMode() ?? systemMode(); }
+// 폭염 분위기(data-weather=heat)일 때는 사용자가 다크를 골라도 라이트(빨간 화면)로 유지한다. 저장된 선택은 그대로 두고, 폭염이 끝나면 원래대로 돌아온다.
+const heatLocked = () => typeof document !== 'undefined' && document.documentElement.dataset.weather === 'heat';
+export function getMode(): ColorMode { return heatLocked() ? 'light' : (storedMode() ?? systemMode()); }
 function applyMode(m: ColorMode) {
   if (typeof document === 'undefined') return;
-  document.documentElement.dataset.mode = m;
+  document.documentElement.dataset.mode = heatLocked() ? 'light' : m;
 }
 export function setMode(m: ColorMode) {
   modeMemory = m;

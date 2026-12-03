@@ -1,6 +1,6 @@
 // 서버 연결(D-050~D-060)로 새로 생긴 화면의 문구. 기존 문구(onjip/copy.ts)와 섞이지 않게 따로 둔다.
 // 숫자·기준값은 문구에 적지 않고 서버 응답으로 채운다.
-import { quietRange } from '../copy/ko';
+import { quietRange, quietShort } from '../copy/ko';
 export const oc = {
   account: {
     signupTitle: '시온 계정 만들기',
@@ -11,13 +11,18 @@ export const oc = {
     loginId: '아이디',
     loginIdHint: '영문 소문자·숫자·밑줄 4~20자',
     password: '비밀번호',
-    passwordHint: '8자 이상',
+    passwordHint: '영문과 숫자를 섞어 8자 이상',
+    pwProblems: {
+      kinds: '영문과 숫자를 섞어 주세요.', length: (n: number) => `${n}자 이상으로 해 주세요.`, repeat: '같은 글자를 4번 이상 이어 쓸 수 없어요.',
+      sequence: '12345, abcde처럼 이어진 글자는 쓸 수 없어요.', keyboard: 'qwert처럼 키보드 순서대로 쓴 글자는 쓸 수 없어요.',
+      id: '아이디가 들어가면 안 돼요.', common: '너무 흔한 비밀번호예요. 다른 것으로 정해 주세요.',
+    } as Record<string, string | ((n: number) => string)>,
     email: '이메일',
     emailHint: '비밀번호를 다시 정할 때 안내를 보내는 데만 써요.',
     age14: '만 14세 이상입니다 (필수)',
     age14Hint: '만 14세 미만은 가입할 수 없어요. 만 14세 미만이라면 보호자가 가입해 주세요.',
     signup: '계정 만들기',
-    needTitle: '계정을 만들려면', needId: '아이디 4자 이상 (영문 소문자·숫자·밑줄)', needPassword: '비밀번호 8자 이상', needEmail: '이메일 (@ 포함)', needAge14: '만 14세 이상 확인',
+    needTitle: '계정을 만들려면', needId: '아이디 4자 이상 (영문 소문자·숫자·밑줄)', needPassword: '비밀번호 (영문과 숫자를 섞어 8자 이상)', needEmail: '이메일 (@ 포함)', needAge14: '만 14세 이상 확인',
     login: '로그인',
     busy: '확인하고 있어요',
     forgot: '비밀번호를 잊었어요',
@@ -56,7 +61,7 @@ export const oc = {
   },
   prefs: {
     firstNote: '지금 정하지 않아도 괜찮아요. 마이에서 언제든 바꿀 수 있어요.', firstDone: '홈으로 시작하기',
-    firstLead: '알림을 받을지 정하고, 받고 싶은 알림·방해 금지 시간·환기 기준 온도를 한 번에 정해 주세요.',
+    firstLead: '받고 싶은 알림·방해 금지 시간·환기 기준 온도를\n한 번에 정해 주세요.',
     receiveUnset: '알림 받기를 켜야 아래 알림을 고를 수 있어요. 켜지 않아도 시온의 기본 기능은 그대로 써요.',
     receiveChanged: (date: string, on: boolean) => `${date} 알림 수신을 ${on ? '동의' : '철회'}하셨습니다.`,
     title: '알림 설정',
@@ -67,10 +72,10 @@ export const oc = {
     recommendationText: '창문 열기·닫기, 냉방처럼 할 일이 바뀔 때',
     // D-078: 마이 화면과 같은 이름. 시각은 고른 뒤 '저장'을 눌러야 바뀐다.
     quiet: '방해 금지 시간',
-    quietText: (start: string, end: string) => `${quietRange(start, end)}는 알림을 보내지 않아요.`,
+    quietText: (start: string, end: string) => `${quietShort(start, end)}에는 알림을 보내지 않아요.`,
     quietStart: '시작',
     quietEnd: '끝',
-    quietDefault: (start: string, end: string) => `기본은 ${quietRange(start, end)}예요.`,
+    quietDefault: (start: string, end: string) => `기본은 ${quietRange(start, end)}예요.\n`,
     quietSafety: '집 안이 위험할 만큼 더울 때의 위험 안내는 이 시간에도 보내요.',
     quietSave: '시간 저장',
     quietReset: '기본 시간으로',
@@ -78,7 +83,7 @@ export const oc = {
     quietSaved: (start: string, end: string) => `방해 금지 시간을 ${quietRange(start, end)}로 바꿨어요.`,
     vent: '창문 열기를 권하는 집 안 온도',
     ventText: (recommended: string) => `추천은 ${recommended}예요. 더위를 많이 타면 낮추고, 덜 타면 높여 보세요.`,
-    ventRange: (min: string, max: string) => `${min} ~ ${max} 사이에서 고를 수 있어요. 냉방 권고와 위험 안내의 기준은 바뀌지 않아요.`,
+    ventRange: (min: string, max: string) => `${min} ~ ${max} 사이에서 고를 수 있어요.\n냉방 권고와 위험 안내의 기준은 바뀌지 않아요.`,
     suggestTitle: '기준을 바꿔 볼까요?',
     suggestLower: (days: number, from: string, to: string, answers: number, matching: number, target: string) =>
       `최근 ${days}일 동안 집 안이 ${from}~${to}일 때 남긴 ${answers}번 중 ${matching}번 "더워요"라고 하셨어요. 창문 열기를 ${target}부터 권해 드릴까요?`,

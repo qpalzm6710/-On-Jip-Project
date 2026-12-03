@@ -151,3 +151,69 @@ html[data-mode='dark'] .rm-seg { background: rgba(158, 193, 245, .2); }
 /* 묶은 질문(선택이 많은 화면)에서는 방을 조금 낮춰 선택지가 더 보이게 한다 */
 .rm[data-multi='true'] .rm-stage { height: clamp(150px, min(34cqh, calc(100cqh - 420px)), 420px); transition: height .3s ease; }
 html[data-skin='mono'][data-mode='dark'] .rm .rm-input input:not([type='checkbox']):not([type='radio']):not([type='range']) { background: transparent; border: 0; box-shadow: none; color: var(--rm-ink); }
+
+/* 대화가 위로 쌓이는 말풍선(채팅처럼): 숨숨이는 왼쪽, 내 답은 오른쪽. 지나간 말풍선은 그대로 남는다 */
+.rm-thread { display: flex; flex-direction: column; gap: 8px; cursor: pointer; }
+.rm-frame { display: flex; flex-direction: column; gap: 6px; }
+.rm-msg { margin: 0; max-width: 86%; padding: 9px 14px 10px; font-size: 16.5px; line-height: 1.5; font-weight: 500; word-break: keep-all; overflow-wrap: anywhere; animation: rm-rise .3s ease both; }
+.rm-msg--bot { align-self: flex-start; border-radius: 16px 16px 16px 4px; background: #fff; box-shadow: 0 0 0 1px rgba(120, 100, 60, .09), 0 2px 6px rgba(90, 64, 30, .05); }
+.rm-msg--bot .rm-name { display: block; margin-bottom: 1px; }
+.rm-msg--me { align-self: flex-end; border-radius: 16px 16px 4px 16px; background: var(--rm-sage); color: var(--rm-on-sage); font-size: 15.5px; }
+.rm-frame--now .rm-next { align-self: flex-start; margin-left: 4px; }
+html[data-mode='dark'] .rm-msg--bot { background: var(--rm-card); color: var(--rm-ink); box-shadow: 0 0 0 1px rgba(158, 193, 245, .22); }
+
+/* 캐릭터 가슴의 명찰: 말풍선 위에 이름을 따로 달지 않고, 숨숨이 가슴에 '숨숨이' 명찰을 단다. 크기는 캐릭터 폭에 비례한다 */
+.rm-actor { container-type: inline-size; }
+.rm-badge { position: absolute; z-index: 3; left: 30%; top: 59%; transform: rotate(-6deg); padding: .32em .85em .36em; border: .3cqw solid #a9c58a; border-radius: .55em; background: #fffdf5; color: #3c5a2e; font-size: 4.6cqw; font-weight: 700; line-height: 1.1; letter-spacing: 0; white-space: nowrap; box-shadow: 0 .5cqw 1.2cqw rgba(60, 40, 10, .2); pointer-events: none; }
+.rm-badge::before { content: ''; position: absolute; left: 50%; top: -.45em; width: .5em; height: .5em; margin-left: -.25em; border-radius: 50%; background: #c9d6b6; box-shadow: 0 0 0 .08em #a9c58a; }
+
+/* 처음 등장: 방 밖(왼쪽)에서 통통 걸어 들어온다(걷는 동안은 정지 그림이 위아래로 살짝 뛰고 기울어진다) */
+.rm-actor[data-walk='on'] { animation: none; }
+.rm-actor__walk { position: absolute; inset: 0; animation: rm-walk-x 2.3s cubic-bezier(.3, .6, .4, 1) both; }
+.rm-actor__step { position: absolute; inset: 0; transform-origin: 50% 100%; animation: rm-walk-step .46s ease-in-out infinite; }
+.rm-actor:not([data-walk='on']) .rm-actor__walk, .rm-actor:not([data-walk='on']) .rm-actor__step { animation: none; }
+@keyframes rm-walk-x { from { transform: translateX(-160%); } to { transform: translateX(0); } }
+@keyframes rm-walk-step { 0%, 100% { transform: translateY(0) rotate(-3deg); } 50% { transform: translateY(-5%) rotate(3deg); } }
+@media (prefers-reduced-motion: reduce) { .rm-actor__walk, .rm-actor__step { animation: none !important; } }
+
+/* 숨숨이 옆 인사 말풍선: 도착하면 캐릭터 왼쪽 위에서 톡 튀어나온다 */
+.rm-greet { position: absolute; z-index: 4; left: 3%; top: 7%; max-width: 44%; padding: .55em .8em .62em; border-radius: 16px; background: #fff; color: var(--rm-ink); font-size: clamp(12px, 3.5cqw, 16px); font-weight: 600; line-height: 1.45; word-break: keep-all; box-shadow: 0 0 0 1px rgba(120, 100, 60, .1), 0 4px 12px rgba(90, 64, 30, .16); transform-origin: 100% 100%; animation: rm-greet-pop .45s cubic-bezier(.2, 1.3, .4, 1) both; pointer-events: none; }
+.rm-greet p { margin: 0; }
+.rm-greet p + p { margin-top: .2em; }
+.rm-greet::after { content: ''; position: absolute; right: -6px; bottom: 16%; width: 12px; height: 12px; background: #fff; transform: rotate(45deg); border-radius: 2px; box-shadow: 1px -1px 0 rgba(120, 100, 60, .08); }
+@keyframes rm-greet-pop { from { opacity: 0; transform: scale(.6); } to { opacity: 1; transform: none; } }
+html[data-mode='dark'] .rm-greet { background: var(--rm-card); box-shadow: 0 0 0 1px rgba(158, 193, 245, .26), 0 4px 12px rgba(0, 0, 0, .35); }
+html[data-mode='dark'] .rm-greet::after { background: var(--rm-card); box-shadow: 1px -1px 0 rgba(158, 193, 245, .2); }
+
+/* 좁은 화면에서도 인사 말풍선이 잘리지 않게: 폭을 넓히고 글자를 화면 크기에 맞춘다 */
+.rm-greet { left: 2.5%; top: 5%; max-width: 54%; font-size: clamp(11px, min(3.3cqw, 6.4cqh), 15px); max-height: 90%; overflow: hidden; }
+
+/* 인사가 끝나면 방은 사라지고 카카오톡 같은 대화방이 된다: 숨숨이는 얼굴 사진(프로필)과 이름으로 말하고, 내 답은 오른쪽에 붙는다 */
+.rm.rm--chat .rm-stage, .rm.rm--chat[data-multi='true'] .rm-stage { height: 0; opacity: 0; transition: height .7s ease, opacity .35s ease; }
+.rm--chat .rm-panel { border-radius: 0; padding-top: 16px; box-shadow: none; }
+.rm-bot { display: flex; align-items: flex-start; gap: 8px; max-width: 94%; }
+.rm-bot__col { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.rm-who { margin-left: 2px; font-size: 12.5px; font-weight: 600; color: var(--rm-sub); }
+.rm-av { position: relative; flex: none; width: 40px; height: 40px; overflow: hidden; border-radius: 50%; background: #e2edcf; box-shadow: 0 0 0 1px rgba(120, 100, 60, .1); }
+.rm-av img { position: absolute; width: 128%; left: -12%; top: 4%; max-width: none; }
+.rm-av--gap { background: transparent; box-shadow: none; }
+.rm-bot .rm-msg--bot { align-self: flex-start; max-width: 100%; }
+html[data-mode='dark'] .rm-av { background: #35507f; box-shadow: 0 0 0 1px rgba(158, 193, 245, .22); }
+.rm-av img { width: 165%; left: -32%; top: -14%; }
+html[data-mode='dark'] .rm-av--gap { background: transparent; box-shadow: none; }
+
+/* 걷는 숨숨이(캔버스): 모션 파일(talk)과 같은 상자 크기·자리. 안쪽 상자가 걸어 들어오는 이동을 맡는다 */
+.rm-actor--walk { animation: none; }
+.rm-actor__walkbox { position: absolute; inset: 0; will-change: transform; }
+.rm-actor__canvas { display: block; width: 100%; height: 100%; }
+/* 대화방 프로필: 얼굴만이 아니라 처음 인사한 전신 숨숨이를 작게 */
+.rm-av { width: 40px; height: 46px; overflow: visible; border-radius: 0; background: transparent; box-shadow: none; }
+.rm-av img { position: static; width: 100%; height: 100%; max-width: none; object-fit: contain; object-position: 50% 100%; }
+html[data-mode='dark'] .rm-av { background: transparent; box-shadow: none; }
+
+/* 첫 질문: 고민 선택지는 제목+설명을 한 줄씩 쌓은 카드로 보여 준다 */
+.rm-choices--desc { grid-template-columns: 1fr; gap: 10px; }
+.rm-choices--desc .rm-choice { flex-direction: column; align-items: flex-start; justify-content: center; gap: 4px; min-height: 0; padding: 18px 18px; text-align: left; }
+.rm-choices--desc .rm-choice__label { font-weight: 600; }
+
+.rm-msg { white-space: pre-line; }

@@ -103,7 +103,7 @@ describe('코드 분실·시연 링크', () => {
     clearLocal(); // 처음 쓰는 기기: 저장된 동의가 없어야 소개부터 보인다
     vi.stubGlobal('fetch', vi.fn((path: string) => Promise.resolve(path.endsWith('/meta') ? response(live) : err(401, 'AUTH_REQUIRED'))));
     render(<MemoryRouter initialEntries={['/start']}><App/></MemoryRouter>);
-    expect(await screen.findByText('밖의 날씨를 넘어, 우리 집의 온도를 생각하다.')).toBeInTheDocument();
+    expect(await screen.findByText('우리 집의 쾌적한 순간을 찾다.')).toBeInTheDocument();
     expect(screen.queryByLabelText(ko.login.inputLabel)).not.toBeInTheDocument();
   });
   it('live 우리 집에는 새로 등록하기가 없다(코드 1개 = 가구 1곳)', async () => {

@@ -14,6 +14,11 @@ export function quietRange(start: string, end: string): string {
   return `${hhmm(start)}부터 ${start > end ? '다음 날 ' : ''}${hhmm(end)}까지`;
 }
 
+/** 한 줄용 짧은 범위: "22:30","07:00" → "오후 10:30~오전 7시" */
+export function quietShort(start: string, end: string): string {
+  return `${hhmm(start)}~${hhmm(end)}`;
+}
+
 export const ko = {
   brand: '시온',
   skipLink: '본문으로 바로 가기', // [Figma 외]
@@ -226,7 +231,7 @@ export const ko = {
     precipitation: '비나 눈 소식이 있어요. 그치면 다시 알려 드릴게요.', // [Figma 외]
     wind: '바람이 강해요. 바람이 잦아들면 다시 알려 드릴게요.', // [Figma 외]
     coldAlert: '한파 주의 상황이에요. 요금보다 건강이 먼저예요. 집 안을 따뜻하게 유지해 주세요.',
-    heatAlert: '폭염 주의 상황이에요. 요금보다 건강이 먼저예요. 집 안을 시원하게 유지해 주세요.', // [Figma 외]
+    heatAlert: '폭염 주의 상황이에요. 요금보다 건강이 먼저예요. \n집 안을 시원하게 유지해 주세요.', // [Figma 외]
     checkComfort: '집 안 온도를 몰라서 환기 안내를 보류했어요. 느낌을 고르거나 온도를 입력해 주세요.',
     keepSetting: '지금은 환기를 권할 조건이 확인되지 않았어요. 집 안 느낌을 알려 주세요.', // [Figma 외]
   },

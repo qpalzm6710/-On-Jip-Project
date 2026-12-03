@@ -13,10 +13,12 @@ import { parseGoal, saveMode, won } from '../Goal';
 import { needsConfirm } from '../ModeSetup';
 import { readLocal, writeLocal, type TopFloor } from '../store';
 import { Actor } from './Actor';
+import { WalkActor } from './WalkActor';
+import stillImg from '../../assets/sumsum/talk-still.webp?inline';
 import { Room } from './Room';
-import { activeSteps, chapterOf, CHAPTERS, currentStep, DIRECTIONS, ERA_NAME, ERA_OPTIONS, HABIT_OPTIONS, HOUSING_OPTIONS, isDone, keysOf, lastDone, prune, resultOf, roomStage, sayOf, STEPS, sunAt, YNU_COOLING, YNU_ELEC, type Answers, type ChoiceStep, type Step } from './scenario';
+import { activeSteps, chapterOf, CHAPTERS, currentStep, DIRECTIONS, ERA_NAME, ERA_OPTIONS, GREETING, AFTER_GREETING, HABIT_OPTIONS, HOUSING_OPTIONS, isDone, keysOf, lastDone, prune, resultOf, roomStage, sayOf, STEPS, sunAt, YNU_COOLING, YNU_ELEC, type Answers, type ChoiceStep, type Step } from './scenario';
 
-const DONE_SAY = ['우와! 이제 집에 대해 조금 알게 됐어요!', '앞으로 날씨에 맞는 냉방 방법과 환기 시간도 알려 드릴게요.', '우리 함께 더 쾌적한 집을 만들어 봐요!'];
+const DONE_SAY = ['우와! 이제 우리 집에 맞는 방법을 찾아볼 수 있겠어요!', '앞으로 날씨에 맞는 냉방 방법과 환기 시간도 알려 드릴게요.', '우리 함께 더 쾌적한 집을 만들어 봐요!'];
 const TYPE_MS = 26, AUTO_NEXT_MS = 1200; // 글자는 26ms마다 두 글자씩, 다 나온 뒤 1.2초가 지나면 다음 줄(누르면 바로)
 const instantMode = () => import.meta.env.MODE === 'test' || (typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 const digits = (v: string) => v.replace(/[^0-9]/g, '');
@@ -36,6 +38,13 @@ export function RoomOnboarding({ onError, onDone, onClassic }: { onError: (e: un
   const [error, setError] = useState('');
   const [leaving, setLeaving] = useState(false);
   const [note, setNote] = useState(!!restored.current && Object.keys(restored.current).length > 0);
+  const [log, setLog] = useState<{ bot: string[]; me: string }[]>([]); // 지나간 대화(숨숨이 말과 내 답)가 위로 쌓인다
+  const panel = useRef<HTMLElement>(null);
+  const testMode = import.meta.env.MODE === 'test';
+  const walkIn = useMemo(() => !testMode && !restored.current, [testMode]); // 처음 시작할 때는 늘 인사 장면부터 나온다(복원·테스트는 바로 대화). 움직임 줄이기 설정이면 걷지 않고 서서 인사한다
+  const [arrived, setArrived] = useState(!walkIn); // 숨숨이가 방 안에 도착했는지
+  const [chat, setChat] = useState(!walkIn); // 인사가 끝나 방이 사라지고 대화방으로 바뀌었는지
+  const [fresh] = useState(answers_count_zero(restored.current)); // 처음 시작인지(처음이면 인사가 대화방 맨 위에 남는다)
   const [turn, setTurn] = useState(0); // 같은 질문을 다시 물을 때(뒤로 가기)도 대화가 처음부터 나오게
 
   const step = currentStep(answers);
@@ -49,14 +58,17 @@ export function RoomOnboarding({ onError, onDone, onClassic }: { onError: (e: un
   const t = typing.key === turnKey ? typing : { key: turnKey, li: 0, shown: 0 };
   const li = instant ? lines.length - 1 : Math.min(t.li, lines.length - 1);
   const shown = instant ? (lines[li]?.length ?? 0) : t.shown;
-  const finished = li >= lines.length - 1 && shown >= (lines[lines.length - 1]?.length ?? 0);
+  const finished = chat && li >= lines.length - 1 && shown >= (lines[lines.length - 1]?.length ?? 0);
   useEffect(() => {
-    if (instant) return;
+    if (instant || !chat) return;
     const line = lines[li]; if (line === undefined) return;
     if (shown < line.length) { const id = window.setTimeout(() => setTyping({ key: turnKey, li, shown: shown + 2 }), TYPE_MS); return () => window.clearTimeout(id); }
     if (li < lines.length - 1) { const id = window.setTimeout(() => setTyping({ key: turnKey, li: li + 1, shown: 0 }), AUTO_NEXT_MS); return () => window.clearTimeout(id); }
-  }, [instant, li, shown, lines, turnKey]);
+  }, [instant, chat, li, shown, lines, turnKey]);
+  // 도착해서 인사를 건넨 뒤 잠깐 있다가(또는 화면을 누르면) 방이 사라지고 카카오톡 같은 대화방이 된다.
+  useEffect(() => { if (!arrived || chat) return; const id = window.setTimeout(() => setChat(true), GREET_MS); return () => window.clearTimeout(id); }, [arrived, chat]);
   function skipTyping() {
+    if (!chat) { if (arrived) setChat(true); return; }
     if (instant || finished) return;
     if (shown < (lines[li]?.length ?? 0)) setTyping({ key: turnKey, li, shown: lines[li]!.length });
     else setTyping({ key: turnKey, li: li + 1, shown: 0 });
@@ -73,6 +85,7 @@ export function RoomOnboarding({ onError, onDone, onClassic }: { onError: (e: un
   /** 한 화면에서 정한 답들을 한꺼번에 담는다(묶은 질문). 한 가지만 묻는 단계는 commit 이 id 하나만 담는다. */
   function commitPatch(patch: Partial<Answers>, said: string, lines2: string[]) {
     setAnswers(a => prune({ ...a, ...patch } as Answers));
+    setLog(l => [...l, { bot: lines, me: said }]);
     setReply({ lines: lines2, said }); setSelected(null); setBusy(false); setError(''); setTurn(n => n + 1);
   }
   function commit(s: Step, value: unknown, said: string, lines2: string[]) { commitPatch({ [s.id]: value } as Partial<Answers>, said, lines2); }
@@ -100,6 +113,7 @@ export function RoomOnboarding({ onError, onDone, onClassic }: { onError: (e: un
     if (busy || leaving) return;
     const last = lastDone(answers); if (!last) return;
     setAnswers(a => { const n = { ...a }; for (const k of keysOf(last)) delete n[k]; return prune(n); });
+    setLog(l => l.slice(0, -1));
     setReply(null); setSelected(null); setError(''); setTurn(n => n + 1);
   }
 
@@ -118,13 +132,16 @@ export function RoomOnboarding({ onError, onDone, onClassic }: { onError: (e: un
     } catch (e) { onError(e); setError(ko.setup.saveFailed); setBusy(false); }
   }
 
+  // 새 말풍선이 생기면 아래로 따라 내려간다
+  useEffect(() => { const el = panel.current; if (!el) return; const top = el.scrollHeight; if (typeof el.scrollTo === 'function') el.scrollTo({ top, behavior: instant ? 'auto' : 'smooth' }); else el.scrollTop = top; }, [log.length, li, finished, turnKey, instant]);
+
   const sun = sunAt(answers);
   const stage = roomStage(answers); // 방이 꾸며진 정도: 구간이 끝날 때만 올라간다
   const total = steps.length;
   const chap = chapterOf(answers);
   const chapFill = (i: number) => { const mine = steps.filter(s => s.chapter === i); return mine.length ? (mine.filter(s => isDone(s, answers)).length / mine.length) * 100 : 0; };
 
-  return <div className={`rm${leaving ? ' rm--leave' : ''}`} data-sun={sun} data-step={step?.id ?? 'done'} data-multi={step?.keys ? 'true' : 'false'}>
+  return <div className={`rm${leaving ? ' rm--leave' : ''}${chat ? ' rm--chat' : ''}`} data-sun={sun} data-step={step?.id ?? 'done'} data-multi={step?.keys ? 'true' : 'false'}>
     <header className="rm-top">
       <button type="button" className="rm-iconbtn" onClick={back} disabled={!lastDone(answers) || busy || leaving} aria-label="이전 질문으로 돌아가기">‹</button>
       <div className="rm-chap">
@@ -136,16 +153,24 @@ export function RoomOnboarding({ onError, onDone, onClassic }: { onError: (e: un
       <button type="button" className="rm-skip" onClick={onClassic} disabled={busy || leaving}>건너뛰기</button>
     </header>
     <div className="rm-stage" onClick={skipTyping}>
-      <div className="rm-box"><Room stage={stage}/><Actor greeting={answeredCount === 0 && !reply}/></div>
+      <div className="rm-box"><Room stage={stage}/>{walkIn ? (!chat && <WalkActor still={instant} onArrive={() => setArrived(true)}/>) : <Actor greeting={answeredCount === 0 && !reply}/>}
+        {arrived && !chat && answeredCount === 0 && !reply && <div className="rm-greet">{GREETING.map(g => <p key={g}>{g}</p>)}</div>}</div>
     </div>
-    <section className="rm-panel" aria-label="숨숨이와 대화">
+    <section className="rm-panel" ref={panel} aria-label="숨숨이와 대화">
       {note && <p className="rm-note" role="status">{DRAFT_RESTORED}</p>}
-      {reply && !finished && <p className="rm-said" aria-hidden="true">{reply.said}</p>}
-      <div className="rm-dialog" onClick={skipTyping}>
-        <span className="rm-name">숨숨이</span>
-        <p className="rm-line" aria-hidden="true" key={`${turnKey}-${li}`}>{(lines[li] ?? '').slice(0, shown)}</p>
+      <div className="rm-thread" onClick={skipTyping}>
+        {chat && fresh && <div className="rm-frame" aria-hidden="true">
+          {AFTER_GREETING.map((t, i) => <Bot key={t} first={i === 0} text={t}/>)}
+        </div>}
+        {chat && log.map((f, fi) => <div key={fi} className="rm-frame" aria-hidden="true">
+          {f.bot.map((t, i) => <Bot key={i} first={i === 0 && (fi > 0 || !fresh)} text={t}/>)}
+          <p className="rm-msg rm-msg--me">{f.me}</p>
+        </div>)}
+        <div className="rm-frame rm-frame--now" aria-hidden="true">
+          {chat && lines.slice(0, li + 1).map((t, i) => <Bot key={`${turnKey}-${i}`} first={i === 0 && (log.length > 0 || !fresh)} text={i === li ? t.slice(0, shown) : t} typing={i === li && !finished}/>)}
+          {chat && !finished && <span className="rm-next" aria-hidden="true">탭해서 계속</span>}
+        </div>
         <p className="sr-only" role="status">{lines.join(' ')}</p>
-        {!finished && <span className="rm-next" aria-hidden="true">탭해서 계속</span>}
       </div>
       {finished && <div className="rm-controls" key={turnKey}>
         {step?.hint && <p className="rm-hint rm-hint--q">{step.hint}</p>}
@@ -158,6 +183,17 @@ export function RoomOnboarding({ onError, onDone, onClassic }: { onError: (e: un
         {error && <p className="rm-error" role="alert">{error}</p>}
       </div>}
     </section>
+  </div>;
+}
+
+const GREET_MS = 3000; // 도착 뒤 인사 말풍선을 보여 주는 시간(ms)
+const answers_count_zero = (d: unknown) => !d || Object.keys(d as object).length === 0;
+
+/** 대화방의 숨숨이 말풍선. 묶음의 첫 말풍선에는 얼굴 사진(프로필)과 이름이 붙는다. */
+function Bot({ first, text, typing = false }: { first: boolean; text: string; typing?: boolean }) {
+  return <div className={`rm-bot${first ? ' is-first' : ''}`}>
+    {first ? <span className="rm-av" aria-hidden="true"><img src={stillImg} alt=""/></span> : <span className="rm-av rm-av--gap" aria-hidden="true"/>}
+    <div className="rm-bot__col">{first && <span className="rm-who">숨숨이</span>}<p className={`rm-msg rm-msg--bot${typing ? ' rm-line' : ''}`}>{text}</p></div>
   </div>;
 }
 
@@ -205,7 +241,7 @@ function HouseControl({ step, commitPatch }: { step: Extract<Step, { kind: 'hous
   return <div className="rm-form rm-form--multi">
     <Chips title="집 유형" cols={3} value={housing} options={HOUSING_OPTIONS} onPick={setHousing}/>
     <Chips title="지어진 시기" cols={3} value={era} options={ERA_OPTIONS} onPick={setEra}/>
-    <button type="button" className="rm-go" disabled={!ready} onClick={() => ready && commitPatch({ housing, era }, said(), step.reply)}>알려 드릴게요</button>
+    <button type="button" className="rm-go" disabled={!ready} onClick={() => ready && commitPatch({ housing, era }, said(), step.reply)}>보내기</button>
   </div>;
 }
 
@@ -235,7 +271,7 @@ function PlaceControl({ step, answers, commitPatch }: { step: Extract<Step, { ki
         <button type="button" role="radio" aria-checked={dir === 'unknown'} className="rm-choice rm-choice--sm rm-choice--wide" onClick={() => setDir('unknown')}><span>모르겠어요</span></button>
       </div>
     </div>
-    <button type="button" className="rm-go" disabled={!ready} onClick={() => ready && commitPatch({ floor: { top, n }, dir }, `${TOP_LABEL[top]}${n !== null ? ` · ${n}층` : ''} · ${dirLabel}`, step.reply({ ...answers, floor: { top, n }, dir }))}>알려 드릴게요</button>
+    <button type="button" className="rm-go" disabled={!ready} onClick={() => ready && commitPatch({ floor: { top, n }, dir }, `${TOP_LABEL[top]}${n !== null ? ` · ${n}층` : ''} · ${dirLabel}`, step.reply({ ...answers, floor: { top, n }, dir }))}>보내기</button>
   </div>;
 }
 
@@ -261,7 +297,7 @@ function LifeControl({ step, commitPatch }: { step: Extract<Step, { kind: 'life'
     {habit === 'custom' && <p className="rm-hint">쓴 내용은 이 기기에만 저장돼요.</p>}
     {needCooling && habit !== null && <Chips title="집에 에어컨이 있나요?" cols={3} value={cooling} options={YNU_COOLING} onPick={setCooling}/>}
     <Chips title="전기요금은 따로 내시나요?" cols={3} value={elec} options={YNU_ELEC} onPick={setElec}/>
-    <button type="button" className="rm-go" disabled={!ready} onClick={submit}>알려 드릴게요</button>
+    <button type="button" className="rm-go" disabled={!ready} onClick={submit}>보내기</button>
   </div>;
 }
 
@@ -295,7 +331,7 @@ function GoalControl({ step, commitPatch }: { step: Extract<Step, { kind: 'goal'
     {confirming && high
       ? <div className="rm-confirm" role="alert"><p>지난달({won(bill!)})과 같거나 더 높은 목표예요. 이대로 정할까요?</p>
         <div className="rm-row"><button type="button" className="rm-choice" onClick={() => setConfirming(false)}>다시 정하기</button><button type="button" className="rm-choice" onClick={submit}>이대로 할게</button></div></div>
-      : <button type="button" className="rm-go" disabled={!ready} onClick={() => (high ? setConfirming(true) : submit())}>알려 드릴게요</button>}
+      : <button type="button" className="rm-go" disabled={!ready} onClick={() => (high ? setConfirming(true) : submit())}>보내기</button>}
   </div>;
 }
 
@@ -309,13 +345,13 @@ function ChoiceControl({ step, selected, busy, pickChoice, commit }: { step: Cho
       <label className="rm-input"><span className="sr-only">{step.free.placeholder}</span>
         <input type="text" autoComplete="off" autoFocus maxLength={80} placeholder={step.free.placeholder} value={text} onChange={e => setText(e.target.value)}/></label>
       <p className="rm-hint">쓴 내용은 이 기기에만 저장돼요.</p>
-      <button type="submit" className="rm-go" disabled={!t}>알려 드릴게요</button>
+      <button type="submit" className="rm-go" disabled={!t}>보내기</button>
       <button type="button" className="rm-textbtn" onClick={() => setTyping(false)}>버튼으로 고르기</button>
     </form>;
   }
   const n = step.options.length;
   return <div className="rm-choicebox">
-    <div className={`rm-choices rm-choices--n${n}`} role="group" aria-label={step.label}>
+    <div className={`rm-choices rm-choices--n${n}${step.options.some(o => o.label.length > 14) ? " rm-choices--desc" : ""}`} role="group" aria-label={step.label}>
       {step.options.map(o => <button key={o.value} type="button" className="rm-choice" aria-pressed={selected === o.value} disabled={busy && selected !== o.value} onClick={() => pickChoice(step, o.value)}>
         <span className="rm-choice__label">{o.label}</span></button>)}
     </div>
@@ -327,7 +363,7 @@ function DongControl({ step, commit, onError }: { step: Extract<Step, { kind: 'd
   const [dong, setDong] = useState<Answers['dong'] | null>(null);
   return <div className="rm-form rm-form--dong">
     <DongPicker value={dong ?? null} onChange={setDong} onError={onError}/>
-    <button type="button" className="rm-go" disabled={!dong} onClick={() => dong && commit(step, dong, dong === 'unknown' ? '잘 모르겠어요' : regionLabel(dong), step.reply(dong))}>알려 드릴게요</button>
+    <button type="button" className="rm-go" disabled={!dong} onClick={() => dong && commit(step, dong, dong === 'unknown' ? '잘 모르겠어요' : regionLabel(dong), step.reply(dong))}>보내기</button>
   </div>;
 }
 

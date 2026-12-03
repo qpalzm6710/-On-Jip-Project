@@ -437,3 +437,24 @@ html[data-skin='mono'] .of-hours__t { width: 58px; flex: none; color: var(--mn-m
 html[data-skin='mono'] .of-hours__l { flex: 1; }
 html[data-skin='mono'] .of-basis { margin: 8px 0 0; padding-left: 1.1em; list-style: disc; font-size: .875rem; line-height: 1.55; color: var(--mn-muted); }
 html[data-skin='mono'] .of-basis li + li { margin-top: 4px; }
+
+/* 다이얼(WheelPicker): 위아래로 밀거나 끌어서 고른다. 가운데 띠에 걸린 값이 선택값 */
+html[data-skin='mono'] .wheel { position: relative; margin: 10px 0 4px; overflow: hidden; border-radius: 20px; background: rgb(255 255 255 / 0.04); -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 28%, #000 72%, transparent 100%); mask-image: linear-gradient(to bottom, transparent 0, #000 28%, #000 72%, transparent 100%); }
+html[data-skin='mono'] .wheel__band { position: absolute; left: 8px; right: 8px; top: 50%; transform: translateY(-50%); border-radius: 14px; background: rgb(var(--mn-sage-rgb) / 0.22); pointer-events: none; }
+html[data-skin='mono'] .wheel__scroll { position: relative; height: 100%; overflow-y: auto; scroll-snap-type: y mandatory; scrollbar-width: none; overscroll-behavior: contain; touch-action: pan-y; cursor: grab; outline: none; }
+html[data-skin='mono'] .wheel__scroll::-webkit-scrollbar { display: none; }
+html[data-skin='mono'] .wheel.is-drag .wheel__scroll { scroll-snap-type: none; cursor: grabbing; }
+html[data-skin='mono'] .wheel__scroll:focus-visible { box-shadow: inset 0 0 0 2px var(--mn-sage); border-radius: 20px; }
+html[data-skin='mono'] .wheel__item { display: block; width: 100%; padding: 0; border: 0; background: transparent; color: var(--mn-muted); font-size: 1.125rem; font-weight: 500; text-align: center; scroll-snap-align: center; cursor: inherit; transition: color .12s, font-size .12s; user-select: none; }
+html[data-skin='mono'] .wheel__item.is-live { color: var(--mn-accent); font-size: 1.5rem; font-weight: 800; }
+html[data-skin='mono'] .wheel.is-off { opacity: .55; }
+
+/* 다크 모드의 '시연 데이터 · 실제 날씨가 아니에요' 띠: 배경과 글자색을 직접 정해 어두운 글자가 되지 않게 한다 */
+html[data-skin='mono'][data-mode='dark'] .mode-pill--light { background: rgb(255 255 255 / 0.1); color: #dbe5f8; }
+html[data-skin='mono'][data-mode='dark'] .mode-pill--light p, html[data-skin='mono'][data-mode='dark'] .mode-pill--light span { color: #dbe5f8; }
+
+/* 스위치 줄의 설명 안 줄바꿈 표시 */
+html[data-skin='mono'] .sw-row__text .text-sub { white-space: pre-line; word-break: keep-all; }
+
+/* 폭염(melt) 숨숨이: 오른쪽으로 더 붙여서 '지금 할 수 있는 일 보기' 버튼을 가리지 않게 */
+html[data-skin='mono'] .wm-sumsum--side[data-kind='melt'] { right: -12px; }
