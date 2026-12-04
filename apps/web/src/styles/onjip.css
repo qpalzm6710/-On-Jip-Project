@@ -409,3 +409,7 @@ html:has([data-heat='on']) body { background: #f7dccb; }
 .oj-bullets li, .wm-action { white-space: pre-line; }
 
 .of-row__text b, .of-head, .of-basis + .gl-hint, .hr .gl-hint { white-space: pre-line; }
+
+.ms-card__row { min-width: 0; }
+.ms-card__head { min-width: 0; white-space: nowrap; font-size: clamp(0.75rem, 3.15vw, 1.0625rem); letter-spacing: -0.03em; }
+.ms-card .ms-card__row .ms-card__head, html[data-skin] .ms-card .ms-card__row .ms-card__head { font-size: clamp(0.75rem, 3.85vw, 1.0625rem); white-space: nowrap; letter-spacing: -0.03em; }

@@ -71,7 +71,7 @@ const fixtures: Record<DemoScenario, { values: Values; indoor: number | null; ac
 
 // 시연 시각이 정해져 있을 때(8월 시나리오) 쓰는 여름 값. 겨울 값이 든 장면(환기·비)만 여름으로 바꾼다. 실제 관측값이 아니라 시나리오 값이다.
 const summerFix: Partial<typeof fixtures> = {
-  ventilate_ok: { values: { temp_c: 25.5, humidity_pct: 62, pty: 0, wind_ms: 2.1, pm10_grade: 2, pm25_grade: 2 }, indoor: 28, action: 'VENTILATE', reasons: ['OUTDOOR_COOLER'], withheld: [] },
+  ventilate_ok: { values: { temp_c: 24, humidity_pct: 62, pty: 0, wind_ms: 2.1, pm10_grade: 2, pm25_grade: 2 }, indoor: 28, action: 'VENTILATE', reasons: ['OUTDOOR_COOLER'], withheld: [] },
   rain_block: { values: { temp_c: 24, humidity_pct: 90, pty: 1, wind_ms: 3.0, pm10_grade: 2, pm25_grade: 2 }, indoor: 27, action: 'CLOSE_WINDOW', reasons: ['PRECIPITATION'], withheld: ['VENTILATE'] },
 };
 
@@ -91,6 +91,8 @@ const demoActs: { at: string; code: 'VENTILATE' | 'BLOCK_HEAT' | 'USE_COOLING' }
   { at: '2026-08-07T15:10:00+09:00', code: 'USE_COOLING' }, { at: '2026-08-08T15:20:00+09:00', code: 'USE_COOLING' },
 ];
 export function applyDemoHistory(nowIso: string | null) {
+  // 시연 중에 직접 누른 체감 응답(id 가 demo- 로 시작하지 않는 것)은 장면을 옮겨도 남긴다. 단, 지금 시각보다 뒤의 것은 뺀다.
+  const live = nowIso ? events.filter(e => !String(e.id).startsWith('demo-') && Date.parse(e.occurred_at) <= new Date(nowIso).getTime()) : [];
   events.length = 0;
   if (!nowIso) return;
   const limit = new Date(nowIso).getTime();
@@ -101,6 +103,8 @@ export function applyDemoHistory(nowIso: string | null) {
     events.unshift({ type: 'recommendation', id: `demo-rec-${i}`, recommendation_id: `demo-rec-${i}`, occurred_at: at, title: '시연 안내', action_code: d.code });
     events.unshift({ type: 'action', id: `demo-act-${i}`, occurred_at: at, recommendation_id: `demo-rec-${i}`, response: 'done', reason: null });
   });
+
+  events.unshift(...live);
 }
 
 // [D-037] 화면 확인용 제도 안내. 실제 내용은 서버 config/benefits_v1.yaml 에 있다.
@@ -165,7 +169,7 @@ export async function mockRequest(path: string, method: string, body?: unknown):
   if (!import.meta.env.DEV) throw new Error('개발 모의 자료는 운영에서 사용할 수 없습니다.');
   await new Promise(resolve => setTimeout(resolve, 250));
   const url = new URL(path, 'http://mock.invalid'); const route = url.pathname;
-  if (route.endsWith('/meta')) return structuredClone(mockMeta);
+  if (route.endsWith('/meta')) return { ...structuredClone(mockMeta), ...(clockOverride ? { demo_now: clockOverride.toISOString() } : {}) }; // 시연 시각을 고정했으면 메타도 같은 시각을 알려 준다(화면의 '오늘'·'며칠 전'이 실제 날짜로 돌아가지 않게)
   if (route.endsWith('/preferences') && method === 'GET') return structuredClone(mockPrefs);
   if (route.endsWith('/preferences') && method === 'PATCH') {
     const b = body as PreferencesPatch;

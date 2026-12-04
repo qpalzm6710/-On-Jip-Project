@@ -458,3 +458,12 @@ html[data-skin='mono'] .sw-row__text .text-sub { white-space: pre-line; word-bre
 
 /* 폭염(melt) 숨숨이: 오른쪽으로 더 붙여서 '지금 할 수 있는 일 보기' 버튼을 가리지 않게 */
 html[data-skin='mono'] .wm-sumsum--side[data-kind='melt'] { right: -12px; }
+html[data-skin='mono'] .of-why { margin-top: 0; }
+html[data-skin='mono'] .of-why > summary { display: flex; justify-content: space-between; width: 100%; padding: 2px 0; font-size: 1.0625rem; font-weight: 800; color: var(--mn-ink, inherit); }
+html[data-skin='mono'] .of-why[open] > summary { margin-bottom: 8px; }
+
+/* 한 줄로 보이게: 좁은 폭에서는 글자만 줄인다 */
+html[data-skin='mono'] .wm-note--one { white-space: nowrap; font-size: clamp(0.6875rem, 3.2vw, 0.8125rem); letter-spacing: -0.03em; }
+/* 알림 버튼의 화살표: 글자 대신 선으로 그려 흐려지지 않게 */
+html[data-skin='mono'] .wm-alert__arrow { flex: none; line-height: 0; }
+html[data-skin='mono'] .wm-alert__arrow svg { display: block; stroke-width: 2.6; }

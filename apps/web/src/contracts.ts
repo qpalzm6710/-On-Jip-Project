@@ -518,6 +518,7 @@ export type MetaOut = {
   rule_version: string;
   region_context_status: string;
   demo_scenarios_enabled: boolean;
+  demo_now?: string | null;
   password_reset_available?: boolean;
   consent_version?: string | null;
 };

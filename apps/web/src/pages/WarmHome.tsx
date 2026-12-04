@@ -5,6 +5,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { BottomNav } from '../components/BottomNav';
+import { Icon } from '../components/Icon';
 import { Logo } from '../components/Logo';
 import { Button, DataStatus, ModePill } from '../components/basics';
 import { PushSheet, usePush } from '../components/PushSheet';
@@ -99,14 +100,14 @@ function WarmView({ home, error, loading, refresh, onError }: { home: HomeRespon
         <h1 id="wm-h" className="wm-headline">{holding ? title : reason ? `${reason}.` : w.leadFallback}</h1>
         {stale && <p className="wm-state">{w.staleTemp}</p>}
         <p className="wm-action">{holding ? body : title}</p>
-        {alert && <button type="button" className="wm-link wm-link--alert" aria-haspopup="dialog" onClick={() => setHeatOpen(true)}><span className="wm-alert__title">{h.alertTitle}</span><span className="wm-alert__cta">{h.alertText}<span aria-hidden="true" className="wm-alert__arrow">›</span></span></button>}
+        {alert && <button type="button" className="wm-link wm-link--alert" aria-haspopup="dialog" onClick={() => setHeatOpen(true)}><span className="wm-alert__title">{h.alertTitle}</span><span className="wm-alert__cta">{h.alertText}<span aria-hidden="true" className="wm-alert__arrow"><Icon name="chevronRight" size={13}/></span></span></button>}
       </section>
 
       {hours.length >= 2 ? <section className="wm-sec" aria-labelledby="wm-c">
         <h2 id="wm-c" className="wm-sec__title">{w.chartTitle}<span className="wm-tag">{w.forecastTag}</span></h2>
         <WarmChart hours={hours} hot={hot} label={w.chartLabel(hotText, hot ? degrees(hot.temp_c as number) : null)} hotLabel={hot ? w.hotKey(degrees(hot.temp_c as number)) : undefined}/>
         <p className="wm-note">{hotText ? <>{w.recoHot(hotText)} </> : null}<Link to="/hourly" className="wm-link">{w.recoHourly}</Link></p>
-        {level && <p className="wm-note wm-est">{(estimated ? w.thermalNowEstimate : w.thermalNow)(oj.dash.thermal.levels[level] ?? '')}<br/>{prediction.kind === 'sample' ? w.estSample : prediction.kind === 'model' ? w.estModel : w.estServer}{updated ? ` · ${w.updated(updated)}` : ''}</p>}
+        {level && <p className="wm-note wm-est">{(estimated ? w.thermalNowEstimate : w.thermalNow)(oj.dash.thermal.levels[level] ?? '')}<br/>{prediction.kind === 'sample' ? w.estSample : prediction.kind === 'model' ? w.estModel : w.estServer}{updated ? <><br/>{w.updated(updated)}</> : ''}</p>}
       </section> : !holding && <p className="wm-state">{w.noForecast}</p>}
 
       <OutfitCard home={home} hidden={!!alert}/>

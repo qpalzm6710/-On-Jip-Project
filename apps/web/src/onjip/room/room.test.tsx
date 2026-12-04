@@ -82,7 +82,7 @@ describe('숨숨이의 방 대화', () => {
   it('처음부터 끝까지 선택하면 가구·알림이 저장되고 홈으로 이어진다(목표 없이 시작)', async () => {
     clearLocal();
     const calls = stubServer(); const { onDone } = renderRoom();
-    expect(document.querySelector('.rm-thread')?.textContent).not.toContain('저는 숨숨이예요'); /* 인사는 옆 말풍선에만 있고 대화방에는 넣지 않는다 */ expect(document.querySelector('.rm-thread')?.textContent).toContain('함께 만들어볼까요'); expect(say()).toContain('요즘 집에서 어떤 점이 가장 고민되나요?'); // 인사와 첫 질문이 한 화면에서 이어진다
+    expect(document.querySelector('.rm-thread')?.textContent).not.toContain('저는 숨숨이예요'); /* 인사는 옆 말풍선에만 있고 대화방에는 넣지 않는다 */ expect(document.querySelector('.rm-thread')?.textContent).toContain('함께 만들어볼까요'); expect(say()).toContain('가장 고민되나요?'); // 인사와 첫 질문이 한 화면에서 이어진다
     expect(chapter()).toBe('1/4장 · 시작');
     click(/날씨에 따라 우리 집을/);
     expect(say()).toContain('원하시는 걸 기억해 둘게요'); expect(say()).toContain('어느 동네'); expect(chapter()).toBe('2/4장 · 우리 집');
@@ -146,7 +146,7 @@ describe('숨숨이의 방 대화', () => {
     expect(screen.getByRole('progressbar', { name: '진행' })).toHaveAttribute('aria-valuenow', '1');
     click('이전 질문으로 돌아가기');
     expect(screen.getByRole('progressbar', { name: '진행' })).toHaveAttribute('aria-valuenow', '0');
-    expect(say()).toContain('어떤 점이 가장 고민되나요'); // 도움 질문을 다시 묻는다
+    expect(say()).toContain('가장 고민되나요'); // 도움 질문을 다시 묻는다
     click(/에어컨을 언제 켜고/);
     expect(say()).toContain('어느 동네');
     click(/잘 모르겠어요/, 'radio'); click('보내기');

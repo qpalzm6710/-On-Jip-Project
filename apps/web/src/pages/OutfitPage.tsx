@@ -46,11 +46,13 @@ export function OutfitPage({ meta, onError }: { meta: MetaOut; onError: (e: unkn
           </details>}
         </> : <p className="dash-card__pending">{t.empty}</p>}
       </section>
-      <section className="dash-card" aria-labelledby="of-basis">
-        <div className="dash-card__head"><h2 id="of-basis">{t.basisTitle}</h2></div>
-        <ul className="of-basis">{t.basis.map(b => <li key={b}>{b}</li>)}</ul>
-        <p className="gl-hint">{t.note}</p>
-        <p className="gl-hint">{t.alertSoon}</p>
+      <section className="dash-card">
+        <details className="hr-more of-why">
+          <summary>{t.basisTitle}</summary>
+          <ul className="of-basis">{t.basis.map(b => <li key={b}>{b}</li>)}</ul>
+          <p className="gl-hint">{t.note}</p>
+          <p className="gl-hint">{t.alertSoon}</p>
+        </details>
       </section>
     </main>
     <BottomNav current="home"/>

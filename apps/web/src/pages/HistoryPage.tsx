@@ -9,12 +9,12 @@ import { HistoryList, toEntries } from '../components/HistoryList';
 import { ReportCard } from '../components/ReportCard';
 import type { HistoryItem, HistoryResponse, MetaOut, ReportOut } from '../contracts';
 import { ko } from '../copy/ko';
-import { daysAgo } from '../format';
+import { daysAgo, nowDate } from '../format';
 
 type Filter = 'all' | 'responses' | 'comfort';
 
 /** 오늘(Asia/Seoul) 안내 수, 했어요 수, 어려워요 수. 서버가 준 기록에서만 센다. */
-export function todayCounts(items: HistoryItem[], now = new Date()) {
+export function todayCounts(items: HistoryItem[], now: Date = nowDate()) {
   const today = items.filter(i => daysAgo(i.occurred_at, now) === 0);
   return {
     recommendations: today.filter(i => i.type === 'recommendation').length,

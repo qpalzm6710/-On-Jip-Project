@@ -2,7 +2,7 @@
 // 줄: 44px 동그라미 아이콘 + 제목 + 시각·이유(Caption) + 오른쪽 배지(했어요 / 어려워요 / 나중에). 체감은 배지 없음.
 import type { ActionCode, ActionResponse, HistoryItem } from '../contracts';
 import { ko } from '../copy/ko';
-import { clock, dayKey, daysAgo, degrees, monthDay } from '../format';
+import { clock, dayKey, daysAgo, degrees, monthDay, nowDate } from '../format';
 import { Badge } from './basics';
 import { Icon, type IconName } from './Icon';
 
@@ -82,7 +82,7 @@ export function HistoryRows({ entries }: { entries: Entry[] }) {
   </li>)}</ol>;
 }
 
-export function HistoryList({ entries, now = new Date() }: { entries: Entry[]; now?: Date }) {
+export function HistoryList({ entries, now = nowDate() }: { entries: Entry[]; now?: Date }) {
   const days: { key: string; label: string; items: Entry[] }[] = [];
   for (const e of entries) {
     const key = dayKey(e.at);

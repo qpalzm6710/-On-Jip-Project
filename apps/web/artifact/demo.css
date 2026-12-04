@@ -22,7 +22,7 @@
 .dm__notif-head i { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 6px; background: #9ec1f5; color: #0f1b36; font-style: normal; font-weight: 700; font-size: 12px; }
 .dm__notif-head span { font-weight: 600; flex: 1; }
 .dm__notif-t { margin: 6px 0 0; font-size: 15px; font-weight: 700; line-height: 1.35; }
-.dm__notif-b { margin: 2px 0 0; font-size: 13.5px; line-height: 1.45; color: #cfdaf2; }
+.dm__notif-b { white-space: pre-line; word-break: keep-all; margin: 2px 0 0; font-size: 13.5px; line-height: 1.45; color: #cfdaf2; }
 .dm__notif-btns { display: flex; gap: 8px; margin-top: 10px; }
 .dm__notif-btns span { flex: 1; padding: 8px 0; border-radius: 12px; background: #2c4070; color: #eef2fb; text-align: center; font-size: 14px; font-weight: 600; transition: background .2s, transform .2s; }
 .dm__notif-btns span.is-pressed { background: #9ec1f5; color: #0f1b36; transform: scale(0.96); }
@@ -52,3 +52,97 @@
 .dm--clean .dm__side { display: none; }
 .dm--clean { gap: 0; }
 @media (max-width: 860px) { .dm { padding: 12px; } }
+
+/* ===== 라이트 모드 시연 ===== */
+.dm { --dm-ink: #26331f; --dm-sub: #66745f; --dm-card: #ffffff; --dm-acc: #4f7a3f; background: #eaf0df; }
+.dm__badge { background: #587a47; color: #fff; }
+.dm__phone { background: #20241f; box-shadow: 0 18px 40px rgba(60, 80, 40, 0.28), 0 0 0 1px #c9d6b6; }
+.dm__screen { background: #f6f3e9; }
+.dm__frame { background: #f6f3e9; color-scheme: light; }
+.dm__slide { background: linear-gradient(180deg, #f4f1e4 0%, #dde9cb 100%); }
+.dm__slide b { color: #3f6431; }
+.dm__slide p { color: #4d6a41; }
+.dm__slide p:last-child { color: #7a8870; }
+.dm__bar { background: rgba(79, 122, 63, 0.18); }
+.dm__bar i { background: #4f7a3f; }
+.dm__ctl button { background: #fff; color: #26331f; box-shadow: inset 0 0 0 1px rgba(80, 110, 60, 0.2); }
+.dm__ctl .dm__play { background: #587a47; color: #fff; box-shadow: none; }
+.dm__list button span { background: rgba(79, 122, 63, 0.14); }
+.dm__list button[aria-current='step'] { background: #fff; }
+.dm__say { box-shadow: inset 0 0 0 1px rgba(80, 110, 60, 0.14); }
+
+/* 알림 배너: 라이트 + 눈에 띄게 */
+.dm__veil { position: absolute; inset: 0; z-index: 4; background: rgba(30, 40, 25, 0.38); opacity: 0; pointer-events: none; transition: opacity .35s ease; }
+.dm__veil.is-on { opacity: 1; }
+.dm__notif { background: #fff; color: #26331f; border-radius: 24px; padding: 14px 16px 16px; top: 18px; box-shadow: 0 16px 40px rgba(20, 30, 15, 0.45), 0 0 0 2px rgba(88, 122, 71, 0.35); }
+.dm__notif.is-on { animation: dm-ding .9s cubic-bezier(.2, 1.4, .4, 1) both; }
+.dm__notif-tag { align-self: flex-start; display: inline-block; margin: 0 0 8px; padding: 3px 10px; border-radius: 999px; background: #587a47; color: #fff; font-size: 12px; font-weight: 700; }
+.dm__notif-head { color: #66745f; font-size: 13px; }
+.dm__notif-head i { background: #587a47; color: #fff; width: 26px; height: 26px; border-radius: 8px; font-size: 14px; }
+.dm__notif-t { font-size: 17px; color: #1f2b19; }
+.dm__notif-b { font-size: 14.5px; color: #4a5a43; }
+.dm__notif-btns span { background: #eef3e3; color: #2f4a25; box-shadow: inset 0 0 0 1px rgba(80, 110, 60, 0.18); font-size: 15px; padding: 10px 0; }
+.dm__notif-btns span.is-pressed { background: #587a47; color: #fff; transform: scale(0.95); }
+@keyframes dm-ding {
+  0% { transform: translateY(-140%) rotate(0); opacity: 0; }
+  40% { transform: translateY(0) rotate(0); opacity: 1; }
+  55% { transform: translateY(0) rotate(-1.6deg); }
+  70% { transform: translateY(0) rotate(1.6deg); }
+  85% { transform: translateY(0) rotate(-0.8deg); }
+  100% { transform: translateY(0) rotate(0); opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) { .dm__notif.is-on { animation: none; } }
+
+/* 폰 모양: 은색 티타늄 테두리 + 얇은 검은 베젤 + 다이나믹 아일랜드 + 옆 버튼(밝은 스튜디오 배경) */
+.dm { background: linear-gradient(180deg, #e6ecf1 0%, #dbe6ee 55%, #a9d0e0 100%); }
+.dm__phone { overflow: visible; border-radius: 54px; background: #0a0a0b; box-shadow: 0 28px 50px rgba(40, 70, 95, 0.35), 0 6px 14px rgba(40, 70, 95, 0.2); z-index: 0; }
+.dm__phone::before { content: ''; position: absolute; inset: -5px; border-radius: 59px; z-index: -1; background: linear-gradient(135deg, #f4f4f2 0%, #9d9fa1 22%, #e8e8e6 48%, #7f8184 74%, #d6d6d4 100%); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.6), 0 0 0 1px rgba(60, 60, 62, 0.55); }
+.dm__phone::after { content: ''; position: absolute; inset: 0; border-radius: 54px; box-shadow: inset 0 0 0 2px #151516; pointer-events: none; z-index: 7; }
+.dm__screen { border-radius: 44px; }
+.dm__island { position: absolute; top: 20px; left: 50%; width: 112px; height: 32px; margin-left: -56px; border-radius: 20px; background: #000; z-index: 8; pointer-events: none; }
+.dm__island::after { content: ''; position: absolute; right: 22px; top: 11px; width: 10px; height: 10px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #2a3350, #07080d 70%); }
+.dm__btn { position: absolute; width: 4px; border-radius: 2px; background: linear-gradient(90deg, #8d8f92, #d9d9d7 60%, #9b9d9f); z-index: -2; }
+.dm__btn--a { left: -8px; top: 96px; height: 26px; }
+.dm__btn--v1 { left: -8px; top: 150px; height: 50px; }
+.dm__btn--v2 { left: -8px; top: 212px; height: 50px; }
+.dm__btn--p { right: -8px; top: 176px; height: 78px; }
+.dm__notif { top: 62px; }
+.dm__frame { height: 790px; margin-top: 54px; }
+
+/* 폰 모양(2차): 굵은 회색 테두리의 단순한 폰 + 상단 상태 표시줄(시각·신호·와이파이). 아일랜드·옆 버튼 없음 */
+.dm { background: linear-gradient(180deg, #d9d4cd 0%, #cfc9c1 100%); }
+.dm__phone { border-radius: 38px; background: #66625f; box-shadow: 0 22px 40px rgba(60, 50, 40, 0.28), 0 4px 10px rgba(60, 50, 40, 0.2); }
+.dm__phone::before, .dm__btn, .dm__island { display: none; }
+.dm__phone::after { border-radius: 38px; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18); }
+.dm__screen { border-radius: 29px; }
+.dm__status { position: absolute; left: 0; right: 0; top: 0; height: 40px; padding: 0 26px; display: flex; align-items: center; justify-content: space-between; z-index: 8; pointer-events: none; color: #1d1d1b; font-size: 15px; }
+.dm__status b { font-weight: 700; letter-spacing: -0.01em; }
+.dm__status span { display: inline-flex; align-items: center; gap: 6px; }
+.dm__frame { height: 804px; margin-top: 40px; }
+.dm__notif { top: 48px; }
+
+/* 스토리 시연(8장면) */
+.dm__kind { margin: 0 0 8px; display: inline-block; padding: 3px 10px; border-radius: 999px; background: #e3ecd3; color: #3f6431; font-size: 12px; font-weight: 700; }
+.dm__notif.is-tapped { transform: scale(0.97); box-shadow: 0 6px 16px rgba(20, 30, 15, 0.35), 0 0 0 3px #587a47; transition: transform .2s, box-shadow .2s; }
+.dm__toggle { display: flex; flex-direction: column; gap: 12px; margin-bottom: 18px; }
+.dm__toggle span { padding: 12px 18px; border-radius: 16px; font-size: 18px; font-weight: 700; animation: dm-flip 4s ease-in-out infinite; }
+.dm__toggle-hot { background: #fde4d8; color: #a2481f; }
+.dm__toggle-cold { background: #dcebf7; color: #2a5f8c; animation-delay: -2s !important; }
+@keyframes dm-flip { 0%, 45% { opacity: 1; transform: scale(1.04); } 55%, 100% { opacity: .28; transform: scale(.96); } }
+.dm__mascot { width: 150px; height: auto; margin-bottom: 6px; animation: dm-walk 1.6s cubic-bezier(.2, .8, .3, 1) both; }
+@keyframes dm-walk { from { transform: translateX(-220px) rotate(-4deg); opacity: 0; } 60% { transform: translateX(0) rotate(3deg); opacity: 1; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .dm__toggle span, .dm__mascot { animation: none; } }
+
+/* 폭염 긴급 알림: 붉은 카드와 떨림, 화면 가장자리가 붉게 깜빡인다 */
+.dm__notif.is-urgent { background: linear-gradient(180deg, #d32f2f, #a31515); color: #fff; box-shadow: 0 16px 40px rgba(120, 10, 10, 0.55), 0 0 0 3px #ffd2cf; }
+.dm__notif.is-urgent.is-on { animation: dm-ding .6s cubic-bezier(.2, 1.4, .4, 1) both, dm-shake .5s .6s ease-in-out 4; }
+.dm__notif.is-urgent .dm__notif-tag { background: #fff; color: #b3261e; }
+.dm__notif.is-urgent .dm__notif-t { color: #fff; font-size: 19px; }
+.dm__notif.is-urgent .dm__notif-b { color: #ffe3e0; font-weight: 600; }
+.dm__veil.is-urgent { background: rgba(160, 20, 20, 0.45); animation: dm-pulse .8s ease-in-out infinite alternate; }
+@keyframes dm-shake { 0%, 100% { transform: translateX(0); } 20% { transform: translateX(-7px); } 40% { transform: translateX(7px); } 60% { transform: translateX(-5px); } 80% { transform: translateX(5px); } }
+@keyframes dm-pulse { from { opacity: .55; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .dm__notif.is-urgent.is-on, .dm__veil.is-urgent { animation: none; } }
+
+/* 시연 영상에서는 장면마다 기준 시각이 달라 "몇 시 기준 시나리오" 줄을 숨긴다(실제 앱 화면은 그대로) */
+html.pv-embed .pill-clock, html.pv-embed .pill-clock + br { display: none; }

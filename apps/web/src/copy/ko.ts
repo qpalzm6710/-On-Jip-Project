@@ -28,6 +28,7 @@ export const ko = {
     live: { label: '시범 운영', text: '폭염 4단계 기준 · 특보 미연결' },
     demo: { label: '시연 데이터', text: '실제 날씨가 아니에요' },
     scenario: (name: string) => `시연 상황: ${name}`,
+    demoClock: (at: string) => `${at} 기준 시나리오`,
   },
 
   common: {

@@ -134,6 +134,8 @@ export function RoomOnboarding({ onError, onDone, onClassic }: { onError: (e: un
 
   // 새 말풍선이 생기면 아래로 따라 내려간다
   useEffect(() => { const el = panel.current; if (!el) return; const top = el.scrollHeight; if (typeof el.scrollTo === 'function') el.scrollTo({ top, behavior: instant ? 'auto' : 'smooth' }); else el.scrollTop = top; }, [log.length, li, finished, turnKey, instant]);
+  // 선택지가 고르는 대로 늘어나는 입력 칸(여러 항목)은 아래의 '보내기' 줄에 가려지지 않게, 칸이 자랄 때마다 새로 생긴 부분까지 내려간다
+  useEffect(() => { const el = panel.current; if (!el || typeof MutationObserver === 'undefined') return; let last = el.scrollHeight; const mo = new MutationObserver(() => { const h = el.scrollHeight; if (h > last && el.scrollHeight - el.scrollTop - el.clientHeight < 240) el.scrollTop = h; last = h; }); mo.observe(el, { childList: true, subtree: true }); return () => mo.disconnect(); }, []);
 
   const sun = sunAt(answers);
   const stage = roomStage(answers); // 방이 꾸며진 정도: 구간이 끝날 때만 올라간다

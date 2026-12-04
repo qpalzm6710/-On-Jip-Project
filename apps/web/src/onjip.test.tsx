@@ -770,8 +770,10 @@ describe('새 디자인(대시보드)', () => {
     render(<MemoryRouter initialEntries={['/outfit']}><App/></MemoryRouter>);
     expect(await screen.findByRole('heading', { name: oj.outfit.title })).toBeInTheDocument();
     expect((await screen.findAllByText(oj.outfit.tag)).length).toBeGreaterThan(0); // 참고용 표시(불러온 뒤)
-    expect(screen.getByText(oj.outfit.basis[2]!)).toBeInTheDocument(); // 임시 기준이라는 안내
-    expect(screen.getByRole('heading', { name: oj.outfit.basisTitle })).toBeInTheDocument();
+    expect(screen.getByText(oj.outfit.basis[2]!)).toBeInTheDocument(); // 임시 기준이라는 안내(접혀 있어도 문서에는 있다)
+    const why = screen.getByText(oj.outfit.basisTitle);
+    expect(why.tagName).toBe('SUMMARY'); // 눌러서 펼치는 설명
+    expect(why.closest('details')).not.toHaveAttribute('open'); // 처음에는 접혀 있다
     setTheme('classic');
   });
   it('시간대별 화면(예측 없음): 시간대별 열환경 대신 준비 중 안내가 나온다', async () => {

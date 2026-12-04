@@ -3,6 +3,7 @@ import type { ButtonHTMLAttributes, ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import type { Mode } from '../contracts';
 import { ko } from '../copy/ko';
+import { demoClockLabel } from '../format';
 import { Icon, type IconName } from './Icon';
 
 export { Icon } from './Icon';
@@ -26,10 +27,13 @@ export function IconLink({ to, icon, label, tone = 'muted' }: { to: string; icon
  *  tone: light(흰 바탕, muted + 점) / glass(그림 카드 위) / start(시작 화면 그라데이션 위) */
 export function ModePill({ mode, scenario, tone = 'light' }: { mode: Mode; scenario?: string | null; tone?: 'light' | 'glass' | 'start' }) {
   const copy = ko.notice[mode];
+  const at = mode === 'demo' ? demoClockLabel() : null;
   const label = mode === 'demo' && scenario ? ko.notice.scenario(scenario) : copy.label;
   return <aside className={`mode-pill mode-pill--${tone}`} aria-label={copy.label}>
     {tone === 'light' && <span className="mode-pill__dot" aria-hidden="true"/>}
-    <p className="type-caption"><span>{label}</span> · <span>{copy.text}</span></p>
+    {at
+      ? <p className="type-caption"><span>{label}</span>, <span>{copy.text}</span><br/><span className="pill-clock">{ko.notice.demoClock(at)}</span></p>
+      : <p className="type-caption"><span>{label}</span> · <span>{copy.text}</span></p>}
   </aside>;
 }
 

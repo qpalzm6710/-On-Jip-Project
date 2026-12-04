@@ -1,3 +1,4 @@
+import { setServerDemoNow } from './format';
 import { useEffect, useState } from 'react';
 import { ClosetPage } from './onjip/closet/ClosetPage';
 import { closetOn } from './onjip/closet/store';
@@ -40,7 +41,7 @@ export function App() {
   const navigate = useNavigate();
   const theme = useTheme();
   const location = useLocation();
-  async function loadMeta() { try { setMeta(await api<MetaOut>('/api/v1/meta')); setError(''); } catch (e) { setError(messageOf(e)); } }
+  async function loadMeta() { try { const m = await api<MetaOut>('/api/v1/meta'); setServerDemoNow(m.demo_now); setMeta(m); setError(''); } catch (e) { setError(messageOf(e)); } }
   useEffect(() => { void loadMeta(); }, []);
   useEffect(() => { document.getElementById('main')?.focus({ preventScroll: true }); document.documentElement.scrollTop = 0; }, [location.pathname]);
   function onError(e: unknown) { if (authRequired(e)) navigate('/start', { replace: true, state: { expired: true } }); }
