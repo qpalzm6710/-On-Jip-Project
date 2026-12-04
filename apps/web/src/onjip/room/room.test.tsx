@@ -103,7 +103,7 @@ describe('숨숨이의 방 대화', () => {
     expect(chapter()).toBe('4/4장 · 알림');
     click('나중에 설정할게요'); // 알림 선택은 서버에 기록한 뒤에 다음으로 간다
     await screen.findByRole('button', { name: /숨숨이와 함께 시작하기/ });
-    expect(say()).toContain('우와! 이제 우리 집에 맞는 방법을 찾아볼 수 있겠어요');
+    expect(say().replace(/\s+/g, ' ')).toContain('우와! 이제 우리 집에 맞는 방법을 찾아볼 수 있겠어요');
     click(/숨숨이와 함께 시작하기/);
     await waitFor(() => expect(onDone).toHaveBeenCalled());
     const post = calls.find(c => c.path.endsWith('/households') && c.method === 'POST')!;

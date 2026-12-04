@@ -18,7 +18,7 @@ import stillImg from '../../assets/sumsum/talk-still.webp?inline';
 import { Room } from './Room';
 import { activeSteps, chapterOf, CHAPTERS, currentStep, DIRECTIONS, ERA_NAME, ERA_OPTIONS, GREETING, AFTER_GREETING, HABIT_OPTIONS, HOUSING_OPTIONS, isDone, keysOf, lastDone, prune, resultOf, roomStage, sayOf, STEPS, sunAt, YNU_COOLING, YNU_ELEC, type Answers, type ChoiceStep, type Step } from './scenario';
 
-const DONE_SAY = ['우와! 이제 우리 집에 맞는 방법을 찾아볼 수 있겠어요!', '앞으로 날씨에 맞는 냉방 방법과 환기 시간도 알려 드릴게요.', '우리 함께 더 쾌적한 집을 만들어 봐요!'];
+const DONE_SAY = ['우와! 이제 우리 집에 맞는\n방법을 찾아볼 수 있겠어요!', '앞으로 날씨에 맞는 냉방 방법과\n환기 시간도 알려 드릴게요.', '우리 함께 더 쾌적한 집을\n만들어 봐요!'];
 const TYPE_MS = 26, AUTO_NEXT_MS = 1200; // 글자는 26ms마다 두 글자씩, 다 나온 뒤 1.2초가 지나면 다음 줄(누르면 바로)
 const instantMode = () => import.meta.env.MODE === 'test' || (typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 const digits = (v: string) => v.replace(/[^0-9]/g, '');

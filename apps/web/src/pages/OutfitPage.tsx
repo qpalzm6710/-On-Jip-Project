@@ -45,13 +45,16 @@ export function OutfitPage({ meta, onError }: { meta: MetaOut; onError: (e: unkn
             <div className="of-col"><small>{t.colMin}</small><span className="of-big"><Icon name={GARMENT[a.lowLevel]} size={40}/></span><b>{t.label[a.lowLevel]}</b><span className="of-chip">{degrees(a.lowTemp)}</span></div>
             {a.highLevel !== null && a.high !== null && <div className="of-col"><small>{t.colMax}</small><span className="of-big"><Icon name={GARMENT[a.highLevel]} size={40}/></span><b>{t.label[a.highLevel]}</b><span className="of-chip of-chip--hot">{degrees(a.high)}</span></div>}
           </div>
-          <div className="of-headrow"><p className="of-head">{v.head}</p><img className="of-mascot" src={MASCOT[mascotKind(a, home.recommendation.action_code)]} alt="" width="83" height="83"/></div>
+          <p className="of-head">{v.head}</p>
           {v.feel && <p className="of-reason">{v.feel}</p>}
           {v.tips.length > 0 && <ul className="of-items">{v.tips.map(i => <li key={i.text}><span className="of-ic"><Icon name={i.icon} size={18}/></span><span>{i.text}</span></li>)}</ul>}
-          {a.hourly.length > 0 && <details className="hr-more">
+          <div className="of-foot">
+          {a.hourly.length > 0 ? <details className="hr-more">
             <summary>{t.hourlyTitle}</summary>
             <ol className="of-hours">{a.hourly.map(h => <li key={h.at}><span className="of-hours__t">{hourText(h.at)}</span><span className="of-ic"><Icon name={GARMENT[h.level]} size={18}/></span><span className="of-hours__l">{t.label[h.level]}</span><span className="of-chip">{degrees(h.temp)}</span></li>)}</ol>
-          </details>}
+          </details> : <span/>}
+          <img className="of-mascot" src={MASCOT[mascotKind(a, home.recommendation.action_code)]} alt="" width="83" height="83"/>
+          </div>
         </> : <p className="dash-card__pending">{t.empty}</p>}
       </section>
       <section className="dash-card">

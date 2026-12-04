@@ -165,7 +165,7 @@ html[data-skin='mono'] .wm-sumsum__bubble::after { content: ''; position: absolu
 html[data-skin='mono'][data-mode='dark'] .wm-sumsum__bubble { background: #fff; }
 html[data-skin='mono'] .wm-hero:has(> .wm-sumsum--side) { min-height: 262px; }
 html[data-skin='mono'] .wm-hero:has(> .wm-sumsum[data-bubble]) > .wm-action { display: none; } /* 멘트가 말풍선과 겹치니 숨김 */
-html[data-skin='mono'] .wm-hero:has(> .wm-sumsum--side) > .wm-headline, html[data-skin='mono'] .wm-hero:has(> .wm-sumsum--side) > .wm-temp { padding-right: 176px; }
+html[data-skin='mono'] .wm-hero:has(> .wm-sumsum--side) > .wm-temp { padding-right: 176px; }
 html[data-skin='mono'] .wm-sumsum iframe { display: block; height: auto; border: 0; background: transparent; color-scheme: normal; }
 html[data-skin='mono'] .wm-sumsum img { display: block; height: auto; mix-blend-mode: multiply; }
 
@@ -469,6 +469,10 @@ html[data-skin='mono'] .wm-note--one { white-space: nowrap; font-size: clamp(0.6
 html[data-skin='mono'] .wm-alert__arrow { flex: none; line-height: 0; }
 html[data-skin='mono'] .wm-alert__arrow svg { display: block; stroke-width: 2.6; }
 
-html[data-skin='mono'] .of-headrow { display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; }
-html[data-skin='mono'] .of-headrow .of-head { flex: 1; min-width: 0; font-size: 1.125rem; }
+html[data-skin='mono'] .of-foot { display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; }
+html[data-skin='mono'] .of-foot .hr-more { flex: 1; min-width: 0; }
+html[data-skin='mono'] .of-head { font-size: 1.125rem; }
 html[data-skin='mono'] .of-mascot { width: 83px; height: auto; max-height: 94px; object-fit: contain; flex: none; } /* 배경을 지운 그림이라 밝은 면·어두운 면 모두 그대로 얹는다 */
+
+
+main p, main small, main li, .choice__text, .gl-hint { white-space: pre-line; }

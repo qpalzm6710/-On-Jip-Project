@@ -69,11 +69,11 @@ const HELP_REPLY = ['좋아요!\n원하시는 걸 기억해 둘게요.'];
 export const STEPS: Step[] = [
   // 1장 시작: 인사와 원하는 도움
   { id: 'help', label: '원하는 도움', chapter: 0, kind: 'choice', columns: 2, free: { placeholder: '받고 싶은 도움을 적어 주세요', reply: HELP_REPLY },
-    say: ['요즘 집에서 어떤 점이\n가장 고민되나요?'], hint: '우리 집 환경과 바깥 날씨를 살펴보고, 지금 필요한 행동을 알려드릴게요.', options: [
-      { value: 'cool', label: '에어컨을 언제 켜고 꺼야 할지 모르겠어요', reply: HELP_REPLY },
-      { value: 'save', label: '전기요금 부담 없이 시원하게 지내고 싶어요', reply: HELP_REPLY },
-      { value: 'vent', label: '창문을 언제 열어야 할지 모르겠어요', reply: HELP_REPLY },
-      { value: 'all', label: '날씨에 따라 우리 집을 어떻게 관리해야 할지 궁금해요', reply: HELP_REPLY },
+    say: ['요즘 집에서 어떤 점이\n가장 고민되나요?'], hint: '우리 집 환경과 바깥 날씨를 살펴보고\n지금 필요한 행동을 알려드릴게요.', options: [
+      { value: 'cool', label: '에어컨을 언제 켜고\n꺼야 할지 모르겠어요', reply: HELP_REPLY },
+      { value: 'save', label: '전기요금 부담 없이\n시원하게 지내고 싶어요', reply: HELP_REPLY },
+      { value: 'vent', label: '창문을 언제\n열어야 할지 모르겠어요', reply: HELP_REPLY },
+      { value: 'all', label: '날씨에 따라 우리 집을\n어떻게 관리할지 궁금해요', reply: HELP_REPLY },
     ] },
   // 2장 우리 집: 동네 → 집 유형·준공연도 → 층·창문 방향
   // 동네는 시나리오 문안에는 없지만 가까운 관측소 날씨를 찾는 데 필요한 값이라 넣었다(모르면 '잘 모르겠어요').
@@ -82,7 +82,7 @@ export const STEPS: Step[] = [
   // 창문 방향은 8방향 모두 받는다
   { id: 'floor', label: '층수와 창문 방향', chapter: 1, kind: 'place', keys: ['floor', 'dir'], req: ['floor', 'dir'], sun: a => sunOf(a.dir),
     say: ['몇 층인지, 창문이 어느 쪽인지도\n여름 더위에 영향을 줘요!', '몇 층에 사시고,\n창문은 어느 방향인가요?'],
-    reply: a => a.floor?.top === 'yes' ? ['오! 최상층이시군요.\n지붕에서 전달되는 열도 고려해 볼게요!'] : a.dir && a.dir !== 'unknown' ? ['알겠어요!\n햇빛이 들어오는 시간도 고려해서 알려 드릴게요.'] : ['괜찮아요!\n모르는 건 나중에 알려 주셔도 돼요.'] },
+    reply: a => a.floor?.top === 'yes' ? ['오! 최상층이시군요.\n지붕에서 전달되는 열도\n고려해 볼게요!'] : a.dir && a.dir !== 'unknown' ? ['알겠어요!\n햇빛이 들어오는 시간도\n고려해서 알려 드릴게요.'] : ['괜찮아요!\n모르는 건 나중에 알려 주셔도 돼요.'] },
   // 3장 생활과 요금: 냉방 습관·에어컨·전기요금 납부 → 목표
   // 에어컨 유무는 서버가 냉방을 권할지 가르는 값이라 따로 묻는다. 에어컨을 쓴다고 답했으면 '있음'으로 보고 묻지 않는다.
   { id: 'habit', label: '냉방 습관과 전기요금', chapter: 2, kind: 'life', keys: ['habit', 'cooling', 'elec'], req: ['habit', 'elec'], sun: a => sunOf(a.dir),
@@ -92,7 +92,7 @@ export const STEPS: Step[] = [
     say: ['전기요금도 함께 관리해 볼까요?\n이번 달 목표 금액을 정하면,\n아끼는 방법도 알려 드려요.'],
     reply: a => a.goalAsk !== 'set' ? ['좋아요!\n일단 사용하면서 천천히 정하셔도 돼요.'] : a.knowsBill === 'yes' ? ['좋아요!\n우리 목표를 향해 함께 노력해 봐요.'] : ['좋아요!\n이 금액을 목표로 함께 관리해 봐요.'] },
   // 4장 알림
-  { id: 'notify', label: '알림', chapter: 3, kind: 'choice', columns: 2, say: ['날씨가 너무 더워지거나 환기하기 좋은 시간이 오면\n제가 알려 드릴 수 있어요!', '필요할 때 알려 드릴까요?'], options: [
+  { id: 'notify', label: '알림', chapter: 3, kind: 'choice', columns: 2, say: ['날씨가 너무 더워지거나\n환기하기 좋은 시간이 오면\n제가 알려 드릴 수 있어요!', '필요할 때 알려 드릴까요?'], options: [
     { value: 'yes', label: '알림 받을게요!', reply: ['좋아요!\n필요한 순간에 알려 드릴게요.'] },
     { value: 'no', label: '나중에 설정할게요', reply: ['알겠어요!\n언제든 설정에서 바꿀 수 있어요.'] },
   ] },

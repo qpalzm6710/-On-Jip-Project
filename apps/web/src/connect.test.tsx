@@ -73,7 +73,7 @@ describe('알림 설정', () => {
     fireEvent.click(screen.getByRole('button', { name: oc.prefs.quietSave }));
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent(oc.prefs.quietSaved('23:00', '06:30')));
     expect(calls.filter(c => c.method === 'PATCH').map(c => c.body)).toEqual([{ quiet_start: '23:00', quiet_end: '06:30' }]);
-    expect(screen.getByRole('switch', { name: oc.prefs.quiet })).toHaveAccessibleDescription(/오후 11시~오전 6:30에는 알림을 보내지 않아요/);
+    expect(screen.getByRole('switch', { name: oc.prefs.quiet })).toHaveAccessibleDescription(/오후 11시~오전 6:30에는\s*알림을 보내지 않아요/);
 
     fireEvent.click(screen.getByRole('button', { name: oc.prefs.quietReset }));
     await waitFor(() => expect(calls.filter(c => c.method === 'PATCH').at(-1)?.body).toEqual({ quiet_start: null, quiet_end: null }));
