@@ -7,7 +7,7 @@ const at = (kstHour: number) => new Date(Date.UTC(2026, 3, 10, kstHour - 9)).toI
 
 describe('오늘 옷차림 한 문장(이유 + 할 일)', () => {
   it('비가 오면 비 안내가 먼저, 눈이면 눈길 안내', () => {
-    expect(outfitLine({ ...base, rain: true }).text).toBe('오늘 비 소식이 있어요.\n우산을 챙기고 미끄러운 길을 조심하세요.');
+    expect(outfitLine({ ...base, rain: true }).text).toBe('오늘 비 소식이 있어요.\n우산을 챙기고 길을 조심하세요.');
     expect(outfitLine({ ...base, snow: true }).text).toBe('오늘 눈 소식이 있어요.\n미끄러운 길을 조심하세요.');
   });
   it('바람이 강하고 쌀쌀하면 바람 이유와 겉옷 안내', () => {

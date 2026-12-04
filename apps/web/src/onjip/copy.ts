@@ -344,18 +344,19 @@ export const oj = {
     // 한 문장 안내: 이유 + 할 일. 단정하지 않고 '참고용'으로 둔다.
     act: { heavy: '패딩을 입으세요.', coat: '두툼한 겉옷을 입으세요.', jacket: '겉옷을 챙기세요.', light: '얇은 겉옷 하나 챙기세요.' } as Record<string, string>,
     line: {
-      rain: '오늘 비 소식이 있어요.\n우산을 챙기고 미끄러운 길을 조심하세요.',
+      rain: '오늘 비 소식이 있어요.\n우산을 챙기고 길을 조심하세요.',
       snow: '오늘 눈 소식이 있어요.\n미끄러운 길을 조심하세요.',
       windChill: (feel: string, act: string) => `찬 바람 때문에 체감이 ${feel}예요.\n${act}`,
       windStrong: (act: string) => `바깥에 바람이 강하게 불어요.\n${act}`,
       swing: (when: string, act: string) => `${when}엔 쌀쌀하고 낮엔 따뜻해요.\n${act}`,
+      swingDay: (act: string) => `낮엔 따뜻하지만 일교차가 커요.\n${act}`, // 가장 쌀쌀한 시각을 모를 때는 '아침·저녁'이라고 단정하지 않는다
       low: (low: string, act: string) => `가장 쌀쌀할 때 ${low}예요.\n${act}`,
       mild: '조금 선선해요.\n얇은 겉옷 하나 챙기세요.',
       none: '가볍게 입어도 되는 날씨예요.',
       hot: (high: string) => `낮에 ${high}까지 올라가요.\n가볍고 시원하게 입으세요.`,
       veryHot: (high: string) => `낮에 ${high}까지 올라가요.\n가볍게 입고 물을 챙기세요.`,
     },
-    when: { dawn: '아침', evening: '저녁', now: '지금' },
+    when: { dawn: '아침', evening: '저녁' },
     label: { heavy: '패딩', coat: '두툼한 겉옷', jacket: '재킷·가디건', light: '얇은 겉옷', none: '가벼운 옷', hot: '반팔', veryHot: '반팔' } as Record<string, string>,
     colMin: '최저', colMax: '최고', hourlyTitle: '시간대별 옷차림', nowLabel: '지금',
     rainTip: '비 소식이 있어요. 우산을 챙기고, 웅덩이와 미끄러운 길을 조심하세요.',

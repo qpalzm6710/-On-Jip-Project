@@ -8,8 +8,16 @@ import { ko } from '../copy/ko';
 import { degrees } from '../format';
 import { oj } from '../onjip/copy';
 import { outfitAdvice } from '../onjip/outfit';
-import { GARMENT, hourText, outfitView } from '../onjip/OutfitCard';
+import { GARMENT, hourText, mascotKind, outfitView } from '../onjip/OutfitCard';
 import { useHome } from '../onjip/useHome';
+import rainImg from '../assets/sumsum/outfit-rain.webp?inline';
+import windImg from '../assets/sumsum/outfit-jacket.webp?inline';
+import teeImg from '../assets/sumsum/outfit-tee.webp?inline';
+import tankImg from '../assets/sumsum/outfit-tank.webp?inline';
+import ventImg from '../assets/sumsum/outfit-vent.webp?inline';
+import stillImg from '../assets/sumsum/talk-still.webp?inline';
+
+const MASCOT = { rain: rainImg, wind: windImg, veryHot: tankImg, vent: ventImg, tee: teeImg, base: stillImg };
 
 export function OutfitPage({ meta, onError }: { meta: MetaOut; onError: (e: unknown) => void }) {
   const t = oj.outfit;
@@ -37,7 +45,7 @@ export function OutfitPage({ meta, onError }: { meta: MetaOut; onError: (e: unkn
             <div className="of-col"><small>{t.colMin}</small><span className="of-big"><Icon name={GARMENT[a.lowLevel]} size={40}/></span><b>{t.label[a.lowLevel]}</b><span className="of-chip">{degrees(a.lowTemp)}</span></div>
             {a.highLevel !== null && a.high !== null && <div className="of-col"><small>{t.colMax}</small><span className="of-big"><Icon name={GARMENT[a.highLevel]} size={40}/></span><b>{t.label[a.highLevel]}</b><span className="of-chip of-chip--hot">{degrees(a.high)}</span></div>}
           </div>
-          <p className="of-head">{v.head}</p>
+          <div className="of-headrow"><p className="of-head">{v.head}</p><img className="of-mascot" src={MASCOT[mascotKind(a, home.recommendation.action_code)]} alt="" width="83" height="83"/></div>
           {v.feel && <p className="of-reason">{v.feel}</p>}
           {v.tips.length > 0 && <ul className="of-items">{v.tips.map(i => <li key={i.text}><span className="of-ic"><Icon name={i.icon} size={18}/></span><span>{i.text}</span></li>)}</ul>}
           {a.hourly.length > 0 && <details className="hr-more">

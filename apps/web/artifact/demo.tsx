@@ -121,8 +121,8 @@ export function DemoStage() {
   const indexRef = useRef(index); indexRef.current = index;
 
   useEffect(() => {
-    const fit = () => setScale(Math.max(0.5, Math.min(1, (window.innerHeight - (clean ? 150 : 130)) / 844)));
-    fit(); window.addEventListener('resize', fit); return () => window.removeEventListener('resize', fit);
+    const fit = () => { const h = window.visualViewport?.height ?? window.innerHeight; setScale(Math.max(0.4, Math.min(1, (h - (clean ? 190 : 170)) / 844, (window.innerWidth - 48) / 390))); }; // 폰 화면에서는 주소창 때문에 세로가 줄어, 아래 자막까지 한 화면에 들어오게 여유를 둔다
+    fit(); window.addEventListener('resize', fit); window.visualViewport?.addEventListener('resize', fit); return () => { window.removeEventListener('resize', fit); window.visualViewport?.removeEventListener('resize', fit); };
   }, [clean]);
 
   const api = useCallback(async (): Promise<DemoApi | null> => {

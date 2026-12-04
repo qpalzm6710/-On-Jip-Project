@@ -8,7 +8,6 @@ import { App } from '../src/App';
 import { api } from '../src/api';
 import { clearLocal, CONSENT_VERSION, writeLocal } from '../src/onjip/store';
 import { initTheme, setMode, setTheme, useMode } from '../src/onjip/theme';
-import { resetCloset } from '../src/onjip/closet/store';
 import type { HomeResponse } from '../src/contracts';
 import { setWeatherSkin, skinOf } from '../src/onjip/weather';
 import { applyDemoHistory, setMockClock } from '../src/mock';
@@ -31,6 +30,7 @@ import './demo.css';
 // 주소 끝 #demo(또는 #/demo) = 시연 재생(폰 세로 화면 + 자막), #/embed = 시연 재생이 안에 넣어 쓰는 앱 화면(위 조작 줄 없음).
 const HASH = window.location.hash.replace('#', '').replace('/', '');
 const EMBED = HASH.startsWith('embed');
+const CLEAN = HASH.startsWith('clean'); // #clean = 위 조작 줄을 접은 채로 시작(오른쪽 아래 버튼으로 다시 펼쳐 상황을 고른다)
 const DEMO = HASH.startsWith('demo'); // #demo = 시연 재생. 주소 뒤에 아무것도 없으면 UI 미리보기
 const JANGAN = 'DEMO-JANGAN-01'; // 수원시 장안구 파장동(화면 확인용 코드)
 
@@ -48,6 +48,7 @@ function Preview() {
   const mode = useMode();
   const [epoch, setEpoch] = useState(0);
   const bar = useRef<HTMLElement>(null);
+  const [folded, setFolded] = useState(CLEAN);
   // 숨숨이의 방은 화면 전체를 쓰므로, 위 조작 줄 높이만큼 내려 앉혀 가려지지 않게 한다.
   useEffect(() => {
     const el = bar.current; if (!el || typeof ResizeObserver === 'undefined') return;
@@ -126,7 +127,7 @@ function Preview() {
     void toHome();
   }
   return <>
-    <header className="pv-bar" ref={bar}>
+    <header className={`pv-bar${folded ? ' pv-bar--off' : ''}`} ref={bar}>
       <div className="pv-bar__in">
         <p className="pv-bar__name"><b>시온 UI 미리보기</b><span>모의 데이터 · 실제 날씨와 예측이 아니에요</span></p>
         <div className="pv-bar__ctl">
@@ -134,13 +135,14 @@ function Preview() {
           <button type="button" onClick={() => void toTutorial()}>숨숨이 튜토리얼</button>
           <button type="button" onClick={toHome}>홈 바로 보기</button>
           <button type="button" onClick={() => setMode(mode === 'dark' ? 'light' : 'dark')} title="화면 모드를 바꿔 봐요(실제 앱은 마이 > 화면 모드)">{mode === 'dark' ? '라이트로' : '다크로'}</button>
-          <button type="button" onClick={() => { resetCloset(); go("/home"); }} title="시험용: 옷장 기록을 지워요">옷장 초기화(시험)</button>
+          <button type="button" onClick={() => setFolded(true)} title="조작 줄을 접어요(오른쪽 아래 버튼으로 다시 펼쳐요)">접기</button>
           <label className="pv-bar__sel">상황
             <select id="pv-scene" value={scene} onChange={e => void pick(e.target.value)}>{SCENES.map(s => <option key={s.id} value={s.id}>{s.label}</option>)}</select>
           </label>
         </div>
       </div>
     </header>
+    {folded && <button type="button" className="pv-fab" onClick={() => setFolded(false)} aria-label="조작 줄 펼치기(상황 고르기)">상황 ▾</button>}
     <MemoryRouter key={epoch} initialEntries={[start]}><App/></MemoryRouter>
   </>;
 }
