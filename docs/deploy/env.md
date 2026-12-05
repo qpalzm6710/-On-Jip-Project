@@ -49,6 +49,7 @@ Root Directory는 저장소 루트이며 프로젝트를 `onjip-demo`, `onjip-li
 | VAPID_SUBJECT | mailto:팀 메일 | mailto:팀 메일 | 푸시 서비스가 문제를 알릴 연락처 | |
 | TICK_SECRET | 무작위 비밀 | 다른 무작위 비밀 | 스케줄러가 `/api/v1/internal/tick`에 보내는 값. 없으면 tick은 닫힘 | |
 | NOTIFY_PATH | 기본 사용 | 기본 사용 | config/notify_v1.yaml (알림 발송 기준) | |
+| OUTFIT_PATH | 기본 사용 | 기본 사용 | config/outfit_v1.yaml (옷차림 안내 기준, 옷 단계는 가정값. D-080) | |
 | LIVING_PATH | 기본 사용 | 기본 사용 | config/living_v1.yaml (생활 카드 기준, 전부 가정값. D-033) | |
 | BENEFITS_PATH | 기본 사용 | 기본 사용 | config/benefits_v1.yaml (제도 안내, 확인일·출처 포함. D-037) | |
 | SUNLIGHT_PATH | 기본 사용 | 기본 사용 | config/sunlight_v1.yaml (창 일조 계산 기준, 가정값. D-038) | |

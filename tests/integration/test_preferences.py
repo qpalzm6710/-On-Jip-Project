@@ -44,7 +44,11 @@ def test_defaults_come_from_config(push):  # noqa: F811
     client = make()
     register(client)
     body = prefs(client)
-    assert body["notify"] == {"safety": True, "recommendation": True, "living": True}
+    # F-013: 옷차림 알림은 다른 항목과 달리 기본이 꺼짐이다.
+    assert body["notify"] == {
+        "safety": True, "recommendation": True, "living": True, "outfit": False,
+    }
+    assert body["outfit_push"] == {"window_start": "07:30", "window_end": "09:00"}
     assert body["quiet"] == {
         "enabled": True, "start": "22:30", "end": "07:00", "is_default": True,
         "default_start": "22:30", "default_end": "07:00",

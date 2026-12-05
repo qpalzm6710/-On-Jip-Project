@@ -12,8 +12,8 @@ APARTMENT = "TM_BLDG_INFO.1088180"  # 수원 장안구 연무동 13층 아파트
 PROFILE = dict(housing_type="apartment", building_id=APARTMENT, floor=8, window_direction="S")
 
 
-def seed_history(app, now, hours=73, temp=30.0):
-    region = app.state.registry.get(DONG)
+def seed_history(app, now, hours=73, temp=30.0, dong=DONG):
+    region = app.state.registry.get(dong)
     end = now.replace(minute=0, second=0, microsecond=0)
     with app.state.session_factory() as db:
         have = {row.hour_utc.replace(tzinfo=UTC) for row in db.scalars(select(OutdoorHourly))}
@@ -254,3 +254,19 @@ def test_same_scene_gives_different_advice_by_house_profile(harness):  # noqa: F
         rec, thermal = body["recommendation"], body["indoor_thermal"]
         seen[name] = (rec["action_code"], thermal["measure_suggested"])
     assert seen == {"A": ("VENTILATE", True), "B": ("CHECK_COMFORT", True)}
+
+
+PAJU = "4148025000"  # 파주시 문산읍
+
+
+def test_apartment_outside_suwon_is_estimated(harness):  # noqa: F811
+    """D-083: 수원 밖 경기도 동네의 아파트도 그 동네의 외기 이력으로 추정을 받는다."""
+    make, now, _ = harness
+    client, app = make("live")
+    now[0] = SUMMER_NIGHT
+    register(client, **ENTERED)
+    moved = client.patch("/api/v1/households/current", json={"dong_code": PAJU})
+    assert moved.status_code == 200, moved.text
+    seed_history(app, now[0], dong=PAJU)
+    thermal = home(client)["indoor_thermal"]
+    assert thermal["valid"] is True and thermal["year_source"] == "entered"

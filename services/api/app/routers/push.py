@@ -18,7 +18,7 @@ from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
-from app import notify
+from app import notify, outfit
 from app.context import builder
 from app.db.models import (
     ActionEvent,
@@ -37,7 +37,7 @@ from app.domain.api import (
     PushTestOut,
     PushUnsubscribeIn,
 )
-from app.domain.enums import ActionCode, Mode, Quality
+from app.domain.enums import ActionCode, EnvKey, Mode, Quality
 from app.routers.access import TICK_PATH
 from app.routers.deps import current_household, fail, get_db, utc
 from app.routers.home import (
@@ -233,6 +233,9 @@ def _latest_event(db, household, *kinds):
 
 
 GENERAL_KINDS = ("sent", "living", "preview", "measure")
+# F-013 (D-080): 옷차림 알림.
+# 하루 상한에는 함께 세지만 '반응 없을 때 줄이기'(D-056)에는 넣지 않는다.
+OUTFIT_KIND = "outfit"
 
 
 def _ignored_streak(db, household):
@@ -303,14 +306,30 @@ async def _check_household(state, db, household, now):
             NotificationEvent.created_at >= notify.kst_day_start(now),
         )
     )
+    outfit_today = db.scalar(
+        select(func.count())
+        .select_from(NotificationEvent)
+        .where(
+            NotificationEvent.household_id == household.id,
+            NotificationEvent.mode == household.mode,
+            NotificationEvent.kind == OUTFIT_KIND,
+            NotificationEvent.created_at >= notify.kst_day_start(now),
+        )
+    )
     # D-056: 반응 없이 쌓인 일반 알림 수에 따라 상한을 낮추거나 잠시 쉰다.
     ignored, last_general_at = _ignored_streak(db, household)
     backoff = config.backoff
     hold = bool(backoff and backoff.hold(ignored, last_general_at, now))
+    full_cap = config.daily_cap
     if backoff is not None:
         config = config.model_copy(
             update={"daily_cap": backoff.daily_cap(ignored, config.daily_cap)}
         )
+    # F-013: 옷차림 알림도 하루 상한에 센다. 다만 반응이 없어 상한이 줄어든 동안에는 세지 않는다.
+    # 줄어든 상한(하루 1건)을 아침 옷차림 알림이 차지하면 그날의 권고 알림이 막히기 때문이다.
+    sent_total = sent_today + outfit_today
+    if config.daily_cap == full_cap:
+        sent_today = sent_total
     # D-062: 지금 행동과 같은 행동을 마지막으로 알린 시각 (되풀이 알림 간격).
     last_same = db.scalar(
         select(func.max(NotificationEvent.created_at)).where(
@@ -372,6 +391,13 @@ async def _check_household(state, db, household, now):
                 created_at=created_at,
             )
         )
+    if not decision.send:
+        # 반응 없을 때 쉬는 중(hold)에도 옷차림 알림은 살핀다(가구가 따로 켠 알림이다).
+        outfit_reason = await _check_outfit(
+            state, db, household, resolved, now, sent_total, bool(outfit_today)
+        )
+        if outfit_reason is not None:
+            return outfit_reason
     if not decision.send and hold:
         return decision.reason if decision.reason != "same_action" else "backoff"
     if not decision.send:
@@ -528,6 +554,82 @@ async def _check_measure(state, db, household, resolved, now, sent_today, config
     return "measure"
 
 
+def _outfit_line(state, snapshot):
+    """지금 스냅샷으로 만든 옷차림 한 문장. 예보가 없거나 오래됐으면 None(보내지 않는다)."""
+    forecast = snapshot.forecast
+    if forecast is None or forecast.quality != Quality.VALID:
+        return None
+
+    def current(key):
+        value = snapshot.values.get(key)
+        return value.value if value is not None and value.quality == Quality.VALID else None
+
+    config = state.outfit_config
+    advice = outfit.advise(
+        now_temp_c=current(EnvKey.TEMP_C),
+        now_wind_ms=current(EnvKey.WIND_MS),
+        now_pty=current(EnvKey.PTY),
+        hours=forecast.hours,
+        config=config,
+    )
+    return None if advice is None else outfit.line(advice, config)
+
+
+async def _check_outfit(state, db, household, resolved, now, sent_today, sent_outfit_today):
+    """F-013: 아침 옷차림 알림. 보냈거나 보내지 못했으면 그 사유, 해당 없으면 None.
+
+    sent_today 는 오늘 보낸 일반 알림(옷차림 포함) 수이고, 줄어들지 않은 하루 상한과 견준다.
+    """
+    config = state.notify_config  # 반응 없을 때 줄인 상한이 아니라 원래 상한을 쓴다
+    recommendation = resolved.recommendation
+    safety_today = any(
+        code in config.safety_reason_codes for code in recommendation.reason_codes
+    ) or bool(
+        db.scalar(
+            select(func.count())
+            .select_from(NotificationEvent)
+            .where(
+                NotificationEvent.household_id == household.id,
+                NotificationEvent.mode == household.mode,
+                NotificationEvent.kind == "safety",
+                NotificationEvent.created_at >= notify.kst_day_start(now),
+            )
+        )
+    )
+    blocked = notify.decide_outfit(
+        now=now,
+        config=config,
+        prefs=notify.household_prefs(household),
+        sent_today=sent_today,
+        sent_outfit_today=sent_outfit_today,
+        safety_today=safety_today,
+    )
+    if blocked is not None:
+        return None  # 다른 알림(예고·온도 재기)의 판단을 가리지 않는다
+    body = _outfit_line(state, resolved.snapshot)
+    if body is None:
+        return None
+    payload = notify.build_outfit_payload(body, demo=state.settings.app_mode == Mode.DEMO)
+    delivered = await _deliver(state, db, household, payload)
+    if delivered == 0:
+        return "outfit_send_failed"
+    db.add(
+        NotificationEvent(
+            id=str(uuid4()),
+            household_id=household.id,
+            mode=household.mode,
+            recommendation_id=None,
+            action_code=notify.OUTFIT_ACTION,
+            kind=OUTFIT_KIND,
+            reason="outfit",
+            delivered=delivered,
+            notify_version=config.notify_version,
+            created_at=now,
+        )
+    )
+    return "outfit"
+
+
 async def _check_living(state, db, household, resolved, now, sent_today, config):
     """D-039: 권고 알림을 보내지 않은 tick 에서 생활 카드 하나를 알린다. 알릴 것이 없으면 None."""
     if not config.living_push_cards:
@@ -612,7 +714,9 @@ async def run_tick(state, now):
                 outcome = "error"
             checked += 1
             outcomes[outcome] += 1
-    sent = sum(outcomes[k] for k in ("transition", "safety", "living", "preview", "measure"))
+    sent = sum(
+        outcomes[k] for k in ("transition", "safety", "living", "preview", "measure", "outfit")
+    )
     return {
         "checked": checked,
         "sent": sent,

@@ -50,7 +50,7 @@ class IndoorEstimateRules(BaseModel):
     extra_margin_c: float = Field(ge=0)
     # 외기 이력의 빈 시간을 이웃 값으로 메울 수 있는 최대 길이(시간). 넘으면 계산하지 않는다.
     max_gap_h: int = Field(ge=0)
-    # 예측식은 수원 기상으로 만들었다. 이 시군구로 시작하는 동네에만 쓴다.
+    # 예측식은 수원 기상으로 만들었다. 이 시군구로 시작하는 동네에만 쓴다(D-083: 경기도 전체).
     sigungu_prefixes: list[str] = Field(min_length=1)
 
 

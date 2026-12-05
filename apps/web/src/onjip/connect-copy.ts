@@ -70,6 +70,9 @@ export const oc = {
     safetyText: '집 안이 위험한 온도일 때의 알림은 안전을 위해 항상 보내요.',
     recommendation: '지금 할 일',
     recommendationText: '창문 열기·닫기, 냉방처럼 할 일이 바뀔 때',
+    // F-013: 아침 옷차림 알림(참고용). 기본은 꺼짐. 보내는 시간대는 서버가 준다(화면이 숫자를 정하지 않는다).
+    outfit: '오늘 옷차림',
+    outfitText: (start: string, end: string) => `${quietShort(start, end)} 사이에 하루 한 번, 참고용으로 알려 드려요.`,
     // D-078: 마이 화면과 같은 이름. 시각은 고른 뒤 '저장'을 눌러야 바뀐다.
     quiet: '방해 금지 시간',
     quietText: (start: string, end: string) => `${quietShort(start, end)}에는 알림을 보내지 않아요.`,
@@ -138,7 +141,7 @@ export const oc = {
       OUT_OF_SEASON: '여름철(6~9월)에만 보여 드려요.',
       INSUFFICIENT_HISTORY: '날씨 기록이 사흘 치 쌓이면 보여 드려요.',
       UNSUPPORTED_BUILDING: '이 유형의 집은 아직 계산하지 못해요.',
-      UNSUPPORTED_REGION: '아직 수원에서만 계산해요.',
+      UNSUPPORTED_REGION: '아직 경기도에서만 계산해요.',
       INPUT_MISSING: '층·창 방향과 함께, 건물을 연결하거나 준공연도·최상층 여부를 알려 주시면 보여 드려요.',
     } as Record<string, string>,
   },

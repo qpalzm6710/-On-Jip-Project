@@ -51,6 +51,31 @@ describe('알림 설정', () => {
     expect(screen.getByRole('status').textContent).toMatch(/\d+년 \d+월 \d+일 지금 할 일 알림을 껐습니다\./);
     expect(screen.queryByRole('switch', { name: '생활 정보' })).toBeNull(); // 빨래·열대야 같은 생활 알림은 하지 않는다
   });
+  it('아침 옷차림 알림은 서버가 쓸 수 있다고 할 때만 보이고, 기본은 꺼져 있으며 켜면 서버에 저장한다 (F-013)', async () => {
+    writeLocal({ notify: 'yes' });
+    let state = prefs({ outfit_push: { window_start: '07:30', window_end: '09:00' } }); // notify.outfit 없음 = 꺼짐
+    const calls = stub({ '/preferences': c => { if (c.method === 'PATCH') state = { ...state, notify: { ...state.notify, outfit: (c.body as { notify_outfit: boolean }).notify_outfit } }; return state; } });
+    const view = render(<MemoryRouter initialEntries={['/notifications']}><App/></MemoryRouter>);
+    const row = await screen.findByRole('switch', { name: oc.prefs.outfit });
+    expect(row).not.toBeChecked();
+    expect(screen.getByText('오전 7:30~오전 9시 사이에 하루 한 번, 참고용으로 알려 드려요.')).toBeInTheDocument(); // 시간대는 서버 값
+    fireEvent.click(row);
+    await waitFor(() => expect(screen.getByRole('switch', { name: oc.prefs.outfit })).toBeChecked());
+    expect(calls.find(c => c.method === 'PATCH')?.body).toEqual({ notify_outfit: true });
+    expect(screen.getByRole('status').textContent).toMatch(/오늘 옷차림 알림을 켰습니다\./);
+    view.unmount();
+    // 서버가 이 알림을 쓰지 않으면(outfit_push 없음) 켜고 끄는 항목을 보이지 않는다
+    stub({ '/preferences': () => prefs() });
+    render(<MemoryRouter initialEntries={['/notifications']}><App/></MemoryRouter>);
+    expect(await screen.findByText(oc.prefs.safetyText)).toBeInTheDocument();
+    expect(screen.queryByRole('switch', { name: oc.prefs.outfit })).toBeNull();
+  });
+  it('알림 받기를 끈 사용자는 옷차림 알림을 켤 수 없다 (F-013)', async () => {
+    writeLocal({ notify: 'no' });
+    stub({ '/preferences': () => prefs({ outfit_push: { window_start: '07:30', window_end: '09:00' } }) });
+    render(<MemoryRouter initialEntries={['/notifications']}><App/></MemoryRouter>);
+    expect(await screen.findByRole('switch', { name: oc.prefs.outfit })).toBeDisabled();
+  });
   it('방해 금지 시각은 골라도 바로 저장하지 않고, 시간 저장을 누르면 시작·끝을 함께 보낸다 (D-078)', async () => {
     writeLocal({ notify: 'yes' });
     let state = prefs();

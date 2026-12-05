@@ -23,6 +23,7 @@ from app.domain.regions import RegionRegistry
 from app.indoor_model import IndoorModel
 from app.living import load_living_config
 from app.notify import load_notify_config, send_webpush
+from app.outfit import load_outfit_config
 from app.participation import LoginLimiter
 from app.providers.ggclimate import GgClimateRegionProvider, NullRegionProvider
 from app.report import load_report_config
@@ -174,6 +175,7 @@ def create_app(settings: Settings | None = None, *, deps_overrides=None) -> Fast
     report_config = load_report_config(settings.report_path)
     notify_config = load_notify_config(settings.notify_path)
     living_config = load_living_config(settings.living_path)
+    outfit_config = load_outfit_config(settings.outfit_path)
     benefits_config = load_benefits_config(settings.benefits_path)
     sunlight_config = load_sunlight_config(settings.sunlight_path)
     building_index = (
@@ -207,6 +209,7 @@ def create_app(settings: Settings | None = None, *, deps_overrides=None) -> Fast
     state.report_config = report_config
     state.notify_config = notify_config
     state.living_config = living_config
+    state.outfit_config = outfit_config
     state.benefits_config = benefits_config
     state.consent_document = load_consent_document(settings.consent_path)
     state.sunlight_config = sunlight_config

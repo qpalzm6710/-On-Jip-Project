@@ -56,8 +56,16 @@ EMAIL = "resident@example.invalid"
 AGE = {"age_over_14": True}  # D-066
 
 
+def new_password():
+    """작성 규칙(D-081)을 지키는 임의의 비밀번호."""
+    while True:
+        value = "Aa1-" + secrets.token_urlsafe(12)
+        if not accounts.password_problems(value):
+            return value
+
+
 def credentials(login_id="hyunji_01"):
-    return {"login_id": login_id, "password": secrets.token_urlsafe(12)}
+    return {"login_id": login_id, "password": new_password()}
 
 
 def sign_up(client, body=None, email=EMAIL):
@@ -182,7 +190,7 @@ def test_invalid_login_id_is_rejected(harness, login_id):
     client, _ = make()
     result = client.post(
         "/api/v1/accounts",
-        json={"login_id": login_id, "password": secrets.token_urlsafe(12), "email": EMAIL, **AGE},
+        json={"login_id": login_id, "password": new_password(), "email": EMAIL, **AGE},
     )
     assert result.status_code == 422
 
@@ -202,12 +210,60 @@ def test_short_password_and_duplicate_id(harness):
         "/api/v1/accounts",
         json={
             "login_id": body["login_id"].upper(),
-            "password": secrets.token_urlsafe(12),
+            "password": new_password(),
             "email": EMAIL,
             **AGE,
         },
     )
     assert again.status_code == 409
+
+
+@pytest.mark.parametrize(
+    ("password", "message"),
+    [
+        ("abcdefgh", "영문과 숫자를 섞어 주세요."),
+        ("tg7kqz", "8자 이상으로 해 주세요."),
+        ("Tg7dddd9", "같은 글자를 4번 이상 이어 쓸 수 없어요."),
+        ("Tg712345x", "12345, abcde처럼 이어진 글자는 쓸 수 없어요."),
+        ("Tg7qwerty1", "qwert처럼 키보드 순서대로 쓴 글자는 쓸 수 없어요."),
+        ("hyunji_01x9", "아이디가 들어가면 안 돼요."),
+        ("Password1", "너무 흔한 비밀번호예요. 다른 것으로 정해 주세요."),
+    ],
+)
+def test_sign_up_enforces_the_password_rules_on_the_server(harness, password, message):
+    """D-081: 화면을 거치지 않고 API 를 직접 불러도 쉬운 비밀번호로는 가입할 수 없다."""
+    make, _ = harness
+    client, app = make()
+    body = {"login_id": "hyunji_01", "password": password, "email": EMAIL, **AGE}
+    result = client.post("/api/v1/accounts", json=body)
+    assert result.status_code == 422
+    assert result.json()["error"]["message"] == message
+    with app.state.session_factory() as db:
+        assert db.scalar(select(func.count()).select_from(Account)) == 0
+
+
+def test_login_does_not_apply_the_new_password_rules(harness):
+    """규칙이 생기기 전에 만든 계정은 예전 비밀번호로 계속 들어올 수 있어야 한다."""
+    make, now = harness
+    client, app = make()
+    old = "abcdefgh"
+    assert accounts.password_problems(old)
+    with app.state.session_factory() as db:
+        db.add(
+            Account(
+                id="acc-old",
+                mode="live",
+                login_id="old_user",
+                password_hash=accounts.hash_password(old),
+                email=EMAIL,
+                created_at=now[0],
+            )
+        )
+        db.commit()
+    assert (
+        client.post("/api/v1/login", json={"login_id": "old_user", "password": old}).status_code
+        == 200
+    )
 
 
 def test_consent_withdrawal_is_appended_not_overwritten(harness):
@@ -270,10 +326,6 @@ def with_mail(make):
     client, app = make()
     app.state.mailer = Mailbox()
     return client, app
-
-
-def new_password():
-    return secrets.token_urlsafe(12)
 
 
 @pytest.mark.parametrize("email", ["", "no-at-sign", "two@@example.com", "a@b", "has space@x.com"])
@@ -388,8 +440,25 @@ def test_reset_rejects_wrong_code_and_short_password(harness):
     client.post("/api/v1/password-reset", json={"login_id": body["login_id"], "email": EMAIL})
     wrong = {"token": secrets.token_urlsafe(32), "new_password": new_password()}
     assert client.post("/api/v1/password-reset/confirm", json=wrong).status_code == 400
-    short = {"token": app.state.mailer.token(), "new_password": "short"}
+    token = app.state.mailer.token()
+    short = {"token": token, "new_password": "short"}
     assert client.post("/api/v1/password-reset/confirm", json=short).status_code == 422
+    # D-081: 가입과 같은 작성 규칙. 아이디가 들어간 비밀번호도 받지 않는다.
+    for weak in ("abcdefgh", "Tg712345x", body["login_id"] + "7x"):
+        refused = client.post(
+            "/api/v1/password-reset/confirm", json={"token": token, "new_password": weak}
+        )
+        assert refused.status_code == 422, weak
+    assert client.post("/api/v1/login", json=body).status_code == 200  # 비밀번호는 바뀌지 않았다
+    # 규칙에 걸린 요청은 코드를 쓰지 않는다. 같은 코드로 다시 정할 수 있다.
+    fresh = new_password()
+    again = client.post(
+        "/api/v1/password-reset/confirm", json={"token": token, "new_password": fresh}
+    )
+    assert again.status_code == 204
+    # 코드가 틀리면 비밀번호가 약해도 규칙 안내 대신 코드 오류만 알린다.
+    wrong_weak = {"token": secrets.token_urlsafe(32), "new_password": "short"}
+    assert client.post("/api/v1/password-reset/confirm", json=wrong_weak).status_code == 400
 
 
 def test_reset_requests_are_throttled(harness):

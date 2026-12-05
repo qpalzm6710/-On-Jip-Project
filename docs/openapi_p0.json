@@ -5360,6 +5360,11 @@
           "living": {
             "type": "boolean",
             "title": "Living"
+          },
+          "outfit": {
+            "type": "boolean",
+            "title": "Outfit",
+            "default": false
           }
         },
         "type": "object",
@@ -5470,6 +5475,25 @@
         ],
         "title": "OutdoorOut"
       },
+      "OutfitPushOut": {
+        "properties": {
+          "window_start": {
+            "type": "string",
+            "title": "Window Start"
+          },
+          "window_end": {
+            "type": "string",
+            "title": "Window End"
+          }
+        },
+        "type": "object",
+        "required": [
+          "window_start",
+          "window_end"
+        ],
+        "title": "OutfitPushOut",
+        "description": "F-013: 옷차림 알림을 보내는 시간대(\"HH:MM\" 한국 시간). 이 사이에 하루 한 번 보낸다."
+      },
       "ParticipationCodeIn": {
         "properties": {
           "code": {
@@ -5544,6 +5568,16 @@
                 "type": "null"
               }
             ]
+          },
+          "outfit_push": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OutfitPushOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -5577,6 +5611,17 @@
               }
             ],
             "title": "Notify Living"
+          },
+          "notify_outfit": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notify Outfit"
           },
           "quiet_enabled": {
             "anyOf": [
