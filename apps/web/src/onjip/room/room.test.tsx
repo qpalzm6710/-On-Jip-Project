@@ -75,7 +75,7 @@ function toHouse(help: string | RegExp = /날씨에 따라 우리 집을/) { cli
 /** 집 유형·준공연도(모름) → 층·창문 방향(모름)까지 지나 생활 화면까지 온다. */
 function toLife() {
   toHouse(); pick('집 유형', '잘 모르겠어요'); pick('지어진 시기', '잘 모르겠어요'); click('보내기');
-  pick('최상층 여부', '잘 모르겠어요'); pick('창문 방향', '모르겠어요'); click('보내기');
+  pick('창문 방향', '모르겠어요'); click('보내기');
 }
 
 describe('숨숨이의 방 대화', () => {
@@ -92,7 +92,7 @@ describe('숨숨이의 방 대화', () => {
     pick('집 유형', '아파트'); expect(screen.getByRole('button', { name: '보내기' })).toBeDisabled();
     pick('지어진 시기', '2010~2017년'); click('보내기');
     expect(say()).toContain('집의 특징을 하나씩'); // 두 질문을 한 번에 답했다
-    pick('최상층 여부', '최상층'); fireEvent.change(screen.getByRole('textbox', { name: /몇 층/ }), { target: { value: '12' } });
+    fireEvent.change(screen.getByRole('textbox', { name: '거주 층' }), { target: { value: '12' } }); fireEvent.change(screen.getByRole('textbox', { name: '건물 전체 층수' }), { target: { value: '12' } });
     expect(screen.getByRole('button', { name: '보내기' })).toBeDisabled(); // 창문 방향도 골라야 한다
     pick('창문 방향', '서향'); click('보내기');
     expect(chapter()).toBe('3/4장 · 생활과 요금');
@@ -116,7 +116,7 @@ describe('숨숨이의 방 대화', () => {
   it('에어컨이 아닌 방법을 고르면 에어컨 유무를 같은 화면에서 묻는다. 직접 쓴 습관은 이 기기에만 저장된다', () => {
     clearLocal(); stubServer(); renderRoom();
     toHouse(); pick('집 유형', '잘 모르겠어요'); pick('지어진 시기', '잘 모르겠어요'); click('보내기');
-    pick('최상층 여부', '잘 모르겠어요'); pick('창문 방향', '모르겠어요'); click('보내기');
+    pick('창문 방향', '모르겠어요'); click('보내기');
     pick('평소 더위를 식히는 방법', '선풍기');
     expect(screen.getByRole('radiogroup', { name: '집에 에어컨이 있나요?' })).toBeInTheDocument();
     pick('전기요금은 따로 내시나요?', '관리비 포함');

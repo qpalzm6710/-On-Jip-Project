@@ -10,7 +10,7 @@ export const TOUR_GROUPS = 5; // 홈 · 알림 · 체감 · 마이 · 리포트
 export const TOUR_STEPS: TourStep[] = [
   { group: 0, kicker: '홈', route: '/home', targets: ['.wm-action'], title: '오늘 할 행동',
     lead: '오늘 우리 집에 필요한 행동을 확인해 보세요.',
-    text: '날씨와 우리 집 환경을 바탕으로\n지금 필요한 환기·열기 차단·냉방 방법을 안내해 드려요.' },
+    text: '날씨와 우리 집 환경을 바탕으로\n지금 필요한 환기·열기 차단·냉방 방법을\n안내해 드려요.' },
   { group: 0, kicker: '홈', route: '/home', targets: ['.wm-why'], title: '추천 이유 보기',
     lead: '왜 이런 행동을 추천하는지 궁금하다면?',
     text: '추천 이유를 눌러 날씨와 우리 집 환경을 고려한 근거를 확인해 보세요.' },

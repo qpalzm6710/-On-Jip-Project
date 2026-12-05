@@ -428,7 +428,7 @@ describe('주거 정보 입력', () => {
     fireEvent.click(screen.getByRole('button', { name: '다음' }));
     // 거주 층 + 최상층 여부(따로)
     fireEvent.change(await screen.findByLabelText(oj.house.floorLabel), { target: { value: '7' } });
-    fireEvent.click(screen.getByLabelText(oj.house.top.no));
+    fireEvent.change(screen.getByLabelText(oj.house.totalLabel), { target: { value: '12' } });
     fireEvent.click(screen.getByRole('button', { name: '다음' }));
     // 창문 방향 + 유형
     fireEvent.click(await screen.findByRole('radio', { name: ko.sunlight.directions.S }));
