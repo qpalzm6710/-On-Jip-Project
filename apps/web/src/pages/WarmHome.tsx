@@ -21,6 +21,7 @@ import { heatAlert } from '../onjip/heat';
 import { activePredictor, hottestHour, usableHours } from '../onjip/predict';
 import { reasonOf } from '../onjip/reason';
 import { Sumsum } from '../onjip/Sumsum';
+import { OutfitCard } from '../onjip/OutfitCard';
 import { closetOn, untold } from '../onjip/closet/store';
 import { useCloset } from '../onjip/closet/useCloset';
 import { sumsumFor } from '../onjip/sumsumKind';
@@ -118,6 +119,7 @@ function WarmView({ home, error, loading, refresh, onError }: { home: HomeRespon
         {level && <p className="wm-note wm-est">{(estimated ? w.thermalNowEstimate : w.thermalNow)(oj.dash.thermal.levels[level] ?? '')}<br/>{prediction.kind === 'sample' ? w.estSample : prediction.kind === 'model' ? w.estModel : w.estServer}{updated ? <><br/>{w.updated(updated)}</> : ''}</p>}
       </section> : !holding && <p className="wm-state">{w.noForecast}</p>}
 
+      <OutfitCard home={home} hidden={!!alert}/>
       <section className="wm-sec wm-guide" aria-labelledby="wm-g">
         <h2 id="wm-g" className="wm-sec__title">{w.guideTitle}</h2>
         <div className="wm-guide__grid">{GUIDES.map(g => <Link key={g.to} to={g.to} className="wm-guide__card"><b>{g.title}</b><small>{g.text}</small><span aria-hidden="true">›</span></Link>)}</div>
