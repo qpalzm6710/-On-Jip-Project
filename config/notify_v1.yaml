@@ -90,7 +90,7 @@ measure_prompt:
 #     넣으면 며칠 만에 스스로 멈추고 권고 알림까지 줄인다. 줄어든 상한(reduced_daily_cap)도 차지하지 않는다.
 #   · enabled 를 false 로 두면 보내지 않고, 알림 설정 화면에도 항목이 나오지 않는다.
 # 07:30~09:00 로 확정했다(D-084, 사용자 결정 2026-12-05). tick 이 15분마다 돌고 늦을 수 있어
-#    시각 하나가 아니라 시간대로 둔다. 바꾸면 화면 안내 문구(apps/web/src/onjip/copy.ts notify.examples)도 함께 바꾼다.
+#    시각 하나가 아니라 시간대로 둔다. 화면은 이 값을 받아서 보여 준다(숫자를 화면 코드에 두지 않는다).
 outfit_push:
   enabled: true
   window_start: "07:30"
