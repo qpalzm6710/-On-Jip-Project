@@ -1,6 +1,7 @@
 # 시온(Si°n, 구 온집 On-Jip) 인수인계
 
 > 저장소: https://github.com/qpalzm6710/-On-Jip-Project
+> 운영 주소: https://onjip-live-nu.vercel.app/start (`-nu` 가 붙는다. `onjip-live.vercel.app` 은 시온 주소가 아니다)
 > 갱신: 2026-12-03(0-3절 추가). 그 전 갱신: 2026-11-29. 아래 "0. 지금 상태(2026-11-29)"가 최신이다. 그 아래 1~7절은 2026-11-15판 그대로이며 일부는 지난 내용이다.
 
 ---

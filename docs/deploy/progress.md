@@ -13,5 +13,5 @@
 | 2026-10-26 | 환경변수·DB | 대기 | 사용자: Neon DB 2개 연결, `vercel env add` |
 | 2026-10-26 | 환경변수 | 완료 | 두 프로젝트 Production에 등록(값은 기록하지 않음). live에 기상청·에어코리아 키 |
 | 2026-10-26 | 마이그레이션 | 완료 | demo·live DB 각각 base → 0005, 서로 다른 DB 확인(해시 비교) |
-| 2026-10-26 | 운영 배포 | 완료 | https://onjip-demo.vercel.app , https://onjip-live.vercel.app |
+| 2026-10-26 | 운영 배포 | 완료 | 운영(live) 주소는 https://onjip-live-nu.vercel.app 이다(시작 화면 `/start`, `-nu` 가 붙는다). 처음 적혀 있던 `onjip-demo.vercel.app`·`onjip-live.vercel.app` 은 시온 서비스 주소가 아니다(2026-12-05 정정) |
 | 2026-10-26 | 스모크 | 통과 | demo 18/18(담당자 포함), live 19/19(접근 차단·기상청 valid·에어코리아 valid·캐시 재사용). live DB에 스모크용 가구 1곳 생김 |
