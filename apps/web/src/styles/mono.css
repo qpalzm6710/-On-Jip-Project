@@ -587,3 +587,5 @@ html[data-skin='mono'] .wm-hero > .wm-link--alert { margin-right: 0 !important; 
 .rm-q__s { margin: 8px 0 2px; font-size: 0.8125rem; font-weight: 600; color: var(--mn-muted, #6b7566); }
 .rm-q__s small { font-weight: 400; }
 html[data-skin='mono'] .wm-list .wm-tag { margin-left: 6px; }
+html[data-skin='mono'] .wm-goal-hint { display: flex; justify-content: space-between; gap: 8px; margin: 8px 0 0; font-size: .75rem; color: var(--mn-muted); } html[data-skin='mono'] .wm-goal-hint:has(> span:empty) { justify-content: flex-end; }
+html[data-skin='mono'] .wm-goal-bar__row .wm-tag { margin-left: 6px; }

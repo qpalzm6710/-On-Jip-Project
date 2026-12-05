@@ -111,6 +111,12 @@ function WarmView({ home, error, loading, refresh, onError }: { home: HomeRespon
         {alert && <button type="button" className="wm-link wm-link--alert" aria-haspopup="dialog" onClick={() => setHeatOpen(true)}><span className="wm-alert__title sr-only">{h.alertTitle}</span><span className="wm-alert__cta">{h.alertText}<span aria-hidden="true" className="wm-alert__arrow"><Icon name="chevronRight" size={13}/></span></span></button>}
       </section>
 
+      {mode === 'saving' && !alert && local.savingGoalWon !== null && home.mode === 'demo' && (() => { const pct = Math.round(SAMPLE_EXPECTED_WON / local.savingGoalWon * 100); return <section className="wm-sec" aria-label="이번 달 목표">
+        <p className="wm-goal-bar__row"><span>이번 달 목표 {won(local.savingGoalWon)}<span className="wm-tag">예시</span></span><b>예상 {won(SAMPLE_EXPECTED_WON)} · {pct}%</b></p>
+        <div className="wm-progress" style={{ height: 6, borderRadius: 3, background: '#dde8d0', overflow: 'hidden' }} role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100, pct)} aria-label="이번 달 목표 대비 예상 요금(예시)"><i style={{ display: 'block', height: '100%', borderRadius: 3, background: '#a9bf92', width: `${Math.min(100, pct)}%` }}/></div>
+        <p className="wm-goal-hint"><span>{tag === '환기' ? w.savingHint.ventilate : tag === '열기 차단' ? w.savingHint.block : ''}</span><Link to="/report" className="wm-link">{w.reportLink}</Link></p>
+      </section>; })()}
+
       {hours.length >= 2 ? <section className="wm-sec" aria-labelledby="wm-c">
         <h2 id="wm-c" className="wm-sec__title">{w.chartTitle}<span className="wm-tag">{w.forecastTag}</span></h2>
         <p className="wm-note wm-chartlead">{w.chartLead}</p>
@@ -130,10 +136,6 @@ function WarmView({ home, error, loading, refresh, onError }: { home: HomeRespon
         <p className="wm-note">{w.measureWhy} <button type="button" className="wm-link" aria-haspopup="dialog" onClick={() => setIndoorOpen(true)}>{w.indoorEnter}</button></p>
       </section>}
 
-      {mode === 'saving' && !alert && local.savingGoalWon !== null && home.mode === 'demo' && (() => { const pct = Math.round(SAMPLE_EXPECTED_WON / local.savingGoalWon * 100); return <section className="wm-sec" aria-label="이번 달 목표">
-        <p className="wm-goal-bar__row"><span>이번 달 목표 {won(local.savingGoalWon)} · 예상 {won(SAMPLE_EXPECTED_WON)}<span className="wm-tag">예시</span></span><b>{pct}%</b></p>
-        <div className="wm-progress" style={{ height: 6, borderRadius: 3, background: '#dde8d0', overflow: 'hidden' }} role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100, pct)} aria-label="이번 달 목표 대비 예상 요금(예시)"><i style={{ display: 'block', height: '100%', borderRadius: 3, background: '#a9bf92', width: `${Math.min(100, pct)}%` }}/></div>
-      </section>; })()}
       <ul className="wm-list">
         <li data-tour="indoor"><button type="button" onClick={() => setIndoorOpen(true)} aria-haspopup="dialog"><span>{w.indoorRow}</span><b>{indoor !== null ? w.indoorEntered(degrees(indoor), clockShort(home.indoor?.entered_at)) : w.indoorEnter}</b></button></li>
         {closetOn() && <li><Link to="/closet"><span>숨숨이 꾸미기</span><b>{gifts ? '새 선물' : '꾸미기'}</b></Link></li>}
