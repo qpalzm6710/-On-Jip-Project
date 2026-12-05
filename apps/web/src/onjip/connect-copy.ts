@@ -5,9 +5,9 @@ export const oc = {
   account: {
     signupTitle: '시온 계정 만들기',
     loginTitle: '로그인',
+    keepLogin: '로그인 유지',
     lead: '다른 기기에서도 우리 집 안내를 이어서 볼 수 있어요.',
-    tabSignup: '처음이에요',
-    tabLogin: '계정이 있어요',
+    backToLogin: '‹ 로그인으로 돌아가기',
     loginId: '아이디',
     loginIdHint: '영문 소문자·숫자·밑줄 4~20자',
     password: '비밀번호',

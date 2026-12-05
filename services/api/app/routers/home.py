@@ -292,6 +292,7 @@ def get_meta(request: Request):
         demo_scenarios_enabled=state.settings.app_mode == Mode.DEMO,
         password_reset_available=getattr(state, "mailer", None) is not None,
         consent_version=state.consent_document.version,
+        demo_now=state.demo_now if state.settings.app_mode == Mode.DEMO else None,
     )
 
 

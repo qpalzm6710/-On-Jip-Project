@@ -10,7 +10,7 @@ import { clearLocal, CONSENT_VERSION, writeLocal } from '../src/onjip/store';
 import { initTheme, setMode, setTheme, useMode } from '../src/onjip/theme';
 import type { HomeResponse } from '../src/contracts';
 import { setWeatherSkin, skinOf } from '../src/onjip/weather';
-import { applyDemoHistory, setMockClock } from '../src/mock';
+import { applyDemoHistory, enableThermalDemo, setMockClock } from '../src/mock';
 import { DemoStage } from './demo';
 import { thisMonthKey } from '../src/onjip/monthly';
 import '../src/styles/tokens.css';
@@ -26,6 +26,8 @@ import '../src/styles/room.css';
 import '../src/styles/closet.css';
 import './preview.css';
 import './demo.css';
+
+enableThermalDemo();
 
 // 주소 끝 #demo(또는 #/demo) = 시연 재생(폰 세로 화면 + 자막), #/embed = 시연 재생이 안에 넣어 쓰는 앱 화면(위 조작 줄 없음).
 const HASH = window.location.hash.replace('#', '').replace('/', '');

@@ -1,6 +1,7 @@
 // Development-only, in-memory UI fixtures for the demo flow. Not a rule engine or a live fallback.
 // 값은 전부 mode=demo, source=demo이며 화면 확인용이다. 운영 빌드에는 포함되지 않는다(api.ts 참고).
-import { ApiError } from './api';
+import { GYEONGGI_DONGS } from './mockRegions';
+import { ApiError, sampleApi } from './api';
 import type { PreferencesOut, PreferencesPatch, AccountOut, ConsentDocument, ConsentIn, ConsentOut, ActionCode, ActionIn, ActionOut, AdminCodeIssued, AdminCodeList, AdminRecentRecords, AdminSummary, ComfortIn, ComfortOut, DemoScenario, DemoScenarioInfo, EnvKey, EnvValueOut, HistoryItem, HomeResponse, HouseholdIn, HouseholdOut, IndoorIn, IndoorOut, LivingCardDoneOut, MetaOut, PushConfigOut, RegionOut, SunlightOut, BenefitsOut, ReportOut } from './contracts';
 
 // 공유 미리보기의 시연 재생이 '지금'을 8월로 고정할 때 쓴다. 정하지 않으면 실제 시각이다(개발용 모의 자료라 운영에는 없다).
@@ -25,18 +26,7 @@ const scenarioItems: DemoScenarioInfo[] = [
   { id: 'humid_day', label: '생활: 눅눅한 날', description: '제습을 안내하는 장면이에요.' },
   { id: 'winter_condensation', label: '생활: 겨울 결로', description: '결로를 안내하는 장면이에요.' },
 ];
-const regions: RegionOut[] = [
-  { dong_code: '4111515000', sido: '경기도', sigungu: '수원시 팔달구', eupmyeondong: '행궁동', label: '수원시 팔달구 행궁동' },
-  { dong_code: '4111564000', sido: '경기도', sigungu: '수원시 팔달구', eupmyeondong: '지동', label: '수원시 팔달구 지동' },
-  // 시연 영상용 수원시 장안구(화면 확인용 코드이며 실제 행정동 코드가 아니다)
-  { dong_code: 'DEMO-JANGAN-01', sido: '경기도', sigungu: '수원시 장안구', eupmyeondong: '파장동', label: '수원시 장안구 파장동' },
-  { dong_code: 'DEMO-JANGAN-02', sido: '경기도', sigungu: '수원시 장안구', eupmyeondong: '율천동', label: '수원시 장안구 율천동' },
-  { dong_code: 'DEMO-JANGAN-03', sido: '경기도', sigungu: '수원시 장안구', eupmyeondong: '정자동', label: '수원시 장안구 정자동' },
-  { dong_code: 'DEMO-JANGAN-04', sido: '경기도', sigungu: '수원시 장안구', eupmyeondong: '영화동', label: '수원시 장안구 영화동' },
-  { dong_code: 'DEMO-JANGAN-05', sido: '경기도', sigungu: '수원시 장안구', eupmyeondong: '송죽동', label: '수원시 장안구 송죽동' },
-  { dong_code: 'DEMO-JANGAN-06', sido: '경기도', sigungu: '수원시 장안구', eupmyeondong: '조원동', label: '수원시 장안구 조원동' },
-  { dong_code: 'DEMO-JANGAN-07', sido: '경기도', sigungu: '수원시 장안구', eupmyeondong: '연무동', label: '수원시 장안구 연무동' },
-];
+const regions: RegionOut[] = GYEONGGI_DONGS.map(([dong_code, sigungu, eupmyeondong]) => ({ dong_code, sido: '경기도', sigungu, eupmyeondong, label: `${sigungu} ${eupmyeondong}` }));
 export const mockMeta: MetaOut = { mode: 'demo', rule_version: 'mock-ui-v0', region_context_status: '자료 미확보', demo_scenarios_enabled: true };
 
 const units: Record<EnvKey, string> = { temp_c: '℃', humidity_pct: '%', wind_ms: 'm/s', pm10: '㎍/㎥', pm25: '㎍/㎥', pty: '코드', pm10_grade: '등급', pm25_grade: '등급' };
@@ -113,6 +103,26 @@ const mockBenefits: BenefitsOut = {
   items: [{ code: 'GG_CLIMATE_INSURANCE', title: '경기 기후보험', summary: '경기도민은 따로 신청하지 않아도 자동으로 가입돼 있어요.', details: ['보험금은 직접 청구해야 해요.'], contact: '경기 기후보험 콜센터 02-2078-4548', links: [{ label: '경기도 기후보험 안내', url: 'https://www.gg.go.kr/gg_insure' }], show_until: '2027-04-10', safety_notice: '더위나 추위로 진료를 받았다면 경기 기후보험으로 진단비를 청구할 수 있어요.' }],
 };
 
+// 시연용 열환경 예시. 서버가 내려 주는 모양(indoor_thermal)을 시나리오의 추천과 어긋나지 않게 흉내 낸다. 실제 계산이 아니다.
+const THERMAL_DEMO: Partial<Record<DemoScenario, { current: 'low' | 'mid' | 'high'; periods: ['low' | 'mid' | 'high', 'low' | 'mid' | 'high', 'low' | 'mid' | 'high'] }>> = {
+  ventilate_ok: { current: 'mid', periods: ['low', 'high', 'mid'] },
+  block_heat: { current: 'high', periods: ['low', 'high', 'high'] },
+  cooling_required: { current: 'high', periods: ['mid', 'high', 'high'] },
+  heat_guardrail: { current: 'high', periods: ['high', 'high', 'high'] },
+  heat_alert: { current: 'high', periods: ['high', 'high', 'high'] },
+  rain_block: { current: 'low', periods: ['low', 'low', 'low'] },
+  no_indoor: { current: 'mid', periods: ['low', 'high', 'mid'] },
+};
+let thermalDemo = false;
+/** 공유 미리보기에서만 켠다: 서버가 열환경(indoor_thermal)을 내려 주는 것처럼 시연한다. 화면 테스트는 끈 채로 둔다. */
+export function enableThermalDemo() { thermalDemo = true; const t = mockThermal(home.demo_scenario ?? 'ventilate_ok'); if (t) home.indoor_thermal = t; } // 이미 만들어 둔 홈에도 적용한다
+function mockThermal(scenario: DemoScenario): HomeResponse['indoor_thermal'] {
+  const d = THERMAL_DEMO[scenario];
+  if (!d) return null;
+  const keys = ['morning', 'afternoon', 'evening'] as const;
+  return { valid: true, model_version: 'sample', scenario: 'NOAC_NIGHTVENT', current: d.current, sample: true, inputs_used: ['outdoor_temp', 'sky', 'approval_year', 'floor', 'window_direction'], periods: keys.map((key, i) => ({ key, level: d.periods[i] })), peak_period: keys[d.periods.indexOf('high')] ?? null };
+}
+
 export function makeMockHome(scenario: DemoScenario = 'no_indoor'): HomeResponse {
   const at = stamp();
   const f = (clockOverride && summerFix[scenario]) || fixtures[scenario];
@@ -120,11 +130,11 @@ export function makeMockHome(scenario: DemoScenario = 'no_indoor'): HomeResponse
   const indoor: IndoorOut | null = f.indoor === null ? null : { observation_id: null, temperature_c: f.indoor, source: 'demo', observed_at: at, entered_at: at, quality: 'valid' };
   return {
     mode: 'demo', household, status_sentence: '', data_status: 'ok',
-    recommendation: { recommendation_id: 'mock-recommendation-1', mode: 'demo', action_code: f.action, outcome: f.action === 'CHECK_COMFORT' ? 'hold' : 'advice', secondary_action: null, title: '', message: '시연용 안내입니다.', reason_codes: f.reasons, alternatives: [], withheld: f.withheld, data_status: 'ok', rule_version: 'mock-ui-v0', snapshot_id: 'mock-snapshot-1', created_at: at, valid_until: new Date(Date.now() + 3600000).toISOString(), control_allowed: false },
+    recommendation: { recommendation_id: 'mock-recommendation-1', mode: 'demo', action_code: f.action, outcome: f.action === 'CHECK_COMFORT' ? 'hold' : 'advice', secondary_action: f.action === 'BLOCK_HEAT' ? 'USE_COOLING' : null, title: '', message: '시연용 안내입니다.', reason_codes: f.reasons, alternatives: [], withheld: f.withheld, data_status: 'ok', rule_version: 'mock-ui-v0', snapshot_id: 'mock-snapshot-1', created_at: at, valid_until: new Date(Date.now() + 3600000).toISOString(), control_allowed: false },
     outdoor: { values: env(f.values, at), station: null, grid: null, errors: [] },
     indoor, region_context: { status: '자료 미확보', display_text: '지역 열환경 자료 준비 중' },
     notices: [{ code: 'DEMO_DATA', message: '시연 데이터입니다' }, { code: 'HEAT_RULES_V1', message: '하절기 폭염 대응 4단계 기준으로 안내해요. 시범 운영 중이에요.' }],
-    rule_version: 'mock-ui-v0', my_responses: { action: null, action_reason: null, comfort: null }, demo_scenario: scenario, generated_at: at,
+    rule_version: 'mock-ui-v0', my_responses: { action: null, action_reason: null, comfort: null }, demo_scenario: scenario, generated_at: at, ...(thermalDemo ? { indoor_thermal: mockThermal(scenario) } : {}),
     // [D-037] 안전 안내 시연에서만 경기 기후보험 청구 안내가 붙는다.
     safety_benefit: f.reasons.includes('HEAT_RISK_GUARDRAIL') ? mockBenefits.items[0] : null,
   };
@@ -164,9 +174,15 @@ const scenarios = () => ({ current: home.demo_scenario ?? null, items: scenarioI
 // [D-030] dong_code가 없는 PATCH(요금 입력만 고칠 때)는 동네를 건드리지 않는다.
 const setHousehold = (body: HouseholdIn) => { const region = 'dong_code' in body ? regions.find(r => r.dong_code === body.dong_code) ?? null : home.household.region; home.household = { ...home.household, ...body, dong_code: region?.dong_code ?? null, region, updated_at: stamp() } as HouseholdOut; };
 
+/** 서비스 이용 가이드의 예시 화면용: 예시 가구와 계정이 있는 것처럼 시작한다(서버에는 아무것도 보내지 않는다). */
+let beforeSample: { household: boolean; account: AccountOut | null } | null = null;
+export function enterSample() { beforeSample = { household: householdExists, account: mockAccount }; householdExists = true; mockAccount = mockAccount ?? { login_id: 'sample', has_household: true, email_masked: null, consents: [] }; }
+/** 예시 화면을 마치면 예시 가구·계정을 거두고 원래 상태로 돌아간다. */
+export function exitSample() { if (!beforeSample) return; householdExists = beforeSample.household; mockAccount = beforeSample.account; beforeSample = null; }
+
 export async function mockRequest(path: string, method: string, body?: unknown): Promise<unknown> {
   // This additional guard also prevents accidental direct use in a production context.
-  if (!import.meta.env.DEV) throw new Error('개발 모의 자료는 운영에서 사용할 수 없습니다.');
+  if (!import.meta.env.DEV && !sampleApi()) throw new Error('개발 모의 자료는 운영에서 사용할 수 없습니다.'); // 예외: 가입 직후 서비스 이용 가이드의 예시 화면(api.ts 의 sampleApi)
   await new Promise(resolve => setTimeout(resolve, 250));
   const url = new URL(path, 'http://mock.invalid'); const route = url.pathname;
   if (route.endsWith('/meta')) return { ...structuredClone(mockMeta), ...(clockOverride ? { demo_now: clockOverride.toISOString() } : {}) }; // 시연 시각을 고정했으면 메타도 같은 시각을 알려 준다(화면의 '오늘'·'며칠 전'이 실제 날짜로 돌아가지 않게)
@@ -188,7 +204,10 @@ export async function mockRequest(path: string, method: string, body?: unknown):
   if (route.endsWith('/account') && method === 'GET') { if (!mockAccount) throw new ApiError(401, 'AUTH_REQUIRED', '로그인이 필요해요.'); return structuredClone({ ...mockAccount, has_household: householdExists }); }
   if (route.endsWith('/consents') && method === 'POST') { const b = body as ConsentIn; const c: ConsentOut = { kind: b.kind, version: b.version, agreed: b.agreed, created_at: stamp() }; mockAccount = mockAccount ?? { login_id: 'mock', has_household: householdExists, email_masked: null, consents: [] }; mockAccount.consents = [...mockAccount.consents.filter(x => x.kind !== b.kind), c]; return c; }
   if (route.endsWith('/password-reset') || route.endsWith('/password-reset/confirm')) return undefined;
-  if (route.endsWith('/regions')) { const q = url.searchParams.get('q') ?? ''; return { items: regions.filter(r => r.label.includes(q)) }; }
+  if (route.endsWith('/regions')) { // 서버처럼 띄어쓴 낱말이 모두 들어간 동네를 최대 20곳까지(띄어쓰기는 무시)
+    const terms = (url.searchParams.get('q') ?? '').split(/\s+/).filter(Boolean);
+    return { items: regions.filter(r => { const hay = `경기도${r.label}`.replace(/\s/g, ''); return terms.every(t => hay.includes(t)); }).slice(0, 20) };
+  }
   if (route.endsWith('/session') && !route.includes('/admin/')) {
     const code = String((body as { code: string }).code).toUpperCase().replace(/[^A-Z0-9]/g, '');
     if (wrongCodes >= 5) throw new ApiError(429, 'RATE_LIMITED', '잠시 후 다시 시도해 주세요.');

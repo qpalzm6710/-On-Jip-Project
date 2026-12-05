@@ -44,7 +44,7 @@ from app.routers import (
     tariff,
 )
 from app.rules import engine as rule_engine
-from app.settings import Settings, SettingsError, load_settings
+from app.settings import Settings, SettingsError, demo_clock, load_settings
 from app.sunlight import load_building_index, load_sunlight_config
 
 _SECRET_VALUES = set()
@@ -202,7 +202,11 @@ def create_app(settings: Settings | None = None, *, deps_overrides=None) -> Fast
     state.settings = settings
     state.engine = engine
     state.session_factory = session_factory
-    state.now = overrides.get("clock", overrides.get("now", lambda: datetime.now(UTC)))
+    pinned = demo_clock(settings)
+    state.demo_now = pinned
+    state.now = overrides.get(
+        "clock", overrides.get("now", (lambda: pinned) if pinned else (lambda: datetime.now(UTC)))
+    )
     state.rules = rules
     state.report_config = report_config
     state.notify_config = notify_config

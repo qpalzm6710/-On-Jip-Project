@@ -34,6 +34,7 @@ import { InterestsPage } from './pages/InterestsPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { SetupPage } from './pages/SetupPage';
 import { StartPage } from './pages/StartPage';
+import { SpotlightTour } from './onjip/tour/SpotlightTour';
 
 export function App() {
   const [meta, setMeta] = useState<MetaOut>();
@@ -90,6 +91,7 @@ export function App() {
     <WeatherFx/>
     <a className="skip-link" href="#main">{ko.skipLink}</a>
     {mockEnabled && <p className="type-caption mock-banner">모의 API (개발 전용)</p>}
+    {!admin && meta && !needsConsent && <SpotlightTour/>}
     {admin ? body : <div className="resident"><div className="resident__column">{body}</div></div>}
   </>;
 }

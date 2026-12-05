@@ -10,7 +10,7 @@ import { clockShort, halfOf, degrees } from '../format';
 import { outdoorTemp } from '../home-model';
 import { oc } from '../onjip/connect-copy';
 import { oj } from '../onjip/copy';
-import { thermalView } from '../onjip/thermal';
+import { periodPassed, thermalView } from '../onjip/thermal';
 import { activePredictor, hottestHour, usableHours } from '../onjip/predict';
 import { useHome } from '../onjip/useHome';
 
@@ -44,7 +44,9 @@ export function HourlyPage({ meta, onError }: { meta: MetaOut; onError: (e: unkn
   const hasPeriods = view.periods.some(p => p.level !== null);
   const tip = view.peak ? t.tipHigh(t.periods[view.peak]!) : lv === 'high' ? t.tipNowHigh : hasPeriods ? t.tipFlat : null;
   const pendingText = view.reason ? oc.thermal.reasons[view.reason] ?? t.pendingText : t.pendingText;
-  const sentence = lv ? tip ?? t.desc[lv] : pendingText;
+  const sentence = lv ? (lv === 'low' && !view.peak ? t.desc.low : tip ?? t.desc[lv]) : pendingText;
+  const inputsUsed = home.indoor_thermal?.inputs_used ?? [];
+  const basisInputs = view.fromServer && inputsUsed.length > 0 ? inputsUsed.map(k => t.basisInputs[k] ?? k).join(' · ') : d.factors.sampleNote;
   const relative = view.periods.some(p => p.relative) && new Set(view.periods.map(p => p.level)).size <= 1; // 종일 같은 수준이면 그날 안의 상대 수준으로 차이를 보여 준다
   const hint = sample ? (view.fromServer ? oc.thermal.sampleNote : t.sampleNote) : view.source === 'model' ? oc.thermal.modelNote : view.source === 'server' ? t.serverNote : null;
 
@@ -61,9 +63,19 @@ export function HourlyPage({ meta, onError }: { meta: MetaOut; onError: (e: unkn
         {hasPeriods && <ol className="hr-steps" aria-label={relative ? oc.thermal.relativeTitle : t.periodsTitle}>
           {view.periods.map(p => {
             const l = relative ? p.relative ?? null : p.level;
-            return <li key={p.key}><span>{t.periods[p.key]}</span><b className={`tc-lv tc-lv--${l ?? 'none'}`}>{l ? (relative ? oc.thermal.relative[l] : t.levels[l]) : '–'}</b></li>;
+            const gone = l === null && periodPassed(p.key, home.generated_at);
+            return <li key={p.key}><span>{t.periods[p.key]}</span><small>{t.periodHours[p.key]}</small><b className={`tc-lv tc-lv--${l ?? 'none'}`}>{l ? (relative ? oc.thermal.relative[l] : t.levels[l]) : gone ? t.past : '–'}</b></li>;
           })}
         </ol>}
+        {lv && (view.source === 'sample' || view.source === 'model') && <details className="hr-basis">
+          <summary>{t.basisTitle}</summary>
+          <h3 className="hr-basis__h">{t.basisLevelsTitle}</h3>
+          <ul className="hr-basis__lv">{(['low', 'mid', 'high'] as const).map(k => <li key={k}><b className={`tc-lv tc-lv--${k}`}>{t.levels[k]}</b><span>{t.basisLevels[k]}</span></li>)}</ul>
+          <h3 className="hr-basis__h">{t.basisInputsTitle}</h3>
+          <p className="hr-basis__p">{basisInputs}</p>
+          <p className="hr-basis__p">{t.basisRef}</p>
+          <p className="hr-basis__note">{t.basisCaveat}</p>
+        </details>}
         {hint && <p className="gl-hint">{hint}</p>}
       </section>
       <section className="dash-card" aria-labelledby="dash-chart">

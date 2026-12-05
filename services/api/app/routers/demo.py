@@ -5,7 +5,7 @@ from contextvars import ContextVar
 from datetime import UTC, datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 
 from app.db.models import Household
@@ -62,11 +62,12 @@ def list_scenarios():
 
 
 @router.put("/scenario", response_model=DemoScenarioList, responses={401: {"model": ErrorResponse}})
-def select_scenario(body: DemoScenarioSelect):
+def select_scenario(body: DemoScenarioSelect, request: Request):
     """Sets households.demo_scenario (+ demo_scenario_set_at) for the session household."""
     household, db = _context.get()
     household.demo_scenario = body.scenario.value
-    household.demo_scenario_set_at = datetime.now(UTC)
+    clock = getattr(request.app.state, "now", None)
+    household.demo_scenario_set_at = clock() if clock else datetime.now(UTC)
     household.updated_at = household.demo_scenario_set_at
     db.add(household)
     db.commit()

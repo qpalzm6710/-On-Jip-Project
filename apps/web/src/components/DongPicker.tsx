@@ -12,20 +12,28 @@ export function DongPicker({ value, onChange, onError, disabled }: { value: Regi
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<RegionOut[]>([]);
   const [state, setState] = useState<'idle' | 'searching' | 'done' | 'error'>('idle');
+  const [broadened, setBroadened] = useState(''); // 처음 이름으로 못 찾아 끝의 동·읍·면을 빼고 다시 찾았을 때 그 이름
   const inputId = useId();
   useEffect(() => {
     const q = query.trim();
-    if (!q) { setResults([]); setState('idle'); return; }
+    if (!q) { setResults([]); setBroadened(''); setState('idle'); return; }
     let live = true;
     const t = window.setTimeout(async () => {
       setState('searching');
-      try { const r = await api<RegionSearchResponse>(`/api/v1/regions?q=${encodeURIComponent(q)}`); if (live) { setResults(r.items); setState('done'); } }
+      try {
+        const find = (term: string) => api<RegionSearchResponse>(`/api/v1/regions?q=${encodeURIComponent(term)}`);
+        let r = await find(q), used = '';
+        // 행정동 이름은 '수내1동'처럼 숫자가 붙는 곳이 있어 '수내동'으로는 못 찾는다. 그럴 때만 끝의 동·읍·면을 빼고 한 번 더 찾는다.
+        const stem = q.replace(/(동|읍|면)$/, '');
+        if (r.items.length === 0 && stem !== q && stem.length >= 2) { const r2 = await find(stem); if (r2.items.length > 0) { r = r2; used = stem; } }
+        if (live) { setResults(r.items); setBroadened(used); setState('done'); }
+      }
       catch (e) { if (live) { setState('error'); onError(e); } }
     }, SEARCH_DELAY_MS);
     return () => { live = false; clearTimeout(t); };
   }, [query]); // onError는 바뀌어도 다시 찾지 않는다
 
-  const message = state === 'searching' ? ko.setup.dong.searching : state === 'done' && !results.length ? ko.setup.dong.noResult : state === 'error' ? ko.common.serverError : '';
+  const message = state === 'searching' ? ko.setup.dong.searching : state === 'done' && !results.length ? ko.setup.dong.noResult : state === 'done' && broadened ? ko.setup.dong.broadened(broadened) : state === 'error' ? ko.common.serverError : '';
   const selected = value && value !== 'unknown' ? value : null;
   const regions = selected && !results.some(r => r.dong_code === selected.dong_code) ? [selected, ...results] : results;
   const choices: Choice<string>[] = [...regions.map(r => ({ value: r.dong_code, title: regionLabel(r), icon: 'pin' as const })), { value: 'unknown', title: ko.setup.unknown, hint: ko.setup.unknownHint }];

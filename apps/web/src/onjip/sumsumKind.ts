@@ -34,7 +34,7 @@ const STRONG_WIND_MS = 9; // 비와 함께 이만큼 바람이 불면 강풍·�
 
 export function sumsumFor(home: HomeResponse): SumsumKind | null {
   if (heatAlert(home)) return 'melt'; // 폭염 위험
-  if (coolingAdvised(home)) return 'fan'; // 더위 주의: 냉방 권고
+  if (coolingAdvised(home) && home.recommendation.action_code !== 'BLOCK_HEAT') return 'fan'; // 더위 주의: 냉방 권고. 지금 할 일이 열기 차단이면 커튼 숨숨이가 먼저다(안내 문구와 그림을 맞춘다)
   const { pty, wind_ms } = home.outdoor.values;
   if (usable(pty) && pty.value > 0 && pty.value !== 3 && pty.value !== 7) return usable(wind_ms) && wind_ms.value >= STRONG_WIND_MS ? 'storm' : 'rain';
   if (home.recommendation.action_code === 'BLOCK_HEAT') return 'curtain'; // 열기 차단

@@ -85,6 +85,7 @@ export const ko = {
       clear: '검색어 지우기', // [v3 새 문구] 지우기 아이콘 버튼 이름
       searching: '찾고 있어요', // [Figma 외]
       noResult: '찾은 동네가 없어요. 이름을 다시 확인해 주세요.', // [Figma 외]
+      broadened: (t: string) => `‘${t}’(으)로 찾은 동네예요. 행정동 이름은 수내1동처럼 숫자가 붙기도 해요.`,
     },
     cooling: { title: '에어컨 같은 냉방기가 있나요?', lead: '냉방 안내를 할지 정하는 데 써요.' }, // [Figma 외]
     heating: { title: '난방은 어떻게 하세요?', lead: '난방 안내를 할 때 참고해요.' }, // [Figma 외]

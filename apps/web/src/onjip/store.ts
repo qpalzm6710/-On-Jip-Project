@@ -39,10 +39,11 @@ export type OnjipLocal = {
   goalKind: GoalKind | null; // 목표 방식(이 기기에만 저장). 지난달 요금을 모르면 limit
   lastMonthBillWon: number | null; // 지난달 전기요금(원, 선택 입력). 입력한 값만 쓰고, 없으면 비교하지 않는다
   interests: InfoKey[] | null; // 관심 정보. null = 아직 고르지 않음, [] = 건너뜀
+  tour: 'pending' | 'done' | null; // 서비스 이용 가이드(스포트라이트 투어). 가입 직후 한 번만 자동으로 보이고, 건너뛰거나 끝내면 'done'
   onboard: OnboardLocal | null; // 숨숨이의 방에서 답한 고민·원하는 도움·냉방 습관(이 기기에만 저장)
 };
 const KEY = 'onjip.local.v1';
-const empty: OnjipLocal = { consentVersion: null, consentAt: null, notify: null, notifyAt: null, prefsPending: false, builtBand: null, floorBand: null, eraCode: null, builtYear: null, topFloor: null, windowType: null, coolingKind: null, useMode: null, savingGoalWon: null, goalMonth: null, goalHistory: {}, resetSkipMonth: null, goalKind: null, lastMonthBillWon: null, interests: null, onboard: null };
+const empty: OnjipLocal = { consentVersion: null, consentAt: null, notify: null, notifyAt: null, prefsPending: false, builtBand: null, floorBand: null, eraCode: null, builtYear: null, topFloor: null, windowType: null, coolingKind: null, useMode: null, savingGoalWon: null, goalMonth: null, goalHistory: {}, resetSkipMonth: null, goalKind: null, lastMonthBillWon: null, interests: null, tour: null, onboard: null };
 let memory: OnjipLocal = empty;
 
 export function readLocal(): OnjipLocal {
