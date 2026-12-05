@@ -141,7 +141,7 @@ export const oc = {
       OUT_OF_SEASON: '여름철(6~9월)에만 보여 드려요.',
       INSUFFICIENT_HISTORY: '날씨 기록이 사흘 치 쌓이면 보여 드려요.',
       UNSUPPORTED_BUILDING: '이 유형의 집은 아직 계산하지 못해요.',
-      UNSUPPORTED_REGION: '아직 수원에서만 계산해요.',
+      UNSUPPORTED_REGION: '아직 경기도에서만 계산해요.',
       INPUT_MISSING: '층·창 방향과 함께, 건물을 연결하거나 준공연도·최상층 여부를 알려 주시면 보여 드려요.',
     } as Record<string, string>,
   },

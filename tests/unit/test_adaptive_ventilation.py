@@ -154,7 +154,7 @@ async def test_outdoor_mean_for_suwon(rules):  # noqa: F811
 
 async def test_outdoor_mean_needs_a_known_station_and_live_mode(rules):  # noqa: F811
     asos = FakeAsos(TEAM_WEEK)
-    other = SUWON.model_copy(update={"sigungu": "성남시분당구"})
+    other = SUWON.model_copy(update={"sigungu": "서울특별시종로구"})  # 설정에 없는 시군구
     assert await outdoor_mean(asos, other, Mode.LIVE, rules, NOW) is None
     assert await outdoor_mean(asos, SUWON, Mode.DEMO, rules, NOW) is None
     assert await outdoor_mean(None, SUWON, Mode.LIVE, rules, NOW) is None
@@ -166,3 +166,33 @@ async def test_too_few_days_is_missing_not_guessed(rules):  # noqa: F811
     few = {d: (v if i < 3 else None) for i, (d, v) in enumerate(TEAM_WEEK.items())}
     result = await outdoor_mean(FakeAsos(few), SUWON, Mode.LIVE, rules, now)
     assert result.quality == Quality.MISSING and result.value is None and result.days_used == 3
+
+
+async def test_every_gyeonggi_district_has_a_station(rules):  # noqa: F811
+    """D-083: 경기도의 모든 시군구가 지점을 찾고, 구 이름이 시 이름보다 먼저 맞는다."""
+    from pathlib import Path
+
+    from app.domain.regions import RegionRegistry
+
+    root = Path(__file__).resolve().parents[2]
+    registry = RegionRegistry.from_csv(root / "data" / "reference" / "gyeonggi_dong_grid.csv")
+    stations = rules.adaptive_ventilation.stations
+    districts = {r.sigungu for r in registry._by_code.values()}
+    assert len(districts) >= 40
+    found = {
+        d: next((stn for name, stn in stations.items() if d.startswith(name)), None)
+        for d in districts
+    }
+    assert [d for d, stn in found.items() if stn is None] == []
+    assert found["수원시장안구"] == 119
+    assert (found["성남시분당구"], found["성남시수정구"]) == (119, 108)
+    assert (found["부천시오정구"], found["부천시원미구"]) == (108, 112)
+    assert (found["파주시"], found["이천시"]) == (99, 203)
+    assert (found["양평군"], found["동두천시"]) == (202, 98)
+    prefixes = rules.indoor_estimate.sigungu_prefixes
+    assert [d for d in districts if not any(d.startswith(p) for p in prefixes)] == []
+
+    asos = FakeAsos(TEAM_WEEK)
+    paju = SUWON.model_copy(update={"sigungu": "파주시"})
+    await outdoor_mean(asos, paju, Mode.LIVE, rules, NOW)
+    assert asos.calls[0][0] == 99

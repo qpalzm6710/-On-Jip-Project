@@ -63,7 +63,8 @@ def harness(tmp_path, monkeypatch):
     registry = tmp_path / "regions.csv"
     registry.write_text(
         "dong_code,sido,sigungu,eupmyeondong,nx,ny,lon,lat\n"
-        f"{DONG},경기도,수원시팔달구,행궁동,61,121,127.0147,37.2812\n",
+        f"{DONG},경기도,수원시팔달구,행궁동,61,121,127.0147,37.2812\n"
+        "4148025000,경기도,파주시,문산읍,56,133,126.7862,37.8502\n",  # D-083 수원 밖 동네
         encoding="utf-8",
     )
     now = [datetime(2026, 10, 26, 4, 0, tzinfo=UTC)]
