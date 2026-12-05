@@ -21,7 +21,7 @@ import { heatAlert } from '../onjip/heat';
 import { activePredictor, hottestHour, usableHours } from '../onjip/predict';
 import { reasonOf } from '../onjip/reason';
 import { Sumsum } from '../onjip/Sumsum';
-import { OutfitCard } from '../onjip/OutfitCard';
+import { outfitAdvice } from '../onjip/outfit';
 import { closetOn, untold } from '../onjip/closet/store';
 import { useCloset } from '../onjip/closet/useCloset';
 import { sumsumFor } from '../onjip/sumsumKind';
@@ -87,6 +87,7 @@ function WarmView({ home, error, loading, refresh, onError }: { home: HomeRespon
   const codes = home.recommendation.reason_codes, ac = home.recommendation.action_code;
   const tag = holding ? null : ac === 'VENTILATE' ? '환기' : ac === 'USE_COOLING' ? '냉방' : ac === 'BLOCK_HEAT' ? '열기 차단' : ac === 'CLOSE_WINDOW' ? (codes.includes('AIR_QUALITY_BAD') || codes.includes('PRECIPITATION') || codes.includes('STRONG_WIND') ? '창문 닫기' : '열기 차단') : null;
   const seq = actionSequence(home, usableHours(home), tag, hot, title); // 이어서 할 행동(없으면 비어 있다). 홈에는 '이어서'만, 전체 순서는 추천 이유 안에 보여 준다
+  const outfitNow = alert ? null : outfitAdvice(home); // 안내 방식 아래에 작게 한 줄(폭염 주의 중에는 숨김)
 
   return <div className="v3-page has-nav warm" data-heat={alert ? 'on' : undefined}>
     <ModePill mode={home.mode}/>
@@ -119,7 +120,6 @@ function WarmView({ home, error, loading, refresh, onError }: { home: HomeRespon
         {level && <p className="wm-note wm-est">{(estimated ? w.thermalNowEstimate : w.thermalNow)(oj.dash.thermal.levels[level] ?? '')}<br/>{prediction.kind === 'sample' ? w.estSample : prediction.kind === 'model' ? w.estModel : w.estServer}{updated ? <><br/>{w.updated(updated)}</> : ''}</p>}
       </section> : !holding && <p className="wm-state">{w.noForecast}</p>}
 
-      <OutfitCard home={home} hidden={!!alert}/>
       <section className="wm-sec wm-guide" aria-labelledby="wm-g">
         <h2 id="wm-g" className="wm-sec__title">{w.guideTitle}</h2>
         <div className="wm-guide__grid">{GUIDES.map(g => <Link key={g.to} to={g.to} className="wm-guide__card"><b>{g.title}</b><small>{g.text}</small><span aria-hidden="true">›</span></Link>)}</div>
@@ -139,6 +139,7 @@ function WarmView({ home, error, loading, refresh, onError }: { home: HomeRespon
         {closetOn() && <li><Link to="/closet"><span>숨숨이 꾸미기</span><b>{gifts ? '새 선물' : '꾸미기'}</b></Link></li>}
         <li><Link to="/mode"><span>{w.guideWay}</span><b>{mode === 'saving' ? (local.savingGoalWon !== null ? w.waySavingGoal(won(local.savingGoalWon)) : w.waySaving) : w.wayComfort}</b></Link></li>
         {(local.notify === 'yes' && (push.status === 'off' || push.status === 'needsInstall')) && <li><button type="button" onClick={() => setPushOpen(true)} aria-haspopup="dialog"><span>{h.pushCard}</span><b>{h.pushCardButton}</b></button></li>}
+        {outfitNow && <li><Link to="/outfit"><span>{oj.outfit.title}<span className="wm-tag">{oj.outfit.tag}</span></span><b>{oj.outfit.rowValue[outfitNow.rain ? 'rain' : outfitNow.snow ? 'snow' : outfitNow.level] ?? ''}</b></Link></li>}
       </ul>
 
       <footer className="wm-foot">

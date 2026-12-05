@@ -342,6 +342,7 @@ export const oj = {
   },
   // 오늘 옷차림(참고용). 기상청 예보(기온·바람·강수)로 어림한 안내이고, 몇 도에 어떤 옷인지는 시온이 정한 가정값이다.
   outfit: {
+    rowValue: { heavy: '패딩', coat: '두툼한 겉옷', jacket: '겉옷', light: '얇은 겉옷', none: '가볍게', hot: '가볍게', veryHot: '아주 가볍게', rain: '우산 챙기기', snow: '미끄럼 주의' } as Record<string, string>, // 홈 목록의 한 줄 요약
     title: '오늘 옷차림', tag: '참고용', link: '자세히 보기 ›', pageTitle: '오늘 옷차림', todayTitle: '오늘 입을 것',
     // 한 문장 안내: 이유 + 할 일. 단정하지 않고 '참고용'으로 둔다.
     act: { heavy: '패딩을 입으세요.', coat: '두툼한 겉옷을 입으세요.', jacket: '겉옷을 챙기세요.', light: '얇은 겉옷 하나 챙기세요.' } as Record<string, string>,

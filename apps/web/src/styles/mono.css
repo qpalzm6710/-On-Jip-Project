@@ -586,3 +586,4 @@ html[data-skin='mono'] .wm-hero > .wm-link--alert { max-width: none; margin-righ
 html[data-skin='mono'] .wm-hero > .wm-link--alert { margin-right: 0 !important; width: 100% !important; align-items: center !important; }
 .rm-q__s { margin: 8px 0 2px; font-size: 0.8125rem; font-weight: 600; color: var(--mn-muted, #6b7566); }
 .rm-q__s small { font-weight: 400; }
+html[data-skin='mono'] .wm-list .wm-tag { margin-left: 6px; }
