@@ -10,7 +10,7 @@ import { clearLocal, CONSENT_VERSION, writeLocal } from '../src/onjip/store';
 import { initTheme, setMode, setTheme, useMode } from '../src/onjip/theme';
 import type { HomeResponse } from '../src/contracts';
 import { setWeatherSkin, skinOf } from '../src/onjip/weather';
-import { applyDemoHistory, enableThermalDemo, setMockClock } from '../src/mock';
+import { applyDemoHistory, enableThermalDemo, resetMockAccount, setMockClock } from '../src/mock';
 import { DemoStage } from './demo';
 import { thisMonthKey } from '../src/onjip/monthly';
 import '../src/styles/tokens.css';
@@ -65,12 +65,12 @@ function Preview() {
     const open = () => { const h = window.location.hash.replace(/^#/, ''); if (h.startsWith('/') && !h.startsWith('/embed') && !h.startsWith('/demo')) { void ensureHousehold().then(() => { writeLocal({ consentVersion: CONSENT_VERSION, consentAt: new Date().toISOString(), notify: 'no', useMode: 'comfort' }); go(h); }); } };
     open(); window.addEventListener('hashchange', open); return () => window.removeEventListener('hashchange', open);
   }, []);
-  const fromStart = () => { clearLocal(); go('/start'); };
+  const fromStart = () => { clearLocal(); resetMockAccount(); go('/start'); };
   // 가입 흐름을 거치지 않고 바로 볼 때는 모의 가구를 먼저 만들어 둔다(가입한 뒤에는 가구가 없는 상태일 수 있다).
   const ensureHousehold = async () => { try { await api('/api/v1/households/current'); } catch { try { await api('/api/v1/households', 'POST', { housing_type: 'apartment', has_cooling: 'yes' }); } catch { /* 모의 자료 실패는 화면에서 보인다 */ } } };
   // 숨숨이의 방(튜토리얼)으로 바로: 모의 계정·동의를 먼저 만들고 가구가 없는 상태로 시작 화면을 연다(모의 서버라 실제 계정이 아니다).
   const toTutorial = async () => {
-    clearLocal();
+    clearLocal(); resetMockAccount();
     try { Object.keys(window.localStorage).filter(k => k.startsWith('onjip.draft')).forEach(k => window.localStorage.removeItem(k)); } catch { /* 저장소를 못 쓰면 건너뜀 */ } // 처음부터 같은 모습으로 보이게, 이전에 쓰던 내용은 지운다
     try {
       await api('/api/v1/accounts', 'POST', { login_id: 'preview', password: 'preview-only-pw', email: 'preview@example.test' });
@@ -87,7 +87,7 @@ function Preview() {
     const play = async (s: { now?: string; scenario?: string; route: string }) => {
       setMockClock(s.now ?? null); applyDemoHistory(s.now ?? null); setMode('light');
       if (s.route === '/mode') { try { Object.keys(window.localStorage).filter(k => k.startsWith('onjip.draft')).forEach(k => window.localStorage.removeItem(k)); } catch { /* 저장소를 못 쓰면 건너뜀 */ } } // '이전에 작성하던 내용' 안내가 시연에 끼지 않게
-      if (s.route === '/__intro') { clearLocal(); go('/start'); return; } // 처음 화면(시온 소개). 계정이 아직 없을 때만 이 화면이 나온다
+      if (s.route === '/__intro') { clearLocal(); resetMockAccount(); go('/start'); return; } // 처음 화면(시온 소개). 계정이 아직 없을 때만 이 화면이 나온다
       if (s.route === '/__tutorial') { await toTutorial(); return; }
       await ensureHousehold();
       try { await api('/api/v1/households/current', 'PATCH', { dong_code: JANGAN, floor: 8, window_direction: 'S' }); } catch { /* 모의 자료 실패는 화면에서 보인다 */ }

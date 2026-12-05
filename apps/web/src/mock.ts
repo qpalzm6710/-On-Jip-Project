@@ -178,6 +178,8 @@ const setHousehold = (body: HouseholdIn) => { const region = 'dong_code' in body
 let beforeSample: { household: boolean; account: AccountOut | null } | null = null;
 export function enterSample() { beforeSample = { household: householdExists, account: mockAccount }; householdExists = true; mockAccount = mockAccount ?? { login_id: 'sample', has_household: true, email_masked: null, consents: [] }; }
 /** 예시 화면을 마치면 예시 가구·계정을 거두고 원래 상태로 돌아간다. */
+/** 미리보기의 "처음부터"용: 모의 계정과 집을 비워 처음 가입한 사람처럼 시작한다(남아 있으면 가이드·숨숨이 튜토리얼이 건너뛰어진다). */
+export function resetMockAccount() { householdExists = false; mockAccount = null; beforeSample = null; }
 export function exitSample() { if (!beforeSample) return; householdExists = beforeSample.household; mockAccount = beforeSample.account; beforeSample = null; }
 
 export async function mockRequest(path: string, method: string, body?: unknown): Promise<unknown> {
