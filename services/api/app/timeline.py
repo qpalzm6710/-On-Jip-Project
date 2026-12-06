@@ -14,7 +14,7 @@ from datetime import datetime
 
 from app import notify
 from app.context import builder
-from app.domain.enums import ActionCode, Quality
+from app.domain.enums import ActionCode, EnvKey, Quality
 from app.rules import engine as rule_engine
 
 # 지금 할 일 / 판단 엔진의 보조 행동(냉방) / 예보로 찾은 환기 시각
@@ -35,6 +35,15 @@ class TimelineItem:
 def _valid_forecast(snapshot):
     forecast = snapshot.forecast
     return forecast if forecast is not None and forecast.quality == Quality.VALID else None
+
+
+def outdoor_temp_now(snapshot, rules, now) -> float | None:
+    """지금 바깥 기온. 믿을 수 있는 관측(유효하고 오래되지 않음)이 아니면 None."""
+    value = snapshot.values.get(EnvKey.TEMP_C)
+    if value is None:
+        return None
+    value = builder.apply_staleness(value, now, rules.stale_after_min.kma)
+    return value.value if value.quality == Quality.VALID and value.value is not None else None
 
 
 def ventilation_preview(
@@ -59,9 +68,15 @@ def ventilation_preview(
         and indoor.temperature_c < start_c
     ):
         return None  # 직접 잰 집 안이 이미 선선하다
+    threshold_c = start_c - rules.ventilate_temp_margin_c
+    # D-093: 예고는 '바깥이 기준까지 내려갈 것'을 알리는 말이다. 지금 바깥이 이미 기준 이하면
+    # (겨울·선선한 날) 예고할 변화가 없다. 지금 기온을 확인할 수 없을 때도 조건을 세우지 않는다.
+    outdoor_c = outdoor_temp_now(snapshot, rules, now)
+    if outdoor_c is None or outdoor_c <= threshold_c:
+        return None
     return notify.find_preview(
         forecast_hours=forecast.hours,
-        threshold_c=start_c - rules.ventilate_temp_margin_c,
+        threshold_c=threshold_c,
         # D-065: 오늘 '끈적해요'를 남긴 가구에는 '환기 좋음' 단계의 시각만 예고한다.
         dry_enough=lambda temp, humidity: rule_engine.outdoor_air_dry_enough(
             temp, humidity, rules, strict=bool(comfort and comfort.sticky_today)

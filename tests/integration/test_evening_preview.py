@@ -112,3 +112,13 @@ def test_cool_but_relatively_humid_night_still_gets_a_preview(push, monkeypatch)
     client, _, sender, secret = start(push, Forecast(temp_c=23.0, humidity_pct=85.0))
     assert tick(client, secret)["outcomes"] == {"preview": 1}
     assert len(preview_pushes(sender)) == 1
+
+
+def test_no_preview_when_it_is_already_cool_outside(push, monkeypatch):  # noqa: F811
+    """D-093: 겨울 저녁(지금 2℃, 예보 1℃). 바깥이 이미 기준 이하면 예고하지 않는다."""
+    from app.domain.enums import EnvKey
+
+    monkeypatch.setitem(WEATHER, EnvKey.TEMP_C, 2.0)
+    client, _, sender, secret = start(push, Forecast(temp_c=1.0))
+    assert "preview" not in tick(client, secret)["outcomes"]
+    assert preview_pushes(sender) == [] and previews(client) == []

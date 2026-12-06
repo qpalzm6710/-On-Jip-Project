@@ -36,7 +36,7 @@ export function WhySheet({ home, tag, out, indoor, seq, onClose }: { home: HomeR
         {verdict && <p className="why__v">{verdict}</p>}
         {seq.length <= 1 && <p className="why__a">{title}</p>}
       </div>
-      {seq.length > 1 && <div className="why__tl"><h3>오늘 우리 집에 필요한 행동</h3><ol>{seq.map((q, i) => <li key={q.key}><span className="why__no">{i + 1}</span><div><div className="why__row"><em className={`why__tag why__tag--${q.key}`}>{q.label}</em><small>{q.when}</small></div><b>{q.title}</b>{q.body && <p>{q.body}</p>}</div></li>)}</ol><p className="why__tlnote">시간은 기상청 예보를 바탕으로 한 어림이에요.</p></div>}
+      {seq.length > 1 && <div className="why__tl"><h3>오늘 우리 집에 필요한 행동</h3><ol>{seq.map((q, i) => <li key={q.key}><span className="why__no">{i + 1}</span><div><div className="why__row"><em className={`why__tag why__tag--${q.key}`}>{q.label}</em><small>{q.when}</small></div><b>{q.title}</b>{q.body && <p>{q.body}</p>}</div></li>)}</ol>{seq.some(q => q.key === 'ventilate') && <p className="why__tlnote">시간은 기상청 예보를 바탕으로 한 어림이에요.</p>}</div>}
       {enteredAt && <p className="why__meta">우리 집 온도 입력: {enteredAt}</p>}
       <SheetActions><Button variant="secondary" className="sheet__close" onClick={onClose}>닫기</Button></SheetActions>
     </div>

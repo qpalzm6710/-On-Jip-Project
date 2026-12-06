@@ -4,6 +4,7 @@
 //  - 냉방(secondary_cooling): 서버가 보조 행동으로 함께 낸 냉방. '지금 함께' 할 일이라 시각이 없다.
 //  - 환기(forecast_ventilation): 예보에서 창문 열기 좋아지는 첫 시각. 저녁 예고 알림과 같은 기준이다.
 // 이어서 할 행동이 없으면 서버가 빈 목록을 준다(지금 한 줄만으로는 카드와 같은 말이라서).
+// 지금 추천에 이름표(tag)가 없는 때('지금은 바꿀 것이 없어요')에도 이어서 할 일은 보여 준다. 밤 환기 예고가 가장 쓸모 있는 때다.
 import type { HomeResponse } from '../contracts';
 import { clockShort, degrees } from '../format';
 import { secondaryAdvice } from '../home-model';
@@ -15,7 +16,7 @@ const MAX = 3;
 
 export function actionSequence(home: HomeResponse, tag: string | null, nowTitle: string): SeqItem[] {
   const timeline = home.timeline ?? [];
-  if (!tag || timeline.length < 2 || timeline[0].basis !== 'now') return [];
+  if (timeline.length < 2 || timeline[0].basis !== 'now') return [];
   const later: SeqItem[] = [];
   for (const t of timeline.slice(1)) {
     if (t.basis === 'secondary_cooling') {
@@ -27,5 +28,5 @@ export function actionSequence(home: HomeResponse, tag: string | null, nowTitle:
     }
   }
   if (later.length === 0) return [];
-  return [{ key: 'now' as const, label: '지금 실천', when: '지금', what: tag, title: nowTitle, body: null }, ...later].slice(0, MAX);
+  return [{ key: 'now' as const, label: tag ? '지금 실천' : '지금 상태', when: '지금', what: tag ?? '', title: nowTitle, body: null }, ...later].slice(0, MAX);
 }

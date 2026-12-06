@@ -37,7 +37,10 @@ describe('actionSequence (서버의 timeline 을 그대로 옮긴다)', () => {
     expect(seq(home('BLOCK_HEAT', [now('BLOCK_HEAT'), vent(null, 23)]), '열기 차단')).toEqual([]);
     expect(seq(home('BLOCK_HEAT', [now('BLOCK_HEAT'), vent(13, null)]), '열기 차단')).toEqual([]);
   });
-  it('행동 이름표가 없으면(정보 부족) 만들지 않는다', () => {
-    expect(seq(home('HOLD_DATA_MISSING', [now('HOLD_DATA_MISSING'), cooling]), null)).toEqual([]);
+  it('지금 추천에 이름표가 없어도(지금은 바꿀 것이 없어요) 이어서 할 일은 보여 준다', () => {
+    expect(seq(home('KEEP_SETTING', [now('KEEP_SETTING'), vent(13, 23)]), null)).toEqual(['지금 ', '오후 10시부터 환기']);
+  });
+  it('첫 줄이 지금 추천이 아닌 목록은 쓰지 않는다', () => {
+    expect(seq(home('BLOCK_HEAT', [vent(13, 23), cooling]), '열기 차단')).toEqual([]);
   });
 });

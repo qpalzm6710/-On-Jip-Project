@@ -118,3 +118,19 @@ def test_missing_forecast_or_missing_data_never_invents_a_time(push, monkeypatch
     body = home(client)
     assert body["recommendation"]["action_code"] == "HOLD_DATA_MISSING"
     assert body["timeline"] == []  # 예보가 선선해도 판단을 보류한 동안에는 내지 않는다
+
+
+def test_no_ventilation_item_when_it_is_already_cool_outside(push, monkeypatch):  # noqa: F811
+    """D-093: 겨울 낮(지금 2℃, 예보 1℃)에 '환기하기 좋은 때가 와요'를 내지 않는다."""
+    monkeypatch.setitem(WEATHER, EnvKey.TEMP_C, 2.0)
+    client, *_ = start(push, Forecast(temp_c=1.0), at=NOON)
+    assert home(client)["timeline"] == []
+    # 기준(26 − 1.5 = 24.5℃)과 같으면 이미 내려온 것이다. 그보다 높을 때만 예고한다.
+    monkeypatch.setitem(WEATHER, EnvKey.TEMP_C, 24.5)
+    client, *_ = start(push, Forecast(temp_c=1.0), at=NOON)
+    assert home(client)["timeline"] == []
+    monkeypatch.setitem(WEATHER, EnvKey.TEMP_C, 24.6)
+    client, *_ = start(push, Forecast(temp_c=23.0), at=NOON)
+    assert later(home(client)) == [
+        ("VENTILATE", "forecast_ventilation", "2026-08-03T04:00:00Z", 23.0)
+    ]

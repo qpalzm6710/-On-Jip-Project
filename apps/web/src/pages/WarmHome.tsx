@@ -108,7 +108,7 @@ function WarmView({ home, error, loading, refresh, onError }: { home: HomeRespon
         <div className="wm-action">{!holding && <span className="wm-action__k">{tag ? `${w.todoKicker} · ${tag}` : w.todoKicker}</span>}{holding ? body : title}
           {!holding && <button type="button" className="wm-why" aria-haspopup="dialog" onClick={() => setWhy(true)}>{w.whyOpen}<span aria-hidden="true"> ›</span></button>}
         </div>
-        {!holding && tag && <div className="wm-seq"><p className="wm-seq__t">{w.seqTitle}</p>{seq.length > 1 ? <ol>{seq.slice(1).map(q => <li key={q.key}><span>{q.when}</span><b>{q.what}</b></li>)}</ol> : <p className="wm-seq__none">{w.seqNone}</p>}</div>}
+        {!holding && (tag || seq.length > 1) && <div className="wm-seq"><p className="wm-seq__t">{w.seqTitle}</p>{seq.length > 1 ? <ol>{seq.slice(1).map(q => <li key={q.key}><span>{q.when}</span><b>{q.what}</b></li>)}</ol> : <p className="wm-seq__none">{w.seqNone}</p>}</div>}
         {alert && <button type="button" className="wm-link wm-link--alert" aria-haspopup="dialog" onClick={() => setHeatOpen(true)}><span className="wm-alert__title sr-only">{h.alertTitle}</span><span className="wm-alert__cta">{h.alertText}<span aria-hidden="true" className="wm-alert__arrow"><Icon name="chevronRight" size={13}/></span></span></button>}
       </section>
 
