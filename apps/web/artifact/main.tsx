@@ -160,6 +160,10 @@ function Preview() {
   </>;
 }
 
+// 미리보기를 열 때마다 모의 서버(계정·가구)는 새로 시작한다. 그런데 이 기기에 남아 있는 지난 사용 기록(동의·서비스 이용 가이드를 이미 봤다는 표시 등)은 그대로 남아,
+// 처음 시작하는 흐름에서 서비스 이용 가이드(스포트라이트 투어)가 건너뛰어지는 일이 있었다. 열 때 이 기기의 기록도 함께 비운다(시연 재생·임베드 화면은 장면마다 직접 맞춘다).
+if (!DEMO && !EMBED) clearLocal();
+
 setTheme('mono');
 initTheme();
 createRoot(document.getElementById('root')!).render(DEMO ? <DemoStage/> : <Preview/>);
