@@ -11,9 +11,15 @@ const files = readdirSync(join(out, 'assets'));
 const read = ext => files.filter(f => f.endsWith(ext)).map(f => readFileSync(join(out, 'assets', f), 'utf8')).join('\n');
 const js = read('.js').replace(/<\/script/gi, '<\\/script').replace(/<!--/g, '<\\!--');
 const css = read('.css').replace(/<\/style/gi, '<\\/style');
+// 글꼴을 파일 안에 직접 넣는다(외부 글꼴 주소는 아티팩트에서 막혀, 기기마다 다른 시스템 글꼴로 보이는 문제가 있었다).
+const b64 = p => readFileSync(p).toString('base64');
+const FD = 'node_modules/@fontsource/noto-sans-kr/files/';
+const KO = 'U+AC00-D7A3,U+1100-11FF,U+3130-318F,U+A960-A97F,U+D7B0-D7FF';
+const face = (fam, w, file, range, fmt = 'woff2') => `@font-face{font-family:'${fam}';font-style:normal;font-weight:${w};font-display:swap;src:url(data:font/${fmt};base64,${b64(file)}) format('${fmt}');${range ? 'unicode-range:' + range + ';' : ''}}`;
+const fonts = [400, 500, 700].map(w => face('Noto Sans KR', w, FD + 'noto-sans-kr-latin-' + w + '-normal.woff2', 'U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD') + face('Noto Sans KR', w, FD + 'noto-sans-kr-korean-' + w + '-normal.woff2', KO)).join('')
+  + ' ' + face('Pretendard Variable', '45 920', 'node_modules/pretendard/dist/web/variable/woff2/PretendardVariable.woff2');
 const html = `<title>시온 UI 미리보기</title>
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap">
+<style>${fonts}</style>
 <style>${css}</style>
 <div id="root"></div>
 <script type="module">${js}</script>

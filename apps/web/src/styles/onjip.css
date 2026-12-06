@@ -399,7 +399,7 @@ html:has([data-heat='on']) body { background: #f7dccb; }
 .start__sub { margin-top: 10px; color: var(--v3-text-sub); line-height: 1.7; word-break: keep-all; }
 
 .start .start__sub { margin-top: 12px; font-size: 15px; font-weight: 400; line-height: 1.7; color: var(--v3-text-body); }
-.start .start__sub { margin-top: 28px; }
+.start .start__sub { margin-top: 28px; white-space: nowrap; }
 
 /* 줄바꿈 있는 안내 문구 */
 .ms-info, .gl-hint--lines { white-space: pre-line; word-break: keep-all; }
@@ -409,3 +409,7 @@ html:has([data-heat='on']) body { background: #f7dccb; }
 .oj-bullets li, .wm-action { white-space: pre-line; }
 
 .of-row__text b, .of-head, .of-basis + .gl-hint, .hr .gl-hint { white-space: pre-line; }
+
+.ms-card__row { min-width: 0; }
+.ms-card__head { min-width: 0; white-space: nowrap; font-size: clamp(0.75rem, 3.15vw, 1.0625rem); letter-spacing: -0.03em; }
+.ms-card .ms-card__row .ms-card__head, html[data-skin] .ms-card .ms-card__row .ms-card__head { font-size: clamp(0.75rem, 3.85vw, 1.0625rem); white-space: nowrap; letter-spacing: -0.03em; }

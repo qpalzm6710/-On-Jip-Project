@@ -1,4 +1,5 @@
 from uuid import uuid4
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, Query, Request, Response, status
 from sqlalchemy.orm import Session
@@ -14,6 +15,7 @@ from app.domain.api import (
 from app.domain.enums import Mode
 from app.routers.deps import (
     PENDING_CODE_COOKIE,
+    account_cookie_persistent,
     account_from_cookie,
     current_household,
     fail,
@@ -24,6 +26,7 @@ from app.routers.deps import (
 )
 from app.routers.participation import pending_code
 
+KST = ZoneInfo("Asia/Seoul")
 DB_DEP = Depends(get_db)
 HOUSEHOLD_DEP = Depends(current_household)
 
@@ -61,6 +64,8 @@ def household_out(household, request):
         bill_discount_won=household.bill_discount_won,
         last_bill_won=household.last_bill_won,
         monthly_budget_won=household.monthly_budget_won,
+        bill_so_far_won=household.bill_so_far_won,
+        bill_so_far_on=household.bill_so_far_on,
     )
 
 
@@ -82,6 +87,7 @@ NULLABLE_FIELDS = (
     "bill_discount_won",
     "last_bill_won",
     "monthly_budget_won",
+    "bill_so_far_won",
 )
 
 
@@ -155,6 +161,8 @@ def create_household(body: HouseholdIn, request: Request, response: Response, db
         household.id,
         code_id=code.id if code else None,
         account_id=account.id if account else None,
+        # 로그인 유지를 끄고 들어온 계정이면 가구 세션도 세션 쿠키로 심는다(D-088).
+        persistent=account is None or account_cookie_persistent(request),
     )
     return household_out(household, request)
 
@@ -185,6 +193,12 @@ def patch_current_household(
     household = db.get(Household, household.id)
     for key, value in values.items():
         setattr(household, key, value)
-    household.updated_at = request.app.state.now()
+    now = request.app.state.now()
+    if "bill_so_far_won" in values:
+        # D-089: 입력한 날은 서버 시계의 한국 날짜다. 값을 지우면 날짜도 지운다.
+        household.bill_so_far_on = (
+            None if values["bill_so_far_won"] is None else now.astimezone(KST).date()
+        )
+    household.updated_at = now
     db.commit()
     return household_out(household, request)

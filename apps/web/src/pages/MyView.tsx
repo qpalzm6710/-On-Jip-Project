@@ -1,6 +1,7 @@
 // '마이' (따뜻한 미니멀의 설정 탭): 기존 설정 화면(SettingsPage)과 같은 데이터·시트를 쓰고, 항목을 영역별 목록으로 묶어 보여 준다. 새 저장 로직을 만들지 않는다.
 //  ① 내 계정 ② 나의 이용 모드 ③ 우리 집 정보 ④ 알림 및 개인화 ⑤ 계정 및 기타(+ 그 밖의 기존 설정).
 //  항목을 누르면 기존 상세 화면(/setup, /mode, /notifications, /goal-reset)이나 시트로 간다. 수정 API가 없는 항목은 저장되는 것처럼 보이지 않게 '아직 연결되지 않았어요'로 표시한다.
+import { startTour } from '../onjip/tour/tourStore';
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { ListRow } from '../components/basics';
@@ -50,7 +51,6 @@ export type MyProps = {
 export function MyView(p: MyProps) {
   const t = oj.my, h = p.household, l = p.local;
   const mode = modeOf(l);
-  const vent = p.prefs?.vent_start;
   const quiet = p.prefs?.quiet;
   const unknown = ko.setup.unknown;
   return <main id="main" tabIndex={-1} className="page-main my">
@@ -85,12 +85,10 @@ export function MyView(p: MyProps) {
     </Section>
 
     <Section id="my-noti" title={t.noti}>
-      <li><ListRow label={t.vent} value={vent ? t.ventValue(vent.value_c, vent.min_c, vent.max_c, vent.is_default) : t.prefsLoading} to="/notifications"/></li>
       <li><ListRow label={t.ventNoti} value={p.prefs ? (p.prefs.notify.recommendation ? t.on : t.off) : t.prefsLoading} to="/notifications"/></li>
       <li><Static label={t.feelNoti} value={t.feelNotiText}/></li>
       <li><Static label={oc.prefs.safety} value={t.safetyText}/></li>
       <li><ListRow label={t.quiet} value={quiet ? (quiet.enabled ? `${quiet.start} ~ ${quiet.start > quiet.end ? '다음 날 ' : ''}${quiet.end}` : t.off) : t.prefsLoading} to="/notifications"/></li>
-      <li><ListRow label={t.personal} value={vent?.suggestion ? t.suggestionHas : t.suggestionNone} to="/notifications"/></li>
       <li><ListRow label={oj.interests.settingsLabel} value={l.interests && l.interests.length ? oj.interests.summary(l.interests.length) : oj.interests.settingsNone} to="/interests"/></li>
       <li><ListRow label={ko.settings.push} value={p.pushSummary} onClick={p.onPush} aria-haspopup="dialog"/></li>
     </Section>
@@ -104,7 +102,7 @@ export function MyView(p: MyProps) {
     {p.notifyNote && <p role="status" className="type-caption my-note">{p.notifyNote}</p>}
 
     <Section id="my-etc" title={t.etc}>
-      <li><ListRow label={oj.guide.label} value={oj.guide.sub} to="/guide"/></li>
+      <li><ListRow label={oj.guide.label} value={oj.guide.sub} onClick={() => startTour(true)}/></li>
       <li><ListRow label={ko.nav.history} to="/history"/></li>
       <li><ListRow label={ko.nav.benefits} to="/benefits"/></li>
       <li><ListRow label={ko.settings.tariff} value={tariffSummary(h)} onClick={p.onTariff} aria-haspopup="dialog"/></li>

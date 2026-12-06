@@ -4,7 +4,7 @@ v1.0 (DECISIONS D-024): the four-stage summer heat decision rules confirmed on 2
 replace the development-only placeholders. Thresholds live in the YAML only (AGENTS.md 6).
 """
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class StaleAfterMin(BaseModel):
@@ -38,6 +38,30 @@ class AdaptiveVentilation(BaseModel):
     stations: dict[str, int] = Field(default_factory=dict)  # 시군구 이름 앞부분 → ASOS 지점번호
 
 
+class DayPeriods(BaseModel):
+    """D-091: 오전·오후·저녁이 시작하는 시(한국 시간). 저녁은 자정에 끝난다. 표시용 구분이다."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    morning_from_hour: int = Field(ge=0, le=23)
+    afternoon_from_hour: int = Field(ge=0, le=23)
+    evening_from_hour: int = Field(ge=0, le=23)
+
+    @model_validator(mode="after")
+    def _ordered(self):
+        if not self.morning_from_hour < self.afternoon_from_hour < self.evening_from_hour:
+            raise ValueError("day_periods must be ordered: morning < afternoon < evening")
+        return self
+
+    def spans(self) -> tuple[tuple[str, int, int], ...]:
+        """(이름, 시작 시, 끝 시(포함하지 않음))."""
+        return (
+            ("morning", self.morning_from_hour, self.afternoon_from_hour),
+            ("afternoon", self.afternoon_from_hour, self.evening_from_hour),
+            ("evening", self.evening_from_hour, 24),
+        )
+
+
 class IndoorEstimateRules(BaseModel):
     """D-051: 추정 실내온도(EnergyPlus 예측식)를 환기·열기 차단 판단에 쓰는 기준."""
 
@@ -52,6 +76,8 @@ class IndoorEstimateRules(BaseModel):
     max_gap_h: int = Field(ge=0)
     # 예측식은 수원 기상으로 만들었다. 이 시군구로 시작하는 동네에만 쓴다(D-083: 경기도 전체).
     sigungu_prefixes: list[str] = Field(min_length=1)
+    # 오전·오후·저녁의 경계(D-091). 기본값을 두지 않는다: 숫자는 config/rules_v0.yaml 에만 있다.
+    day_periods: DayPeriods
 
 
 class VentilateChoice(BaseModel):

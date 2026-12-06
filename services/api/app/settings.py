@@ -5,6 +5,7 @@ Secrets are SecretStr so they never appear in repr/logs.
 """
 
 import os
+from datetime import UTC, datetime, timedelta, timezone
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
@@ -14,6 +15,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from app.domain.enums import Mode
 
+KST = timezone(timedelta(hours=9))
 REPO_ROOT = Path(__file__).resolve().parents[3]
 # ONJIP_ENV_FILE="" disables .env loading (tests must never read real keys).
 _ENV_FILE = os.environ.get("ONJIP_ENV_FILE", str(REPO_ROOT / ".env")) or None
@@ -103,6 +105,9 @@ class Settings(BaseSettings):
         default=REPO_ROOT / "data" / "reference" / "gyeonggi_dong_grid.csv",
         validation_alias="REGION_CSV_PATH",
     )
+    # 현장 시연용 시계 고정. APP_MODE=demo 에서만 허용한다(live 에서 설정하면 시작 실패).
+    # 예: 2026-08-14T15:00 (시간대를 안 쓰면 한국 시간). 판단 로직이 보는 now() 한 곳만 바뀐다.
+    demo_now: str | None = Field(default=None, validation_alias="DEMO_NOW")
     web_dist_path: Path = Field(
         default=REPO_ROOT / "apps" / "web" / "dist", validation_alias="WEB_DIST_PATH"
     )
@@ -182,6 +187,22 @@ def push_enabled(settings) -> bool:
 
 class SettingsError(RuntimeError):
     pass
+
+
+def demo_clock(settings) -> datetime | None:
+    """DEMO_NOW 를 UTC 시각으로. 없으면 None. live 에서 쓰거나 형식이 틀리면 시작을 막는다."""
+    raw = (settings.demo_now or "").strip()
+    if not raw:
+        return None
+    if settings.app_mode != Mode.DEMO:
+        raise SettingsError("DEMO_NOW is only allowed when APP_MODE=demo")
+    try:
+        parsed = datetime.fromisoformat(raw)
+    except ValueError:
+        raise SettingsError("DEMO_NOW must be an ISO datetime such as 2026-08-14T15:00") from None
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=KST)
+    return parsed.astimezone(UTC)
 
 
 def load_settings() -> Settings:

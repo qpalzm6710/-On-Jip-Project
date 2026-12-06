@@ -66,6 +66,12 @@ describe('X1 보류·체감 기반 안내', () => {
     expect(screen.getByRole('heading', { level: 1, name: '창문을 닫아 두세요' })).toBeInTheDocument();
     expect(screen.getByText(ko.comfortAdvice.withCloseCooling)).toBeInTheDocument();
   });
+  it('더워요라고 답하지 않았는데 집 안 온도 때문에 냉방을 함께 권할 때는 "덥다고 하셨어요"라고 하지 않는다', () => {
+    const h = makeMockHome('rain_block'); h.recommendation = { ...h.recommendation, secondary_action: 'USE_COOLING', reason_codes: ['PRECIPITATION', 'COOLING_REQUIRED'] };
+    renderHome(h);
+    expect(screen.getByText(ko.comfortAdvice.withCloseCoolingHot)).toBeInTheDocument();
+    expect(screen.queryByText(ko.comfortAdvice.withCloseCooling)).toBeNull();
+  });
 });
 
 describe('E2 미세먼지 원인 문구', () => {

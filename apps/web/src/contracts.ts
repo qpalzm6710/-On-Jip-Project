@@ -3,16 +3,16 @@ export type AccountDeleteIn = {
   password: string;
 };
 
-export type AccountIn = {
-  login_id: string;
-  password: string;
-};
-
 export type AccountOut = {
   login_id: string;
   has_household: boolean;
   email_masked?: string | null;
+  tour_seen_at?: string | null;
   consents: Array<ConsentOut>;
+};
+
+export type AccountPatchIn = {
+  tour_seen: boolean;
 };
 
 export type ActionCode = "VENTILATE" | "BLOCK_HEAT" | "CLOSE_WINDOW" | "USE_COOLING" | "GO_SHELTER" | "HEAT_WARNING" | "USE_HEATING" | "CHECK_COMFORT" | "KEEP_SETTING" | "HOLD_DATA_MISSING";
@@ -366,6 +366,7 @@ export type HomeResponse = {
   living_cards?: Array<LivingCardOut>;
   living_version?: string | null;
   safety_benefit?: BenefitOut | null;
+  timeline?: Array<TimelineItemOut>;
   demo_scenario?: DemoScenario | null;
   generated_at: string;
 };
@@ -415,6 +416,8 @@ export type HouseholdOut = {
   bill_discount_won?: number | null;
   last_bill_won?: number | null;
   monthly_budget_won?: number | null;
+  bill_so_far_won?: number | null;
+  bill_so_far_on?: string | null;
 };
 
 export type HouseholdPatch = {
@@ -436,6 +439,7 @@ export type HouseholdPatch = {
   bill_discount_won?: number | null;
   last_bill_won?: number | null;
   monthly_budget_won?: number | null;
+  bill_so_far_won?: number | null;
 };
 
 export type HousingType = "apartment" | "row_multiplex" | "detached" | "officetel" | "other" | "unknown";
@@ -513,11 +517,18 @@ export type LocationUse = {
   legal_review: "pending" | "done";
 };
 
+export type LoginIn = {
+  login_id: string;
+  password: string;
+  remember?: boolean;
+};
+
 export type MetaOut = {
   mode: Mode;
   rule_version: string;
   region_context_status: string;
   demo_scenarios_enabled: boolean;
+  demo_now?: string | null;
   password_reset_available?: boolean;
   consent_version?: string | null;
 };
@@ -778,6 +789,14 @@ export type TariffPlanOut = {
   delta_kwh?: number | null;
   delta_cooling_hours?: number | null;
   delta_cooling_hours_per_day?: number | null;
+  days_total: number;
+  days_left: number;
+  bill_so_far_won?: number | null;
+  bill_so_far_on?: string | null;
+  daily_allowance_won?: number | null;
+  daily_allowance_basis?: "so_far" | "even" | null;
+  daily_allowance_days?: number | null;
+  over_budget?: boolean;
 };
 
 export type ThermalLevel = "low" | "mid" | "high";
@@ -786,6 +805,14 @@ export type ThermalPeriodOut = {
   key: "morning" | "afternoon" | "evening";
   level?: ThermalLevel | null;
   relative?: ThermalLevel | null;
+};
+
+export type TimelineItemOut = {
+  at?: string | null;
+  action_code: ActionCode;
+  basis: "now" | "secondary_cooling" | "forecast_ventilation";
+  temp_c?: number | null;
+  muggy?: boolean;
 };
 
 export type ValidationError = {

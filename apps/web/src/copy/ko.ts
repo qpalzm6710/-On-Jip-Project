@@ -28,6 +28,7 @@ export const ko = {
     live: { label: '시범 운영', text: '폭염 4단계 기준 · 특보 미연결' },
     demo: { label: '시연 데이터', text: '실제 날씨가 아니에요' },
     scenario: (name: string) => `시연 상황: ${name}`,
+    demoClock: (at: string) => `${at} 기준 시나리오`,
   },
 
   common: {
@@ -84,6 +85,7 @@ export const ko = {
       clear: '검색어 지우기', // [v3 새 문구] 지우기 아이콘 버튼 이름
       searching: '찾고 있어요', // [Figma 외]
       noResult: '찾은 동네가 없어요. 이름을 다시 확인해 주세요.', // [Figma 외]
+      broadened: (t: string) => `‘${t}’(으)로 찾은 동네예요. 행정동 이름은 수내1동처럼 숫자가 붙기도 해요.`,
     },
     cooling: { title: '에어컨 같은 냉방기가 있나요?', lead: '냉방 안내를 할지 정하는 데 써요.' }, // [Figma 외]
     heating: { title: '난방은 어떻게 하세요?', lead: '난방 안내를 할 때 참고해요.' }, // [Figma 외]
@@ -221,6 +223,7 @@ export const ko = {
     noRuleHot: '덥다고 하셨지만 지금 규칙에는 맞는 안내가 없어요. 냉방이나 환기는 직접 판단해 주세요.',
     noRuleCold: '춥다고 하셨지만 지금 규칙에는 맞는 안내가 없어요. 난방은 직접 판단해 주세요.',
     withCloseCooling: '덥다고 하셨어요. 창문을 닫은 채로 냉방을 켜 보세요.',
+    withCloseCoolingHot: '집 안이 더워서 창문을 열어 식히기 어려워요. 창문을 닫은 채로 냉방을 켜 주세요.',
     withCloseHeating: '춥다고 하셨어요. 창문을 닫은 채로 난방을 켜 보세요.',
   },
 

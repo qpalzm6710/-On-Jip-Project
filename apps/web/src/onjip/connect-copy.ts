@@ -5,9 +5,9 @@ export const oc = {
   account: {
     signupTitle: '시온 계정 만들기',
     loginTitle: '로그인',
+    keepLogin: '로그인 유지',
     lead: '다른 기기에서도 우리 집 안내를 이어서 볼 수 있어요.',
-    tabSignup: '처음이에요',
-    tabLogin: '계정이 있어요',
+    backToLogin: '‹ 로그인으로 돌아가기',
     loginId: '아이디',
     loginIdHint: '영문 소문자·숫자·밑줄 4~20자',
     password: '비밀번호',
@@ -20,7 +20,7 @@ export const oc = {
     email: '이메일',
     emailHint: '비밀번호를 다시 정할 때 안내를 보내는 데만 써요.',
     age14: '만 14세 이상입니다 (필수)',
-    age14Hint: '만 14세 미만은 가입할 수 없어요. 만 14세 미만이라면 보호자가 가입해 주세요.',
+    age14Hint: '만 14세 미만은 가입할 수 없어요.\n보호자가 대신 가입해 주세요.',
     signup: '계정 만들기',
     needTitle: '계정을 만들려면', needId: '아이디 4자 이상 (영문 소문자·숫자·밑줄)', needPassword: '비밀번호 (영문과 숫자를 섞어 8자 이상)', needEmail: '이메일 (@ 포함)', needAge14: '만 14세 이상 확인',
     login: '로그인',
@@ -60,7 +60,7 @@ export const oc = {
     changed: (date: string, agreed: boolean) => `${date} 개인정보 수집·이용에 ${agreed ? '동의' : '동의를 철회'}하셨습니다.`,
   },
   prefs: {
-    firstNote: '지금 정하지 않아도 괜찮아요. 마이에서 언제든 바꿀 수 있어요.', firstDone: '홈으로 시작하기',
+    firstNote: '지금 정하지 않아도 괜찮아요.\n마이에서 언제든 바꿀 수 있어요.', firstDone: '홈으로 시작하기',
     firstLead: '받고 싶은 알림·방해 금지 시간·환기 기준 온도를\n한 번에 정해 주세요.',
     receiveUnset: '알림 받기를 켜야 아래 알림을 고를 수 있어요. 켜지 않아도 시온의 기본 기능은 그대로 써요.',
     receiveChanged: (date: string, on: boolean) => `${date} 알림 수신을 ${on ? '동의' : '철회'}하셨습니다.`,
@@ -75,7 +75,7 @@ export const oc = {
     outfitText: (start: string, end: string) => `${quietShort(start, end)} 사이에 하루 한 번, 참고용으로 알려 드려요.`,
     // D-078: 마이 화면과 같은 이름. 시각은 고른 뒤 '저장'을 눌러야 바뀐다.
     quiet: '방해 금지 시간',
-    quietText: (start: string, end: string) => `${quietShort(start, end)}에는 알림을 보내지 않아요.`,
+    quietText: (start: string, end: string) => `${quietShort(start, end)}에는\n알림을 보내지 않아요.`,
     quietStart: '시작',
     quietEnd: '끝',
     quietDefault: (start: string, end: string) => `기본은 ${quietRange(start, end)}예요.\n`,
@@ -85,7 +85,7 @@ export const oc = {
     quietSame: '시작과 끝을 다르게 골라 주세요. 알림을 계속 받으려면 방해 금지 시간을 꺼 주세요.',
     quietSaved: (start: string, end: string) => `방해 금지 시간을 ${quietRange(start, end)}로 바꿨어요.`,
     vent: '창문 열기를 권하는 집 안 온도',
-    ventText: (recommended: string) => `추천은 ${recommended}예요. 더위를 많이 타면 낮추고, 덜 타면 높여 보세요.`,
+    ventText: (recommended: string) => `추천은 ${recommended}예요.\n더위를 많이 타면 낮추고,\n덜 타면 높여 보세요.`,
     ventRange: (min: string, max: string) => `${min} ~ ${max} 사이에서 고를 수 있어요.\n냉방 권고와 위험 안내의 기준은 바뀌지 않아요.`,
     suggestTitle: '기준을 바꿔 볼까요?',
     suggestLower: (days: number, from: string, to: string, answers: number, matching: number, target: string) =>
@@ -110,6 +110,17 @@ export const oc = {
     removePassword: '비밀번호를 한 번 더 넣어 주세요',
     removeConfirm: '탈퇴하고 모두 지우기',
     cancel: '취소',
+  },
+  // D-089: 오늘 써도 되는 전기요금. 서버가 계산한 값만 보여 준다. '냉방비'라고 하지 않는다(냉방만 따로 잰 값이 없다).
+  allowance: {
+    title: '오늘 써도 되는 전기요금', tag: '참고용', about: (w: string) => `약 ${w}`, none: '남은 여유 없음', won: '원',
+    basisSoFar: (day: string, soFar: string, days: number) => `${day}에 입력한 ${soFar} 기준이에요. 목표까지 남은 금액을 ${days}일로 나눴어요.`,
+    basisEven: (goal: string, days: number) => `목표 ${goal}을 ${days}일로 나눈 값이에요. 지금까지 쓴 요금을 입력하면 남은 날에 맞춰 다시 계산해요.`,
+    over: (goal: string) => `입력한 요금이 목표 ${goal}에 이미 닿았어요. 더운 날에는 무리해서 참지 말고, 아래 안내에 맞춰 시원하게 지내 주세요.`,
+    enterSummary: '지금까지 쓴 요금 입력하기', editSummary: '지금까지 쓴 요금 고치기',
+    inputLabel: '이번 달 지금까지 쓴 전기요금', placeholder: '예: 32000',
+    inputHint: '한전 앱이나 관리비 앱에서 확인한 금액을 넣어 주세요. 시온은 실제 사용량을 받지 않아서, 입력한 값으로만 계산해요.',
+    save: '저장', clear: '입력한 요금 지우기', saveFailed: '저장하지 못했어요. 잠시 후 다시 시도해 주세요.',
   },
   plan: {
     title: '목표로 쓸 수 있는 전기',

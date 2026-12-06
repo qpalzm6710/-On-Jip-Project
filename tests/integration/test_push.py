@@ -216,11 +216,23 @@ def test_tick_needs_the_secret_and_hides_itself(push):
     client = make()
     assert client.post(TICK_PATH).status_code == 404
     assert client.post(TICK_PATH, headers={"X-Tick-Secret": secret + "x"}).status_code == 404
-    assert client.get(TICK_PATH, headers={"X-Tick-Secret": secret}).status_code in (404, 405)
     assert tick(client, secret)["checked"] == 0
     closed = make("demo", TICK_SECRET=None)
     assert closed.post(TICK_PATH, headers={"X-Tick-Secret": ""}).status_code == 404
+    assert closed.get(TICK_PATH, headers={"Authorization": "Bearer "}).status_code == 404
     assert TICK_PATH not in client.app.openapi()["paths"]
+
+
+def test_vercel_cron_calls_tick_with_get_and_a_bearer_secret(push):
+    """D-087: Vercel cron 은 GET 으로, CRON_SECRET 을 Authorization: Bearer 로 보낸다."""
+    make, _, _, secret = push
+    client = make()
+    assert client.get(TICK_PATH).status_code == 404
+    assert client.get(TICK_PATH, headers={"Authorization": f"Bearer {secret}x"}).status_code == 404
+    assert client.get(TICK_PATH, headers={"Authorization": secret}).status_code == 404
+    assert client.get(TICK_PATH, headers={"Authorization": "Bearer "}).status_code == 404
+    r = client.get(TICK_PATH, headers={"Authorization": f"Bearer {secret}"})
+    assert r.status_code == 200 and r.json()["checked"] == 0
 
 
 def test_tick_passes_the_team_gate_but_nothing_else_does(push):

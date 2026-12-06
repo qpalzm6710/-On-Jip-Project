@@ -94,7 +94,10 @@ export function headline(home: HomeResponse): { title: string; body: string } {
 /** 창문 닫기와 겹친 냉난방 권고(규칙 v0.1) 한 줄 */
 export function secondaryAdvice(home: HomeResponse): string | null {
   const s = home.recommendation.secondary_action;
-  return s === 'USE_COOLING' ? ko.comfortAdvice.withCloseCooling : s === 'USE_HEATING' ? ko.comfortAdvice.withCloseHeating : null;
+  // 함께 낸 냉방은 두 경우에 나온다: '더워요'라고 답했을 때(COMFORT_HOT)와, 답과 상관없이 집 안 온도가 냉방 기준 이상일 때(COOLING_REQUIRED).
+  // 답하지 않은 사람에게 "덥다고 하셨어요"라고 하지 않는다(D-093).
+  if (s === 'USE_COOLING') return home.recommendation.reason_codes.includes('COMFORT_HOT') ? ko.comfortAdvice.withCloseCooling : ko.comfortAdvice.withCloseCoolingHot;
+  return s === 'USE_HEATING' ? ko.comfortAdvice.withCloseHeating : null;
 }
 
 /** 온도 자 아래 한 줄 */

@@ -165,7 +165,7 @@ html[data-skin='mono'] .wm-sumsum__bubble::after { content: ''; position: absolu
 html[data-skin='mono'][data-mode='dark'] .wm-sumsum__bubble { background: #fff; }
 html[data-skin='mono'] .wm-hero:has(> .wm-sumsum--side) { min-height: 262px; }
 html[data-skin='mono'] .wm-hero:has(> .wm-sumsum[data-bubble]) > .wm-action { display: none; } /* 멘트가 말풍선과 겹치니 숨김 */
-html[data-skin='mono'] .wm-hero:has(> .wm-sumsum--side) > .wm-headline, html[data-skin='mono'] .wm-hero:has(> .wm-sumsum--side) > .wm-temp { padding-right: 176px; }
+html[data-skin='mono'] .wm-hero:has(> .wm-sumsum--side) > .wm-temp { padding-right: 176px; }
 html[data-skin='mono'] .wm-sumsum iframe { display: block; height: auto; border: 0; background: transparent; color-scheme: normal; }
 html[data-skin='mono'] .wm-sumsum img { display: block; height: auto; mix-blend-mode: multiply; }
 
@@ -424,7 +424,8 @@ html[data-skin='mono'] .of-col { flex: 1; display: flex; flex-direction: column;
 html[data-skin='mono'] .of-col small { font-size: .75rem; color: var(--mn-muted); }
 html[data-skin='mono'] .of-col b { font-size: .9375rem; font-weight: 700; color: var(--mn-accent); word-break: keep-all; }
 html[data-skin='mono'] .of-chip { display: inline-block; padding: 2px 10px; border-radius: 99px; background: rgb(var(--mn-sage-rgb) / 0.22); color: var(--mn-deep); font-size: .8125rem; font-weight: 700; }
-html[data-skin='mono'] .of-chip--hot { background: rgb(233 161 127 / 0.25); color: #ffb48f; }
+html[data-skin='mono'] .of-chip--hot { background: rgb(233 161 127 / 0.25); color: #a8420f; }
+html[data-skin='mono'][data-mode='dark'] .of-chip--hot { color: #ffb48f; }
 html[data-skin='mono'] .of-head { margin: 14px 0 0; font-size: 1.25rem; font-weight: 800; line-height: 1.3; letter-spacing: -0.02em; color: var(--mn-accent); word-break: keep-all; }
 html[data-skin='mono'] .of-reason { margin: 6px 0 0; font-size: .8125rem; line-height: 1.5; color: var(--mn-muted); white-space: pre-line; }
 html[data-skin='mono'] .of-items { display: flex; flex-direction: column; gap: 10px; margin: 12px 0 0; padding: 0; list-style: none; }
@@ -458,3 +459,141 @@ html[data-skin='mono'] .sw-row__text .text-sub { white-space: pre-line; word-bre
 
 /* 폭염(melt) 숨숨이: 오른쪽으로 더 붙여서 '지금 할 수 있는 일 보기' 버튼을 가리지 않게 */
 html[data-skin='mono'] .wm-sumsum--side[data-kind='melt'] { right: -12px; }
+html[data-skin='mono'] .of-why { margin-top: 0; }
+html[data-skin='mono'] .of-why > summary { display: flex; justify-content: space-between; width: 100%; padding: 2px 0; font-size: .9375rem; font-weight: 800; color: var(--mn-ink, inherit); }
+html[data-skin='mono'] .of-why[open] > summary { margin-bottom: 8px; }
+
+/* 한 줄로 보이게: 좁은 폭에서는 글자만 줄인다 */
+html[data-skin='mono'] .wm-note--one { white-space: nowrap; font-size: clamp(0.6875rem, 3.2vw, 0.8125rem); letter-spacing: -0.03em; }
+/* 알림 버튼의 화살표: 글자 대신 선으로 그려 흐려지지 않게 */
+html[data-skin='mono'] .wm-alert__arrow { flex: none; line-height: 0; }
+html[data-skin='mono'] .wm-alert__arrow svg { display: block; stroke-width: 2.6; }
+
+html[data-skin='mono'] .of-foot { display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; }
+html[data-skin='mono'] .of-foot .hr-more { flex: 1; min-width: 0; }
+html[data-skin='mono'] .of-head { font-size: 1.125rem; }
+html[data-skin='mono'] .of-mascot { width: 83px; height: auto; max-height: 94px; object-fit: contain; flex: none; } /* 배경을 지운 그림이라 밝은 면·어두운 면 모두 그대로 얹는다 */
+
+
+main p, main small, main li, .choice__text, .gl-hint, .rm-hint { white-space: pre-line; }
+/* 홈 제목이 한 줄로 길게 나올 때 숨숨이와 겹치지 않게, 그림을 제목 아래로 조금 내린다(녹는 숨숨이는 아래 고정이라 그대로) */
+html[data-skin='mono'] .wm-hero:has(> .wm-sumsum--side:not([data-kind='melt'])) { min-height: 318px; }
+html[data-skin='mono'] .wm-sumsum--side:not([data-kind='melt']) { top: 44px; }
+html[data-skin='mono'] .wm-sumsum--side[data-kind='curtain'], html[data-skin='mono'] .wm-sumsum--side[data-kind='fan'] { top: 40px; }
+
+/* 홈 위계: 지금 할 일(맨 위) → 이유 한 줄 → 날씨 한 줄 → 숨숨이 → 그래프 */
+html[data-skin='mono'] .wm-hero > .wm-action { order: 1; display: block; margin-top: 0; padding: 16px; border-radius: 18px; background: var(--mn-deep); color: #fff; font-size: 1.3125rem; font-weight: 800; line-height: 1.4; letter-spacing: -0.015em; }
+html[data-skin='mono'] .wm-action__k { display: block; margin-bottom: 6px; font-size: 0.75rem; font-weight: 700; letter-spacing: 0; opacity: 0.85; }
+html[data-skin='mono'] .wm-hero > .wm-headline { order: 2; margin-top: 12px; font-size: 0.9375rem; font-weight: 500; line-height: 1.5; color: var(--mn-deep); }
+html[data-skin='mono'] .wm-hero > .wm-state { order: 3; }
+html[data-skin='mono'] .wm-hero > .wm-temp { order: 4; flex-direction: row; align-items: baseline; gap: 8px; margin-top: 14px; padding-right: 0 !important; }
+html[data-skin='mono'] .wm-hero > .wm-temp > span { font-size: 1.75rem; letter-spacing: -0.02em; }
+html[data-skin='mono'] .wm-hero > .wm-link--alert { order: 5; }
+html[data-skin='mono'] .wm-hero > .wm-sumsum--side { order: 6; position: static; width: auto; margin: 10px 0 0; align-items: center; }
+html[data-skin='mono'] .wm-hero > .wm-sumsum--side iframe { align-self: center; }
+html[data-skin='mono'] .wm-hero:has(> .wm-sumsum--side) { min-height: 0 !important; }
+html[data-skin='mono'] [data-heat='on'] .wm-hero > .wm-action { background: #c8452a; }
+/* 지금 할 일은 항상 맨 위 카드로 보여 주므로, 숨숨이 말풍선은 같은 말을 되풀이하지 않게 숨긴다 */
+html[data-skin='mono'] .wm-hero:has(> .wm-sumsum[data-bubble]) > .wm-action { display: block; }
+html[data-skin='mono'] .wm-hero > .wm-sumsum--side .wm-sumsum__bubble { display: none; }
+.wm-why { display: block; width: 100%; margin-top: 12px; padding: 10px 0 0; border: 0; border-top: 1px solid rgb(255 255 255 / 0.3); background: none; color: #fff; font: 600 0.8125rem/1.2 var(--v3-font); text-align: left; cursor: pointer; }
+.wm-why__list { margin: 8px 0 0; padding: 0; list-style: none; font-size: 0.8125rem; font-weight: 500; line-height: 1.5; letter-spacing: 0; }
+.wm-why__list li { padding: 2px 0; }
+.wm-do .wm-list li a > span { display: flex; flex: 1; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; }
+.wm-do .wm-list li a > span > b { margin: 0; font-weight: 700; text-align: left; }
+.wm-do .wm-list li a > span > small { font-size: 0.8125rem; font-weight: 400; line-height: 1.5; white-space: pre-line; opacity: 0.85; }
+.why { display: flex; flex-direction: column; gap: 18px; }
+.why__cmp { display: flex; gap: 12px; }
+.why__cmp > div { flex: 1; display: flex; flex-direction: column; gap: 4px; }
+.why__cmp span { font-size: 0.8125rem; color: var(--v3-text-sub); }
+.why__n { font: 800 1.75rem/1.2 var(--v3-font); letter-spacing: -0.02em; }
+.why__n--good { color: #1f7a3a; }
+.why__n small { margin-left: 6px; font: 500 0.75rem/1 var(--v3-font); color: var(--v3-text-sub); }
+.why__sum { display: flex; flex-direction: column; gap: 6px; }
+.why__v { margin: 0; font: 800 1.125rem/1.4 var(--v3-font); }
+.why__a { margin: 0; font: 400 1rem/1.55 var(--v3-font); }
+.why__meta { margin: 0; font-size: 0.75rem; color: var(--v3-text-sub); text-align: center; }
+.why__more { align-self: center; padding: 6px 12px; border: 0; background: none; color: var(--v3-text-sub); font: 600 0.8125rem/1.2 var(--v3-font); cursor: pointer; }
+.why__list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
+.why__list a { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border-radius: 14px; background: var(--v3-bg-surface, #fff); border: 1px solid var(--v3-line-default, #e6e9d6); color: inherit; text-decoration: none; }
+.why__list a > span { display: flex; flex-direction: column; gap: 2px; }
+.why__list b { font: 700 0.9375rem/1.3 var(--v3-font); }
+.why__list small { font-size: 0.8125rem; color: var(--v3-text-sub); }
+.why__list i { font-style: normal; color: var(--v3-text-sub); }
+.wm-guide__grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.wm-guide__card { position: relative; display: flex; flex-direction: column; gap: 4px; padding: 14px 32px 14px 14px; border-radius: 16px; background: rgb(var(--mn-sage-rgb) / 0.16); color: inherit; text-decoration: none; }
+.wm-guide__card b { font: 800 1.0625rem/1.3 var(--v3-font); }
+.wm-guide__card small { font: 400 0.8125rem/1.4 var(--v3-font); color: var(--v3-text-sub); }
+.wm-guide__card span { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); color: var(--v3-text-sub); }
+/* 지금부터의 행동 순서: 숨숨이 왼쪽 빈 곳 */
+html[data-skin='mono'] .wm-hero:has(> .wm-seq) { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px; }
+html[data-skin='mono'] .wm-hero:has(> .wm-seq) > * { grid-column: 1 / -1; }
+html[data-skin='mono'] .wm-hero > .wm-seq { order: 6; grid-column: 1; align-self: end; display: flex; flex-direction: column; gap: 8px; padding-top: 14px; }
+html[data-skin='mono'] .wm-hero:has(> .wm-seq) > .wm-sumsum--side { order: 7; grid-column: 2; align-self: end; margin: 10px 0 0; }
+html[data-skin='mono'] .wm-hero:has(> .wm-seq) > .wm-sumsum--side iframe { width: 150px; }
+/* 기온 줄과 '이어서 할 행동'을 위로 붙이고, 숨숨이는 오른쪽에서 두 줄에 걸쳐 놓아 사이 여백을 없앤다 */
+html[data-skin='mono'] .wm-hero:has(> .wm-seq) { grid-auto-flow: row dense; }
+html[data-skin='mono'] .wm-hero:has(> .wm-seq) > .wm-sumsum--side { order: 4; grid-column: 2; grid-row: span 2; align-self: end; margin: 10px 0 0; }
+html[data-skin='mono'] .wm-hero:has(> .wm-seq) > .wm-temp { order: 5; grid-column: 1; align-self: start; }
+/* 폰처럼 좁은 화면에서 숫자가 세로로 쪼개지지 않게: 숫자는 줄바꿈 없이, 설명 글자는 숫자 아래로 내려간다 */
+html[data-skin='mono'] .wm-hero:has(> .wm-seq) > .wm-temp { flex-wrap: wrap; row-gap: 2px; }
+html[data-skin='mono'] .wm-hero:has(> .wm-seq) > .wm-temp > span { flex: none; white-space: nowrap; }
+html[data-skin='mono'] .wm-hero:has(> .wm-seq) > .wm-seq { grid-column: 1; align-self: start; padding-top: 28px; }
+.wm-seq__t { margin: 0; font: 600 0.8125rem/1.3 var(--v3-font); color: var(--v3-text-sub); }
+.wm-seq ol { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
+.wm-seq li { display: flex; align-items: baseline; gap: 8px; }
+.wm-seq li span { min-width: 3.4rem; font: 400 0.8125rem/1.3 var(--v3-font); color: var(--v3-text-sub); }
+.wm-seq li b { font: 800 1rem/1.3 var(--v3-font); }
+.wm-seq__none { margin: 0; font: 400 0.8125rem/1.5 var(--v3-font); color: var(--v3-text-sub); white-space: pre-line; }
+.why__tl { display: flex; flex-direction: column; gap: 10px; }
+.why__tl h3 { margin: 0; font: 800 1rem/1.3 var(--v3-font); }
+.why__tl ol { margin: 0; padding: 0; list-style: none; }
+.why__tl li { display: grid; grid-template-columns: 22px 1fr; gap: 10px; position: relative; padding-bottom: 14px; }
+.why__tl li:not(:last-child)::before { content: ''; position: absolute; left: 10px; top: 24px; bottom: 2px; width: 1px; background: var(--v3-line-default, #d9dccb); }
+.why__no { font: 700 0.9375rem/1.4 var(--v3-font); text-align: center; }
+.why__row { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 4px; }
+.why__row small { font: 400 0.75rem/1.3 var(--v3-font); color: var(--v3-text-sub); }
+.why__tag { font: 600 0.6875rem/1 var(--v3-font); font-style: normal; padding: 3px 8px; border-radius: 999px; }
+.why__tag--now { background: #dcefd8; color: #2f5d28; } .why__tag--ventilate { background: #dbe9f7; color: #1d4f80; } .why__tag--cooling { background: #f7e8cc; color: #7a4b0c; }
+.why__tl li b { display: block; font: 700 0.9375rem/1.4 var(--v3-font); }
+.why__tl li p { margin: 2px 0 0; font: 400 0.8125rem/1.5 var(--v3-font); color: var(--v3-text-sub); }
+.why__tlnote { margin: 0; font: 400 0.6875rem/1.4 var(--v3-font); color: var(--v3-text-sub); }
+html[data-skin='mono'] .hr-steps li small { font-size: .6875rem; color: var(--mn-muted); margin-top: -2px; }
+html[data-skin='mono'] .hr-basis { margin-top: 12px; border-top: 1px solid var(--mn-line, rgb(0 0 0 / .08)); padding-top: 10px; }
+html[data-skin='mono'] .hr-basis summary { cursor: pointer; font-size: .8125rem; font-weight: 600; list-style: none; display: flex; justify-content: space-between; align-items: center; }
+html[data-skin='mono'] .hr-basis summary::-webkit-details-marker { display: none; }
+html[data-skin='mono'] .hr-basis summary::after { content: '⌄'; color: var(--mn-muted); }
+html[data-skin='mono'] .hr-basis[open] summary::after { content: '⌃'; }
+html[data-skin='mono'] .hr-basis__h { margin: 12px 0 6px; font-size: .8125rem; font-weight: 600; }
+html[data-skin='mono'] .hr-basis__lv { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: auto 1fr; gap: 6px 10px; align-items: center; font-size: .8125rem; }
+html[data-skin='mono'] .hr-basis__lv li { display: contents; }
+html[data-skin='mono'] .hr-basis__p { margin: 0; font-size: .8125rem; line-height: 1.6; color: var(--mn-muted); }
+html[data-skin='mono'] .hr-basis__note { margin: 10px 0 0; padding: 8px 10px; border-radius: 8px; background: rgb(0 0 0 / .04); font-size: .75rem; line-height: 1.55; color: var(--mn-muted); }
+.acc-keep { margin-top: 0; font-weight: 500; }
+html[data-skin='mono'][data-mode='dark'] .wm-hero > .wm-action { background: #2f5fb0; color: #fff; }
+html[data-skin='mono'][data-mode='dark'] [data-heat='on'] .wm-hero > .wm-action { background: #c8452a; }
+html[data-skin='mono'] .wm-hero:has(> .wm-seq) > .wm-sumsum--side { margin-top: 0; }
+html[data-skin='mono'] .wm-hero:has(> .wm-seq) > .wm-sumsum--side iframe { width: 112px; }
+html[data-skin='mono'] .wm-hero > .wm-seq { padding-top: 0; }
+html[data-skin='mono'][data-mode='dark'] .tour__next { background: #2f5fb0; color: #fff; }
+html[data-skin='mono'][data-mode='dark'] .tour__skip { color: #4a5d86; }
+html[data-skin='mono'] .hr-basis__p, html[data-skin='mono'] .hr-basis__note { white-space: pre-line; word-break: keep-all; }
+html[data-skin='mono'] .ms-confirm__limit { white-space: pre-line; word-break: keep-all; }
+/* 폭염 화면 정리: 빨간 덩어리는 위 카드 하나만. 폭염 주의는 기온 옆 배지, 할 수 있는 일은 카드 폭의 글자 링크 한 줄 */
+html[data-skin='mono'] .wm-badge { display: inline-block; align-self: center; margin-left: 8px; padding: 2px 10px; border-radius: 999px; background: rgb(200 69 42 / 0.14); color: #8c2c12; font-size: 0.75rem; font-style: normal; font-weight: 700; white-space: nowrap; }
+html[data-skin='mono'][data-mode='dark'] .wm-badge { background: rgb(255 140 100 / 0.2); color: #ffc2a8; }
+html[data-skin='mono'] .wm-hero > .wm-link--alert { flex-direction: row; align-items: center; justify-content: space-between; width: 100%; margin: 12px 0 0; padding: 12px 2px 0; border: 0; border-top: 1px solid rgb(200 69 42 / 0.28); border-radius: 0; background: none !important; box-shadow: none !important; color: #8c2c12 !important; font-weight: 600; }
+html[data-skin='mono'][data-mode='dark'] .wm-hero > .wm-link--alert { border-top-color: rgb(255 194 168 / 0.3); color: #ffc2a8 !important; }
+html[data-skin='mono'] .wm-hero > .wm-link--alert .wm-alert__cta { width: 100%; display: flex; justify-content: space-between; align-items: center; font-size: 0.875rem; }
+html[data-skin='mono'] .wm-hero > .wm-link--alert .wm-alert__arrow { display: inline-flex; background: none; box-shadow: none; color: inherit; }
+html[data-skin='mono'] [data-heat='on'] .wm-hero { box-shadow: 0 8px 24px rgb(190 62 28 / 0.14), inset 0 1px 0 rgb(255 255 255 / 0.8); }
+html[data-skin='mono'] [data-heat='on'] .wm-hero > .wm-action { box-shadow: none; }
+html[data-skin='mono'] .wm-hero:has(> .wm-seq) > .wm-sumsum--side iframe { width: 124px; }
+html[data-skin='mono'] .wm-hero > .wm-link--alert .wm-alert__cta { padding: 0; border-radius: 0; background: none; color: inherit; box-shadow: none; }
+html[data-skin='mono'] .wm-hero > .wm-link--alert { max-width: none; margin-right: 0; }
+html[data-skin='mono'] .wm-hero > .wm-link--alert { margin-right: 0 !important; width: 100% !important; align-items: center !important; }
+.rm-q__s { margin: 8px 0 2px; font-size: 0.8125rem; font-weight: 600; color: var(--mn-muted, #6b7566); }
+.rm-q__s small { font-weight: 400; }
+html[data-skin='mono'] .wm-list .wm-tag { margin-left: 6px; }
+html[data-skin='mono'] .wm-goal-hint { display: flex; justify-content: space-between; gap: 8px; margin: 8px 0 0; font-size: .75rem; color: var(--mn-muted); } html[data-skin='mono'] .wm-goal-hint:has(> span:empty) { justify-content: flex-end; }
+html[data-skin='mono'] .wm-goal-bar__row .wm-tag { margin-left: 6px; }

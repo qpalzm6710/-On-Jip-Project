@@ -101,7 +101,7 @@ export function ModeSetup({ initialMode, submitLabel, onSubmit }: { initialMode:
         <h2 id={`${id}-ct`}><Icon name="clock" size={18}/>{m.confirmTitle}</h2>
         <p id={`${id}-cd`}>{goalValue === billValue ? m.confirmSame : m.confirmHigher}</p>
         <dl><div><dt>{m.lastBill}</dt><dd>{won(billValue)}</dd></div><div><dt>{m.thisGoal}</dt><dd>{won(goalValue)}</dd></div></dl>
-        <p>{m.confirmLimit(won(goalValue))}</p>
+        <p className="ms-confirm__limit">{m.confirmLimit(won(goalValue))}</p>
         <p className="ms-confirm__q">{m.confirmAsk}</p>
         <div className="ms-confirm__btns">
           <Button variant="secondary" onClick={() => setConfirming(false)}>{m.redo}</Button>

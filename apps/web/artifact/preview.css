@@ -15,3 +15,8 @@ html[data-skin='mono'][data-weather] .pv-bar select option { color: #2f3342; bac
 
 /* 숨숨이의 방(온보딩)은 화면 전체를 쓰므로 위 조작 줄 아래에서 시작한다 */
 .rm-wrap { top: var(--pv-bar-h, 0px); }
+
+.pv-bar--off { display: none; }
+.pv-fab { position: fixed; right: 0; top: 46%; z-index: 40; width: 22px; padding: 10px 0; border: 1px solid #d3d6e0; border-right: 0; border-radius: 10px 0 0 10px; background: rgba(255,255,255,.9); color: #2f3342; font: 500 11px/1 'Noto Sans KR', system-ui, sans-serif; writing-mode: vertical-rl; letter-spacing: .08em; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,.12); opacity: .7; }
+.pv-fab:hover, .pv-fab:focus-visible { opacity: 1; }
+.pv-embed .pv-fab { display: none; }

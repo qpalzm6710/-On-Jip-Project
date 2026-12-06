@@ -98,7 +98,7 @@ describe('알림 설정', () => {
     fireEvent.click(screen.getByRole('button', { name: oc.prefs.quietSave }));
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent(oc.prefs.quietSaved('23:00', '06:30')));
     expect(calls.filter(c => c.method === 'PATCH').map(c => c.body)).toEqual([{ quiet_start: '23:00', quiet_end: '06:30' }]);
-    expect(screen.getByRole('switch', { name: oc.prefs.quiet })).toHaveAccessibleDescription(/오후 11시~오전 6:30에는 알림을 보내지 않아요/);
+    expect(screen.getByRole('switch', { name: oc.prefs.quiet })).toHaveAccessibleDescription(/오후 11시~오전 6:30에는\s*알림을 보내지 않아요/);
 
     fireEvent.click(screen.getByRole('button', { name: oc.prefs.quietReset }));
     await waitFor(() => expect(calls.filter(c => c.method === 'PATCH').at(-1)?.body).toEqual({ quiet_start: null, quiet_end: null }));
@@ -111,37 +111,6 @@ describe('알림 설정', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(oc.prefs.quietSame);
     expect(screen.queryByRole('button', { name: oc.prefs.quietSave })).toBeNull();
     expect(calls.some(c => c.method === 'PATCH')).toBe(false);
-  });
-  it('창문 열기 온도는 서버가 준 범위에서만 고르고, 추천값을 고르면 기본값으로 되돌린다', async () => {
-    let state = prefs();
-    const calls = stub({ '/preferences': c => { if (c.method === 'PATCH') { const v = (c.body as { vent_start_c: number | null }).vent_start_c; state = { ...state, vent_start: { ...state.vent_start!, value_c: v ?? 26, is_default: v === null } }; } return state; } });
-    render(<MemoryRouter initialEntries={['/notifications']}><App/></MemoryRouter>);
-    const group = await screen.findByRole('radiogroup', { name: oc.prefs.vent });
-    expect(within(group).getAllByRole('radio').map(r => r.textContent)).toEqual(['25°', '25.5°', '26°', '26.5°', '27°']);
-    expect(within(group).getByRole('radio', { name: '26°' })).toHaveAttribute('aria-checked', 'true');
-    fireEvent.click(within(group).getByRole('radio', { name: '25.5°' }));
-    await waitFor(() => expect(within(screen.getByRole('radiogroup', { name: oc.prefs.vent })).getByRole('radio', { name: '25.5°' })).toHaveAttribute('aria-checked', 'true'));
-    fireEvent.click(within(screen.getByRole('radiogroup', { name: oc.prefs.vent })).getByRole('radio', { name: '26°' }));
-    await waitFor(() => expect(calls.filter(c => c.method === 'PATCH').map(c => c.body)).toEqual([{ vent_start_c: 25.5 }, { vent_start_c: null }]));
-  });
-  it('조정 제안은 근거와 함께 보이고, 수락해야 바뀐다. 그대로 두면 제안을 닫는다', async () => {
-    const suggestion = { suggested_c: 25.5, direction: 'lower' as const, window_days: 14, from_c: 25, to_c: 26, answers: 4, matching: 3 };
-    let state = prefs({ vent_start: { ...prefs().vent_start!, suggestion } });
-    const calls = stub({
-      '/preferences': c => { if (c.method === 'PATCH') state = prefs({ vent_start: { ...prefs().vent_start!, value_c: 25.5, is_default: false } }); return state; },
-      '/vent-suggestion/dismiss': () => { state = prefs(); return response(undefined, 204); },
-    });
-    const first = render(<MemoryRouter initialEntries={['/notifications']}><App/></MemoryRouter>);
-    expect(await screen.findByText(oc.prefs.suggestLower(14, '25°', '26°', 4, 3, '25.5°'))).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: oc.prefs.accept }));
-    await waitFor(() => expect(screen.queryByText(oc.prefs.suggestTitle)).toBeNull());
-    expect(calls.find(c => c.method === 'PATCH')?.body).toEqual({ vent_start_c: 25.5, accept_suggestion: true });
-    first.unmount();
-    state = prefs({ vent_start: { ...prefs().vent_start!, suggestion } });
-    render(<MemoryRouter initialEntries={['/notifications']}><App/></MemoryRouter>);
-    fireEvent.click(await screen.findByRole('button', { name: oc.prefs.keep }));
-    await waitFor(() => expect(screen.queryByText(oc.prefs.suggestTitle)).toBeNull());
-    expect(calls.some(c => c.path.endsWith('/vent-suggestion/dismiss') && c.method === 'POST')).toBe(true);
   });
 });
 
@@ -184,7 +153,7 @@ describe('목표로 쓸 수 있는 전기', () => {
   const report = { report_version: 'r', period_days: 30, ventilation_done_count: 0, saved_cooling_minutes: 0, tariff_confirmed: true, protected_minutes: 0, protective_done_count: 0, comfort_total: 0, comfort_ok_count: 0, hot_to_ok_count: 0 };
   const plan = (over: Partial<TariffPlanOut> = {}): TariffPlanOut => ({
     tariff_source: 's', tariff_effective_from: '2026-06-01', period_start: '2026-08-15', period_end: '2026-09-14', period_basis: 'meter_day', prorated: true,
-    contract_type: 'low_voltage', contract_basis: 'assumed', discount_won: 0, budget_won: 50000, budget_kwh: 350.2, budget_too_low: false, ...over,
+    contract_type: 'low_voltage', contract_basis: 'assumed', discount_won: 0, budget_won: 50000, budget_kwh: 350.2, budget_too_low: false, days_total: 31, days_left: 12, ...over,
   });
   it('서버가 계산한 값만 보여 주고, 지난달 값이 없으면 비교를 지어내지 않는다', async () => {
     stub({ '/report': () => report, '/tariff/plan': () => plan() });

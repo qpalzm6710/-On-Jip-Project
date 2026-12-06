@@ -5,7 +5,7 @@
 # (tests/unit/test_outfit.py 가 outfit.ts 의 숫자와 견주고, 같은 사례 파일로 문장을 맞춘다).
 #
 # 4단계 폭염 판단(rules_v0.yaml)과 따로 돈다. 판단·권고·rule_version 을 바꾸지 않는다.
-outfit_version: "outfit-v1.0-2026-12-03"
+outfit_version: "outfit-v1.1-2026-12-06"
 
 # ── 기상청 기준을 그대로 쓰는 것 ─────────────────────────────────────────────
 # 강수형태(PTY) 코드: 1 비, 2 비/눈, 3 눈, 4 소나기, 5 빗방울, 6 빗방울눈날림, 7 눈날림.
@@ -43,6 +43,18 @@ swing:
   day_until_hour: 17       #   이 시 이하일 때
   morning_before_hour: 9   # 최저가 이 시 전이면 '아침'
   evening_from_hour: 18    # 최저가 이 시 이후면 '저녁'
+
+# '맑고 햇볕이 따가울 수 있어요'·'습도가 높아요' 문장을 쓰는 조건(F-013 4.1절). 가정값.
+# 낮(한국 시간 from_hour~until_hour 시) 예보 가운데 값이 확인된 시각이 min_hours 이상이고,
+# 그중 min_share 이상이 해당할 때만 쓴다. 비·눈 예보가 있으면 쓰지 않는다.
+# 자외선 지수는 연결돼 있지 않아 '햇볕이 강하다'고 하지 않는다.
+daytime:
+  from_hour: 11
+  until_hour: 16
+  min_hours: 2
+  min_share: 0.5
+  clear_sky: [1]         # 기상청 하늘 상태(SKY) 코드 1 = 맑음
+  humid_from_pct: 70.0   # rules_v0.yaml 의 ventilate_humidity_max_pct(외기 습도 상한)와 같은 값. 시험이 견준다
 
 # 알림을 만들 때 필요한 예보 시각 수. 기온이 확인된 시각이 이보다 적으면 보내지 않는다.
 # (화면은 값이 하나만 있어도 보여 주지만, 알림은 먼저 찾아가는 것이라 더 엄격하게 둔다.) 가정값.

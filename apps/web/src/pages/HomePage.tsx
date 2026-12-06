@@ -12,7 +12,7 @@ import { DifficultySheet, Sheet, SheetActions, type SheetReason } from '../compo
 import { SceneCard } from '../components/SceneCard';
 import type { ComfortFeeling, DemoScenarioList, HomeResponse, IndoorIn, IndoorMethod, MetaOut, Stickiness } from '../contracts';
 import { ko } from '../copy/ko';
-import { clock } from '../format';
+import { clock, nowDate } from '../format';
 import { actionHint, cardReason, categoryOf, evidenceCards, fetchedAt, headline, humidityHold, indoorLine, indoorTemp, sceneOf, secondaryAdvice, type CardCategory } from '../home-model';
 import { useOnline, useResponses } from '../useResponses';
 import { ConnectionStatus, ExpiredStatus, SafetyBenefit, SaveStatus, ServerNotices } from '../components/HomeBits';
@@ -57,8 +57,8 @@ function useHomeShared({ home, meta, refresh, onComfortSaved, comfortFlash, refr
   const [sheet, setSheet] = useState(false);
   const [indoorOpen, setIndoorOpen] = useState(false);
   const [scenarios, setScenarios] = useState<DemoScenarioList>();
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => { const t = window.setInterval(() => setNow(Date.now()), 30000); return () => clearInterval(t); }, []);
+  const [now, setNow] = useState(() => nowDate().getTime());
+  useEffect(() => { const t = window.setInterval(() => setNow(nowDate().getTime()), 30000); return () => clearInterval(t); }, []);
   const comfortId = useId();
   const { title, body } = headline(home);
   const actionSaved = res.status.action.saved ? ko.home.savedResponse(ko.responses[res.status.action.saved as keyof typeof ko.responses]) : null;

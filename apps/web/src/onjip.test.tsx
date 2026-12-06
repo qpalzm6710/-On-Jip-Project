@@ -39,10 +39,10 @@ const consentDocument = {
   location_use: { description: '위치는 저장하지 않습니다.', stored: false, legal_review: 'pending' as const },
   retention: '회원 탈퇴 시까지 보관합니다.', refusal: '동의하지 않으면 이용할 수 없습니다.', controller: null, privacy_officer: null,
 };
-type Fake = { signedIn: boolean; household: boolean; consents: { kind: 'privacy' | 'notify'; version: string; agreed: boolean; created_at: string }[]; calls: { path: string; method: string; body: unknown }[] };
+type Fake = { signedIn: boolean; household: boolean; consents: { kind: 'privacy' | 'notify'; version: string; agreed: boolean; created_at: string }[]; calls: { path: string; method: string; body: unknown }[]; tourSeenAt: string | null };
 function fakeServer(meta: typeof live | typeof mockMeta, start: Partial<Fake> = {}) {
-  const state: Fake = { signedIn: false, household: false, consents: [], calls: [], ...start };
-  const account = () => ({ login_id: 'hyunji_01', has_household: state.household, email_masked: 're***@example.invalid', consents: state.consents });
+  const state: Fake = { signedIn: false, household: false, consents: [], calls: [], tourSeenAt: null, ...start };
+  const account = () => ({ login_id: 'hyunji_01', has_household: state.household, email_masked: 're***@example.invalid', consents: state.consents, tour_seen_at: state.tourSeenAt });
   const fetcher = vi.fn((p: string, init?: RequestInit) => {
     const method = init?.method ?? 'GET', body = init?.body ? JSON.parse(init.body as string) : undefined;
     state.calls.push({ path: p, method, body });
@@ -51,7 +51,7 @@ function fakeServer(meta: typeof live | typeof mockMeta, start: Partial<Fake> = 
     if (p.endsWith('/consent-document')) return ok(consentDocument);
     if (p.endsWith('/accounts') || p.endsWith('/login')) { state.signedIn = true; return ok(account(), p.endsWith('/accounts') ? 201 : 200); }
     if (!state.signedIn) return ok(noSession, 401);
-    if (p.endsWith('/account')) return ok(account());
+    if (p.endsWith('/account')) { if (method === 'PATCH') state.tourSeenAt = state.tourSeenAt ?? '2026-12-06T00:00:00Z'; return ok(account()); }
     if (p.endsWith('/consents')) {
       const row = { ...(body as { kind: 'privacy' | 'notify'; version: string; agreed: boolean }), created_at: '2026-11-24T03:00:00Z' };
       state.consents = [...state.consents.filter(c => c.kind !== row.kind), row];
@@ -78,7 +78,7 @@ async function goToSummary(unknownOnly = false) {
 const agreed = (kind: 'privacy' | 'notify', yes = true, version = 'draft-2') => ({ kind, version, agreed: yes, created_at: '2026-11-20T00:00:00Z' });
 async function signUp() {
   fireEvent.click(await screen.findByRole('button', { name: oj.intro.start }));
-  fireEvent.click(await screen.findByRole('button', { name: oj.guide.skip })); // 가입 전 앱 소개는 건너뛴다
+  fireEvent.click(await screen.findByRole('button', { name: oc.account.signup })); // 로그인 화면 아래의 '계정 만들기'
   fireEvent.change(await screen.findByLabelText(oc.account.loginId), { target: { value: 'hyunji_01' } });
   fireEvent.change(screen.getByLabelText(oc.account.password), { target: { value: 'long-enough-pw' } });
   fireEvent.change(screen.getByLabelText(oc.account.email), { target: { value: 'resident@example.invalid' } });
@@ -88,13 +88,15 @@ async function signUp() {
 
 describe('시작·동의 흐름', () => {
   it('처음 접속하면 소개부터 보이고, 다음은 계정 만들기다(참여 코드는 없다)', async () => {
-    clearLocal();
+    clearLocal(); writeLocal({ tour: 'done' });
     fakeServer(live);
     render(<MemoryRouter initialEntries={['/start']}><App/></MemoryRouter>);
     expect(await screen.findByText(oj.slogan)).toBeInTheDocument();
     expect(oj.slogan).toBe('우리 집의 쾌적한 순간을 찾다.');
     fireEvent.click(screen.getByRole('button', { name: oj.intro.start }));
-    fireEvent.click(await screen.findByRole('button', { name: oj.guide.skip })); // 가입 전 앱 소개는 건너뛴다
+    expect(await screen.findByRole('heading', { name: oc.account.loginTitle })).toBeInTheDocument(); // 카카오톡처럼 아이디·로그인이 먼저 보인다
+    expect(screen.queryByRole('radio')).toBeNull(); // '처음이에요/계정이 있어요' 전환은 없다
+    fireEvent.click(screen.getByRole('button', { name: oc.account.signup }));
     expect(await screen.findByRole('heading', { name: oc.account.signupTitle })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: ko.login.title })).toBeNull();
     expect(screen.getByRole('button', { name: oc.account.signup })).toBeDisabled(); // 아이디·비밀번호·이메일을 넣기 전
@@ -106,11 +108,11 @@ describe('시작·동의 흐름', () => {
     expect(screen.getByRole('button', { name: oc.account.signup })).toBeEnabled();
   });
   it('가입할 때 ddd처럼 쉬운 비밀번호는 만들 수 없고, 이유를 알려 준다', async () => {
-    clearLocal();
+    clearLocal(); writeLocal({ tour: 'done' });
     fakeServer(live);
     render(<MemoryRouter initialEntries={['/start']}><App/></MemoryRouter>);
     fireEvent.click(await screen.findByRole('button', { name: oj.intro.start }));
-    fireEvent.click(await screen.findByRole('button', { name: oj.guide.skip }));
+    fireEvent.click(await screen.findByRole('button', { name: oc.account.signup }));
     fireEvent.change(await screen.findByLabelText(oc.account.loginId), { target: { value: 'hyunji_01' } });
     fireEvent.change(screen.getByLabelText(oc.account.email), { target: { value: 'resident@example.invalid' } });
     fireEvent.click(screen.getByLabelText(oc.account.age14));
@@ -122,23 +124,8 @@ describe('시작·동의 흐름', () => {
     fireEvent.change(screen.getByLabelText(oc.account.password), { target: { value: 'Tg7!kqz9' } });
     expect(screen.getByRole('button', { name: oc.account.signup })).toBeEnabled();
   });
-  it('서비스 시작하기를 누르면 계정 만들기 전에 앱 소개를 한 장씩 넘겨 볼 수 있다', async () => {
-    clearLocal();
-    fakeServer(live);
-    render(<MemoryRouter initialEntries={['/start']}><App/></MemoryRouter>);
-    fireEvent.click(await screen.findByRole('button', { name: oj.intro.start }));
-    const steps = oj.tour.steps;
-    expect(await screen.findByRole('heading', { name: steps[0]!.title })).toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: oc.account.signupTitle })).toBeNull();
-    for (let i = 1; i < steps.length; i++) {
-      fireEvent.click(screen.getByRole('button', { name: oj.guide.next }));
-      expect(screen.getByRole('heading', { name: steps[i]!.title })).toBeInTheDocument();
-    }
-    fireEvent.click(screen.getByRole('button', { name: oj.tour.finish }));
-    expect(await screen.findByRole('heading', { name: oc.account.signupTitle })).toBeInTheDocument();
-  });
   it('가입하면 서버의 동의 문서를 그대로 보여 주고, 동의·알림 선택을 서버에 기록한다', async () => {
-    clearLocal();
+    clearLocal(); writeLocal({ tour: 'done' });
     const ask = vi.fn(); vi.stubGlobal('Notification', { permission: 'default', requestPermission: ask });
     const server = fakeServer(live);
     render(<MemoryRouter initialEntries={['/start']}><App/></MemoryRouter>);
@@ -161,7 +148,7 @@ describe('시작·동의 흐름', () => {
     expect(ask).not.toHaveBeenCalled(); // 이 단계에서 브라우저 권한을 묻지 않는다
   });
   it('동의하지 않으면 서버에 기록하지 않고 시작할 수 없다', async () => {
-    clearLocal();
+    clearLocal(); writeLocal({ tour: 'done' });
     const server = fakeServer(live);
     render(<MemoryRouter initialEntries={['/start']}><App/></MemoryRouter>);
     await signUp();
@@ -171,7 +158,7 @@ describe('시작·동의 흐름', () => {
     expect(server.consents).toEqual([]);
   });
   it('알림 설정은 마지막에 한 화면: 받기를 켜기 전에는 종류·방해 금지가 잠겨 있고, 켜지 않고도 홈으로 시작할 수 있다', async () => {
-    clearLocal(); writeLocal({ consentVersion: 'draft-2', consentAt: '2026-11-20T00:00:00Z', useMode: 'comfort' });
+    clearLocal(); writeLocal({ tour: 'done' }); writeLocal({ consentVersion: 'draft-2', consentAt: '2026-11-20T00:00:00Z', useMode: 'comfort' });
     const calls: { path: string; method?: string; body?: unknown }[] = [];
     vi.stubGlobal('fetch', vi.fn((p: string, init?: RequestInit) => { calls.push({ path: p, method: init?.method, body: init?.body ? JSON.parse(init.body as string) : undefined }); return Promise.resolve(
       p.endsWith('/meta') ? response(live) : p.endsWith('/consents') ? response({ kind: 'notify', version: 'draft-2', agreed: true, created_at: '2026-11-25T00:00:00Z' })
@@ -183,7 +170,7 @@ describe('시작·동의 흐름', () => {
     expect(await screen.findByRole('switch', { name: oc.prefs.recommendation })).toBeDisabled();
     expect(screen.getByRole('switch', { name: oc.prefs.quiet })).toBeDisabled();
     expect(screen.queryByRole('switch', { name: '생활 정보' })).toBeNull(); // 빨래·열대야 같은 생활 안내는 하지 않는다
-    expect(screen.getByText(oc.prefs.vent)).toBeInTheDocument(); // 환기 기준 온도도 같은 화면
+    expect(screen.queryByText(oc.prefs.vent)).toBeNull(); // 개인 환기 기준 온도 고르기는 없다
     fireEvent.click(master);
     await waitFor(() => expect(screen.getByRole('switch', { name: oj.notify.master })).toBeChecked());
     expect(calls.some(c => c.path.endsWith('/consents') && c.method === 'POST' && (c.body as { agreed: boolean }).agreed === true)).toBe(true);
@@ -193,22 +180,35 @@ describe('시작·동의 흐름', () => {
     expect(screen.getByLabelText(oc.prefs.quietStart)).toHaveValue('22:00');
     expect(screen.queryByRole('navigation', { name: '주요 메뉴' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: oc.prefs.firstDone }));
-    expect(await screen.findByText(/바깥 기온|시연 데이터/)).toBeTruthy();
+    expect((await screen.findAllByText(/바깥 기온|시연 데이터/))[0]).toBeTruthy();
   });
   it('다른 기기에서 로그인하면 서버 기록을 읽어 마친 단계를 다시 묻지 않는다', async () => {
-    clearLocal(); // 새 기기
+    clearLocal(); writeLocal({ tour: 'done' }); // 새 기기
     writeLocal({ useMode: 'comfort' });
     fakeServer(live, { household: true, consents: [agreed('privacy'), agreed('notify', false)] });
     render(<MemoryRouter initialEntries={['/start']}><App/></MemoryRouter>);
     fireEvent.click(await screen.findByRole('button', { name: oj.intro.start }));
-    fireEvent.click(await screen.findByRole('button', { name: oj.guide.skip })); // 가입 전 앱 소개는 건너뛴다
-    fireEvent.click(await screen.findByRole('radio', { name: oc.account.tabLogin }));
     fireEvent.change(screen.getByLabelText(oc.account.loginId), { target: { value: 'hyunji_01' } });
     fireEvent.change(screen.getByLabelText(oc.account.password), { target: { value: 'long-enough-pw' } });
     expect(screen.queryByLabelText(oc.account.email)).toBeNull(); // 로그인에는 이메일을 묻지 않는다
     fireEvent.click(screen.getByRole('button', { name: oc.account.login }));
     expect(await screen.findByRole('heading', { name: oj.home.title })).toBeInTheDocument();
     expect(readLocal()).toMatchObject({ consentVersion: 'draft-2', notify: 'no' });
+  });
+  it('다른 기기에서 가이드를 이미 본 계정이면 새 기기에서 다시 띄우지 않는다(D-088)', async () => {
+    clearLocal(); // 새 기기: 이 기기에는 본 기록이 없다
+    fakeServer(live, { signedIn: true, household: false, consents: [agreed('privacy')], tourSeenAt: '2026-12-01T00:00:00Z' });
+    render(<MemoryRouter initialEntries={['/start']}><App/></MemoryRouter>);
+    await waitFor(() => expect(readLocal().tour).toBe('done')); // 계정의 값을 먼저 본다
+    const { sampleApi } = await import('./api');
+    expect(sampleApi()).toBe(false); // 예시 화면 투어를 시작하지 않는다
+  });
+  it('이 기기에서만 본 기록이 있으면 계정에 올린다(D-088)', async () => {
+    clearLocal(); writeLocal({ tour: 'done', useMode: 'comfort' });
+    const server = fakeServer(live, { signedIn: true, household: true, consents: [agreed('privacy'), agreed('notify')] });
+    render(<MemoryRouter initialEntries={['/start']}><App/></MemoryRouter>);
+    await waitFor(() => expect(server.calls.some(c => c.path.endsWith('/account') && c.method === 'PATCH' && (c.body as { tour_seen?: boolean }).tour_seen === true)).toBe(true));
+    expect(server.tourSeenAt).not.toBeNull();
   });
   it('이미 로그인돼 있고 모두 마쳤으면 /start는 바로 홈으로 보낸다', async () => {
     fakeServer(live, { signedIn: true, household: true, consents: [agreed('privacy'), agreed('notify')] });
@@ -228,13 +228,13 @@ describe('시작·동의 흐름', () => {
     expect(await screen.findByRole('heading', { name: oj.privacy.title })).toBeInTheDocument();
   });
   it('동의 전에는 주소를 직접 열어도 시작 화면부터 거친다', async () => {
-    clearLocal();
+    clearLocal(); writeLocal({ tour: 'done' });
     fakeServer(live);
     render(<MemoryRouter initialEntries={['/home']}><App/></MemoryRouter>);
     expect(await screen.findByText(oj.slogan)).toBeInTheDocument();
   });
   it('동의·알림은 마쳤지만 사용 모드를 아직 안 정했다면 모드 단계부터 이어진다', async () => {
-    clearLocal();
+    clearLocal(); writeLocal({ tour: 'done' });
     fakeServer(live, { signedIn: true, household: true, consents: [agreed('privacy'), agreed('notify')] });
     render(<MemoryRouter initialEntries={['/start']}><App/></MemoryRouter>);
     expect(await screen.findByRole('heading', { name: oj.mode.title }, { timeout: 4000 })).toBeInTheDocument();
@@ -244,7 +244,7 @@ describe('시작·동의 흐름', () => {
     expect(await screen.findByRole('button', { name: oc.prefs.firstDone })).toBeInTheDocument(); // 다음은 알림·개인화 설정, 그다음 홈
   });
   it('동의·알림은 마쳤지만 가구(주거 정보)가 아직 없으면 우리 집 정보부터 이어진다', async () => {
-    clearLocal();
+    clearLocal(); writeLocal({ tour: 'done' });
     fakeServer(live, { signedIn: true, consents: [agreed('privacy'), agreed('notify')] });
     render(<MemoryRouter initialEntries={['/start']}><App/></MemoryRouter>);
     expect(await screen.findByRole('progressbar', { name: '진행' })).toBeInTheDocument(); // 숨숨이의 방
@@ -266,19 +266,17 @@ describe('시작·동의 흐름', () => {
     expect(await screen.findByText(oj.slogan)).toBeInTheDocument();
   });
   it('재설정 메일을 보낼 수 없는 동안에는 코드를 보냈다고 하지 않고 준비 중이라고 알린다 (D-069)', async () => {
-    clearLocal();
+    clearLocal(); writeLocal({ tour: 'done' });
     const server = fakeServer(live);
     render(<MemoryRouter initialEntries={['/start']}><App/></MemoryRouter>);
     fireEvent.click(await screen.findByRole('button', { name: oj.intro.start }));
-    fireEvent.click(await screen.findByRole('button', { name: oj.guide.skip }));
-    fireEvent.click(await screen.findByRole('radio', { name: oc.account.tabLogin }));
     fireEvent.click(screen.getByRole('button', { name: oc.account.forgot }));
     expect(screen.getByRole('status')).toHaveTextContent(oc.account.resetUnavailable);
     expect(screen.queryByRole('button', { name: oc.reset.request })).toBeNull();
     expect(server.calls.some(c => c.path.includes('/password-reset'))).toBe(false);
   });
   it('비밀번호를 잊었으면 아이디·이메일로 코드를 받아 다시 정한다', async () => {
-    clearLocal();
+    clearLocal(); writeLocal({ tour: 'done' });
     const server = fakeServer(live);
     vi.mocked(fetch).mockImplementation(((p: string, init?: RequestInit) => {
       server.calls.push({ path: p, method: init?.method ?? 'GET', body: init?.body ? JSON.parse(init.body as string) : undefined });
@@ -289,8 +287,6 @@ describe('시작·동의 흐름', () => {
     }) as typeof fetch);
     render(<MemoryRouter initialEntries={['/start']}><App/></MemoryRouter>);
     fireEvent.click(await screen.findByRole('button', { name: oj.intro.start }));
-    fireEvent.click(await screen.findByRole('button', { name: oj.guide.skip })); // 가입 전 앱 소개는 건너뛴다
-    fireEvent.click(await screen.findByRole('radio', { name: oc.account.tabLogin }));
     fireEvent.click(screen.getByRole('button', { name: oc.account.forgot }));
     fireEvent.change(screen.getByLabelText(oc.account.loginId), { target: { value: 'hyunji_01' } });
     fireEvent.change(screen.getByLabelText(oc.account.email), { target: { value: 'resident@example.invalid' } });
@@ -348,7 +344,7 @@ describe('이번 달 전기요금 목표', () => {
     fireEvent.click(screen.getByRole('button', { name: oj.goal.save }));
     expect(screen.getByText(oj.modeSetup.confirmTitle)).toBeInTheDocument();
     expect(screen.getByText(oj.modeSetup.confirmHigher)).toBeInTheDocument();
-    expect(screen.getByText(oj.modeSetup.confirmLimit('60,000원'))).toBeInTheDocument();
+    expect(screen.getByText(oj.modeSetup.confirmLimit('60,000원').replace(/\s+/g, ' '))).toBeInTheDocument();
     expect(readLocal().savingGoalWon).toBeNull(); // 확인 전에는 저장하지 않는다
     fireEvent.click(screen.getByRole('button', { name: oj.modeSetup.redo }));
     expect(screen.queryByText(oj.modeSetup.confirmTitle)).toBeNull();
@@ -413,7 +409,7 @@ describe('이번 달 전기요금 목표', () => {
     expect(await screen.findByText(oj.goal.healthFirst)).toBeInTheDocument();
   });
   it('관심 정보를 아직 고르지 않았으면 홈에 고르기 안내가 한 번 보이고, 고른 뒤에는 사라진다', async () => {
-    clearLocal(); writeLocal({ consentVersion: 'draft-0', consentAt: 'x', notify: 'no' });
+    clearLocal(); writeLocal({ tour: 'done' }); writeLocal({ consentVersion: 'draft-0', consentAt: 'x', notify: 'no' });
     const home = homeWith('live', fc('live'));
     vi.stubGlobal('fetch', vi.fn((p: string) => Promise.resolve(p.endsWith('/meta') ? response(live) : response(home))));
     const { unmount } = render(<MemoryRouter initialEntries={['/home']}><App/></MemoryRouter>);
@@ -429,7 +425,7 @@ describe('이번 달 전기요금 목표', () => {
 describe('주거 정보 입력', () => {
   const fake = () => { const home = makeMockHome('ventilate_ok'); const fetcher = vi.fn((p: string, init?: RequestInit) => Promise.resolve(p.endsWith('/meta') ? response(mockMeta) : p.includes('/buildings/dongs') ? response({ dongs: [] }) : response(home.household, init?.method === 'POST' ? 201 : 200))); vi.stubGlobal('fetch', fetcher); return fetcher; };
   it('단계별로 하나씩 묻고(진행 표시·이전으로 돌아가기), 마지막 요약에서 서버에 저장되는 값과 이 기기에만 저장되는 값을 구분해 보여 준다', async () => {
-    clearLocal(); writeLocal({ consentVersion: 'draft-2', consentAt: '2026-11-20T00:00:00Z' }); const fetcher = fake();
+    clearLocal(); writeLocal({ tour: 'done' }); writeLocal({ consentVersion: 'draft-2', consentAt: '2026-11-20T00:00:00Z' }); const fetcher = fake();
     render(<MemoryRouter initialEntries={['/setup']}><App/></MemoryRouter>);
     expect(await screen.findByText(oj.house.introTitle)).toBeInTheDocument();
     expect(screen.getByText(oj.setup.progress(1, 8))).toBeInTheDocument();
@@ -447,7 +443,7 @@ describe('주거 정보 입력', () => {
     fireEvent.click(screen.getByRole('button', { name: '다음' }));
     // 거주 층 + 최상층 여부(따로)
     fireEvent.change(await screen.findByLabelText(oj.house.floorLabel), { target: { value: '7' } });
-    fireEvent.click(screen.getByLabelText(oj.house.top.no));
+    fireEvent.change(screen.getByLabelText(oj.house.totalLabel), { target: { value: '12' } });
     fireEvent.click(screen.getByRole('button', { name: '다음' }));
     // 창문 방향 + 유형
     fireEvent.click(await screen.findByRole('radio', { name: ko.sunlight.directions.S }));
@@ -482,7 +478,7 @@ describe('주거 정보 입력', () => {
     expect(readLocal()).toMatchObject({ builtYear: 2008, eraCode: 'C', builtBand: '2000s', topFloor: 'no', windowType: 'double', coolingKind: 'wall' });
   });
   it('주거 형태는 서버가 받는 종류를 모두 고를 수 있고, 냉방기기 문항은 건너뛸 수 없으며, 모르는 정보는 건너뛰어도 저장된다', async () => {
-    clearLocal(); writeLocal({ consentVersion: 'draft-2', consentAt: '2026-11-20T00:00:00Z' }); const fetcher = fake();
+    clearLocal(); writeLocal({ tour: 'done' }); writeLocal({ consentVersion: 'draft-2', consentAt: '2026-11-20T00:00:00Z' }); const fetcher = fake();
     render(<MemoryRouter initialEntries={['/setup']}><App/></MemoryRouter>);
     fireEvent.click(await screen.findByLabelText(/^잘 모르겠어요/));
     fireEvent.click(screen.getByRole('button', { name: '다음' }));
@@ -501,7 +497,7 @@ describe('주거 정보 입력', () => {
     expect(JSON.parse(post[1]!.body as string)).toMatchObject({ housing_type: 'officetel', has_cooling: 'unknown', floor: null, window_direction: null, building_id: null });
   });
   const gotoBuilt = async () => {
-    clearLocal(); writeLocal({ consentVersion: 'draft-2', consentAt: '2026-11-20T00:00:00Z' }); fake();
+    clearLocal(); writeLocal({ tour: 'done' }); writeLocal({ consentVersion: 'draft-2', consentAt: '2026-11-20T00:00:00Z' }); fake();
     render(<MemoryRouter initialEntries={['/setup']}><App/></MemoryRouter>);
     fireEvent.click(await screen.findByLabelText(/^잘 모르겠어요/));
     fireEvent.click(screen.getByRole('button', { name: '다음' }));
@@ -770,8 +766,10 @@ describe('새 디자인(대시보드)', () => {
     render(<MemoryRouter initialEntries={['/outfit']}><App/></MemoryRouter>);
     expect(await screen.findByRole('heading', { name: oj.outfit.title })).toBeInTheDocument();
     expect((await screen.findAllByText(oj.outfit.tag)).length).toBeGreaterThan(0); // 참고용 표시(불러온 뒤)
-    expect(screen.getByText(oj.outfit.basis[2]!)).toBeInTheDocument(); // 임시 기준이라는 안내
-    expect(screen.getByRole('heading', { name: oj.outfit.basisTitle })).toBeInTheDocument();
+    expect(screen.getByText(oj.outfit.basis[2]!)).toBeInTheDocument(); // 임시 기준이라는 안내(접혀 있어도 문서에는 있다)
+    const why = screen.getByText(oj.outfit.basisTitle);
+    expect(why.tagName).toBe('SUMMARY'); // 눌러서 펼치는 설명
+    expect(why.closest('details')).not.toHaveAttribute('open'); // 처음에는 접혀 있다
     setTheme('classic');
   });
   it('시간대별 화면(예측 없음): 시간대별 열환경 대신 준비 중 안내가 나온다', async () => {
@@ -953,7 +951,7 @@ describe('매월 목표 다시 정하기', () => {
   const stub = () => vi.stubGlobal('fetch', vi.fn((p: string, init?: RequestInit) => Promise.resolve(
     p.endsWith('/meta') ? response(live) : p.includes('/households/current') && init?.method === 'PATCH' ? response({}) : response(homeWith('live', fc('live'))))));
   const setPrev = (goal: number | null, actual: number | null) => {
-    clearLocal();
+    clearLocal(); writeLocal({ tour: 'done' });
     const k = prevKey();
     writeLocal({ consentVersion: 'draft-2', consentAt: '2026-11-01T00:00:00Z', useMode: 'saving', savingGoalWon: goal, goalMonth: goal === null ? null : k,
       goalHistory: goal === null ? {} : { [k]: { goal, source: 'initial', actualWon: actual, confirmedAt: '2026-10-01T00:00:00Z' } } });
@@ -1037,7 +1035,7 @@ describe('매월 목표 다시 정하기', () => {
     expect(readLocal().goalHistory[prevKey()]).toMatchObject({ goal: 50000 });
   });
   it('7. 이번 달 목표를 이미 정한 사용자나 \'나중에\'를 고른 사용자는 다시 접속해도 재설정 화면이 반복되지 않는다', async () => {
-    clearLocal();
+    clearLocal(); writeLocal({ tour: 'done' });
     writeLocal({ consentVersion: 'draft-2', consentAt: '2026-11-01T00:00:00Z', useMode: 'saving', savingGoalWon: 50000, goalMonth: thisMonthKey() });
     stub(); open();
     expect(await screen.findByText(oj.goal.monthTitle(new Date().getMonth() + 1))).toBeInTheDocument(); // 홈의 목표 카드
@@ -1051,7 +1049,7 @@ describe('매월 목표 다시 정하기', () => {
     expect(screen.queryByRole('button', { name: m.confirm })).toBeNull();
   });
   it('쾌적 모드 사용자는 새 달이 돼도 목표 재설정 화면을 보지 않는다', async () => {
-    clearLocal();
+    clearLocal(); writeLocal({ tour: 'done' });
     writeLocal({ consentVersion: 'draft-2', consentAt: '2026-11-01T00:00:00Z', useMode: 'comfort', savingGoalWon: 50000, goalMonth: prevKey() });
     stub(); open();
     expect(await screen.findByText(oj.goal.comfortToday.title)).toBeInTheDocument();
@@ -1072,7 +1070,7 @@ describe('마이 탭(따뜻한 미니멀)', () => {
   const account = { login_id: 'hyunji_01', has_household: true, email_masked: 'h***@example.com', consents: [] };
   const stub = () => vi.stubGlobal('fetch', vi.fn((p: string) => Promise.resolve(
     p.endsWith('/meta') ? response(live) : p.endsWith('/account') ? response(account) : p.includes('/households/current') ? response(household) : p.endsWith('/preferences') ? response(prefs) : p.includes('/history') ? response({ mode: 'live', items: [], next_cursor: null }) : response(homeWith('live', fc('live'))))));
-  const ready = () => { clearLocal(); writeLocal({ consentVersion: 'draft-2', consentAt: '2026-11-20T00:00:00Z', useMode: 'saving', savingGoalWon: 50000, goalMonth: thisMonthKey(), builtBand: '2010s', notify: 'yes' }); setTheme('warm'); stub(); };
+  const ready = () => { clearLocal(); writeLocal({ tour: 'done' }); writeLocal({ consentVersion: 'draft-2', consentAt: '2026-11-20T00:00:00Z', useMode: 'saving', savingGoalWon: 50000, goalMonth: thisMonthKey(), builtBand: '2010s', notify: 'yes' }); setTheme('warm'); stub(); };
   afterEach(() => setTheme('classic'));
 
   it('하단 메뉴에 홈·체감·리포트·마이가 나오고, 마이를 누르면 설정이 열리며 현재 탭이 표시된다', async () => {
@@ -1110,10 +1108,8 @@ describe('마이 탭(따뜻한 미니멀)', () => {
     ready();
     render(<MemoryRouter initialEntries={['/settings']}><App/></MemoryRouter>);
     await openMy();
-    expect(await screen.findByText(oj.my.ventValue(26, 24, 28, true))).toBeInTheDocument();
     expect(screen.getByText('22:00 ~ 다음 날 07:00')).toBeInTheDocument();
     expect(screen.getByText(oj.my.safetyText)).toBeInTheDocument(); // 위험 안내는 끌 수 없다는 안내
-    expect(screen.getByRole('link', { name: new RegExp(oj.my.vent) })).toHaveAttribute('href', '/notifications');
     expect(screen.getByRole('link', { name: new RegExp(oj.my.quiet) })).toHaveAttribute('href', '/notifications');
   });
   it('알림을 놓쳐도 체감 탭 맨 위에서 바로 체감을 남길 수 있다', async () => {
@@ -1158,7 +1154,7 @@ describe('목표 금액은 가입 때 정하고, 리포트는 확인·관리만 
     p.endsWith('/meta') ? response(live) : p.includes('/report') ? response({ report_version: 'v', period_days: 7 }) : p.includes('/history') ? response({ mode: 'live', items: [], next_cursor: null })
       : p.endsWith('/preferences') ? response({ notify: { recommendation: true, living: false, safety: true }, quiet: { enabled: false, start: '22:00', end: '07:00', is_default: true, default_start: '22:30', default_end: '07:00' }, vent_start: { value_c: 26, recommended_c: 26, is_default: true, min_c: 24, max_c: 28, step_c: 1, suggestion: null } })
       : response(homeWith('live', fc('live'))))));
-  const setup = (mode: 'saving' | 'comfort', goal: number | null) => { clearLocal(); writeLocal({ consentVersion: 'draft-2', consentAt: '2026-11-20T00:00:00Z', useMode: mode, savingGoalWon: goal, goalMonth: goal === null ? null : thisMonthKey() }); setTheme('warm'); stub(); };
+  const setup = (mode: 'saving' | 'comfort', goal: number | null) => { clearLocal(); writeLocal({ tour: 'done' }); writeLocal({ consentVersion: 'draft-2', consentAt: '2026-11-20T00:00:00Z', useMode: mode, savingGoalWon: goal, goalMonth: goal === null ? null : thisMonthKey() }); setTheme('warm'); stub(); };
   afterEach(() => setTheme('classic'));
 
   it('비용 절감 모드 리포트: 가입 때 정한 목표를 보여 주고 수정 링크만 있으며, 예상 전기요금이 없으면 지어내지 않는다', async () => {
@@ -1191,10 +1187,10 @@ describe('목표 금액은 가입 때 정하고, 리포트는 확인·관리만 
   it('가입 흐름의 마지막 단계: 알림·개인화 설정을 보고 하단 메뉴 없이 홈으로 시작한다', async () => {
     setup('saving', 50000);
     render(<MemoryRouter initialEntries={['/notifications?first=1']}><App/></MemoryRouter>);
-    expect(await screen.findByText(oc.prefs.vent)).toBeInTheDocument();
+    expect(await screen.findByRole('switch', { name: oj.notify.master })).toBeInTheDocument();
     expect(screen.queryByRole('navigation', { name: '주요 메뉴' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: oc.prefs.firstDone }));
-    expect(await screen.findByText(oj.goal.monthTitle(new Date().getMonth() + 1)).catch(() => null) ?? await screen.findByText(/바깥 기온|시연 데이터/)).toBeTruthy();
+    expect(await screen.findByText(oj.goal.monthTitle(new Date().getMonth() + 1)).catch(() => null) ?? (await screen.findAllByText(/바깥 기온|시연 데이터/))[0]).toBeTruthy();
   });
 });
 
@@ -1211,7 +1207,7 @@ describe('새 디자인(스마트홈 스킨)', () => {
     expect(document.documentElement.dataset.theme).toBe('classic');
   });
   it('mono 에서도 홈·체감·리포트·마이 네 메뉴와 같은 화면이 나온다', async () => {
-    clearLocal(); writeLocal({ consentVersion: 'draft-2', consentAt: '2026-11-20T00:00:00Z', useMode: 'comfort', notify: 'no' });
+    clearLocal(); writeLocal({ tour: 'done' }); writeLocal({ consentVersion: 'draft-2', consentAt: '2026-11-20T00:00:00Z', useMode: 'comfort', notify: 'no' });
     setTheme('mono');
     vi.stubGlobal('fetch', vi.fn((p: string) => Promise.resolve(p.endsWith('/meta') ? response(live) : p.includes('/history') ? response({ mode: 'live', items: [], next_cursor: null }) : response(homeWith('live', fc('live'))))));
     render(<MemoryRouter initialEntries={['/home']}><App/></MemoryRouter>);

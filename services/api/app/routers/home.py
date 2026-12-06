@@ -7,7 +7,7 @@ from sqlalchemy import exists, func, or_, select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from app import benefits, indoor_estimate, living
+from app import benefits, indoor_estimate, living, timeline
 from app.context import builder
 from app.db.models import (
     ActionEvent,
@@ -33,6 +33,7 @@ from app.domain.api import (
     RecommendationOut,
     RegionContextOut,
     ThermalPeriodOut,
+    TimelineItemOut,
 )
 from app.domain.enums import Mode, Quality, RecommendationStatus, Stickiness
 from app.domain.env import IndoorReading
@@ -292,6 +293,7 @@ def get_meta(request: Request):
         demo_scenarios_enabled=state.settings.app_mode == Mode.DEMO,
         password_reset_available=getattr(state, "mailer", None) is not None,
         consent_version=state.consent_document.version,
+        demo_now=state.demo_now if state.settings.app_mode == Mode.DEMO else None,
     )
 
 
@@ -610,6 +612,25 @@ async def get_home(request: Request, household: Household = HOUSEHOLD_DEP, db: S
         ],
         living_version=state.living_config.living_version,
         safety_benefit=safety_benefit(state, recommendation, now),
+        timeline=[
+            TimelineItemOut(
+                at=item.at,
+                action_code=item.action_code,
+                basis=item.basis,
+                temp_c=item.temp_c,
+                muggy=item.muggy,
+            )
+            for item in timeline.build_timeline(
+                recommendation=recommendation,
+                snapshot=snapshot,
+                indoor=resolved.indoor,
+                comfort=resolved.comfort,
+                rules=state.rules,
+                safety_reason_codes=state.notify_config.safety_reason_codes,
+                vent_start_c=household.vent_start_c,
+                now=now,
+            )
+        ],
         my_responses=MyResponses(
             action=action.response if action else None,
             action_reason=action.reason if action else None,
