@@ -8,8 +8,9 @@ import { App } from '../src/App';
 import { api } from '../src/api';
 import { clearLocal, CONSENT_VERSION, writeLocal } from '../src/onjip/store';
 import { initTheme, setMode, setTheme, useMode } from '../src/onjip/theme';
-import { resetCloset } from '../src/onjip/closet/store';
-import { applyDemoHistory, setMockClock } from '../src/mock';
+import type { HomeResponse } from '../src/contracts';
+import { setWeatherSkin, skinOf } from '../src/onjip/weather';
+import { applyDemoHistory, enableThermalDemo, resetMockAccount, setMockClock } from '../src/mock';
 import { DemoStage } from './demo';
 import { thisMonthKey } from '../src/onjip/monthly';
 import '../src/styles/tokens.css';
@@ -26,10 +27,13 @@ import '../src/styles/closet.css';
 import './preview.css';
 import './demo.css';
 
+enableThermalDemo();
+
 // 주소 끝 #demo(또는 #/demo) = 시연 재생(폰 세로 화면 + 자막), #/embed = 시연 재생이 안에 넣어 쓰는 앱 화면(위 조작 줄 없음).
 const HASH = window.location.hash.replace('#', '').replace('/', '');
 const EMBED = HASH.startsWith('embed');
-const DEMO = HASH.startsWith('demo');
+const CLEAN = HASH.startsWith('clean'); // #clean = 위 조작 줄을 접은 채로 시작(오른쪽 아래 버튼으로 다시 펼쳐 상황을 고른다)
+const DEMO = HASH.startsWith('demo'); // #demo = 시연 재생. 주소 뒤에 아무것도 없으면 UI 미리보기
 const JANGAN = 'DEMO-JANGAN-01'; // 수원시 장안구 파장동(화면 확인용 코드)
 
 const SCENES: { id: string; label: string }[] = [
@@ -46,6 +50,7 @@ function Preview() {
   const mode = useMode();
   const [epoch, setEpoch] = useState(0);
   const bar = useRef<HTMLElement>(null);
+  const [folded, setFolded] = useState(CLEAN);
   // 숨숨이의 방은 화면 전체를 쓰므로, 위 조작 줄 높이만큼 내려 앉혀 가려지지 않게 한다.
   useEffect(() => {
     const el = bar.current; if (!el || typeof ResizeObserver === 'undefined') return;
@@ -60,12 +65,13 @@ function Preview() {
     const open = () => { const h = window.location.hash.replace(/^#/, ''); if (h.startsWith('/') && !h.startsWith('/embed') && !h.startsWith('/demo')) { void ensureHousehold().then(() => { writeLocal({ consentVersion: CONSENT_VERSION, consentAt: new Date().toISOString(), notify: 'no', useMode: 'comfort' }); go(h); }); } };
     open(); window.addEventListener('hashchange', open); return () => window.removeEventListener('hashchange', open);
   }, []);
-  const fromStart = () => { clearLocal(); go('/start'); };
+  const fromStart = () => { clearLocal(); resetMockAccount(); go('/start'); };
   // 가입 흐름을 거치지 않고 바로 볼 때는 모의 가구를 먼저 만들어 둔다(가입한 뒤에는 가구가 없는 상태일 수 있다).
   const ensureHousehold = async () => { try { await api('/api/v1/households/current'); } catch { try { await api('/api/v1/households', 'POST', { housing_type: 'apartment', has_cooling: 'yes' }); } catch { /* 모의 자료 실패는 화면에서 보인다 */ } } };
   // 숨숨이의 방(튜토리얼)으로 바로: 모의 계정·동의를 먼저 만들고 가구가 없는 상태로 시작 화면을 연다(모의 서버라 실제 계정이 아니다).
   const toTutorial = async () => {
-    clearLocal();
+    clearLocal(); resetMockAccount();
+    try { Object.keys(window.localStorage).filter(k => k.startsWith('onjip.draft')).forEach(k => window.localStorage.removeItem(k)); } catch { /* 저장소를 못 쓰면 건너뜀 */ } // 처음부터 같은 모습으로 보이게, 이전에 쓰던 내용은 지운다
     try {
       await api('/api/v1/accounts', 'POST', { login_id: 'preview', password: 'preview-only-pw', email: 'preview@example.test' });
       const doc = await api<{ version: string }>('/api/v1/consent-document');
@@ -79,20 +85,42 @@ function Preview() {
   useEffect(() => {
     document.documentElement.classList.toggle('pv-embed', EMBED);
     const play = async (s: { now?: string; scenario?: string; route: string }) => {
-      setMockClock(s.now ?? null); applyDemoHistory(s.now ?? null); setMode('dark');
+      setMockClock(s.now ?? null); applyDemoHistory(s.now ?? null); setMode('light');
+      if (s.route === '/mode') { try { Object.keys(window.localStorage).filter(k => k.startsWith('onjip.draft')).forEach(k => window.localStorage.removeItem(k)); } catch { /* 저장소를 못 쓰면 건너뜀 */ } } // '이전에 작성하던 내용' 안내가 시연에 끼지 않게
+      if (s.route === '/__intro') { clearLocal(); resetMockAccount(); go('/start'); return; } // 처음 화면(시온 소개). 계정이 아직 없을 때만 이 화면이 나온다
       if (s.route === '/__tutorial') { await toTutorial(); return; }
       await ensureHousehold();
       try { await api('/api/v1/households/current', 'PATCH', { dong_code: JANGAN, floor: 8, window_direction: 'S' }); } catch { /* 모의 자료 실패는 화면에서 보인다 */ }
-      if (s.scenario) { try { await api('/api/v1/demo/scenario', 'PUT', { scenario: s.scenario }); } catch { /* 모의 자료 실패는 화면에서 보인다 */ } }
-      writeLocal({ consentVersion: CONSENT_VERSION, consentAt: s.now ?? new Date().toISOString(), notify: 'yes', ...(s.route === '/report' ? { useMode: 'saving' as const, savingGoalWon: 50000, goalMonth: thisMonthKey(), goalKind: 'limit' as const } : { useMode: 'comfort' as const }) });
+      if (s.scenario) { try { await api('/api/v1/demo/scenario', 'PUT', { scenario: s.scenario }); setWeatherSkin(skinOf(await api<HomeResponse>('/api/v1/home'))); } catch { /* 모의 자료 실패는 화면에서 보인다 */ } }
+      writeLocal({ consentVersion: CONSENT_VERSION, consentAt: s.now ?? new Date().toISOString(), notify: 'yes', ...(s.route === '/report' ? { useMode: 'saving' as const, savingGoalWon: 40000, goalMonth: thisMonthKey(), goalKind: 'limit' as const } : { useMode: 'comfort' as const }) });
       go(s.route);
     };
     const answer = async (feeling: 'hot' | 'ok' | 'cold') => {
       const h = await api<{ recommendation: { recommendation_id: string } }>('/api/v1/home');
       await api('/api/v1/comfort-feedback', 'POST', { feeling, recommendation_id: h.recommendation.recommendation_id, idempotency_key: `demo-${Date.now()}` });
     };
-    const tap = async (text: string, click: boolean) => { for (let n = 0; n < 30; n++) { const el = Array.from(document.querySelectorAll<HTMLElement>('button')).find(b => (b.textContent ?? '').includes(text)); if (el) { if (click) el.click(); else el.scrollIntoView({ block: 'center', behavior: 'smooth' }); return; } await new Promise(r => window.setTimeout(r, 200)); } };
-    (window as unknown as { __demo?: unknown }).__demo = { play, answer, tap };
+    const tap = async (text: string, click: boolean) => { for (let n = 0; n < 30; n++) { const el = Array.from(document.querySelectorAll<HTMLElement>('button, h2')).find(b => (b.textContent ?? '').includes(text)); if (el) { if (click) el.click(); else el.scrollIntoView({ block: 'center', behavior: 'smooth' }); return; } await new Promise(r => window.setTimeout(r, 200)); } };
+    // 시연 재생이 실제 화면을 사람처럼 조작한다: 글자로 찾아 누르거나(click), 입력칸을 채우거나(fill), 그 자리로 내려간다(scroll). 나타날 때까지 기다린다.
+    const act = async (op: { k: 'click' | 'fill' | 'scroll'; text: string; value?: string }) => {
+      const find = (): HTMLElement | null => {
+        if (op.k === 'fill') return Array.from(document.querySelectorAll<HTMLInputElement>('input')).find(i => i.placeholder === op.text) ?? null;
+        const c = Array.from(document.querySelectorAll<HTMLElement>('button, a, label, .choice__text, h2, h3, p.wm-note'));
+        const ok = (e: HTMLElement) => !(e as HTMLButtonElement).disabled;
+        return c.find(e => ok(e) && (e.textContent ?? '').trim() === op.text) ?? c.find(e => ok(e) && (e.textContent ?? '').includes(op.text)) ?? null;
+      };
+      for (let n = 0; n < 150; n++) {
+        const el = find();
+        if (el) {
+          if (op.k === 'fill') { const set = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!; set.call(el, op.value ?? ''); el.dispatchEvent(new Event('input', { bubbles: true })); }
+          else if (op.k === 'click') el.click();
+          else el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+          return true;
+        }
+        await new Promise(r => window.setTimeout(r, 200));
+      }
+      return false;
+    };
+    (window as unknown as { __demo?: unknown }).__demo = { play, answer, tap, act };
   });
   async function pick(id: string) {
     setScene(id);
@@ -101,7 +129,7 @@ function Preview() {
     void toHome();
   }
   return <>
-    <header className="pv-bar" ref={bar}>
+    <header className={`pv-bar${folded ? ' pv-bar--off' : ''}`} ref={bar}>
       <div className="pv-bar__in">
         <p className="pv-bar__name"><b>시온 UI 미리보기</b><span>모의 데이터 · 실제 날씨와 예측이 아니에요</span></p>
         <div className="pv-bar__ctl">
@@ -109,13 +137,14 @@ function Preview() {
           <button type="button" onClick={() => void toTutorial()}>숨숨이 튜토리얼</button>
           <button type="button" onClick={toHome}>홈 바로 보기</button>
           <button type="button" onClick={() => setMode(mode === 'dark' ? 'light' : 'dark')} title="화면 모드를 바꿔 봐요(실제 앱은 마이 > 화면 모드)">{mode === 'dark' ? '라이트로' : '다크로'}</button>
-          <button type="button" onClick={() => { resetCloset(); go("/home"); }} title="시험용: 옷장 기록을 지워요">옷장 초기화(시험)</button>
+          <button type="button" onClick={() => setFolded(true)} title="조작 줄을 접어요(오른쪽 아래 버튼으로 다시 펼쳐요)">접기</button>
           <label className="pv-bar__sel">상황
             <select id="pv-scene" value={scene} onChange={e => void pick(e.target.value)}>{SCENES.map(s => <option key={s.id} value={s.id}>{s.label}</option>)}</select>
           </label>
         </div>
       </div>
     </header>
+    {folded && <button type="button" className="pv-fab" onClick={() => setFolded(false)} aria-label="조작 줄 펼치기(상황 고르기)">상황 ▾</button>}
     <MemoryRouter key={epoch} initialEntries={[start]}><App/></MemoryRouter>
   </>;
 }

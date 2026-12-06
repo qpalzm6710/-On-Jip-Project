@@ -9,11 +9,22 @@ import { outfitAdvice, type OutfitAdvice, type OutfitLevel } from './outfit';
 
 export const GARMENT: Record<OutfitLevel, IconName> = { heavy: 'padding', coat: 'coat', jacket: 'jacket', light: 'jacket', none: 'shirt', hot: 'shirt', veryHot: 'shirt' };
 
+// 옷차림 상세의 숨숨이 그림. 우선순위: 비 > 바람이 셀 때(두툼한 겉옷) > 필수 냉방(나시) > 환기하기 좋을 때(가디건) > 더운·가벼운 날(반팔) > 그 밖에는 기본 숨숨이.
+export type MascotKind = 'rain' | 'wind' | 'veryHot' | 'vent' | 'tee' | 'base';
+export function mascotKind(a: OutfitAdvice, action?: string | null): MascotKind {
+  if (a.rain) return 'rain';
+  if (a.wind === 'strong') return 'wind';
+  if (action === 'USE_COOLING') return 'veryHot'; // 필수 냉방이 필요한 날 = 나시
+  if (action === 'VENTILATE') return 'vent'; // 환기하기 좋을 때 = 가디건
+  if (a.level === 'veryHot' || a.level === 'hot' || a.level === 'none') return 'tee';
+  return 'base';
+}
+
 export type OutfitView = { head: string; feel: string | null; tips: { icon: IconName; text: string }[] };
 
 const kstHour = (at: string | null): number | null => { if (!at) return null; const t = Date.parse(at); return Number.isNaN(t) ? null : new Date(t + 9 * 3600_000).getUTCHours(); };
 
-/** 오늘 옷차림 한 문장(이유 + 할 일). 우선순위: 비 > 눈 > 추운 쪽(체감·강풍·일교차·최저) > 가벼운 날 > 더운 날. */
+/** 오늘 옷차림 한 문장(이유 + 할 일). 우선순위: 비 > 눈 > 추운 쪽(체감·강풍·바람·일교차·최저) > 가벼운 날 > 매우 더운 날 > 맑고 더운 날 > 습도가 높은 날 > 더운 날. */
 export function outfitLine(a: OutfitAdvice): { text: string; windUsed: boolean } {
   const L = oj.outfit.line, act = oj.outfit.act;
   if (a.rain) return { text: L.rain, windUsed: false };
@@ -22,16 +33,22 @@ export function outfitLine(a: OutfitAdvice): { text: string; windUsed: boolean }
   if (cold) {
     const ac = act[a.level]!;
     if (a.wind === 'strong' && (a.windChill || a.level !== 'light')) return { text: L.windStrong(ac), windUsed: true };
+    if (a.wind === 'slightly' && (a.level === 'jacket' || a.level === 'light')) return { text: L.windSlight(ac), windUsed: true };
     if (a.windChill && (a.level === 'heavy' || a.level === 'coat')) return { text: L.windChill(degrees(Math.round(a.lowFeel)), ac), windUsed: false };
     const hh = kstHour(a.highAt), lh = kstHour(a.lowAt);
     if (a.high !== null && a.high - a.lowTemp >= 8 && hh !== null && hh >= 11 && hh <= 17 && (a.level === 'jacket' || a.level === 'light' || a.level === 'coat')) {
-      const when = lh === null ? oj.outfit.when.now : lh < 9 ? oj.outfit.when.dawn : lh >= 18 ? oj.outfit.when.evening : null;
+      if (lh === null) return { text: L.swingDay(ac), windUsed: false };
+      const when = lh < 9 ? oj.outfit.when.dawn : lh >= 18 ? oj.outfit.when.evening : null;
       if (when) return { text: L.swing(when, ac), windUsed: false };
     }
+    if (a.level === 'heavy') return { text: L.veryCold, windUsed: false };
+    if (a.level === 'coat') return { text: L.cold, windUsed: false };
     if (a.level === 'light') return { text: L.mild, windUsed: false };
     return { text: L.low(degrees(a.lowTemp), ac), windUsed: false };
   }
   if (a.level === 'veryHot') return { text: L.veryHot(degrees(a.high ?? 0)), windUsed: false };
+  if (a.level === 'hot' && a.sunny) return { text: L.sunny, windUsed: false };
+  if (a.humid) return { text: L.humid, windUsed: false };
   if (a.level === 'hot') return { text: L.hot(degrees(a.high ?? 0)), windUsed: false };
   return { text: L.none, windUsed: false };
 }
@@ -40,7 +57,7 @@ export function outfitView(a: OutfitAdvice): OutfitView {
   const t = oj.outfit, { text, windUsed } = outfitLine(a);
   const tips: OutfitView['tips'] = [];
   if (!windUsed && a.wind === 'strong' && a.windMs !== null) tips.push({ icon: 'wind', text: t.windStrong(`${a.windMs}m/s`) });
-  else if (a.wind === 'slightly' && a.windMs !== null) tips.push({ icon: 'wind', text: t.windSlight(`${a.windMs}m/s`) });
+  else if (!windUsed && a.wind === 'slightly' && a.windMs !== null) tips.push({ icon: 'wind', text: t.windSlight(`${a.windMs}m/s`) });
   if (a.level === 'hot' || a.level === 'veryHot') tips.push({ icon: 'fan', text: t.coolTip });
   return { head: text, feel: a.windChill ? t.feel(degrees(Math.round(a.lowFeel))) : null, tips };
 }

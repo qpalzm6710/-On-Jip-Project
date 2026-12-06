@@ -3,6 +3,7 @@
 // 동의 화면의 내용은 서버의 동의 문서(GET /api/v1/consent-document)를 그대로 보여 준다. 화면이 항목을 따로 적지 않는다.
 // 다른 기기에서 로그인하면 서버의 동의·알림 기록을 읽어 이미 마친 단계는 다시 묻지 않는다. 동의 문서가 바뀌었으면 다시 받는다.
 // 참여 코드 단계는 없앴다(계정이 가구를 구분한다).
+import { startTour } from '../onjip/tour/tourStore';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api, authRequired, messageOf } from '../api';
@@ -11,7 +12,6 @@ import { Logo } from '../components/Logo';
 import type { AccountOut, ConsentDocument, ConsentOut, HouseholdOut, MetaOut } from '../contracts';
 import { ko } from '../copy/ko';
 import { AccountStep } from '../onjip/Account';
-import { GuideView } from './GuidePage';
 import { oc } from '../onjip/connect-copy';
 import { oj } from '../onjip/copy';
 import { saveMode } from '../onjip/Goal';
@@ -23,7 +23,7 @@ import { hasConsent, readLocal, writeLocal } from '../onjip/store';
 /** 사용 모드를 정했는가: 쾌적함 우선이면 끝, 비용 절감이면 목표 금액까지 있어야 한다. */
 const modeDone = () => { const l = readLocal(); return l.useMode === 'comfort' || (l.useMode === 'saving' && l.savingGoalWon !== null); };
 
-type Step = 'intro' | 'tour' | 'account' | 'privacy' | 'declined' | 'room' | 'mode';
+type Step = 'intro' | 'account' | 'privacy' | 'declined' | 'room' | 'mode';
 
 /** 서버의 동의·알림 기록을 이 기기의 사본에 맞춘다. 동의 문서의 버전이 다르면 동의하지 않은 것으로 본다. */
 function syncLocal(account: AccountOut, document: ConsentDocument | null) {
@@ -49,6 +49,8 @@ export function StartPage({ meta }: { meta: MetaOut }) {
   // 순서: 계정 → 개인정보 동의 → 알림 수신 동의 → 우리 집 정보(/setup) → 이용 모드·목표 → 알림·개인화 설정 → 홈.
   async function advance(current: AccountOut) {
     if (!hasConsent()) { setStep('privacy'); return; }
+    // 우리 집 정보를 받기 전에, 예시 화면으로 서비스 이용 가이드를 먼저 한 번 보여 준다(끝내거나 건너뛰면 다시 나오지 않고 숨숨이 튜토리얼로 돌아온다).
+    if (!current.has_household && readLocal().tour === null) { await startTour(false, true); navigate('/home', { replace: true }); return; }
     if (!current.has_household) { setStep('room'); return; } // 주거 정보가 먼저다: 숨숨이의 방에서 대화로 받는다(건너뛰면 /setup 입력 화면)
     if (!modeDone()) {
       // 다른 기기에서 정한 사용 모드를 서버의 목표 금액으로 되살린다(D-053). 목표가 있으면 비용 절감, 없으면 쾌적함 우선이다.
@@ -109,12 +111,10 @@ export function StartPage({ meta }: { meta: MetaOut }) {
         <p className="type-caption start__slogan">{oj.slogan}</p>
         <p className="type-body start__sub">{oj.startSub[0]}<br/>{oj.startSub[1]}</p>
       </div>
-      <section className="start__cta"><Button onClick={() => (account ? void advance(account) : setStep('tour'))}>{oj.intro.start}</Button></section>
+      <section className="start__cta"><Button onClick={() => (account ? void advance(account) : setStep('account'))}>{oj.intro.start}</Button></section>
     </main>
   </div>;
 
-  // 계정 만들기 전에 앱이 하는 일을 한 장씩 넘겨 보게 한다(건너뛰기 가능). 이미 로그인한 계정은 이 단계를 거치지 않는다.
-  if (step === 'tour' && !account) return <GuideView steps={oj.tour.steps} finishLabel={oj.tour.finish} onClose={() => setStep('intro')} onSkip={() => setStep('account')} onFinish={() => setStep('account')}/>;
 
   if (step === 'room' && account) return <div className="rm-wrap">
     <ModePill mode={meta.mode} tone="start"/>

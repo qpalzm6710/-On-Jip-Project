@@ -18,12 +18,12 @@ import stillImg from '../../assets/sumsum/talk-still.webp?inline';
 import { Room } from './Room';
 import { activeSteps, chapterOf, CHAPTERS, currentStep, DIRECTIONS, ERA_NAME, ERA_OPTIONS, GREETING, AFTER_GREETING, HABIT_OPTIONS, HOUSING_OPTIONS, isDone, keysOf, lastDone, prune, resultOf, roomStage, sayOf, STEPS, sunAt, YNU_COOLING, YNU_ELEC, type Answers, type ChoiceStep, type Step } from './scenario';
 
-const DONE_SAY = ['우와! 이제 우리 집에 맞는 방법을 찾아볼 수 있겠어요!', '앞으로 날씨에 맞는 냉방 방법과 환기 시간도 알려 드릴게요.', '우리 함께 더 쾌적한 집을 만들어 봐요!'];
+const DONE_SAY = ['우와! 이제 우리 집에 맞는\n방법을 찾아볼 수 있겠어요!', '앞으로 날씨에 맞는 냉방 방법과\n환기 시간도 알려 드릴게요.', '우리 함께 더 쾌적한 집을\n만들어 봐요!'];
 const TYPE_MS = 26, AUTO_NEXT_MS = 1200; // 글자는 26ms마다 두 글자씩, 다 나온 뒤 1.2초가 지나면 다음 줄(누르면 바로)
 const instantMode = () => import.meta.env.MODE === 'test' || (typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 const digits = (v: string) => v.replace(/[^0-9]/g, '');
 const fmt = (v: string) => (v ? Number(digits(v)).toLocaleString('ko-KR') : '');
-const TOP_LABEL: Record<TopFloor, string> = { no: '중간층', yes: '최상층', unknown: '잘 모르겠어요' };
+const TOP_LABEL: Record<TopFloor, string> = { no: '맨 위층 아님', yes: '맨 위층', unknown: '잘 모르겠어요' }; // 보낸 말과 정리표에 쓰는 짧은 말
 
 type Reply = { lines: string[]; said: string } | null;
 
@@ -134,6 +134,8 @@ export function RoomOnboarding({ onError, onDone, onClassic }: { onError: (e: un
 
   // 새 말풍선이 생기면 아래로 따라 내려간다
   useEffect(() => { const el = panel.current; if (!el) return; const top = el.scrollHeight; if (typeof el.scrollTo === 'function') el.scrollTo({ top, behavior: instant ? 'auto' : 'smooth' }); else el.scrollTop = top; }, [log.length, li, finished, turnKey, instant]);
+  // 선택지가 고르는 대로 늘어나는 입력 칸(여러 항목)은 아래의 '보내기' 줄에 가려지지 않게, 칸이 자랄 때마다 새로 생긴 부분까지 내려간다
+  useEffect(() => { const el = panel.current; if (!el || typeof MutationObserver === 'undefined') return; let last = el.scrollHeight; const mo = new MutationObserver(() => { const h = el.scrollHeight; if (h > last && el.scrollHeight - el.scrollTop - el.clientHeight < 240) el.scrollTop = h; last = h; }); mo.observe(el, { childList: true, subtree: true }); return () => mo.disconnect(); }, []);
 
   const sun = sunAt(answers);
   const stage = roomStage(answers); // 방이 꾸며진 정도: 구간이 끝날 때만 올라간다
@@ -247,22 +249,31 @@ function HouseControl({ step, commitPatch }: { step: Extract<Step, { kind: 'hous
 
 /** 층 + 창문 방향. */
 function PlaceControl({ step, answers, commitPatch }: { step: Extract<Step, { kind: 'place' }>; answers: Answers; commitPatch: PatchFn }) {
-  const [top, setTop] = useState<TopFloor | null>(null);
   const [text, setText] = useState('');
+  const [totalText, setTotalText] = useState('');
   const [dir, setDir] = useState<Answers['dir'] | null>(null);
   const n = text.trim() === '' ? null : Number(text);
-  const valid = n === null || (Number.isInteger(n) && n >= 0 && n <= 80);
-  const ready = top !== null && dir !== null && valid;
+  const total = totalText.trim() === '' ? null : Number(totalText);
+  const validN = n === null || (Number.isInteger(n) && n >= 0 && n <= 80);
+  const validTotal = total === null || (Number.isInteger(total) && total >= 1 && total <= 80);
+  const tooLow = validN && validTotal && n !== null && total !== null && total < n; // 건물이 내 층보다 낮을 수는 없다
+  const valid = validN && validTotal && !tooLow;
+  // 맨 위층(서버의 최상층)은 내 층과 건물 전체 층수를 비교해서 앱이 정한다. 둘 중 하나라도 비면 모름이다
+  const top: TopFloor = n !== null && total !== null && valid ? (n === total ? 'yes' : 'no') : 'unknown';
+  const ready = dir !== null && valid;
   const dirLabel = dir === 'unknown' ? '창문 방향 모름' : DIRECTIONS.find(d => d.value === dir)?.label ?? '';
   return <div className="rm-form rm-form--multi">
     <div className="rm-q">
       <p className="rm-q__t">몇 층에 사세요?</p>
-      <div className="rm-chips rm-chips--3" role="radiogroup" aria-label="최상층 여부">
-        {(['no', 'yes', 'unknown'] as TopFloor[]).map(k => <button key={k} type="button" role="radio" aria-checked={top === k} className="rm-choice rm-choice--sm" onClick={() => setTop(k)}><span>{TOP_LABEL[k]}</span></button>)}
-      </div>
-      <label className="rm-input"><span className="sr-only">몇 층에 사세요(선택)</span>
-        <input type="text" inputMode="numeric" autoComplete="off" placeholder="몇 층인지도 알려 주시면 좋아요 (선택)" value={text} maxLength={2} onChange={e => setText(digits(e.target.value))}/><em aria-hidden="true">층</em></label>
-      {!valid && <p className="rm-error" role="alert">0~80 사이의 숫자로 적어 주세요. 반지하는 0이에요.</p>}
+      <p className="rm-q__s">우리 집 층</p>
+      <label className="rm-input"><span className="sr-only">거주 층</span>
+        <input type="text" inputMode="numeric" autoComplete="off" placeholder="예: 8" value={text} maxLength={2} onChange={e => setText(digits(e.target.value))}/><em aria-hidden="true">층</em></label>
+      <p className="rm-q__s">건물 전체 층수 <small>(모르면 비워 두세요)</small></p>
+      <label className="rm-input"><span className="sr-only">건물 전체 층수</span>
+        <input type="text" inputMode="numeric" autoComplete="off" placeholder="예: 15" value={totalText} maxLength={2} onChange={e => setTotalText(digits(e.target.value))}/><em aria-hidden="true">층</em></label>
+      {!validN && <p className="rm-error" role="alert">거주 층은 0~80 사이의 숫자로 적어 주세요. 반지하는 0이에요.</p>}
+      {validN && !validTotal && <p className="rm-error" role="alert">건물 층수는 1~80 사이의 숫자로 적어 주세요.</p>}
+      {tooLow && <p className="rm-error" role="alert">건물 층수가 우리 집 층보다 낮을 수 없어요. 다시 확인해 주세요.</p>}
     </div>
     <div className="rm-q">
       <p className="rm-q__t">창문은 어느 방향이에요?</p>

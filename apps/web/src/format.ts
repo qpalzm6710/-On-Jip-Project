@@ -55,6 +55,18 @@ export function dayKey(value: string): string {
 }
 
 /** 지금 시각. 공유 미리보기의 시연 재생이 `__DEMO_NOW__`를 정해 둘 때만 그 시각을 쓴다(운영에서는 늘 실제 시각). */
+/** 서버가 /meta 로 준 DEMO_NOW 를 화면의 "지금"으로 심는다. 없으면 실제 시각. */
+export function setServerDemoNow(iso: string | null | undefined): void {
+  (globalThis as { __DEMO_NOW__?: string }).__DEMO_NOW__ = iso || undefined;
+}
+/** 시연 기준 시각 문구(예: 2026.08.14 오후 3시). 고정하지 않았으면 null */
+export function demoClockLabel(): string | null {
+  const o = (globalThis as { __DEMO_NOW__?: string }).__DEMO_NOW__;
+  if (!o || Number.isNaN(Date.parse(o))) return null;
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit', hour: 'numeric', hour12: false }).formatToParts(new Date(o)).map(x => [x.type, x.value]));
+  const h = Number(p.hour) % 24;
+  return `${p.year}.${p.month}.${p.day} ${h < 12 ? '오전' : '오후'} ${h % 12 || 12}시`;
+}
 export const nowDate = (): Date => { const o = (globalThis as { __DEMO_NOW__?: string }).__DEMO_NOW__; return o ? new Date(o) : new Date(); };
 
 export function daysAgo(value: string, now = nowDate()): number {

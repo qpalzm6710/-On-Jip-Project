@@ -28,6 +28,7 @@ const DIRECTIONS: WindowDirection[] = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW
 const YEAR_MIN = 1950;
 
 type Form = {
+  totalFloors?: string; // 건물 전체 층수. 내 층과 같으면 최상층으로 계산한다(예전 임시 저장에는 없다)
   dong: RegionOut | 'unknown' | null; housing: HousingType | null;
   year: string; yearUnknown: boolean; eraPick: EraCode | null; building: BuildingOut | null; buildingId: string | null;
   floor: string; top: TopFloor | null;
@@ -83,7 +84,14 @@ export function SetupPage({ meta, onError }: { meta: MetaOut; onError: (e: unkno
   const optional = !REQUIRED.includes(key) && key !== 'summary';
   const yearOk = form.yearUnknown || form.year === '' || yearNum(form.year) !== null;
   const floorOk = floorNum(form.floor) !== null || form.floor.trim() === '';
-  const current: unknown = key === 'dong' ? form.dong : key === 'housing' ? form.housing : key === 'cooling' ? form.cooling : key === 'electricity' ? form.electricity : key === 'built' ? yearOk : key === 'floor' ? floorOk : 'ok';
+  const totalText = form.totalFloors ?? '';
+  const totalN = totalText.trim() === '' ? null : Number(totalText);
+  const totalOk = totalN === null || (Number.isInteger(totalN) && totalN >= 1 && totalN <= 80);
+  const totalLow = floorOk && totalOk && totalN !== null && floorNum(form.floor) !== null && totalN < (floorNum(form.floor) as number);
+  const floorAll = floorOk && totalOk && !totalLow;
+  /** 내 층과 건물 전체 층수가 둘 다 있으면 맨 위층(최상층) 여부를 계산한다. 하나라도 비면 이전 답을 그대로 둔다 */
+  const topFrom = (floor: string, total: string, prev: TopFloor | null): TopFloor | null => { const n = floorNum(floor), t = total.trim() === '' ? null : Number(total); return n !== null && t !== null && Number.isInteger(t) && t >= n ? (n === t ? 'yes' : 'no') : prev; };
+  const current: unknown = key === 'dong' ? form.dong : key === 'housing' ? form.housing : key === 'cooling' ? form.cooling : key === 'electricity' ? form.electricity : key === 'built' ? yearOk : key === 'floor' ? floorAll : 'ok';
   const copy = t[key === 'summary' ? 'summary' : key];
   const label = busy ? ko.common.saving : !last ? oj.setup.next : error ? ko.common.retry : editing ? '저장' : t.saveAll;
 
@@ -190,12 +198,17 @@ export function SetupPage({ meta, onError }: { meta: MetaOut; onError: (e: unkno
         {key === 'floor' && <div className="stack-lg">
           <div className="hs-field">
             <label htmlFor="hs-floor" className="type-body-medium">{t.floorLabel}</label>
-            <div className="ms-input"><input id="hs-floor" type="number" inputMode="numeric" min={0} max={80} step={1} placeholder="예: 7" value={form.floor} disabled={busy} onChange={e => setForm({ ...form, floor: e.target.value })}/><span aria-hidden="true">{t.floorUnit}</span></div>
+            <div className="ms-input"><input id="hs-floor" type="number" inputMode="numeric" min={0} max={80} step={1} placeholder="예: 7" value={form.floor} disabled={busy} onChange={e => setForm({ ...form, floor: e.target.value, top: topFrom(e.target.value, totalText, form.top) })}/><span aria-hidden="true">{t.floorUnit}</span></div>
             {!floorOk && <p role="alert" className="status-error">{t.floorInvalid}</p>}
             <p className="type-caption text-sub">{t.floorHint}</p>
           </div>
-          <div className="stack compact"><p className="type-body-medium">{t.topLabel}</p><ChoiceList name="top" legend={t.topLabel} choices={choicesOf(t.top as Record<TopFloor, string>)} value={form.top} onChange={v => setForm({ ...form, top: v })} disabled={busy}/></div>
-          <p className="type-caption text-sub">{t.topNote}</p>
+          <div className="hs-field">
+            <label htmlFor="hs-total" className="type-body-medium">{t.totalLabel}</label>
+            <div className="ms-input"><input id="hs-total" type="number" inputMode="numeric" min={1} max={80} step={1} placeholder="예: 15" value={totalText} disabled={busy} onChange={e => setForm({ ...form, totalFloors: e.target.value, top: topFrom(form.floor, e.target.value, form.top) })}/><span aria-hidden="true">{t.floorUnit}</span></div>
+            {!totalOk && <p role="alert" className="status-error">{t.totalInvalid}</p>}
+            {totalLow && <p role="alert" className="status-error">{t.totalLow}</p>}
+            <p className="type-caption text-sub">{t.totalHint}</p>
+          </div>
         </div>}
         {key === 'window' && <div className="stack-lg">
           <div className="stack compact"><p id="hs-dir" className="type-body-medium">{t.directionLabel}</p>
@@ -218,7 +231,7 @@ export function SetupPage({ meta, onError }: { meta: MetaOut; onError: (e: unkno
         <div className="setup__spacer"/>
         {error && <p role="alert" className="status-error">{error}</p>}
         <div className="stack">
-          <Button disabled={(!current && !optional) || busy || (key === 'built' && !yearOk) || (key === 'floor' && !floorOk)} onClick={() => void next()}>{label}</Button>
+          <Button disabled={(!current && !optional) || busy || (key === 'built' && !yearOk) || (key === 'floor' && !floorAll)} onClick={() => void next()}>{label}</Button>
           {optional && !editing && !busy && !last && <Button variant="text" onClick={() => setI(i + 1)}>{oj.setup.skip}</Button>}
         </div>
       </>}

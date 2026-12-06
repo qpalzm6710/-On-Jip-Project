@@ -1,5 +1,6 @@
 // /settings "우리 집" (Figma에 없음, v3 언어로 새로 만듦). 줄을 누르면 그 설정 단계로 간다.
 // demo에서는 시연 상황 바꾸기, 맨 아래 새로 등록하기([QA X2] 확인 시트, 기존 가구 기록은 지우지 않음). live는 참여 코드로만 가구를 만든다.
+import { startTour } from '../onjip/tour/tourStore';
 import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { api, messageOf } from '../api';
@@ -73,7 +74,7 @@ export function SettingsPage({ meta, onError }: { meta: MetaOut; onError: (e: un
         {!h && !error && <p role="status" className="type-body text-sub">{ko.common.loading}</p>}
         {error && <DataStatus title={ko.common.serverError} text={error}><Button variant="secondary" onClick={() => void load()}>{ko.common.retry}</Button></DataStatus>}
         {h && <ul className="list">
-          <li><ListRow label={oj.guide.label} value={oj.guide.sub} to="/guide"/></li>
+          <li><ListRow label={oj.guide.label} value={oj.guide.sub} onClick={() => startTour(true)}/></li>
           <li><ListRow label={ko.settings.dong} value={h.region ? regionLabel(h.region) : ko.setup.unknown} to="/setup?edit=1&k=dong"/></li>
           <li><ListRow label={ko.settings.cooling} value={ko.options.has_cooling[h.has_cooling]} to="/setup?edit=1&k=cooling"/></li>
           <li><ListRow label={ko.settings.housing} value={ko.options.housing_type[h.housing_type]} to="/setup?edit=1&k=housing"/></li>

@@ -9,6 +9,7 @@ import { Button, DataStatus, Icon, ModePill } from '../components/basics';
 import { SwitchRow } from '../components/Switch';
 import { WheelPicker } from '../components/WheelPicker';
 import { readLocal, writeLocal, type NotifyChoice } from '../onjip/store';
+import { startTour } from '../onjip/tour/tourStore';
 import { oj } from '../onjip/copy';
 import type { MetaOut, PreferencesOut } from '../contracts';
 import { ko } from '../copy/ko';
@@ -112,24 +113,10 @@ export function NotifyPrefsPage({ meta, onError }: { meta: MetaOut; onError: (e:
           {!prefs.quiet.is_default && <Button variant="secondary" disabled={busy || !on}
             onClick={() => void save({ quiet_start: null, quiet_end: null }, t.quietSaved(prefs.quiet.default_start, prefs.quiet.default_end))}>{t.quietReset}</Button>}
         </div>}
-        {vent && <section className="dash-card" aria-labelledby={`${id}-vent`}>
-          <div className="dash-card__head"><h2 id={`${id}-vent`}>{t.vent}</h2></div>
-          <WheelPicker values={choices} value={vent.value_c} format={degrees} labelledBy={`${id}-vent`} disabled={busy} onChange={v => void save({ vent_start_c: v === vent.recommended_c ? null : v })}/>
-          <p className="type-caption text-sub">{t.ventText(degrees(vent.recommended_c))}</p>
-          <p className="gl-hint gl-hint--lines">{t.ventRange(degrees(vent.min_c), degrees(vent.max_c))}</p>
-          {suggestion && <aside className="draft-note" aria-live="polite">
-            <p className="type-body-medium">{t.suggestTitle}</p>
-            <p className="type-caption">{(suggestion.direction === 'lower' ? t.suggestLower : t.suggestRaise)(suggestion.window_days, degrees(suggestion.from_c), degrees(suggestion.to_c), suggestion.answers, suggestion.matching, degrees(suggestion.suggested_c))}</p>
-            <div className="stack">
-              <Button disabled={busy} onClick={() => void save({ vent_start_c: suggestion.suggested_c, accept_suggestion: true })}>{t.accept}</Button>
-              <Button variant="secondary" disabled={busy} onClick={() => void keep()}>{t.keep}</Button>
-            </div>
-          </aside>}
-        </section>}
         {notice && <p role="status" className="type-caption">{notice}</p>}
         {error && <p role="alert" className="status-error">{error}</p>}
       </>}
-      {first && <div className="stack"><p className="type-caption text-sub">{t.firstNote}</p><Button onClick={() => { writeLocal({ prefsPending: false }); navigate('/home', { replace: true }); }}>{t.firstDone}</Button></div>}
+      {first && <div className="stack"><p className="type-caption text-sub">{t.firstNote}</p><Button onClick={() => { writeLocal({ prefsPending: false }); if (readLocal().tour === null) startTour(); navigate('/home', { replace: true }); }}>{t.firstDone}</Button></div>}
     </main>
     {!first && <BottomNav current="settings"/>}
   </div>;

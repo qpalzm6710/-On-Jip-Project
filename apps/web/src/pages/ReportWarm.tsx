@@ -88,8 +88,8 @@ export function ReportWarm({ meta, onError }: { meta: MetaOut; onError: (e: unkn
         {month.vent + month.block > 0 && <>
           <p className="wm-line">{r.sumLabel}</p>
           <p className="wm-big wm-big--ink">{r.sumBig(Math.round((month.vent + month.block) * HOURS_PER_ACTION))}</p>
-          <p className="wm-note">{r.sumVent} {month.vent}회 · {r.sumBlock} {month.block}회</p>
-          <p className="wm-note">{r.sumNote}</p>
+          <p className="wm-note wm-note--one">{r.sumVent} {month.vent}회 · {r.sumBlock} {month.block}회</p>
+          <details className="hr-more"><summary>{r.sumHow}</summary><p className="wm-note">{r.sumNote}</p></details>
         </>}
         {month.cool > 0 && <p className="wm-line">{r.sumSafe}</p>}
       </section>}

@@ -8,8 +8,16 @@ import { ko } from '../copy/ko';
 import { degrees } from '../format';
 import { oj } from '../onjip/copy';
 import { outfitAdvice } from '../onjip/outfit';
-import { GARMENT, hourText, outfitView } from '../onjip/OutfitCard';
+import { GARMENT, hourText, mascotKind, outfitView } from '../onjip/OutfitCard';
 import { useHome } from '../onjip/useHome';
+import rainImg from '../assets/sumsum/outfit-rain.webp?inline';
+import windImg from '../assets/sumsum/outfit-jacket.webp?inline';
+import teeImg from '../assets/sumsum/outfit-tee.webp?inline';
+import tankImg from '../assets/sumsum/outfit-tank.webp?inline';
+import ventImg from '../assets/sumsum/outfit-vent.webp?inline';
+import stillImg from '../assets/sumsum/talk-still.webp?inline';
+
+const MASCOT = { rain: rainImg, wind: windImg, veryHot: tankImg, vent: ventImg, tee: teeImg, base: stillImg };
 
 export function OutfitPage({ meta, onError }: { meta: MetaOut; onError: (e: unknown) => void }) {
   const t = oj.outfit;
@@ -40,17 +48,22 @@ export function OutfitPage({ meta, onError }: { meta: MetaOut; onError: (e: unkn
           <p className="of-head">{v.head}</p>
           {v.feel && <p className="of-reason">{v.feel}</p>}
           {v.tips.length > 0 && <ul className="of-items">{v.tips.map(i => <li key={i.text}><span className="of-ic"><Icon name={i.icon} size={18}/></span><span>{i.text}</span></li>)}</ul>}
-          {a.hourly.length > 0 && <details className="hr-more">
+          <div className="of-foot">
+          {a.hourly.length > 0 ? <details className="hr-more">
             <summary>{t.hourlyTitle}</summary>
             <ol className="of-hours">{a.hourly.map(h => <li key={h.at}><span className="of-hours__t">{hourText(h.at)}</span><span className="of-ic"><Icon name={GARMENT[h.level]} size={18}/></span><span className="of-hours__l">{t.label[h.level]}</span><span className="of-chip">{degrees(h.temp)}</span></li>)}</ol>
-          </details>}
+          </details> : <span/>}
+          <img className="of-mascot" src={MASCOT[mascotKind(a, home.recommendation.action_code)]} alt="" width="83" height="83"/>
+          </div>
         </> : <p className="dash-card__pending">{t.empty}</p>}
       </section>
-      <section className="dash-card" aria-labelledby="of-basis">
-        <div className="dash-card__head"><h2 id="of-basis">{t.basisTitle}</h2></div>
-        <ul className="of-basis">{t.basis.map(b => <li key={b}>{b}</li>)}</ul>
-        <p className="gl-hint">{t.note}</p>
-        <p className="gl-hint"><Link to="/notifications" className="dash-card__link">{t.alertLink}</Link></p>
+      <section className="dash-card">
+        <details className="hr-more of-why">
+          <summary>{t.basisTitle}</summary>
+          <ul className="of-basis">{t.basis.map(b => <li key={b}>{b}</li>)}</ul>
+          <p className="gl-hint">{t.note}</p>
+          <p className="gl-hint"><Link to="/notifications" className="dash-card__link">{t.alertLink}</Link></p>
+        </details>
       </section>
     </main>
     <BottomNav current="home"/>

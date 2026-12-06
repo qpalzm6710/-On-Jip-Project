@@ -75,14 +75,14 @@ function toHouse(help: string | RegExp = /날씨에 따라 우리 집을/) { cli
 /** 집 유형·준공연도(모름) → 층·창문 방향(모름)까지 지나 생활 화면까지 온다. */
 function toLife() {
   toHouse(); pick('집 유형', '잘 모르겠어요'); pick('지어진 시기', '잘 모르겠어요'); click('보내기');
-  pick('최상층 여부', '잘 모르겠어요'); pick('창문 방향', '모르겠어요'); click('보내기');
+  pick('창문 방향', '모르겠어요'); click('보내기');
 }
 
 describe('숨숨이의 방 대화', () => {
   it('처음부터 끝까지 선택하면 가구·알림이 저장되고 홈으로 이어진다(목표 없이 시작)', async () => {
     clearLocal();
     const calls = stubServer(); const { onDone } = renderRoom();
-    expect(document.querySelector('.rm-thread')?.textContent).not.toContain('저는 숨숨이예요'); /* 인사는 옆 말풍선에만 있고 대화방에는 넣지 않는다 */ expect(document.querySelector('.rm-thread')?.textContent).toContain('함께 만들어볼까요'); expect(say()).toContain('요즘 집에서 어떤 점이 가장 고민되나요?'); // 인사와 첫 질문이 한 화면에서 이어진다
+    expect(document.querySelector('.rm-thread')?.textContent).not.toContain('저는 숨숨이예요'); /* 인사는 옆 말풍선에만 있고 대화방에는 넣지 않는다 */ expect(document.querySelector('.rm-thread')?.textContent).toContain('함께 만들어볼까요'); expect(say()).toContain('가장 고민되나요?'); // 인사와 첫 질문이 한 화면에서 이어진다
     expect(chapter()).toBe('1/4장 · 시작');
     click(/날씨에 따라 우리 집을/);
     expect(say()).toContain('원하시는 걸 기억해 둘게요'); expect(say()).toContain('어느 동네'); expect(chapter()).toBe('2/4장 · 우리 집');
@@ -92,7 +92,7 @@ describe('숨숨이의 방 대화', () => {
     pick('집 유형', '아파트'); expect(screen.getByRole('button', { name: '보내기' })).toBeDisabled();
     pick('지어진 시기', '2010~2017년'); click('보내기');
     expect(say()).toContain('집의 특징을 하나씩'); // 두 질문을 한 번에 답했다
-    pick('최상층 여부', '최상층'); fireEvent.change(screen.getByRole('textbox', { name: /몇 층/ }), { target: { value: '12' } });
+    fireEvent.change(screen.getByRole('textbox', { name: '거주 층' }), { target: { value: '12' } }); fireEvent.change(screen.getByRole('textbox', { name: '건물 전체 층수' }), { target: { value: '12' } });
     expect(screen.getByRole('button', { name: '보내기' })).toBeDisabled(); // 창문 방향도 골라야 한다
     pick('창문 방향', '서향'); click('보내기');
     expect(chapter()).toBe('3/4장 · 생활과 요금');
@@ -103,7 +103,7 @@ describe('숨숨이의 방 대화', () => {
     expect(chapter()).toBe('4/4장 · 알림');
     click('나중에 설정할게요'); // 알림 선택은 서버에 기록한 뒤에 다음으로 간다
     await screen.findByRole('button', { name: /숨숨이와 함께 시작하기/ });
-    expect(say()).toContain('우와! 이제 우리 집에 맞는 방법을 찾아볼 수 있겠어요');
+    expect(say().replace(/\s+/g, ' ')).toContain('우와! 이제 우리 집에 맞는 방법을 찾아볼 수 있겠어요');
     click(/숨숨이와 함께 시작하기/);
     await waitFor(() => expect(onDone).toHaveBeenCalled());
     const post = calls.find(c => c.path.endsWith('/households') && c.method === 'POST')!;
@@ -116,7 +116,7 @@ describe('숨숨이의 방 대화', () => {
   it('에어컨이 아닌 방법을 고르면 에어컨 유무를 같은 화면에서 묻는다. 직접 쓴 습관은 이 기기에만 저장된다', () => {
     clearLocal(); stubServer(); renderRoom();
     toHouse(); pick('집 유형', '잘 모르겠어요'); pick('지어진 시기', '잘 모르겠어요'); click('보내기');
-    pick('최상층 여부', '잘 모르겠어요'); pick('창문 방향', '모르겠어요'); click('보내기');
+    pick('창문 방향', '모르겠어요'); click('보내기');
     pick('평소 더위를 식히는 방법', '선풍기');
     expect(screen.getByRole('radiogroup', { name: '집에 에어컨이 있나요?' })).toBeInTheDocument();
     pick('전기요금은 따로 내시나요?', '관리비 포함');
@@ -146,7 +146,7 @@ describe('숨숨이의 방 대화', () => {
     expect(screen.getByRole('progressbar', { name: '진행' })).toHaveAttribute('aria-valuenow', '1');
     click('이전 질문으로 돌아가기');
     expect(screen.getByRole('progressbar', { name: '진행' })).toHaveAttribute('aria-valuenow', '0');
-    expect(say()).toContain('어떤 점이 가장 고민되나요'); // 도움 질문을 다시 묻는다
+    expect(say()).toContain('가장 고민되나요'); // 도움 질문을 다시 묻는다
     click(/에어컨을 언제 켜고/);
     expect(say()).toContain('어느 동네');
     click(/잘 모르겠어요/, 'radio'); click('보내기');

@@ -19,6 +19,8 @@ export type OutfitLevel = 'heavy' | 'coat' | 'jacket' | 'light' | 'none' | 'hot'
 export type OutfitAdvice = {
   level: OutfitLevel;
   rain: boolean; snow: boolean;
+  humid: boolean; // 낮(11~16시) 예보의 절반 이상이 습도 70% 이상. 70%는 환기 기준(rules_v0.yaml ventilate_humidity_max_pct)과 같은 값이다
+  sunny: boolean; // 낮(11~16시) 예보의 절반 이상이 맑음(하늘 상태 1). 자외선 지수는 연결돼 있지 않아 '강하다'고는 하지 않는다
   wind: 'weak' | 'slightly' | 'strong' | null;
   lowFeel: number; lowTemp: number; lowAt: string | null; high: number | null; highAt: string | null; windChill: boolean;
   windMs: number | null;
@@ -26,6 +28,9 @@ export type OutfitAdvice = {
   hourly: { at: string; temp: number; level: OutfitLevel }[];
 };
 
+const HUMID_PCT = 70; // rules_v0.yaml 의 ventilate_humidity_max_pct(확정본의 외기 습도 상한)와 같은 값
+const SKY_CLEAR = 1; // 기상청 하늘 상태 코드: 1 맑음
+const kstHourOf = (iso: string) => (new Date(iso).getUTCHours() + 9) % 24;
 const RAIN_PTY = new Set([1, 2, 4, 5, 6]);
 const SNOW_PTY = new Set([2, 3, 6, 7]);
 
@@ -68,9 +73,14 @@ export function outfitAdvice(home: HomeResponse): OutfitAdvice | null {
   const high = highPt ? highPt.temp : null;
   const windMax = points.reduce<number | null>((m, p) => p.wind === null ? m : m === null ? p.wind : Math.max(m, p.wind), null);
   const ptys = [ptyNow, ...hours.map(h => h.pty ?? null)].filter((x): x is number => x !== null);
+  const rain = ptys.some(p => RAIN_PTY.has(p)), snow = ptys.some(p => SNOW_PTY.has(p));
+  const daytime = hours.filter(h => typeof h.sky === 'number' && kstHourOf(h.valid_at) >= 11 && kstHourOf(h.valid_at) <= 16);
+  const sunny = !rain && !snow && daytime.length >= 2 && daytime.filter(h => h.sky === SKY_CLEAR).length * 2 >= daytime.length;
+  const damp = hours.filter(h => typeof h.humidity_pct === 'number' && kstHourOf(h.valid_at) >= 11 && kstHourOf(h.valid_at) <= 16);
+  const humid = !rain && !snow && damp.length >= 2 && damp.filter(h => (h.humidity_pct as number) >= HUMID_PCT).length * 2 >= damp.length;
   return {
     level: levelOf(lowFeelValue, high),
-    rain: ptys.some(p => RAIN_PTY.has(p)), snow: ptys.some(p => SNOW_PTY.has(p)),
+    rain, snow, sunny, humid,
     wind: windLevel(windMax), lowFeel: lowFeelValue, lowTemp: low.temp, lowAt: low.at, high, highAt: highPt ? highPt.at : null, windChill: chill, windMs: windMax,
     lowLevel: levelOf(lowFeelValue, low.temp), highLevel: high !== null ? levelOf(high, high) : null,
     hourly: hours.map(h => { const w = typeof h.wind_ms === 'number' ? h.wind_ms : windNow; return { at: h.valid_at, temp: h.temp_c as number, level: levelOf(feelTemp(h.temp_c as number, w).value, h.temp_c as number) }; }),

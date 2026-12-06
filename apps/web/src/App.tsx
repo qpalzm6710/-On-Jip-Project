@@ -1,3 +1,4 @@
+import { setServerDemoNow } from './format';
 import { useEffect, useState } from 'react';
 import { ClosetPage } from './onjip/closet/ClosetPage';
 import { closetOn } from './onjip/closet/store';
@@ -33,6 +34,7 @@ import { InterestsPage } from './pages/InterestsPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { SetupPage } from './pages/SetupPage';
 import { StartPage } from './pages/StartPage';
+import { SpotlightTour } from './onjip/tour/SpotlightTour';
 
 export function App() {
   const [meta, setMeta] = useState<MetaOut>();
@@ -40,7 +42,7 @@ export function App() {
   const navigate = useNavigate();
   const theme = useTheme();
   const location = useLocation();
-  async function loadMeta() { try { setMeta(await api<MetaOut>('/api/v1/meta')); setError(''); } catch (e) { setError(messageOf(e)); } }
+  async function loadMeta() { try { const m = await api<MetaOut>('/api/v1/meta'); setServerDemoNow(m.demo_now); setMeta(m); setError(''); } catch (e) { setError(messageOf(e)); } }
   useEffect(() => { void loadMeta(); }, []);
   useEffect(() => { document.getElementById('main')?.focus({ preventScroll: true }); document.documentElement.scrollTop = 0; }, [location.pathname]);
   function onError(e: unknown) { if (authRequired(e)) navigate('/start', { replace: true, state: { expired: true } }); }
@@ -89,6 +91,7 @@ export function App() {
     <WeatherFx/>
     <a className="skip-link" href="#main">{ko.skipLink}</a>
     {mockEnabled && <p className="type-caption mock-banner">모의 API (개발 전용)</p>}
+    {!admin && meta && !needsConsent && <SpotlightTour/>}
     {admin ? body : <div className="resident"><div className="resident__column">{body}</div></div>}
   </>;
 }

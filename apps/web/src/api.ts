@@ -2,10 +2,14 @@ import type { ErrorResponse } from './contracts';
 export class ApiError extends Error {
   constructor(public status: number, public code: string, message: string) { super(message); }
 }
+// 가입 직후 '서비스 이용 가이드'(가구 정보가 생기기 전)에서만 켜는 예시 데이터 모드. 이때만 운영에서도 예시 자료로 화면을 채운다(가이드 화면에 '예시'라고 밝힌다).
+let sampleOn = false;
+export const setSampleApi = (on: boolean) => { sampleOn = on; };
+export const sampleApi = () => sampleOn;
 export const mockEnabled = import.meta.env.DEV && import.meta.env.VITE_USE_MOCK === '1';
 export async function api<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
   if (!path.startsWith('/api/v1/')) throw new Error('내부 API 경로만 사용할 수 있습니다.');
-  if (import.meta.env.DEV && import.meta.env.VITE_USE_MOCK === '1') {
+  if (sampleOn || (import.meta.env.DEV && import.meta.env.VITE_USE_MOCK === '1')) {
     const { mockRequest } = await import('./mock');
     return mockRequest(path, method, body) as Promise<T>;
   }

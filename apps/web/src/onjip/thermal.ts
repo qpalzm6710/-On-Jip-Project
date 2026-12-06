@@ -24,6 +24,10 @@ export const periodOf = (iso: string): PeriodKey | null => {
   const h = kstHour(iso);
   return h >= 5 && h < 12 ? 'morning' : h >= 12 && h < 18 ? 'afternoon' : h >= 18 ? 'evening' : null;
 };
+// 시간대의 한국 시각 범위(끝은 포함하지 않는다). 서버 문서에서도 임시 구분이라 확정이 필요하다.
+export const PERIOD_HOURS: Record<PeriodKey, [number, number]> = { morning: [5, 12], afternoon: [12, 18], evening: [18, 24] };
+/** 지금(한국 시각)이 그 시간대의 끝을 지났는가. */
+export const periodPassed = (key: PeriodKey, nowIso: string) => kstHour(nowIso) >= PERIOD_HOURS[key][1];
 const ORDER: PeriodKey[] = ['morning', 'afternoon', 'evening'];
 const RANK: Record<Level, number> = { low: 0, mid: 1, high: 2 };
 
