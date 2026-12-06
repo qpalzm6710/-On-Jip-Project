@@ -19,7 +19,8 @@ import { WhySheet } from '../onjip/WhySheet';
 import { api } from '../api';
 import type { HouseholdOut, TariffPlanOut } from '../contracts';
 import { modeOf, SAMPLE_EXPECTED_WON, won } from '../onjip/Goal';
-import { hasCoolingMargin, hoursPerDayRange, SAMPLE_PLAN } from '../onjip/Plan';
+import { SAMPLE_PLAN } from '../onjip/Plan';
+import { CoolingGuide } from '../onjip/CoolingGuide';
 import { GoalGauge } from '../onjip/GoalGauge';
 import { heatAlert } from '../onjip/heat';
 import { activePredictor, hottestHour, usableHours } from '../onjip/predict';
@@ -126,28 +127,8 @@ function WarmView({ home, error, loading, refresh, onError }: { home: HomeRespon
         {alert && <button type="button" className="wm-link wm-link--alert" aria-haspopup="dialog" onClick={() => setHeatOpen(true)}><span className="wm-alert__title sr-only">{h.alertTitle}</span><span className="wm-alert__cta">{h.alertText}<span aria-hidden="true" className="wm-alert__arrow"><Icon name="chevronRight" size={13}/></span></span></button>}
       </section>
 
-      {mode === 'saving' && !alert && local.savingGoalWon !== null && hasCoolingMargin(planShown) && (() => {
-        const goal = local.savingGoalWon, demo = home.mode === 'demo', room = (planShown.delta_kwh ?? 0) >= 0;
-        const span = hoursPerDayRange(planShown.delta_cooling_hours_per_day);
-        const pct = Math.round(SAMPLE_EXPECTED_WON / goal * 100); // 이번 달 쓴 금액은 서버에 없어 시연에서만 예시로 그린다
-        const monthLabel = new Intl.DateTimeFormat('ko-KR', { timeZone: KST, month: 'long' }).format(new Date(home.generated_at));
-        return <section className="wm-sec wm-cg" aria-labelledby="wm-cg-t">
-          <div className="wm-cg__head"><h2 id="wm-cg-t" className="wm-sec__title">오늘의 냉방 가이드</h2><span className="wm-cg__pill">절약 모드</span></div>
-          <div className="wm-cg__panel">
-            <p className="wm-cg__big">{room ? `하루 ${span} 더 사용해도 이번 달 목표 안에 있어요` : `하루 ${span}만 덜 사용하면 이번 달 목표에 맞아요`}</p>
-            {!room && <p className="wm-cg__sub">더운 날은 참지 말고 켜세요. 건강이 먼저예요.</p>}
-            <hr className="wm-cg__rule"/>
-            <p className="wm-cg__row"><span>이번 달 목표</span><b>{won(goal)}</b></p>
-            {demo && <>
-              <p className="wm-cg__row"><span>현재 사용 금액</span><b>{won(SAMPLE_EXPECTED_WON)} ({pct}%)</b></p>
-              <GoalGauge used={SAMPLE_EXPECTED_WON} goal={goal} label="이번 달 목표 대비 현재 사용 금액(예시)"/>
-            </>}
-          </div>
-          <p className="wm-cg__foot wm-cg__foot--note">지난달 사용 패턴과 이번 달 목표를 바탕으로 계산한 예상이에요.</p>
-          <p className="wm-cg__foot"><span>{planCoolingW ? `에어컨 ${planCoolingW.toLocaleString('ko-KR')}W 기준` : '에어컨 소비전력은 일반 값으로 어림했어요'}</span>{demo && <span>{monthLabel} 기준 예시</span>}</p>
-          <p className="wm-goal-hint"><span>{tag === '환기' ? w.savingHint.ventilate : tag === '열기 차단' ? w.savingHint.block : ''}</span><Link to="/report" className="wm-link">{w.reportLink}</Link></p>
-        </section>;
-      })()}
+      {mode === 'saving' && !alert && local.savingGoalWon !== null && <CoolingGuide plan={planShown} coolingW={planCoolingW} goal={local.savingGoalWon} demo={home.mode === 'demo'} monthLabel={new Intl.DateTimeFormat('ko-KR', { timeZone: KST, month: 'long' }).format(new Date(home.generated_at))}
+        footer={<p className="wm-goal-hint"><span>{tag === '환기' ? w.savingHint.ventilate : tag === '열기 차단' ? w.savingHint.block : ''}</span><Link to="/report" className="wm-link">{w.reportLink}</Link></p>}/>}
 
       {hours.length >= 2 ? <section className="wm-sec" aria-labelledby="wm-c">
         <h2 id="wm-c" className="wm-sec__title">{w.chartTitle}<span className="wm-tag">{w.forecastTag}</span></h2>

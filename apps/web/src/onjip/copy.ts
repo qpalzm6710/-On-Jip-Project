@@ -320,7 +320,7 @@ export const oj = {
     appTitle: '시온', todayGuide: '오늘의 안내',
     holdLead: '지금은', leadFallback: "오늘 우리 집은 어떤가요?",
     savingHint: { ventilate: '창문만 열어도 냉방비를 아낄 수 있어요', block: '햇빛만 가려도 냉방비를 아낄 수 있어요' } as Record<string, string>, reportLink: '리포트 ›',
-    todoKicker: '지금 할 일', guideTitle: '우리 집 생활 가이드', seqTitle: '이어서 할 행동', seqNone: '아직 없어요.\n날씨가 바뀌면 알려 드려요.', moreTitle: '오늘 더 할 수 있는 일', whyOpen: '추천 이유 보기', whyClose: '이유 접기', whyOut: (t: string, at: string | null) => `바깥 기온은 ${t}예요${at ? ` (${at} 기준)` : ''}.`, whyHot: (at: string, t: string) => `오늘 가장 더운 때는 ${at}, ${t}예요.`, whyIndoor: (t: string) => `직접 입력한 집 안 온도는 ${t}예요.`, whyLevel: (l: string, est: boolean) => `우리 집 열환경은 지금 ${l}${est ? '으로 추정돼요' : '이에요'}.`, chartNow: '현재', outdoorNow: '현재 바깥 기온',
+    todoKicker: '지금 할 일', guideTitle: '우리 집 생활 가이드', seqTitle: '이어서 할 행동', seqNone: '날씨가 바뀌면 알려드려요.', moreTitle: '오늘 더 할 수 있는 일', whyOpen: '추천 이유 보기', whyClose: '이유 접기', whyOut: (t: string, at: string | null) => `바깥 기온은 ${t}예요${at ? ` (${at} 기준)` : ''}.`, whyHot: (at: string, t: string) => `오늘 가장 더운 때는 ${at}, ${t}예요.`, whyIndoor: (t: string) => `직접 입력한 집 안 온도는 ${t}예요.`, whyLevel: (l: string, est: boolean) => `우리 집 열환경은 지금 ${l}${est ? '으로 추정돼요' : '이에요'}.`, chartNow: '현재', outdoorNow: '현재 바깥 기온',
     staleTemp: '자료가 오래됐어요. 마지막으로 받은 기온이에요.',
     chartTitle: '오늘의 바깥 기온 변화', forecastTag: '예보', chartLead: '시간에 따라 바깥 기온이 어떻게 변하는지 확인해 보세요.', chartNow2: '현재 바깥 기온', hotHint: '기온이 가장 높아지는 시간대를 확인해 보세요.',
     chartLabel: (t: string | null, v: string | null) => t && v ? `시간대별 바깥 예보 기온 그래프. 가장 더운 때는 ${t}, ${v}예요.` : '시간대별 바깥 예보 기온 그래프',

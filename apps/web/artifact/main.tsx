@@ -84,15 +84,20 @@ function Preview() {
   // 시연 재생(#/demo)이 부르는 조작. 시각을 2026.08 오후로 고정하고, 장안구 집과 장면을 맞춘 뒤 화면을 연다.
   useEffect(() => {
     document.documentElement.classList.toggle('pv-embed', EMBED);
-    const play = async (s: { now?: string; scenario?: string; route: string }) => {
+    const play = async (s: { now?: string; scenario?: string; route: string; saving?: boolean }) => {
       setMockClock(s.now ?? null); applyDemoHistory(s.now ?? null); setMode('light');
       if (s.route === '/mode') { try { Object.keys(window.localStorage).filter(k => k.startsWith('onjip.draft')).forEach(k => window.localStorage.removeItem(k)); } catch { /* 저장소를 못 쓰면 건너뜀 */ } } // '이전에 작성하던 내용' 안내가 시연에 끼지 않게
       if (s.route === '/__intro') { clearLocal(); resetMockAccount(); go('/start'); return; } // 처음 화면(시온 소개). 계정이 아직 없을 때만 이 화면이 나온다
       if (s.route === '/__tutorial') { await toTutorial(); return; }
+      if (s.route === '/__consent') { // 계정은 있고 동의는 아직 없는 상태의 시작 화면: 개인정보 동의 화면(받는 정보·쓰는 곳·받지 않는 정보)이 나온다
+        clearLocal(); resetMockAccount();
+        try { await api('/api/v1/accounts', 'POST', { login_id: 'preview', password: 'preview-only-pw', email: 'preview@example.test' }); } catch { /* 모의 자료 실패는 화면에서 보인다 */ }
+        go('/start'); return;
+      }
       await ensureHousehold();
       try { await api('/api/v1/households/current', 'PATCH', { dong_code: JANGAN, floor: 8, window_direction: 'S' }); } catch { /* 모의 자료 실패는 화면에서 보인다 */ }
       if (s.scenario) { try { await api('/api/v1/demo/scenario', 'PUT', { scenario: s.scenario }); setWeatherSkin(skinOf(await api<HomeResponse>('/api/v1/home'))); } catch { /* 모의 자료 실패는 화면에서 보인다 */ } }
-      writeLocal({ consentVersion: CONSENT_VERSION, consentAt: s.now ?? new Date().toISOString(), notify: 'yes', ...(s.route === '/report' ? { useMode: 'saving' as const, savingGoalWon: 40000, goalMonth: thisMonthKey(), goalKind: 'limit' as const } : { useMode: 'comfort' as const }) });
+      writeLocal({ consentVersion: CONSENT_VERSION, consentAt: s.now ?? new Date().toISOString(), notify: 'yes', ...(s.route === '/report' || s.saving ? { useMode: 'saving' as const, savingGoalWon: 50000, goalMonth: thisMonthKey(), goalKind: 'limit' as const } : { useMode: 'comfort' as const }) });
       go(s.route);
     };
     const answer = async (feeling: 'hot' | 'ok' | 'cold') => {
@@ -120,7 +125,13 @@ function Preview() {
       }
       return false;
     };
-    (window as unknown as { __demo?: unknown }).__demo = { play, answer, tap, act };
+    // 화면을 손가락으로 천천히 밀어 내리듯 px만큼 부드럽게 스크롤한다(ms 동안). 음수면 위로.
+    const glide = (px: number, ms: number) => {
+      const el = document.scrollingElement ?? document.documentElement; const from = el.scrollTop; const to = Math.max(0, from + px); const t0 = performance.now();
+      const step = (t: number) => { const p = Math.min(1, (t - t0) / ms); const e = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2; el.scrollTop = from + (to - from) * e; if (p < 1) requestAnimationFrame(step); };
+      requestAnimationFrame(step);
+    };
+    (window as unknown as { __demo?: unknown }).__demo = { play, answer, tap, act, glide };
   });
   async function pick(id: string) {
     setScene(id);

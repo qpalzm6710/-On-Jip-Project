@@ -17,6 +17,7 @@ import { oc } from '../onjip/connect-copy';
 import { oj } from '../onjip/copy';
 import { modeOf, SAMPLE_EXPECTED_WON, won } from '../onjip/Goal';
 import { GoalGauge } from '../onjip/GoalGauge';
+import { CoolingGuide } from '../onjip/CoolingGuide';
 import { hasPlan, PlanLines, SAMPLE_PLAN } from '../onjip/Plan';
 import { dayOf, todayKey, toMoments } from '../onjip/record';
 import { readLocal } from '../onjip/store';
@@ -25,7 +26,7 @@ import { useHistory } from '../onjip/useHistory';
 /** 데모 화면 모양용 예시. 실제 값이 아니다(화면에 '예시 데이터'로 표시). */
 /** 시간 환산 가정값(팀 확정 전): 환기·커튼 한 번이 에어컨을 켜지 않아도 된 시간. 위험 단계 냉방은 세지 않는다. */
 const HOURS_PER_ACTION = 1.5;
-const SAMPLE = { expected: SAMPLE_EXPECTED_WON, savedWon: 12400, kwh: 145, prevKwh: 160, bills: [{ m: 8, won: 41000 }, { m: 9, won: 35000 }, { m: 10, won: null as number | null }, { m: 11, won: 28600 }], saved: [0, 6200, 0, 12400] };
+const SAMPLE = { expected: SAMPLE_EXPECTED_WON, savedWon: 12400, kwh: 145, prevKwh: 160, bills: [{ m: 8, won: 41000 }, { m: 9, won: 37000 }, { m: 10, won: 36000 as number | null }, { m: 11, won: 28600 }], saved: [0, 4300, 7800, 12400] };
 
 /** 데모 화면 모양용 '목표까지 여유' 예시. 실제 계산이 아니다(화면에 '예시 데이터'로 표시). */
 
@@ -93,6 +94,8 @@ export function ReportWarm({ meta, onError }: { meta: MetaOut; onError: (e: unkn
         </>}
         {month.cool > 0 && <p className="wm-line">{r.sumSafe}</p>}
       </section>}
+
+      {saving && goal !== null && <CoolingGuide plan={planShown} coolingW={demo ? 600 : coolingPowerW} goal={goal} demo={demo} monthLabel={`${tm}월`}/>}
 
       {saving && <section className="wm-sec" aria-labelledby="rp-goal">
         {/* 목표는 가입 때(시작 흐름 모드 단계) 정한다. 여기서는 정해 둔 목표와 예상 요금을 한 카드로 보고, 목표만 고친다. */}

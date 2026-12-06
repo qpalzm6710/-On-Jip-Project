@@ -67,6 +67,7 @@ const summerFix: Partial<typeof fixtures> = {
 
 // 시연 영상의 한 주(8/3~8/9) 체감 기록. 시연 시각까지의 것만 보인다. 실제 이용 기록이 아니라 시나리오 값이다.
 const demoWeek: { at: string; feeling: 'hot' | 'ok' | 'cold' }[] = [
+  { at: '2026-08-01T21:10:00+09:00', feeling: 'ok' }, { at: '2026-08-02T15:20:00+09:00', feeling: 'hot' }, { at: '2026-08-02T22:30:00+09:00', feeling: 'ok' },
   { at: '2026-08-03T20:40:00+09:00', feeling: 'ok' }, { at: '2026-08-04T22:55:00+09:00', feeling: 'ok' },
   { at: '2026-08-05T14:30:00+09:00', feeling: 'hot' }, { at: '2026-08-05T21:20:00+09:00', feeling: 'hot' },
   { at: '2026-08-06T23:35:00+09:00', feeling: 'hot' }, { at: '2026-08-07T15:40:00+09:00', feeling: 'hot' },
@@ -75,6 +76,7 @@ const demoWeek: { at: string; feeling: 'hot' | 'ok' | 'cold' }[] = [
 ];
 // 시연용 '안내를 따랐다고 답한' 기록(환기·커튼·냉방). 시나리오 값이다.
 const demoActs: { at: string; code: 'VENTILATE' | 'BLOCK_HEAT' | 'USE_COOLING' }[] = [
+  { at: '2026-08-01T21:40:00+09:00', code: 'VENTILATE' }, { at: '2026-08-02T14:10:00+09:00', code: 'BLOCK_HEAT' }, { at: '2026-08-02T15:30:00+09:00', code: 'USE_COOLING' }, { at: '2026-08-09T21:20:00+09:00', code: 'VENTILATE' },
   { at: '2026-08-03T21:30:00+09:00', code: 'VENTILATE' }, { at: '2026-08-04T22:40:00+09:00', code: 'VENTILATE' },
   { at: '2026-08-05T13:10:00+09:00', code: 'BLOCK_HEAT' }, { at: '2026-08-05T22:30:00+09:00', code: 'VENTILATE' },
   { at: '2026-08-06T21:50:00+09:00', code: 'VENTILATE' }, { at: '2026-08-07T14:40:00+09:00', code: 'BLOCK_HEAT' },

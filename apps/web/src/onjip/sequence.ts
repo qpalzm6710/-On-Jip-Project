@@ -25,7 +25,7 @@ export function actionSequence(home: HomeResponse, hours: ForecastHourOut[], tag
     later.push({ at: text ? hotAt : Infinity, item: { key: 'cooling', label: '필요할 때', when: text ? `${text}쯤` : '이어서', what: '냉방', title: '냉방도 필요해요', body: secondaryAdvice(home) } });
   }
   const indoor = indoorTemp(home);
-  if (indoor !== null && r.action_code !== 'VENTILATE' && r.action_code !== 'CLOSE_WINDOW') {
+  if (indoor !== null && r.action_code !== 'VENTILATE' && r.action_code !== 'CLOSE_WINDOW' && !(r.withheld ?? []).includes('VENTILATE')) { // 판단 결과가 환기를 보류한 때(폭염 위험 등)는 '환기하기 좋은 때'를 덧붙이지 않는다
     const cooler = hours.find(h => typeof h.temp_c === 'number' && new Date(h.valid_at).getTime() >= now && h.temp_c < indoor);
     const text = cooler ? clockShort(cooler.valid_at) : null;
     if (cooler && text) later.push({ at: new Date(cooler.valid_at).getTime(), item: { key: 'ventilate', label: '이어서', when: `${text}부터`, what: '환기', title: '환기하기 좋은 때가 와요', body: `바깥(${degrees(cooler.temp_c as number)})이 집 안(${degrees(indoor)})보다 시원해져요. 그때 창문을 열어 보세요.` } });

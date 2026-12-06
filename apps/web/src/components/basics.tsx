@@ -32,7 +32,7 @@ export function ModePill({ mode, scenario, tone = 'light' }: { mode: Mode; scena
   return <aside className={`mode-pill mode-pill--${tone}`} aria-label={copy.label}>
     {tone === 'light' && <span className="mode-pill__dot" aria-hidden="true"/>}
     {at
-      ? <p className="type-caption"><span>{label}</span>, <span>{copy.text}</span><br/><span className="pill-clock">{ko.notice.demoClock(at)}</span></p>
+      ? <p className="type-caption"><span>{label} · 수원시 파장동</span>, <span>{copy.text}</span><br/><span className="pill-clock">{ko.notice.demoClock(at)}</span></p>
       : <p className="type-caption"><span>{label}</span> · <span>{copy.text}</span></p>}
   </aside>;
 }

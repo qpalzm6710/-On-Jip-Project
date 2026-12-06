@@ -6,14 +6,15 @@ import mascotImg from '../src/assets/sumsum/talk-still.webp?inline';
 
 type Notif = { at: number; until: number; title: string; body: string; buttons?: boolean; pressAt?: number; press?: 'hot' | 'ok' | 'cold'; tapAt?: number; tag?: string; urgent?: boolean };
 type Op = { k: 'click' | 'fill' | 'scroll'; text: string; value?: string; wait?: number };
-type Step = { at: number; route?: string; now?: string; scenario?: string; answer?: 'hot' | 'ok' | 'cold'; scroll?: string; tap?: string; ops?: Op[] };
+type Step = { at: number; route?: string; now?: string; scenario?: string; answer?: 'hot' | 'ok' | 'cold'; scroll?: string; tap?: string; ops?: Op[]; glide?: number; ms?: number };
 type Scene = {
   id: string; chapter: string; title: string; caption: string; narration: string; dur: number;
   slide?: { big: string; lines: string[]; toggle?: boolean; mascot?: boolean };
   kind?: string; // 실제 구현 화면인지, 시연용 연출인지 표시
-  now?: string; scenario?: string; route?: string; steps?: Step[]; notif?: Notif; notifs?: Notif[];
+  now?: string; scenario?: string; route?: string; saving?: boolean; steps?: Step[]; notif?: Notif; notifs?: Notif[];
+  lock?: { until: number; off?: boolean; urgent?: boolean }; // 잠금 화면: until(ms)까지 잠금 화면 위에 알림이 뜨고, 그 뒤에 앱 화면이 열린다. off는 화면이 꺼진 모습, urgent는 폭염 긴급(붉은 화면)
 };
-type DemoApi = { act: (op: Op) => Promise<boolean>; play: (s: { now?: string; scenario?: string; route: string }) => Promise<void>; answer: (f: 'hot' | 'ok' | 'cold') => Promise<void>; tap: (text: string, click: boolean) => Promise<void> };
+type DemoApi = { act: (op: Op) => Promise<boolean>; play: (s: { now?: string; scenario?: string; route: string; saving?: boolean }) => Promise<void>; glide: (px: number, ms: number) => void; answer: (f: 'hot' | 'ok' | 'cold') => Promise<void>; tap: (text: string, click: boolean) => Promise<void> };
 
 const D = '2026-08-05T';
 const FULL: Scene[] = [
@@ -87,7 +88,7 @@ const STORY: Scene[] = [
     notifs: [
       { at: 5000, until: 9500, tapAt: 8000, tag: '환기하기 좋을 때', title: '창문을 열어 환기해 보세요', body: '바깥이 집 안보다 시원해요.\n지금이 환기하기 좋은 때예요.' },
       { at: 12500, until: 18500, tapAt: 16500, tag: '비 소식', title: '창문을 닫아 두세요', body: '비 소식이 있어요.\n빗물이 들어오지 않게\n창문을 닫고, 우산을 챙기세요.' },
-      { at: 22500, until: 30500, tag: '긴급 · 폭염 위험', urgent: true, title: '지금 바로 냉방을 켜 주세요!', body: '집 안이 위험한 온도예요. 요금보다 건강이 먼저예요. 시원한 곳에서 쉬고, 어지러우면 119에 연락하세요.' },
+      { at: 22500, until: 30500, tag: '긴급 · 폭염 위험', urgent: true, title: '지금 바로 냉방을 켜 주세요!', body: '집 안이 위험한 온도예요. 요금보다 건강이 먼저예요.' },
     ],
     steps: [{ at: 2500, route: '/home', scroll: '오늘의 기온 흐름' }, { at: 10500, route: '/home', scenario: 'rain_block', now: D + '11:00:00+09:00' }, { at: 20000, route: '/home', scenario: 'heat_guardrail', now: D + '15:20:00+09:00' }],
     caption: '오늘 필요한 행동을 한눈에, 필요한 순간엔 알림으로.' },
@@ -102,7 +103,94 @@ const STORY: Scene[] = [
     caption: '우리 집에 맞는 쾌적한 공간, 시온과 함께.',
     slide: { big: '시온', lines: ['우리 집의 쾌적한 순간을 찾다.', '현재는 여름철(6~8월) 중심이고,', '동절기·난방은 다음 단계예요.', '시연 시나리오 · 실제 날씨와 이용 기록이 아니에요'], mascot: true } },
 ];
-const SCENES: Scene[] = typeof window !== 'undefined' && window.location.hash.includes('full') ? FULL : STORY;
+
+// #demo-alerts: 상황마다 다른 알림, 체감 기록, 전기 리포트 기록을 중심으로 보여 주는 시연(약 2분 10초)
+const NOTE = '시연 시나리오 · 실제 날씨와 이용 기록이 아니에요';
+const ALERTS: Scene[] = [
+  { id: 'a-intro', chapter: '1 · 시작', title: '상황마다 다른 알림', dur: 5000, kind: STAGED, narration: '', caption: '날씨와 우리 집 상태에 따라 알림이 달라져요.',
+    slide: { big: '상황마다 다른 알림', lines: ['지금 필요한 행동을 알려 드려요', NOTE] } },
+  { id: 'a-vent', chapter: '2 · 상황별 알림', title: '바깥이 더 시원할 때', dur: 8000, kind: MIX, narration: '', now: D + '09:20:00+09:00', scenario: 'ventilate_ok', route: '/home',
+    notif: { at: 600, until: 6200, tapAt: 5000, tag: '환기하기 좋을 때', title: '창문을 열어 환기해 보세요', body: '바깥이 집 안보다 시원해요.\n지금이 환기하기 좋은 때예요.' },
+    caption: '바깥이 더 시원할 때 → 창문 열기' },
+  { id: 'a-block', chapter: '2 · 상황별 알림', title: '바깥이 더 뜨거울 때', dur: 8000, kind: MIX, narration: '', now: D + '13:10:00+09:00', scenario: 'block_heat', route: '/home',
+    notif: { at: 600, until: 6200, tapAt: 5000, tag: '열기 차단', title: '커튼을 쳐서 열기부터 막아요', body: '바깥 열이 집 안으로 들어오고 있어요.\n창문은 닫아 두세요.' },
+    caption: '바깥이 더 뜨거울 때 → 창문 닫고 커튼 치기' },
+  { id: 'a-rain', chapter: '2 · 상황별 알림', title: '비가 올 때', dur: 8000, kind: MIX, narration: '', now: D + '11:00:00+09:00', scenario: 'rain_block', route: '/home',
+    notif: { at: 600, until: 6200, tapAt: 5000, tag: '비 소식', title: '창문을 닫아 두세요', body: '비 소식이 있어요.\n빗물이 들어오지 않게\n창문을 닫고, 우산을 챙기세요.' },
+    caption: '비가 올 때 → 창문 닫기' },
+  { id: 'a-cool', chapter: '2 · 상황별 알림', title: '환기로 식지 않을 때', dur: 8000, kind: MIX, narration: '', now: D + '14:30:00+09:00', scenario: 'cooling_required', route: '/home',
+    notif: { at: 600, until: 6200, tapAt: 5000, tag: '냉방 안내', title: '지금은 냉방을 켜 주세요', body: '환기로는 집 안이 식지 않아요.\n참지 마세요.' },
+    caption: '환기로 식지 않을 때 → 냉방 켜기' },
+  { id: 'a-danger', chapter: '2 · 상황별 알림', title: '집 안이 위험한 온도일 때', dur: 9000, kind: MIX, narration: '', now: D + '15:20:00+09:00', scenario: 'heat_guardrail', route: '/home',
+    notif: { at: 600, until: 7600, tag: '긴급 · 폭염 위험', urgent: true, title: '지금 바로 냉방을 켜 주세요!', body: '집 안이 위험한 온도예요. 요금보다 건강이 먼저예요.\n' },
+    caption: '위험한 온도일 때 → 건강이 먼저, 긴급 알림' },
+  { id: 'a-feel', chapter: '3 · 체감 기록', title: '알림에서 한 번 누르면 체감이 기록돼요', dur: 32000, kind: MIX, narration: '', now: '2026-08-10T15:30:00+09:00', scenario: 'heat_guardrail', route: '/home',
+    notif: { at: 1200, until: 6000, tag: '체감 알림', title: '지금 집 안은 어떤가요?', body: '더워요 · 좋아요 · 추워요 중 하나만 눌러 주세요.', buttons: true, pressAt: 3800, press: 'hot' },
+    caption: '"더워요"를 누르면 → 체감 기록에 남아요',
+    steps: [{ at: 4800, route: '/feedback', now: '2026-08-10T15:36:00+09:00', answer: 'hot' }, { at: 8500, ops: [{ k: 'scroll', text: '최근 체감 기록', wait: 6000 }, { k: 'scroll', text: '월별 체감 기록', wait: 5000 }, { k: 'scroll', text: '점이 있는 날에', wait: 4000 }, { k: 'scroll', text: '나는 주로 언제 더위를 느낄까요?' }] }] },
+  { id: 'a-report', chapter: '4 · 전기 리포트', title: '이번 달 전기요금이 목표와 함께 기록돼요', dur: 20000, kind: REAL, narration: '', now: '2026-08-10T20:00:00+09:00', scenario: 'ventilate_ok', route: '/report',
+    caption: '목표 금액 대비 예상 요금과, 시온 안내를 따른 기록을 확인해요',
+    steps: [{ at: 7000, route: '/report', scroll: '이번 달 전기요금' }, { at: 13500, route: '/report', scroll: '시온 안내를 따른 기록' }] },
+  { id: 'a-end', chapter: '5 · 마무리', title: '시온과 함께', dur: 6000, kind: STAGED, narration: '', caption: '우리 집에 맞는 쾌적한 공간, 시온과 함께.',
+    slide: { big: '시온', lines: ['우리 집의 쾌적한 순간을 찾다.', NOTE], mascot: true } },
+];
+// #demo-flow: 더워질수록 안내 단계가 올라가는 흐름(환기 → 열기 차단 → 냉방 → 폭염 안전)과 절약 모드, 실내 정보 없음까지 보여 주는 시연(약 1분 30초). 자막은 녹화 순서표의 내레이션이다.
+const FLOW: Scene[] = [
+  { id: 'f-start', chapter: '1 · 시작과 동의', title: '필요한 정보만 받아요', dur: 11000, kind: REAL, narration: '', now: D + '09:00:00+09:00', route: '/__intro',
+    caption: '필요한 정보만 받고, 정확한 위치는 받지 않습니다',
+    steps: [{ at: 4500, route: '/__consent' }] },
+  { id: 'f-vent', chapter: '2 · 환기', title: '첫 답은 창문', dur: 15000, kind: REAL, narration: '', now: D + '09:20:00+09:00', scenario: 'ventilate_ok', route: '/home',
+    caption: '에어컨 켤까 말까, 첫 답은 창문입니다',
+    steps: [{ at: 9000, route: '/home', tap: '추천 이유 보기' }] },
+  { id: 'f-block', chapter: '3 · 열기 차단', title: '집이 달궈지기 전에 막아요', dur: 18000, kind: REAL, narration: '', now: D + '13:10:00+09:00', scenario: 'block_heat', route: '/home',
+    caption: '집이 달궈지기 전에 막고, 밤 10시쯤 냉방이 필요할 것도 미리 알려줍니다',
+    steps: [{ at: 7000, route: '/home', tap: '추천 이유 보기' }] },
+  { id: 'f-cool', chapter: '4 · 냉방', title: '환기로 식지 않으면 냉방', dur: 15000, kind: REAL, narration: '', now: D + '14:30:00+09:00', scenario: 'cooling_required', route: '/home',
+    caption: '환기로 식지 않으면, 참지 말고 냉방입니다',
+    steps: [{ at: 7000, route: '/home', tap: '추천 이유 보기' }] },
+  { id: 'f-danger', chapter: '5 · 폭염 안전', title: '건강이 먼저', dur: 15000, kind: REAL, narration: '', now: D + '15:20:00+09:00', scenario: 'heat_guardrail', route: '/home',
+    caption: '폭염에는 참지 말고, 지금 바로 냉방을 켜세요',
+    steps: [{ at: 7000, route: '/home', tap: '추천 이유 보기' }] },
+  { id: 'f-save', chapter: '6 · 절약 모드', title: '정해진 한도 안에서', dur: 10000, kind: REAL, narration: '', now: D + '20:00:00+09:00', scenario: 'ventilate_ok', route: '/home', saving: true,
+    caption: '정해진 한도 안에서 잘 쓰도록 돕습니다. 건강 안내는 그대로입니다',
+    steps: [{ at: 1800, route: '/home', scroll: '오늘의 냉방 가이드' }] },
+  { id: 'f-ask', chapter: '7 · 실내 정보 없음', title: '내 체감을 물어요', dur: 7000, kind: REAL, narration: '', now: D + '10:00:00+09:00', scenario: 'no_indoor', route: '/home',
+    caption: '집 안 온도를 모르면, 단정하지 않고 먼저 묻습니다. 같은 날씨여도 집마다 행동이 다릅니다' },
+];
+// #demo-notify: 알림 중심(약 1분 30초). 앱을 열지 않아도 알림이 먼저 알려주고, 알림을 누르면 앱이 이유를 보여 준다. 알림 문구는 앱 안내 문구를 바탕으로 한 시연용이다.
+const NOTIFY: Scene[] = [
+  { id: 'n-off', chapter: '1 · 앱을 열지 않아도', title: '시온이 먼저 알려줘요', dur: 9000, kind: STAGED, narration: '', now: D + '14:00:00+09:00',
+    caption: '', lock: { until: 999999, off: true } },
+  { id: 'n-vent', chapter: '2 · 환기', title: '첫 답은 창문', dur: 13000, kind: MIX, narration: '', now: D + '09:20:00+09:00', scenario: 'ventilate_ok', route: '/home',
+    caption: '에어컨 켤까 말까, 첫 답은 창문입니다', lock: { until: 7000 },
+    notif: { at: 1000, until: 7000, tapAt: 5600, tag: '환기하기 좋을 때', title: '창문을 열어 환기해 보세요', body: '바깥이 집 안보다 시원해요.\n지금이 환기하기 좋은 때예요.' },
+    steps: [{ at: 9800, route: '/home', tap: '추천 이유 보기' }] },
+  { id: 'n-block', chapter: '3 · 열기 차단', title: '집이 달궈지기 전에', dur: 17000, kind: MIX, narration: '', now: D + '13:10:00+09:00', scenario: 'block_heat', route: '/home',
+    caption: '집에 열이 쌓이기 전에 막고,\n이 온도에선 덥다고 하셨으니 다음엔 냉방을 안내해요', lock: { until: 7500 },
+    notif: { at: 1000, until: 7500, tapAt: 6000, tag: '열기 차단', title: '커튼을 쳐서 열기부터 막아요', body: '바깥 열이 집 안으로 들어오고 있어요.\n창문은 닫아 두세요.' },
+    steps: [{ at: 10500, route: '/home', tap: '추천 이유 보기' }] },
+  { id: 'n-cool', chapter: '4 · 냉방', title: '환기로 식지 않으면', dur: 14000, kind: MIX, narration: '', now: D + '14:30:00+09:00', scenario: 'cooling_required', route: '/home',
+    caption: '환기로 식지 않으면, 참지 말고 냉방입니다', lock: { until: 6500 },
+    notif: { at: 1000, until: 6500, tapAt: 5200, tag: '냉방 안내', title: '지금은 냉방을 켜 주세요', body: '환기로는 집 안이 식지 않아요.\n참지 마세요.' },
+    steps: [{ at: 9300, route: '/home', tap: '추천 이유 보기' }] },
+  { id: 'n-danger', chapter: '5 · 폭염 안전', title: '건강이 먼저', dur: 15000, kind: MIX, narration: '', now: D + '15:20:00+09:00', scenario: 'heat_guardrail', route: '/home',
+    caption: '폭염에는 절약보다 건강이 먼저입니다', lock: { until: 8000, urgent: true },
+    notif: { at: 700, until: 8000, tapAt: 6800, urgent: true, tag: '긴급 · 폭염 위험', title: '지금 바로 냉방을 켜 주세요!', body: '집 안이 위험한 온도예요. 요금보다 건강이 먼저예요.\n' },
+    steps: [{ at: 11000, route: '/home', tap: '추천 이유 보기' }] },
+  { id: 'n-ask', chapter: '6 · 체감 알림', title: '내 체감을 물어요', dur: 8000, kind: MIX, narration: '', now: '2026-08-10T15:30:00+09:00', scenario: 'no_indoor', route: '/home',
+    caption: '체감을 묻는 건,\n나중에 나에게 맞는 추천을 하기 위해서예요', lock: { until: 5400 },
+    notif: { at: 500, until: 5400, tag: '체감 알림', title: '지금 집 안은 어떤가요?', body: '더워요 · 좋아요 · 추워요 중 하나만 눌러 주세요.', buttons: true, pressAt: 3200, press: 'hot' },
+    steps: [{ at: 4800, route: '/feedback', now: '2026-08-10T15:36:00+09:00', answer: 'hot' }] },
+  { id: 'n-feel', chapter: '7 · 체감 기록', title: '내가 남긴 체감이 쌓여요', dur: 21000, kind: REAL, narration: '', now: '2026-08-10T15:36:00+09:00', scenario: 'no_indoor', route: '/feedback',
+    caption: '체감이 쌓이면 나에게 맞춘 추천으로 바뀌어요.',
+    steps: [{ at: 3000, glide: 520, ms: 5000 }, { at: 9500, glide: 600, ms: 5000 }, { at: 15500, glide: 700, ms: 4500 }] },
+  { id: 'n-report', chapter: '8 · 전기요금 리포트', title: '목표와 기록을 한눈에', dur: 20500, kind: REAL, narration: '', now: '2026-08-10T20:00:00+09:00', scenario: 'ventilate_ok', route: '/report', saving: true,
+    caption: '목표 대비 요금, 월별 변화, 안내 기록까지 쌓여요.',
+    steps: [{ at: 2500, glide: 380, ms: 4500 }, { at: 8500, glide: 380, ms: 4500 }, { at: 14500, glide: 320, ms: 4000 }] },
+];
+const IS_NOTIFY = typeof window !== 'undefined' && window.location.hash.includes('notify');
+const NOTE_TEXT = IS_NOTIFY ? '시연 모드 · 시나리오: 2026.08 여름 · 실제 날씨와 이용 기록이 아니에요' : '시연 시나리오 · 실제 날씨와 실제 이용 기록이 아니에요';
+const SCENES: Scene[] = IS_NOTIFY ? NOTIFY : typeof window !== 'undefined' && window.location.hash.includes('flow') ? FLOW : typeof window !== 'undefined' && window.location.hash.includes('alerts') ? ALERTS : typeof window !== 'undefined' && window.location.hash.includes('full') ? FULL : STORY;
 
 const KST = (iso?: string) => iso ? new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', month: 'long', day: 'numeric', weekday: 'short', hour: 'numeric', minute: '2-digit' }).format(new Date(iso)) : '';
 const sec = (ms: number) => Math.max(0, Math.ceil(ms / 1000));
@@ -121,7 +209,7 @@ export function DemoStage() {
   const indexRef = useRef(index); indexRef.current = index;
 
   useEffect(() => {
-    const fit = () => { const h = window.visualViewport?.height ?? window.innerHeight; setScale(Math.max(0.4, Math.min(1, (h - (clean ? 190 : 170)) / 844, (window.innerWidth - 48) / 390))); }; // 폰 화면에서는 주소창 때문에 세로가 줄어, 아래 자막까지 한 화면에 들어오게 여유를 둔다
+    const fit = () => { const h = window.visualViewport?.height ?? window.innerHeight; setScale(Math.max(0.4, Math.min(1, (h - (clean ? 190 : 170)) / 932, (window.innerWidth - 48) / 430))); }; // 폰 화면에서는 주소창 때문에 세로가 줄어, 아래 자막까지 한 화면에 들어오게 여유를 둔다
     fit(); window.addEventListener('resize', fit); window.visualViewport?.addEventListener('resize', fit); return () => { window.removeEventListener('resize', fit); window.visualViewport?.removeEventListener('resize', fit); };
   }, [clean]);
 
@@ -139,7 +227,7 @@ export function DemoStage() {
     setElapsed(0); fired.current = new Set(); skipTick.current = true; fresh.current = true; // 새 장면의 첫 틱에는 지난 장면의 시간이 남아 있어서, 다음 장면을 건너뛰지 않게 한 번 넘긴다
     if (scene.slide) return;
     let alive = true;
-    void api().then(d => { if (alive && d && scene.route) void d.play({ now: scene.now, scenario: scene.scenario, route: scene.route }); });
+    void api().then(d => { if (alive && d && scene.route) void d.play({ now: scene.now, scenario: scene.scenario, route: scene.route, saving: scene.saving }); });
     return () => { alive = false; };
   }, [index, scene, api]);
 
@@ -163,7 +251,8 @@ export function DemoStage() {
       if (elapsed >= st.at && !fired.current.has(key)) {
         fired.current.add(key);
         if (st.ops) { void api().then(async d => { if (!d) return; for (const op of st.ops!) { if (indexRef.current !== index) return; await d.act(op); await new Promise(r => window.setTimeout(r, op.wait ?? 900)); } }); return; }
-        void api().then(async d => { if (!d || !st.route) return; if (st.scroll || st.tap) { d.tap((st.tap ?? st.scroll)!, !!st.tap); return; } if (st.answer) await d.answer(st.answer); await d.play({ now: st.now ?? scene.now, scenario: st.scenario, route: st.route }); });
+        if (st.glide !== undefined) { void api().then(d => d?.glide(st.glide!, st.ms ?? 4500)); return; }
+        void api().then(async d => { if (!d || !st.route) return; if (st.scroll || st.tap) { d.tap((st.tap ?? st.scroll)!, !!st.tap); return; } if (st.answer) await d.answer(st.answer); await d.play({ now: st.now ?? scene.now, scenario: st.scenario, route: st.route, saving: scene.saving }); });
       }
     });
   }, [elapsed, index, scene, api]);
@@ -187,10 +276,10 @@ export function DemoStage() {
 
   return <div className={`dm${clean ? ' dm--clean' : ''}`}>
     <section className="dm__left" aria-label="시연 화면">
-      <div className="dm__phone" style={{ width: 390 * scale + 20, height: 844 * scale + 20 }}>
+      <div className="dm__phone" style={{ width: 430 * scale + 20, height: 932 * scale + 20 }}>
         <span className="dm__btn dm__btn--a" aria-hidden="true"/><span className="dm__btn dm__btn--v1" aria-hidden="true"/><span className="dm__btn dm__btn--v2" aria-hidden="true"/><span className="dm__btn dm__btn--p" aria-hidden="true"/>
         
-        <div className="dm__screen" style={{ transform: `scale(${scale})` }}>
+        <div className={`dm__screen${scene.lock ? ' has-lock' : ''}${scene.lock && elapsed < scene.lock.until ? ' is-locked' : ''}`} style={{ transform: `scale(${scale})` }}>
           <div className="dm__status" aria-hidden="true"><b>{scene.now ? new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Seoul', hour: 'numeric', minute: '2-digit', hour12: false }).format(new Date(scene.now)).replace(/^0/, '') : '9:41'}</b><span><svg width="18" height="12" viewBox="0 0 18 12" fill="currentColor"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5" width="3" height="7" rx="1"/><rect x="10" y="2" width="3" height="10" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg><svg width="16" height="12" viewBox="0 0 16 12" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M1.5 4.2a9.5 9.5 0 0 1 13 0"/><path d="M4 7a6 6 0 0 1 8 0"/><circle cx="8" cy="10" r="1" fill="currentColor" stroke="none"/></svg></span></div>
           <iframe ref={frame} className="dm__frame" title="시온 앱 화면" src={window.location.pathname + window.location.search + '#embed'}/>
           {scene.slide && <div className="dm__slide" key={scene.id}>
@@ -198,7 +287,12 @@ export function DemoStage() {
             {scene.slide.toggle && <div className="dm__toggle" aria-hidden="true"><span className="dm__toggle-hot">에어컨을 끄면 31° · 더워요</span><span className="dm__toggle-cold">에어컨을 켜면 23° · 추워요</span></div>}
             <b>{scene.slide.big}</b>{scene.slide.lines.map(l => <p key={l}>{l}</p>)}
           </div>}
-          {n && <div className={`dm__veil${showNotif ? ' is-on' : ''}${showNotif && n.urgent ? ' is-urgent' : ''}`} aria-hidden="true"/>}
+          {scene.lock && <div key={`lock-${scene.id}`} className={`dm__lock${elapsed >= scene.lock.until ? ' is-open' : ''}${scene.lock.off ? ' is-off' : ''}${scene.lock.urgent ? ' is-urgent' : ''}`} aria-hidden="true">
+            <span className="dm__lock-date">{scene.now ? new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', month: 'long', day: 'numeric', weekday: 'long' }).format(new Date(scene.now)) : ''}</span>
+            <b className="dm__lock-time">{scene.now ? new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Seoul', hour: 'numeric', minute: '2-digit', hour12: false }).format(new Date(scene.now)).replace(/^0/, '') : ''}</b>
+            {scene.lock.off && <span className="dm__lock-off">화면이 꺼진 채로 일하는 중</span>}
+          </div>}
+          {n && !scene.lock && <div className={`dm__veil${showNotif ? ' is-on' : ''}${showNotif && n.urgent ? ' is-urgent' : ''}`} aria-hidden="true"/>}
           {n && <div key={`${scene.id}-${n.at}`} className={`dm__notif${showNotif ? ' is-on' : ''}${n.urgent ? ' is-urgent' : ''}${n.tapAt !== undefined && elapsed >= n.tapAt ? ' is-tapped' : ''}`} aria-hidden={!showNotif}>
             <div className="dm__notif-tag">{n.tag ?? '알림이 도착했어요'} · 시연용 화면</div>
             <p className="dm__notif-t">{n.title}</p>
@@ -208,7 +302,7 @@ export function DemoStage() {
         </div>
       </div>
       <p className="dm__cap" aria-live="polite">{scene.caption}</p>
-      <p className="dm__note">시연 시나리오 · 실제 날씨와 실제 이용 기록이 아니에요</p>
+      <p className="dm__note">{NOTE_TEXT}</p>
     </section>
 
     <aside className="dm__side">
