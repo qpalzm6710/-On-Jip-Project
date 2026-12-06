@@ -588,7 +588,7 @@ html[data-skin='mono'] .wm-hero > .wm-link--alert .wm-alert__cta { width: 100%; 
 html[data-skin='mono'] .wm-hero > .wm-link--alert .wm-alert__arrow { display: inline-flex; background: none; box-shadow: none; color: inherit; }
 html[data-skin='mono'] [data-heat='on'] .wm-hero { box-shadow: 0 8px 24px rgb(190 62 28 / 0.14), inset 0 1px 0 rgb(255 255 255 / 0.8); }
 html[data-skin='mono'] [data-heat='on'] .wm-hero > .wm-action { box-shadow: none; }
-html[data-skin='mono'] .wm-hero:has(> .wm-seq) > .wm-sumsum--side iframe { width: 168px; }
+html[data-skin='mono'] .wm-hero:has(> .wm-seq) > .wm-sumsum--side iframe { width: 124px; }
 html[data-skin='mono'] .wm-hero > .wm-link--alert .wm-alert__cta { padding: 0; border-radius: 0; background: none; color: inherit; box-shadow: none; }
 html[data-skin='mono'] .wm-hero > .wm-link--alert { max-width: none; margin-right: 0; }
 html[data-skin='mono'] .wm-hero > .wm-link--alert { margin-right: 0 !important; width: 100% !important; align-items: center !important; }
@@ -604,12 +604,12 @@ html[data-skin='mono'] .wm-hero:has(> .wm-sumsum--side):not(:has(> .wm-seq)) > .
 html[data-skin='mono'] .wm-hero:has(> .wm-sumsum--side):not(:has(> .wm-seq)) > .wm-temp { grid-column: 1; align-self: start; flex-wrap: wrap; row-gap: 2px; }
 html[data-skin='mono'] .wm-hero:has(> .wm-sumsum--side):not(:has(> .wm-seq)) > .wm-temp > span { flex: none; white-space: nowrap; }
 html[data-skin='mono'] .wm-hero:has(> .wm-sumsum--side):not(:has(> .wm-seq)) > .wm-sumsum--side { order: 3; grid-column: 2; grid-row: span 2; align-self: end; margin: 10px 0 0; }
-html[data-skin='mono'] .wm-hero:has(> .wm-sumsum--side):not(:has(> .wm-seq)) > .wm-sumsum--side iframe { width: 168px; }
+html[data-skin='mono'] .wm-hero:has(> .wm-sumsum--side):not(:has(> .wm-seq)) > .wm-sumsum--side iframe { width: 124px; }
 
 /* 홈 아이콘이 다른 아이콘보다 위로 떠 보이지 않게 조금 내린다 */
 html[data-skin='mono'] .bottom-nav__item[href$='/home'] svg { transform: translateY(3px); }
 
-/* 폭염(숨숨이가 녹은 모습): 다른 상황처럼 숨숨이를 위로 올려 기온·'이어서 할 행동' 옆에 두고, 남는 여백을 줄인다 */
-html[data-skin='mono'] .wm-hero:has(> .wm-sumsum--side[data-kind='melt']) > .wm-sumsum--side { grid-row: span 3; align-self: start; margin: -4px -6px 0 0; }
-html[data-skin='mono'] .wm-hero:has(> .wm-sumsum--side[data-kind='melt']) > .wm-sumsum--side iframe { width: 148px; }
-html[data-skin='mono'] .wm-hero:has(> .wm-sumsum--side[data-kind='melt']) > .wm-link--alert { margin-top: 4px; padding-top: 10px; }
+
+/* 숨숨이 그림이 세로로 긴 상황(커튼·선풍기)은 폭을 줄여, 모든 상황의 첫 카드 높이를 비슷하게 맞춘다 */
+html[data-skin='mono'] .wm-hero:has(> .wm-seq) > .wm-sumsum--side[data-kind='curtain'] iframe { width: 104px; }
+html[data-skin='mono'] .wm-hero:has(> .wm-seq) > .wm-sumsum--side[data-kind='fan'] iframe { width: 96px; }

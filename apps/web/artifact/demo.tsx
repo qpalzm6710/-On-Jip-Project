@@ -174,7 +174,7 @@ const NOTIFY: Scene[] = [
     notif: { at: 1000, until: 6500, tapAt: 5200, tag: '냉방 안내', title: '지금은 냉방을 켜 주세요', body: '환기로는 집 안이 식지 않아요.\n참지 마세요.' },
     steps: [{ at: 9300, route: '/home', tap: '추천 이유 보기' }] },
   { id: 'n-danger', chapter: '5 · 폭염 안전', title: '건강이 먼저', dur: 15000, kind: MIX, narration: '', now: D + '15:20:00+09:00', scenario: 'heat_guardrail', route: '/home',
-    caption: '폭염에는 절약보다 건강이 먼저입니다', lock: { until: 8000, urgent: true },
+    caption: '폭염에는 참지 말고, 지금 바로 냉방을 켜세요', lock: { until: 8000, urgent: true },
     notif: { at: 700, until: 8000, tapAt: 6800, urgent: true, tag: '긴급 · 폭염 위험', title: '지금 바로 냉방을 켜 주세요!', body: '집 안이 위험한 온도예요. 요금보다 건강이 먼저예요.\n' },
     steps: [{ at: 11000, route: '/home', tap: '추천 이유 보기' }] },
   { id: 'n-ask', chapter: '6 · 체감 알림', title: '내 체감을 물어요', dur: 8000, kind: MIX, narration: '', now: '2026-08-10T15:30:00+09:00', scenario: 'no_indoor', route: '/home',
@@ -290,7 +290,6 @@ export function DemoStage() {
           {scene.lock && <div key={`lock-${scene.id}`} className={`dm__lock${elapsed >= scene.lock.until ? ' is-open' : ''}${scene.lock.off ? ' is-off' : ''}${scene.lock.urgent ? ' is-urgent' : ''}`} aria-hidden="true">
             <span className="dm__lock-date">{scene.now ? new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', month: 'long', day: 'numeric', weekday: 'long' }).format(new Date(scene.now)) : ''}</span>
             <b className="dm__lock-time">{scene.now ? new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Seoul', hour: 'numeric', minute: '2-digit', hour12: false }).format(new Date(scene.now)).replace(/^0/, '') : ''}</b>
-            {scene.lock.off && <span className="dm__lock-off">화면이 꺼진 채로 일하는 중</span>}
           </div>}
           {n && !scene.lock && <div className={`dm__veil${showNotif ? ' is-on' : ''}${showNotif && n.urgent ? ' is-urgent' : ''}`} aria-hidden="true"/>}
           {n && <div key={`${scene.id}-${n.at}`} className={`dm__notif${showNotif ? ' is-on' : ''}${n.urgent ? ' is-urgent' : ''}${n.tapAt !== undefined && elapsed >= n.tapAt ? ' is-tapped' : ''}`} aria-hidden={!showNotif}>
