@@ -726,17 +726,32 @@ async def run_tick(state, now):
     }
 
 
-@router.post(TICK_PATH.removeprefix("/api/v1"), include_in_schema=False)
+def _tick_allowed(request: Request) -> bool:
+    """tick 을 부를 자격: `X-Tick-Secret` 또는 `Authorization: Bearer` 값이 TICK_SECRET 과 같다.
+
+    Bearer 는 Vercel cron 용이다(D-087). Vercel 은 프로젝트의 CRON_SECRET 값을 이 헤더로 보내므로,
+    CRON_SECRET 을 TICK_SECRET 과 같은 값으로 넣으면 된다.
+    비밀값이 없으면 tick 은 닫혀 있다. 있는지 없는지를 응답으로 구분해 주지 않는다.
+    """
+    secret = request.app.state.settings.tick_secret
+    if secret is None or not secret.get_secret_value():
+        return False
+    expected = secret.get_secret_value().encode()
+    bearer = request.headers.get("Authorization", "")
+    given = [
+        request.headers.get(TICK_HEADER, ""),
+        bearer.removeprefix("Bearer ") if bearer.startswith("Bearer ") else "",
+    ]
+    return any(value and hmac.compare_digest(value.encode(), expected) for value in given)
+
+
+# POST 는 외부 스케줄러(GitHub Actions)가, GET 은 Vercel cron 이 부른다(cron 은 GET 만 보낸다).
+@router.api_route(
+    TICK_PATH.removeprefix("/api/v1"), methods=["POST", "GET"], include_in_schema=False
+)
 async def tick(request: Request):
     state = request.app.state
-    secret = state.settings.tick_secret
-    given = request.headers.get(TICK_HEADER, "")
-    # 비밀값이 없으면 tick은 닫혀 있다. 있는지 없는지를 응답으로 구분해 주지 않는다.
-    if (
-        secret is None
-        or not secret.get_secret_value()
-        or not hmac.compare_digest(given.encode(), secret.get_secret_value().encode())
-    ):
+    if not _tick_allowed(request):
         fail(404, "경로를 찾을 수 없습니다.")
     if not push_enabled(state.settings):
         return {"checked": 0, "sent": 0, "remaining": 0, "outcomes": {}, "push_enabled": False}

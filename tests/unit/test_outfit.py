@@ -113,7 +113,55 @@ def test_end_to_end_sentence_from_forecast():
     cold = advise(hours(13, 16, 20, 22, 23, 22, start=7))
     assert outfit.line(cold, CONFIG) == "아침엔 쌀쌀하고 낮엔 따뜻해요. 겉옷을 챙기세요."
     hot = advise(hours(27, 30, 33.5, 34, start=10), temp=26.0)
-    assert outfit.line(hot, CONFIG) == "낮에 34°까지 올라가요. 가볍게 입고 물을 챙기세요."
+    assert (
+        outfit.line(hot, CONFIG) == "오늘은 낮에 34°까지 올라요. 가볍게 입고 물을 충분히 챙기세요."
+    )
+
+
+# ---------- 맑음·습도 높음 (4.1절 12·13행) ----------
+
+
+def day(temps, start=11, **values):
+    return hours(*temps, start=start, **values)
+
+
+def test_sunny_needs_half_of_the_daytime_hours_clear_and_no_rain():
+    assert advise(day([29, 30, 30, 29], sky=1.0)).sunny
+    half = day([29, 30], sky=1.0) + day([30, 29], start=13, sky=4.0)
+    assert advise(half).sunny  # 절반이면 맑음
+    mostly_cloudy = day([29], sky=1.0) + day([30, 30, 29], start=12, sky=3.0)
+    assert not advise(mostly_cloudy).sunny
+    assert not advise(day([29, 30, 30, 29], sky=1.0, pty=1.0)).sunny  # 비가 오면 맑다고 하지 않는다
+    assert not advise(day([29, 30, 30, 29])).sunny  # 하늘 상태를 모르면 지어내지 않는다
+    assert not advise(day([29, 30, 30], start=17, sky=1.0)).sunny  # 낮 시간대 밖
+    one = day([29], start=16, sky=1.0) + day([28, 27], start=17, sky=1.0)
+    assert not advise(one).sunny  # 확인된 낮 시각이 하나뿐이면 판정하지 않는다
+
+
+def test_humid_needs_half_of_the_daytime_hours_at_the_ventilation_limit():
+    limit = CONFIG.daytime.humid_from_pct
+    assert advise(day([26, 27, 27, 26], humidity_pct=limit)).humid  # 경계 포함
+    assert not advise(day([26, 27, 27, 26], humidity_pct=limit - 0.1)).humid
+    assert not advise(day([26, 27, 27, 26], humidity_pct=90.0, pty=1.0)).humid
+    assert not advise(day([26, 27, 27, 26])).humid  # 습도를 모르면 지어내지 않는다
+
+
+def test_humidity_limit_is_the_ventilation_rule_value():
+    import yaml
+
+    rules = yaml.safe_load((ROOT / "config" / "rules_v0.yaml").read_text(encoding="utf-8"))
+    assert CONFIG.daytime.humid_from_pct == rules["ventilate_humidity_max_pct"]
+
+
+def test_sunny_and_humid_sentences_end_to_end():
+    sunny = advise(day([29, 30, 30, 29], sky=1.0, humidity_pct=80.0))
+    assert (
+        outfit.line(sunny, CONFIG) == "오늘은 맑고 햇볕이 따가울 수 있어요. 모자나 양산을 챙기세요."
+    )
+    humid = advise(day([24, 26, 26, 25], sky=4.0, humidity_pct=80.0))
+    assert outfit.line(humid, CONFIG) == (
+        "오늘은 습도가 높아요. 통풍이 잘되는 옷을 입고 수분도 충분히 챙기세요."
+    )
 
 
 # ---------- 화면과 같은 문장 ----------
@@ -133,6 +181,8 @@ def test_sentence_matches_the_cases_shared_with_the_web_app(case):
         high=a["high"],
         high_at=kst(a["highAtKstHour"]),
         wind_chill=a["windChill"],
+        sunny=a["sunny"],
+        humid=a["humid"],
     )
     assert outfit.line(advice, CONFIG) == case["text"]
 
@@ -173,6 +223,15 @@ def test_thresholds_are_the_same_numbers_as_the_web_app():
     }
     assert _ts_numbers(source, "RAIN_PTY") == CONFIG.rain_pty
     assert _ts_numbers(source, "SNOW_PTY") == CONFIG.snow_pty
+    day = CONFIG.daytime
+    assert float(re.search(r"HUMID_PCT = (\d+)", source).group(1)) == day.humid_from_pct
+    assert [int(re.search(r"SKY_CLEAR = (\d+)", source).group(1))] == day.clear_sky
+    window = (
+        f"kstHourOf(h.valid_at) >= {day.from_hour} && kstHourOf(h.valid_at) <= {day.until_hour}"
+    )
+    assert source.count(window) == 2  # 맑음·습도 두 곳
+    assert f"daytime.length >= {day.min_hours}" in source
+    assert f"damp.length >= {day.min_hours}" in source
 
 
 def test_config_rejects_unordered_levels():

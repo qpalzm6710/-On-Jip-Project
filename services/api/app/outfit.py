@@ -73,6 +73,19 @@ class Swing(BaseModel):
     evening_from_hour: int = Field(ge=0, le=23)
 
 
+class Daytime(BaseModel):
+    """'맑음'·'습도 높음'을 보는 낮 시간대(한국 시간)와 판정 기준."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    from_hour: int = Field(ge=0, le=23)
+    until_hour: int = Field(ge=0, le=23)
+    min_hours: int = Field(gt=0)  # 값이 확인된 낮 예보 시각이 이보다 적으면 판정하지 않는다
+    min_share: float = Field(gt=0, le=1)  # 낮 예보 시각 중 이 비율 이상이 해당해야 한다
+    clear_sky: list[int]  # 맑음으로 보는 하늘 상태(SKY) 코드
+    humid_from_pct: float = Field(gt=0, le=100)
+
+
 class OutfitConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -83,6 +96,7 @@ class OutfitConfig(BaseModel):
     wind_chill: WindChill
     levels: Levels
     swing: Swing
+    daytime: Daytime
     min_hours: int = Field(gt=0)
 
 
@@ -111,6 +125,8 @@ class Advice:
     high: float
     high_at: datetime | None
     wind_chill: bool  # 가장 낮은 체감이 바람을 반영한 값인가
+    sunny: bool = False  # 낮 예보의 절반 이상이 맑음(비·눈 없음)
+    humid: bool = False  # 낮 예보의 절반 이상이 습도 기준 이상(비·눈 없음)
 
 
 def feel_temp(temp_c: float, wind_ms: float | None, config: OutfitConfig) -> tuple[float, bool]:
@@ -183,10 +199,27 @@ def advise(
             high = point
     winds = [p.wind_ms for p in points if p.wind_ms is not None]
     ptys = [int(p) for p in [now_pty, *(h.pty for h in usable)] if p is not None]
+    rain = any(p in config.rain_pty for p in ptys)
+    snow = any(p in config.snow_pty for p in ptys)
+    day = config.daytime
+    daytime = [
+        h for h in usable if day.from_hour <= h.valid_at.astimezone(KST).hour <= day.until_hour
+    ]
+
+    def mostly(values, hit) -> bool:
+        """낮 예보 중 값이 확인된 시각이 충분하고, 그중 기준 비율 이상이 해당하는가."""
+        known = [v for v in values if v is not None]
+        if len(known) < day.min_hours:
+            return False  # 확인된 값이 모자라면 맑다·습하다고 하지 않는다
+        return sum(1 for v in known if hit(v)) >= day.min_share * len(known)
+
+    dry = not rain and not snow
     return Advice(
         level=level_of(low_feel, high.temp_c, config),
-        rain=any(p in config.rain_pty for p in ptys),
-        snow=any(p in config.snow_pty for p in ptys),
+        rain=rain,
+        snow=snow,
+        sunny=dry and mostly([h.sky for h in daytime], lambda v: int(v) in day.clear_sky),
+        humid=dry and mostly([h.humidity_pct for h in daytime], lambda v: v >= day.humid_from_pct),
         wind=wind_level(max(winds), config) if winds else None,
         low_feel=low_feel,
         low_temp=low.temp_c,
@@ -219,18 +252,22 @@ ACT = {
 def line(advice: Advice, config: OutfitConfig) -> str:
     """오늘 옷차림 한 문장(이유 + 할 일). 화면의 outfitLine 과 같은 순서·같은 문구다.
 
-    우선순위: 비 > 눈 > 추운 쪽(강풍·체감·일교차·최저) > 가벼운 날 > 더운 날.
+    문구는 docs/spec/F-013_옷차림_알림.md 4.1절(2026-12-05 확정)이다.
+    우선순위: 비 > 눈 > 추운 쪽(강풍·약간 강한 바람·체감·일교차·단계별) > 매우 더움 > 맑고 더움
+    > 습도 높음 > 더움 > 가벼운 날.
     화면은 이유와 할 일 사이에서 줄을 바꾸고, 알림은 한 칸 띄운다.
     """
     if advice.rain:
-        return "오늘 비 소식이 있어요. 우산을 챙기고 미끄러운 길을 조심하세요."
+        return "오늘은 비 소식이 있어요. 우산을 챙기고 길을 조심하세요."
     if advice.snow:
-        return "오늘 눈 소식이 있어요. 미끄러운 길을 조심하세요."
+        return "오늘은 눈 소식이 있어요. 미끄러운 길을 조심하세요."
     level = advice.level
     if level in COLD_LEVELS:
         act = ACT[level]
         if advice.wind == "strong" and (advice.wind_chill or level != "light"):
-            return f"바깥에 바람이 강하게 불어요. {act}"
+            return f"오늘은 바람이 강하게 불어요. 체감 온도가 많이 낮을 수 있으니 {act}"
+        if advice.wind == "slightly" and level in ("jacket", "light"):
+            return f"오늘은 바람이 제법 불어요. 체감 온도가 낮을 수 있으니 {act}"
         if advice.wind_chill and level in ("heavy", "coat"):
             return f"찬 바람 때문에 체감이 {degrees(_js_round(advice.low_feel))}예요. {act}"
         swing = config.swing
@@ -240,20 +277,32 @@ def line(advice: Advice, config: OutfitConfig) -> str:
             and swing.day_from_hour <= advice.high_at.astimezone(KST).hour <= swing.day_until_hour
             and level in ("jacket", "light", "coat")
         ):
-            when = None
             if advice.low_at is None:
-                when = "지금"
-            elif advice.low_at.astimezone(KST).hour < swing.morning_before_hour:
-                when = "아침"
-            elif advice.low_at.astimezone(KST).hour >= swing.evening_from_hour:
-                when = "저녁"
+                # 가장 쌀쌀한 때가 '지금'이면 아침·저녁이라고 단정하지 않는다(화면과 같다).
+                return f"일교차가 커요. {act}"
+            low_hour = advice.low_at.astimezone(KST).hour
+            when = (
+                "아침"
+                if low_hour < swing.morning_before_hour
+                else "저녁"
+                if low_hour >= swing.evening_from_hour
+                else None
+            )
             if when:
                 return f"{when}엔 쌀쌀하고 낮엔 따뜻해요. {act}"
+        if level == "heavy":
+            return "오늘은 많이 추워요. 패딩과 목도리로 체온을 지켜 주세요."
+        if level == "coat":
+            return "오늘은 많이 쌀쌀해요. 따뜻한 겉옷으로 체온을 지켜 주세요."
         if level == "light":
             return "조금 선선해요. 얇은 겉옷 하나 챙기세요."
         return f"가장 쌀쌀할 때 {degrees(advice.low_temp)}예요. {act}"
     if level == "veryHot":
-        return f"낮에 {degrees(advice.high)}까지 올라가요. 가볍게 입고 물을 챙기세요."
+        return f"오늘은 낮에 {degrees(advice.high)}까지 올라요. 가볍게 입고 물을 충분히 챙기세요."
+    if level == "hot" and advice.sunny:
+        return "오늘은 맑고 햇볕이 따가울 수 있어요. 모자나 양산을 챙기세요."
+    if advice.humid:
+        return "오늘은 습도가 높아요. 통풍이 잘되는 옷을 입고 수분도 충분히 챙기세요."
     if level == "hot":
-        return f"낮에 {degrees(advice.high)}까지 올라가요. 가볍고 시원하게 입으세요."
+        return f"오늘은 낮에 {degrees(advice.high)}까지 올라요. 통풍이 잘되는 가벼운 옷을 입으세요."
     return "가볍게 입어도 되는 날씨예요."

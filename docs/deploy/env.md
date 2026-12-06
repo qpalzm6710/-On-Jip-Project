@@ -91,5 +91,10 @@ VAPID 세 값이 모두 없으면 알림 기능만 꺼진 채로 정상 동작�
    그다음 휴대전화에서 '우리 집 → 알림 → 알림 켜기 → 시험 알림 보내기'.
    아이폰은 Safari 공유 버튼의 "홈 화면에 추가"로 설치한 뒤 그 아이콘으로 열어야 켤 수 있다.
 
-tick은 팀 접근 비밀번호(LIVE_ACCESS_PASSWORD)가 켜져 있어도 `X-Tick-Secret`만으로 호출된다.
+6. (D-087) Vercel cron: 각 Vercel 프로젝트에 `CRON_SECRET` 을 **`TICK_SECRET` 과 같은 값**으로 넣는다.
+   `vercel.json` 의 cron 이 하루 한 번(한국 시간 08시대) `/api/v1/internal/tick` 을 GET 으로 부르고, 이 값을 `Authorization: Bearer` 로 보낸다.
+   넣지 않으면 cron 호출은 404로 끝난다(해는 없다). 옷차림 아침 알림은 이 호출만으로도 간다.
+   2026-12-06 확인: 4번의 GitHub Secret 이 비어 있어 `notify-tick` 이 매번 건너뛰고 있었다.
+
+tick은 팀 접근 비밀번호(LIVE_ACCESS_PASSWORD)가 켜져 있어도 `X-Tick-Secret`(또는 Vercel cron 의 Bearer)만으로 호출된다.
 그 밖의 경로는 종전대로 팀 접근 확인을 거친다.

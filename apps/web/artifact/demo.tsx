@@ -104,7 +104,6 @@ const STORY: Scene[] = [
 ];
 const SCENES: Scene[] = typeof window !== 'undefined' && window.location.hash.includes('full') ? FULL : STORY;
 
-const KST = (iso?: string) => iso ? new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', month: 'long', day: 'numeric', weekday: 'short', hour: 'numeric', minute: '2-digit' }).format(new Date(iso)) : '';
 const sec = (ms: number) => Math.max(0, Math.ceil(ms / 1000));
 
 export function DemoStage() {

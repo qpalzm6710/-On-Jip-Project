@@ -45,6 +45,8 @@ class ReportConfig(BaseModel):
     cooling_power_w: float | None = Field(default=None, gt=0)
     # 냉방을 제외한 월 사용량(kWh). 누진 단계를 정한다.
     monthly_baseline_kwh: float | None = Field(default=None, ge=0)
+    # D-089: '오늘 써도 되는 전기요금'을 이 단위(원)로 내림한다. 여유를 실제보다 크게 말하지 않는다.
+    daily_allowance_round_won: int = Field(gt=0)
     kepco: KepcoTariff
 
     @model_validator(mode="after")

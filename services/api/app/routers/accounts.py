@@ -35,12 +35,13 @@ from app.db.models import (
 from app.db.models import Session as SessionRow
 from app.domain.api import (
     AccountDeleteIn,
-    AccountIn,
     AccountOut,
+    AccountPatchIn,
     ConsentIn,
     ConsentOut,
     EmailChangeIn,
     ErrorResponse,
+    LoginIn,
     PasswordResetConfirmIn,
     PasswordResetRequestIn,
     SignUpIn,
@@ -79,6 +80,7 @@ def _account_out(db, account):
         login_id=account.login_id,
         has_household=account.household_id is not None,
         email_masked=accounts.mask_email(account.email) if account.email else None,
+        tour_seen_at=utc(account.tour_seen_at) if account.tour_seen_at else None,
         consents=[_consent_out(consents[kind]) for kind in sorted(consents)],
     )
 
@@ -90,13 +92,21 @@ def _require_account(request, db) -> Account:
     return account
 
 
-def _sign_in(db, request, response, account):
-    """계정 쿠키를 심고, 가구가 이미 있으면 가구 세션도 연다."""
+def _sign_in(db, request, response, account, *, persistent=True):
+    """계정 쿠키를 심고, 가구가 이미 있으면 가구 세션도 연다.
+    persistent=False(로그인 유지 끔)면 둘 다 브라우저를 닫을 때 사라지는 세션 쿠키다(D-088)."""
     account.last_login_at = request.app.state.now()
     response.delete_cookie(PENDING_CODE_COOKIE)
-    set_account_cookie(request, response, account)
+    set_account_cookie(request, response, account, persistent=persistent)
     if account.household_id:
-        open_session(db, request, response, account.household_id, account_id=account.id)
+        open_session(
+            db,
+            request,
+            response,
+            account.household_id,
+            account_id=account.id,
+            persistent=persistent,
+        )
     else:
         response.delete_cookie(HOUSEHOLD_COOKIE)  # 다른 가구의 세션이 남아 있지 않게
         db.commit()
@@ -151,7 +161,7 @@ def sign_up(body: SignUpIn, request: Request, response: Response, db: Session = 
     response_model=AccountOut,
     responses={401: {"model": ErrorResponse}, 429: {"model": ErrorResponse}},
 )
-def log_in(body: AccountIn, request: Request, response: Response, db: Session = DB_DEP):
+def log_in(body: LoginIn, request: Request, response: Response, db: Session = DB_DEP):
     """틀린 시도는 참여 코드와 같은 방식으로 기기·IP별로 세어 잠근다.
     아이디가 없는 경우와 비밀번호가 틀린 경우를 구분해 알려 주지 않는다."""
     settings = request.app.state.settings
@@ -174,7 +184,7 @@ def log_in(body: AccountIn, request: Request, response: Response, db: Session = 
         limiter.fail(db, keys, now)
         fail(401, LOGIN_FAILED, headers=_cookies(response))
     limiter.reset(db, keys)
-    _sign_in(db, request, response, account)
+    _sign_in(db, request, response, account, persistent=body.remember)
     return _account_out(db, account)
 
 
@@ -196,6 +206,20 @@ def log_out(request: Request, response: Response, db: Session = DB_DEP):
 @router.get("/account", response_model=AccountOut, responses={401: {"model": ErrorResponse}})
 def get_account(request: Request, db: Session = DB_DEP):
     return _account_out(db, _require_account(request, db))
+
+
+@router.patch(
+    "/account",
+    response_model=AccountOut,
+    responses={401: {"model": ErrorResponse}, 422: {"model": ErrorResponse}},
+)
+def patch_account(body: AccountPatchIn, request: Request, db: Session = DB_DEP):
+    """가이드(투어)를 봤다고 계정에 남긴다(D-088). 처음 남긴 시각을 지키고, 되돌리지 않는다."""
+    account = _require_account(request, db)
+    if body.tour_seen and account.tour_seen_at is None:
+        account.tour_seen_at = request.app.state.now()
+        db.commit()
+    return _account_out(db, account)
 
 
 @router.put(

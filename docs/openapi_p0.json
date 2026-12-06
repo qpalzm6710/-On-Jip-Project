@@ -123,7 +123,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/AccountIn"
+                "$ref": "#/components/schemas/LoginIn"
               }
             }
           },
@@ -208,6 +208,56 @@
           },
           "401": {
             "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "accounts"
+        ],
+        "summary": "Patch Account",
+        "description": "가이드(투어)를 봤다고 계정에 남긴다(D-088). 처음 남긴 시각을 지키고, 되돌리지 않는다.",
+        "operationId": "patch_account_api_v1_account_patch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccountPatchIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
             "content": {
               "application/json": {
                 "schema": {
@@ -2056,28 +2106,6 @@
         ],
         "title": "AccountDeleteIn"
       },
-      "AccountIn": {
-        "properties": {
-          "login_id": {
-            "type": "string",
-            "maxLength": 32,
-            "title": "Login Id"
-          },
-          "password": {
-            "type": "string",
-            "maxLength": 72,
-            "minLength": 1,
-            "title": "Password"
-          }
-        },
-        "type": "object",
-        "required": [
-          "login_id",
-          "password"
-        ],
-        "title": "AccountIn",
-        "description": "회원가입·로그인. 아이디는 영문 소문자·숫자·밑줄 4~20자, 비밀번호는 8~72자."
-      },
       "AccountOut": {
         "properties": {
           "login_id": {
@@ -2099,6 +2127,18 @@
             ],
             "title": "Email Masked"
           },
+          "tour_seen_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tour Seen At"
+          },
           "consents": {
             "items": {
               "$ref": "#/components/schemas/ConsentOut"
@@ -2114,6 +2154,22 @@
           "consents"
         ],
         "title": "AccountOut"
+      },
+      "AccountPatchIn": {
+        "properties": {
+          "tour_seen": {
+            "type": "boolean",
+            "const": true,
+            "title": "Tour Seen"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "tour_seen"
+        ],
+        "title": "AccountPatchIn",
+        "description": "계정에 남기는 표시(D-088). 지금은 가이드(투어)를 봤다는 표시 하나다.\n한 번 남기면 되돌리지 않으므로 true 만 받는다."
       },
       "ActionCode": {
         "type": "string",
@@ -4541,6 +4597,29 @@
               }
             ],
             "title": "Monthly Budget Won"
+          },
+          "bill_so_far_won": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bill So Far Won"
+          },
+          "bill_so_far_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bill So Far On"
           }
         },
         "type": "object",
@@ -4778,6 +4857,19 @@
               }
             ],
             "title": "Monthly Budget Won"
+          },
+          "bill_so_far_won": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 10000000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bill So Far Won"
           }
         },
         "type": "object",
@@ -5228,6 +5320,33 @@
         ],
         "title": "LocationUse"
       },
+      "LoginIn": {
+        "properties": {
+          "login_id": {
+            "type": "string",
+            "maxLength": 32,
+            "title": "Login Id"
+          },
+          "password": {
+            "type": "string",
+            "maxLength": 72,
+            "minLength": 1,
+            "title": "Password"
+          },
+          "remember": {
+            "type": "boolean",
+            "title": "Remember",
+            "default": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "login_id",
+          "password"
+        ],
+        "title": "LoginIn",
+        "description": "로그인. remember(로그인 유지, D-088): true(기본)면 SESSION_TTL_S(30일) 동안 유지하고,\nfalse 면 브라우저를 닫을 때 사라지는 세션 쿠키로 심는다."
+      },
       "MetaOut": {
         "properties": {
           "mode": {
@@ -5244,6 +5363,18 @@
           "demo_scenarios_enabled": {
             "type": "boolean",
             "title": "Demo Scenarios Enabled"
+          },
+          "demo_now": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Demo Now"
           },
           "password_reset_available": {
             "type": "boolean",
@@ -6716,6 +6847,79 @@
               }
             ],
             "title": "Delta Cooling Hours Per Day"
+          },
+          "days_total": {
+            "type": "integer",
+            "title": "Days Total"
+          },
+          "days_left": {
+            "type": "integer",
+            "title": "Days Left"
+          },
+          "bill_so_far_won": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bill So Far Won"
+          },
+          "bill_so_far_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bill So Far On"
+          },
+          "daily_allowance_won": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Daily Allowance Won"
+          },
+          "daily_allowance_basis": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "so_far",
+                  "even"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Daily Allowance Basis"
+          },
+          "daily_allowance_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Daily Allowance Days"
+          },
+          "over_budget": {
+            "type": "boolean",
+            "title": "Over Budget",
+            "default": false
           }
         },
         "type": "object",
@@ -6728,7 +6932,9 @@
           "prorated",
           "contract_type",
           "contract_basis",
-          "discount_won"
+          "discount_won",
+          "days_total",
+          "days_left"
         ],
         "title": "TariffPlanOut",
         "description": "이번 사용 기간의 요금 계산 기준과, 목표 금액으로 쓸 수 있는 사용량.\n\n검침값을 받지 않으므로 '이번 달에 지금까지 쓴 요금'은 계산하지 않는다(값을 지어내지 않는다).\n모든 금액·사용량은 입력값과 요금표로 계산한 추정이다."

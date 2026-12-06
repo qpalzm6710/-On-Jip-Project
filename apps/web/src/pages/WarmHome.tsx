@@ -17,6 +17,7 @@ import { oj } from '../onjip/copy';
 import { actionSequence } from '../onjip/sequence';
 import { WhySheet } from '../onjip/WhySheet';
 import { modeOf, SAMPLE_EXPECTED_WON, won } from '../onjip/Goal';
+import { Allowance } from '../onjip/Allowance';
 import { heatAlert } from '../onjip/heat';
 import { activePredictor, hottestHour, usableHours } from '../onjip/predict';
 import { reasonOf } from '../onjip/reason';
@@ -111,6 +112,7 @@ function WarmView({ home, error, loading, refresh, onError }: { home: HomeRespon
         {alert && <button type="button" className="wm-link wm-link--alert" aria-haspopup="dialog" onClick={() => setHeatOpen(true)}><span className="wm-alert__title sr-only">{h.alertTitle}</span><span className="wm-alert__cta">{h.alertText}<span aria-hidden="true" className="wm-alert__arrow"><Icon name="chevronRight" size={13}/></span></span></button>}
       </section>
 
+      {mode === 'saving' && !alert && <Allowance/>}
       {mode === 'saving' && !alert && local.savingGoalWon !== null && home.mode === 'demo' && (() => { const pct = Math.round(SAMPLE_EXPECTED_WON / local.savingGoalWon * 100); return <section className="wm-sec" aria-label="이번 달 목표">
         <p className="wm-goal-bar__row"><span>이번 달 목표 {won(local.savingGoalWon)}<span className="wm-tag">예시</span></span><b>예상 {won(SAMPLE_EXPECTED_WON)} · {pct}%</b></p>
         <div className="wm-progress" style={{ height: 6, borderRadius: 3, background: '#dde8d0', overflow: 'hidden' }} role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100, pct)} aria-label="이번 달 목표 대비 예상 요금(예시)"><i style={{ display: 'block', height: '100%', borderRadius: 3, background: '#a9bf92', width: `${Math.min(100, pct)}%` }}/></div>

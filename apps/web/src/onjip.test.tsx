@@ -39,10 +39,10 @@ const consentDocument = {
   location_use: { description: '위치는 저장하지 않습니다.', stored: false, legal_review: 'pending' as const },
   retention: '회원 탈퇴 시까지 보관합니다.', refusal: '동의하지 않으면 이용할 수 없습니다.', controller: null, privacy_officer: null,
 };
-type Fake = { signedIn: boolean; household: boolean; consents: { kind: 'privacy' | 'notify'; version: string; agreed: boolean; created_at: string }[]; calls: { path: string; method: string; body: unknown }[] };
+type Fake = { signedIn: boolean; household: boolean; consents: { kind: 'privacy' | 'notify'; version: string; agreed: boolean; created_at: string }[]; calls: { path: string; method: string; body: unknown }[]; tourSeenAt: string | null };
 function fakeServer(meta: typeof live | typeof mockMeta, start: Partial<Fake> = {}) {
-  const state: Fake = { signedIn: false, household: false, consents: [], calls: [], ...start };
-  const account = () => ({ login_id: 'hyunji_01', has_household: state.household, email_masked: 're***@example.invalid', consents: state.consents });
+  const state: Fake = { signedIn: false, household: false, consents: [], calls: [], tourSeenAt: null, ...start };
+  const account = () => ({ login_id: 'hyunji_01', has_household: state.household, email_masked: 're***@example.invalid', consents: state.consents, tour_seen_at: state.tourSeenAt });
   const fetcher = vi.fn((p: string, init?: RequestInit) => {
     const method = init?.method ?? 'GET', body = init?.body ? JSON.parse(init.body as string) : undefined;
     state.calls.push({ path: p, method, body });
@@ -51,7 +51,7 @@ function fakeServer(meta: typeof live | typeof mockMeta, start: Partial<Fake> = 
     if (p.endsWith('/consent-document')) return ok(consentDocument);
     if (p.endsWith('/accounts') || p.endsWith('/login')) { state.signedIn = true; return ok(account(), p.endsWith('/accounts') ? 201 : 200); }
     if (!state.signedIn) return ok(noSession, 401);
-    if (p.endsWith('/account')) return ok(account());
+    if (p.endsWith('/account')) { if (method === 'PATCH') state.tourSeenAt = state.tourSeenAt ?? '2026-12-06T00:00:00Z'; return ok(account()); }
     if (p.endsWith('/consents')) {
       const row = { ...(body as { kind: 'privacy' | 'notify'; version: string; agreed: boolean }), created_at: '2026-11-24T03:00:00Z' };
       state.consents = [...state.consents.filter(c => c.kind !== row.kind), row];
@@ -194,6 +194,21 @@ describe('시작·동의 흐름', () => {
     fireEvent.click(screen.getByRole('button', { name: oc.account.login }));
     expect(await screen.findByRole('heading', { name: oj.home.title })).toBeInTheDocument();
     expect(readLocal()).toMatchObject({ consentVersion: 'draft-2', notify: 'no' });
+  });
+  it('다른 기기에서 가이드를 이미 본 계정이면 새 기기에서 다시 띄우지 않는다(D-088)', async () => {
+    clearLocal(); // 새 기기: 이 기기에는 본 기록이 없다
+    fakeServer(live, { signedIn: true, household: false, consents: [agreed('privacy')], tourSeenAt: '2026-12-01T00:00:00Z' });
+    render(<MemoryRouter initialEntries={['/start']}><App/></MemoryRouter>);
+    await waitFor(() => expect(readLocal().tour).toBe('done')); // 계정의 값을 먼저 본다
+    const { sampleApi } = await import('./api');
+    expect(sampleApi()).toBe(false); // 예시 화면 투어를 시작하지 않는다
+  });
+  it('이 기기에서만 본 기록이 있으면 계정에 올린다(D-088)', async () => {
+    clearLocal(); writeLocal({ tour: 'done', useMode: 'comfort' });
+    const server = fakeServer(live, { signedIn: true, household: true, consents: [agreed('privacy'), agreed('notify')] });
+    render(<MemoryRouter initialEntries={['/start']}><App/></MemoryRouter>);
+    await waitFor(() => expect(server.calls.some(c => c.path.endsWith('/account') && c.method === 'PATCH' && (c.body as { tour_seen?: boolean }).tour_seen === true)).toBe(true));
+    expect(server.tourSeenAt).not.toBeNull();
   });
   it('이미 로그인돼 있고 모두 마쳤으면 /start는 바로 홈으로 보낸다', async () => {
     fakeServer(live, { signedIn: true, household: true, consents: [agreed('privacy'), agreed('notify')] });

@@ -45,8 +45,13 @@ def get_db(request: Request) -> Iterator[Session]:
         yield db
 
 
-def open_session(db, request, response, household_id, code_id=None, account_id=None):
-    """Store a new household session, commit, and set its signed cookie."""
+def open_session(
+    db, request, response, household_id, code_id=None, account_id=None, *, persistent=True
+):
+    """Store a new household session, commit, and set its signed cookie.
+
+    persistent=False 면 브라우저를 닫을 때 사라지는 세션 쿠키로 심는다(로그인 유지 끔, D-088).
+    """
     settings = request.app.state.settings
     now = request.app.state.now()
     session = SessionRow(
@@ -66,7 +71,7 @@ def open_session(db, request, response, household_id, code_id=None, account_id=N
         httponly=True,
         samesite="lax",
         secure=settings.cookie_secure,
-        max_age=settings.session_ttl_s,
+        max_age=settings.session_ttl_s if persistent else None,
     )
 
 
@@ -102,16 +107,34 @@ def _password_stamp(account) -> str:
     return hashlib.sha256(account.password_hash.encode()).hexdigest()[:16]
 
 
-def set_account_cookie(request, response, account):
+def set_account_cookie(request, response, account, *, persistent=True):
+    """계정 쿠키를 심는다. persistent=False(로그인 유지 끔, D-088)면 세션 쿠키로 심고,
+    그 사실을 쿠키 안에 적어 둔다(뒤이어 여는 가구 세션도 같은 방식으로 심기 위해서다).
+    세션 쿠키여도 서버가 받아 주는 기간의 상한은 SESSION_TTL_S 그대로다."""
     settings = request.app.state.settings
+    data = {"id": account.id, "v": _password_stamp(account)}
+    if not persistent:
+        data["s"] = 1
     response.set_cookie(
         ACCOUNT_COOKIE,
-        signer(request, "account").dumps({"id": account.id, "v": _password_stamp(account)}),
+        signer(request, "account").dumps(data),
         httponly=True,
         samesite="lax",
         secure=settings.cookie_secure,
-        max_age=settings.session_ttl_s,
+        max_age=settings.session_ttl_s if persistent else None,
     )
+
+
+def account_cookie_persistent(request) -> bool:
+    """이 기기의 계정 쿠키가 '로그인 유지'로 심은 것인가. 읽을 수 없으면 True(기본)."""
+    try:
+        data = signer(request, "account").loads(
+            request.cookies.get(ACCOUNT_COOKIE, ""),
+            max_age=request.app.state.settings.session_ttl_s,
+        )
+    except BadSignature:
+        return True
+    return not (isinstance(data, dict) and data.get("s"))
 
 
 def account_from_cookie(request, db) -> Account | None:

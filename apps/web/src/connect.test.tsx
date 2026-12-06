@@ -153,7 +153,7 @@ describe('목표로 쓸 수 있는 전기', () => {
   const report = { report_version: 'r', period_days: 30, ventilation_done_count: 0, saved_cooling_minutes: 0, tariff_confirmed: true, protected_minutes: 0, protective_done_count: 0, comfort_total: 0, comfort_ok_count: 0, hot_to_ok_count: 0 };
   const plan = (over: Partial<TariffPlanOut> = {}): TariffPlanOut => ({
     tariff_source: 's', tariff_effective_from: '2026-06-01', period_start: '2026-08-15', period_end: '2026-09-14', period_basis: 'meter_day', prorated: true,
-    contract_type: 'low_voltage', contract_basis: 'assumed', discount_won: 0, budget_won: 50000, budget_kwh: 350.2, budget_too_low: false, ...over,
+    contract_type: 'low_voltage', contract_basis: 'assumed', discount_won: 0, budget_won: 50000, budget_kwh: 350.2, budget_too_low: false, days_total: 31, days_left: 12, ...over,
   });
   it('서버가 계산한 값만 보여 주고, 지난달 값이 없으면 비교를 지어내지 않는다', async () => {
     stub({ '/report': () => report, '/tariff/plan': () => plan() });

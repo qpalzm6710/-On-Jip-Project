@@ -3,11 +3,12 @@
 Every row carries `mode`. Datetimes are stored as UTC (timezone-aware).
 """
 
-from datetime import datetime
+from datetime import date, datetime
 
 from sqlalchemy import (
     JSON,
     Boolean,
+    Date,
     DateTime,
     Float,
     ForeignKey,
@@ -50,6 +51,10 @@ class Household(Base):
     bill_discount_won: Mapped[int | None] = mapped_column(Integer)  # 고지서의 복지할인 금액
     last_bill_won: Mapped[int | None] = mapped_column(Integer)  # 지난달 전기요금
     monthly_budget_won: Mapped[int | None] = mapped_column(Integer)  # 이번 달 전기요금 목표
+    # D-089: 이번 사용 기간에 지금까지 쓴 전기요금(사용자가 한전 앱 등에서 보고 입력한 값)과
+    # 그 값을 입력한 날(한국 날짜). 검침값을 받지 않으므로 서버가 계산한 값이 아니다.
+    bill_so_far_won: Mapped[int | None] = mapped_column(Integer)
+    bill_so_far_on: Mapped[date | None] = mapped_column(Date)
     # D-052 가구별 알림·환기 설정. NULL = 기본값(config)을 쓴다.
     notify_recommendation: Mapped[bool | None] = mapped_column(Boolean)  # 행동 권고 알림
     notify_living: Mapped[bool | None] = mapped_column(Boolean)  # 생활 카드 알림
@@ -95,6 +100,8 @@ class Account(Base):
     household_id: Mapped[str | None] = mapped_column(ForeignKey("households.id"), index=True)
     # D-066: 가입 때 "만 14세 이상입니다"를 확인한 시각. 그 전에 만든 계정은 NULL 이다.
     age_confirmed_at: Mapped[datetime | None]
+    # D-088: 가이드(투어)를 끝냈거나 건너뛴 시각. NULL = 아직 보지 않음. 한 번 남기면 지우지 않는다.
+    tour_seen_at: Mapped[datetime | None]
     created_at: Mapped[datetime]
     last_login_at: Mapped[datetime | None]
 

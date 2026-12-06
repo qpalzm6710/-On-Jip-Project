@@ -139,9 +139,12 @@ def test_not_sent_outside_the_window(push, at):  # noqa: F811
 
 def test_sentence_follows_the_forecast(push):  # noqa: F811
     for forecast, body in (
-        (Forecast(pty=1.0), "오늘 비 소식이 있어요. 우산을 챙기고 미끄러운 길을 조심하세요."),
-        (Forecast(pty=3.0), "오늘 눈 소식이 있어요. 미끄러운 길을 조심하세요."),
-        (Forecast(wind_ms=10.0), "바깥에 바람이 강하게 불어요. 겉옷을 챙기세요."),
+        (Forecast(pty=1.0), "오늘은 비 소식이 있어요. 우산을 챙기고 길을 조심하세요."),
+        (Forecast(pty=3.0), "오늘은 눈 소식이 있어요. 미끄러운 길을 조심하세요."),
+        (
+            Forecast(wind_ms=10.0),
+            "오늘은 바람이 강하게 불어요. 체감 온도가 많이 낮을 수 있으니 겉옷을 챙기세요.",
+        ),
         (Forecast(temp_c=3.0, wind_ms=5.0), "찬 바람 때문에 체감이 -1°예요. 패딩을 입으세요."),
         (
             Forecast(temp_c=29.0),
@@ -297,7 +300,7 @@ def test_recommendation_alert_wins_the_same_tick_and_outfit_follows(push, monkey
     assert outfit_pushes(sender) == []
     advance(now, minutes=15)
     assert tick(client, secret)["outcomes"] == {"outfit": 1}
-    assert outfit_pushes(sender)[0]["body"].startswith("오늘 비 소식이 있어요.")
+    assert outfit_pushes(sender)[0]["body"].startswith("오늘은 비 소식이 있어요.")
 
 
 def test_demo_alert_is_labelled(push):  # noqa: F811

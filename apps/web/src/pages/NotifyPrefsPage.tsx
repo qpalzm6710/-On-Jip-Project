@@ -7,13 +7,12 @@ import { api, messageOf } from '../api';
 import { BottomNav } from '../components/BottomNav';
 import { Button, DataStatus, Icon, ModePill } from '../components/basics';
 import { SwitchRow } from '../components/Switch';
-import { WheelPicker } from '../components/WheelPicker';
 import { readLocal, writeLocal, type NotifyChoice } from '../onjip/store';
 import { startTour } from '../onjip/tour/tourStore';
 import { oj } from '../onjip/copy';
 import type { MetaOut, PreferencesOut } from '../contracts';
 import { ko } from '../copy/ko';
-import { degrees, koreanDate } from '../format';
+import { koreanDate } from '../format';
 import { oc } from '../onjip/connect-copy';
 
 type Patch = Partial<{ notify_recommendation: boolean; notify_outfit: boolean; quiet_enabled: boolean; quiet_start: string | null; quiet_end: string | null; vent_start_c: number | null; accept_suggestion: boolean }>;
@@ -52,13 +51,6 @@ export function NotifyPrefsPage({ meta, onError }: { meta: MetaOut; onError: (e:
     catch (e) { onError(e); setError(messageOf(e) || t.saveFailed); }
     finally { setBusy(false); }
   }
-  async function keep() {
-    if (busy) return;
-    setBusy(true);
-    try { await api('/api/v1/preferences/vent-suggestion/dismiss', 'POST'); await load(); }
-    catch (e) { onError(e); setError(messageOf(e) || t.saveFailed); }
-    finally { setBusy(false); }
-  }
   // 알림 받기(수신 동의): 서버에 기록하고(POST /api/v1/consents) 성공했을 때만 켜진 것으로 보인다. 종류별 설정·방해 금지 시간·환기 기준 온도는 아래에서 한꺼번에 정한다.
   const [consent, setConsent] = useState<NotifyChoice | null>(readLocal().notify);
   const on = consent === 'yes';
@@ -77,7 +69,7 @@ export function NotifyPrefsPage({ meta, onError }: { meta: MetaOut; onError: (e:
     {first ? <span className="dash-circle dash-circle--ghost" aria-hidden="true"/> : <Link to="/settings" className="dash-circle" aria-label={ko.common.back}><Icon name="back" size={20}/></Link>}
     <h1 className="dash-top__title">{t.title}</h1><span className="dash-circle dash-circle--ghost" aria-hidden="true"/>
   </header>;
-  const vent = prefs?.vent_start, suggestion = vent?.suggestion;
+  const vent = prefs?.vent_start;
   const choices: number[] = [];
   if (vent) for (let v = vent.min_c; v <= vent.max_c + 1e-9; v += vent.step_c) choices.push(Math.round(v * 10) / 10);
 

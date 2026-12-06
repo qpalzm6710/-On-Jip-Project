@@ -27,7 +27,7 @@ const HOURS_PER_ACTION = 1.5;
 const SAMPLE = { expected: SAMPLE_EXPECTED_WON, savedWon: 12400, kwh: 145, prevKwh: 160, bills: [{ m: 8, won: 41000 }, { m: 9, won: 35000 }, { m: 10, won: null as number | null }, { m: 11, won: 28600 }], saved: [0, 6200, 0, 12400] };
 
 /** 데모 화면 모양용 '목표까지 여유' 예시. 실제 계산이 아니다(화면에 '예시 데이터'로 표시). */
-const SAMPLE_PLAN: TariffPlanOut = { tariff_source: 'sample', tariff_effective_from: '2026-06-01', period_start: '2026-11-01', period_end: '2026-11-30', period_basis: 'calendar_month', prorated: false, contract_type: 'low_voltage', contract_basis: 'assumed', discount_won: 0, last_usage_kwh: 300, last_usage_basis: 'from_bill', budget_won: 50000, budget_kwh: 346, budget_too_low: false, delta_kwh: 46.2, delta_cooling_hours: 70, delta_cooling_hours_per_day: 2.3 };
+const SAMPLE_PLAN: TariffPlanOut = { tariff_source: 'sample', tariff_effective_from: '2026-06-01', period_start: '2026-11-01', period_end: '2026-11-30', period_basis: 'calendar_month', prorated: false, contract_type: 'low_voltage', contract_basis: 'assumed', discount_won: 0, last_usage_kwh: 300, last_usage_basis: 'from_bill', budget_won: 50000, budget_kwh: 346, budget_too_low: false, delta_kwh: 46.2, delta_cooling_hours: 70, delta_cooling_hours_per_day: 2.3, days_total: 30, days_left: 30 };
 
 export function ReportWarm({ meta, onError }: { meta: MetaOut; onError: (e: unknown) => void }) {
   const r = oj.reportWarm;

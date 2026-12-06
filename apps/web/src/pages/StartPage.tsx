@@ -3,7 +3,7 @@
 // 동의 화면의 내용은 서버의 동의 문서(GET /api/v1/consent-document)를 그대로 보여 준다. 화면이 항목을 따로 적지 않는다.
 // 다른 기기에서 로그인하면 서버의 동의·알림 기록을 읽어 이미 마친 단계는 다시 묻지 않는다. 동의 문서가 바뀌었으면 다시 받는다.
 // 참여 코드 단계는 없앴다(계정이 가구를 구분한다).
-import { startTour } from '../onjip/tour/tourStore';
+import { markTourSeen, startTour } from '../onjip/tour/tourStore';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api, authRequired, messageOf } from '../api';
@@ -34,6 +34,9 @@ function syncLocal(account: AccountOut, document: ConsentDocument | null) {
     consentVersion: agreed ? privacy.version : null, consentAt: agreed ? privacy.created_at : null,
     notify: notify ? (notify.agreed ? 'yes' : 'no') : null, notifyAt: notify ? notify.created_at : null,
   });
+  // 가이드(투어)를 봤는지는 계정의 값을 먼저 본다(D-088). 다른 기기에서 이미 봤으면 여기서 다시 띄우지 않는다.
+  if (account.tour_seen_at) { if (readLocal().tour !== 'done') writeLocal({ tour: 'done' }); }
+  else if (readLocal().tour === 'done') markTourSeen(); // 이 기기에서만 본 기록이 있으면 계정에 올린다
 }
 
 export function StartPage({ meta }: { meta: MetaOut }) {

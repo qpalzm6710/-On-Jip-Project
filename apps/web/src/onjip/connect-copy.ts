@@ -111,6 +111,17 @@ export const oc = {
     removeConfirm: '탈퇴하고 모두 지우기',
     cancel: '취소',
   },
+  // D-089: 오늘 써도 되는 전기요금. 서버가 계산한 값만 보여 준다. '냉방비'라고 하지 않는다(냉방만 따로 잰 값이 없다).
+  allowance: {
+    title: '오늘 써도 되는 전기요금', tag: '참고용', about: (w: string) => `약 ${w}`, none: '남은 여유 없음', won: '원',
+    basisSoFar: (day: string, soFar: string, days: number) => `${day}에 입력한 ${soFar} 기준이에요. 목표까지 남은 금액을 ${days}일로 나눴어요.`,
+    basisEven: (goal: string, days: number) => `목표 ${goal}을 ${days}일로 나눈 값이에요. 지금까지 쓴 요금을 입력하면 남은 날에 맞춰 다시 계산해요.`,
+    over: (goal: string) => `입력한 요금이 목표 ${goal}에 이미 닿았어요. 더운 날에는 무리해서 참지 말고, 아래 안내에 맞춰 시원하게 지내 주세요.`,
+    enterSummary: '지금까지 쓴 요금 입력하기', editSummary: '지금까지 쓴 요금 고치기',
+    inputLabel: '이번 달 지금까지 쓴 전기요금', placeholder: '예: 32000',
+    inputHint: '한전 앱이나 관리비 앱에서 확인한 금액을 넣어 주세요. 시온은 실제 사용량을 받지 않아서, 입력한 값으로만 계산해요.',
+    save: '저장', clear: '입력한 요금 지우기', saveFailed: '저장하지 못했어요. 잠시 후 다시 시도해 주세요.',
+  },
   plan: {
     title: '목표로 쓸 수 있는 전기',
     budgetKwh: (kwh: string) => `이번 달 약 ${kwh}까지 쓸 수 있어요.`,

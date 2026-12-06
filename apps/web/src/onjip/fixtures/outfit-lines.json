@@ -13,9 +13,11 @@
     "lowAtKstHour": null,
     "high": 18,
     "highAtKstHour": null,
-    "windChill": false
+    "windChill": false,
+    "sunny": false,
+    "humid": false
    },
-   "text": "오늘 비 소식이 있어요. 우산을 챙기고 미끄러운 길을 조심하세요."
+   "text": "오늘은 비 소식이 있어요. 우산을 챙기고 길을 조심하세요."
   },
   {
    "name": "눈이면 눈길 안내",
@@ -29,9 +31,11 @@
     "lowAtKstHour": null,
     "high": 18,
     "highAtKstHour": null,
-    "windChill": false
+    "windChill": false,
+    "sunny": false,
+    "humid": false
    },
-   "text": "오늘 눈 소식이 있어요. 미끄러운 길을 조심하세요."
+   "text": "오늘은 눈 소식이 있어요. 미끄러운 길을 조심하세요."
   },
   {
    "name": "비와 눈이 섞이면 비 안내",
@@ -45,9 +49,11 @@
     "lowAtKstHour": null,
     "high": 18,
     "highAtKstHour": null,
-    "windChill": false
+    "windChill": false,
+    "sunny": false,
+    "humid": false
    },
-   "text": "오늘 비 소식이 있어요. 우산을 챙기고 미끄러운 길을 조심하세요."
+   "text": "오늘은 비 소식이 있어요. 우산을 챙기고 길을 조심하세요."
   },
   {
    "name": "비가 오면 강풍·추위보다 비 안내가 먼저",
@@ -61,9 +67,11 @@
     "lowAtKstHour": null,
     "high": 18,
     "highAtKstHour": null,
-    "windChill": true
+    "windChill": true,
+    "sunny": false,
+    "humid": false
    },
-   "text": "오늘 비 소식이 있어요. 우산을 챙기고 미끄러운 길을 조심하세요."
+   "text": "오늘은 비 소식이 있어요. 우산을 챙기고 길을 조심하세요."
   },
   {
    "name": "강풍 + 재킷 단계",
@@ -77,9 +85,11 @@
     "lowAtKstHour": null,
     "high": 18,
     "highAtKstHour": null,
-    "windChill": false
+    "windChill": false,
+    "sunny": false,
+    "humid": false
    },
-   "text": "바깥에 바람이 강하게 불어요. 겉옷을 챙기세요."
+   "text": "오늘은 바람이 강하게 불어요. 체감 온도가 많이 낮을 수 있으니 겉옷을 챙기세요."
   },
   {
    "name": "강풍 + 패딩 단계(체감 반영)",
@@ -93,9 +103,11 @@
     "lowAtKstHour": null,
     "high": 18,
     "highAtKstHour": null,
-    "windChill": true
+    "windChill": true,
+    "sunny": false,
+    "humid": false
    },
-   "text": "바깥에 바람이 강하게 불어요. 패딩을 입으세요."
+   "text": "오늘은 바람이 강하게 불어요. 체감 온도가 많이 낮을 수 있으니 패딩을 입으세요."
   },
   {
    "name": "강풍이어도 얇은 겉옷 단계는 바람 문장을 쓰지 않는다",
@@ -109,7 +121,9 @@
     "lowAtKstHour": null,
     "high": 21,
     "highAtKstHour": null,
-    "windChill": false
+    "windChill": false,
+    "sunny": false,
+    "humid": false
    },
    "text": "조금 선선해요. 얇은 겉옷 하나 챙기세요."
   },
@@ -125,7 +139,9 @@
     "lowAtKstHour": null,
     "high": 1,
     "highAtKstHour": null,
-    "windChill": true
+    "windChill": true,
+    "sunny": false,
+    "humid": false
    },
    "text": "찬 바람 때문에 체감이 -15°예요. 패딩을 입으세요."
   },
@@ -141,7 +157,9 @@
     "lowAtKstHour": null,
     "high": 12,
     "highAtKstHour": null,
-    "windChill": true
+    "windChill": true,
+    "sunny": false,
+    "humid": false
    },
    "text": "찬 바람 때문에 체감이 8°예요. 두툼한 겉옷을 입으세요."
   },
@@ -157,7 +175,9 @@
     "lowAtKstHour": null,
     "high": 5,
     "highAtKstHour": null,
-    "windChill": true
+    "windChill": true,
+    "sunny": false,
+    "humid": false
    },
    "text": "찬 바람 때문에 체감이 -2°예요. 패딩을 입으세요."
   },
@@ -173,7 +193,9 @@
     "lowAtKstHour": null,
     "high": 5,
     "highAtKstHour": null,
-    "windChill": true
+    "windChill": true,
+    "sunny": false,
+    "humid": false
    },
    "text": "찬 바람 때문에 체감이 0°예요. 패딩을 입으세요."
   },
@@ -189,7 +211,9 @@
     "lowAtKstHour": null,
     "high": 14,
     "highAtKstHour": null,
-    "windChill": true
+    "windChill": true,
+    "sunny": false,
+    "humid": false
    },
    "text": "가장 쌀쌀할 때 10°예요. 겉옷을 챙기세요."
   },
@@ -205,7 +229,9 @@
     "lowAtKstHour": 6,
     "high": 24,
     "highAtKstHour": 14,
-    "windChill": false
+    "windChill": false,
+    "sunny": false,
+    "humid": false
    },
    "text": "아침엔 쌀쌀하고 낮엔 따뜻해요. 얇은 겉옷 하나 챙기세요."
   },
@@ -221,9 +247,11 @@
     "lowAtKstHour": null,
     "high": 22,
     "highAtKstHour": 15,
-    "windChill": false
+    "windChill": false,
+    "sunny": false,
+    "humid": false
    },
-   "text": "지금엔 쌀쌀하고 낮엔 따뜻해요. 겉옷을 챙기세요."
+   "text": "일교차가 커요. 겉옷을 챙기세요."
   },
   {
    "name": "일교차: 저녁",
@@ -237,7 +265,9 @@
     "lowAtKstHour": 19,
     "high": 18,
     "highAtKstHour": 12,
-    "windChill": false
+    "windChill": false,
+    "sunny": false,
+    "humid": false
    },
    "text": "저녁엔 쌀쌀하고 낮엔 따뜻해요. 두툼한 겉옷을 입으세요."
   },
@@ -253,7 +283,9 @@
     "lowAtKstHour": 8,
     "high": 21,
     "highAtKstHour": 11,
-    "windChill": false
+    "windChill": false,
+    "sunny": false,
+    "humid": false
    },
    "text": "아침엔 쌀쌀하고 낮엔 따뜻해요. 겉옷을 챙기세요."
   },
@@ -269,7 +301,9 @@
     "lowAtKstHour": 18,
     "high": 21,
     "highAtKstHour": 17,
-    "windChill": false
+    "windChill": false,
+    "sunny": false,
+    "humid": false
    },
    "text": "저녁엔 쌀쌀하고 낮엔 따뜻해요. 겉옷을 챙기세요."
   },
@@ -285,7 +319,9 @@
     "lowAtKstHour": 6,
     "high": 20.9,
     "highAtKstHour": 14,
-    "windChill": false
+    "windChill": false,
+    "sunny": false,
+    "humid": false
    },
    "text": "가장 쌀쌀할 때 13°예요. 겉옷을 챙기세요."
   },
@@ -301,7 +337,9 @@
     "lowAtKstHour": 6,
     "high": 22,
     "highAtKstHour": 10,
-    "windChill": false
+    "windChill": false,
+    "sunny": false,
+    "humid": false
    },
    "text": "가장 쌀쌀할 때 13°예요. 겉옷을 챙기세요."
   },
@@ -317,7 +355,9 @@
     "lowAtKstHour": 6,
     "high": 24,
     "highAtKstHour": 18,
-    "windChill": false
+    "windChill": false,
+    "sunny": false,
+    "humid": false
    },
    "text": "조금 선선해요. 얇은 겉옷 하나 챙기세요."
   },
@@ -333,7 +373,9 @@
     "lowAtKstHour": 9,
     "high": 22,
     "highAtKstHour": 14,
-    "windChill": false
+    "windChill": false,
+    "sunny": false,
+    "humid": false
    },
    "text": "가장 쌀쌀할 때 13.4°예요. 겉옷을 챙기세요."
   },
@@ -349,7 +391,9 @@
     "lowAtKstHour": 17,
     "high": 22,
     "highAtKstHour": 12,
-    "windChill": false
+    "windChill": false,
+    "sunny": false,
+    "humid": false
    },
    "text": "가장 쌀쌀할 때 13°예요. 겉옷을 챙기세요."
   },
@@ -365,7 +409,9 @@
     "lowAtKstHour": 6,
     "high": 22,
     "highAtKstHour": null,
-    "windChill": false
+    "windChill": false,
+    "sunny": false,
+    "humid": false
    },
    "text": "가장 쌀쌀할 때 13°예요. 겉옷을 챙기세요."
   },
@@ -381,9 +427,11 @@
     "lowAtKstHour": 6,
     "high": 12,
     "highAtKstHour": 14,
-    "windChill": false
+    "windChill": false,
+    "sunny": false,
+    "humid": false
    },
-   "text": "가장 쌀쌀할 때 2°예요. 패딩을 입으세요."
+   "text": "오늘은 많이 추워요. 패딩과 목도리로 체온을 지켜 주세요."
   },
   {
    "name": "그 밖의 추운 날: 두툼한 겉옷",
@@ -397,9 +445,11 @@
     "lowAtKstHour": null,
     "high": 3,
     "highAtKstHour": null,
-    "windChill": false
+    "windChill": false,
+    "sunny": false,
+    "humid": false
    },
-   "text": "가장 쌀쌀할 때 -1.5°예요. 두툼한 겉옷을 입으세요."
+   "text": "오늘은 많이 쌀쌀해요. 따뜻한 겉옷으로 체온을 지켜 주세요."
   },
   {
    "name": "얇은 겉옷 단계",
@@ -413,7 +463,9 @@
     "lowAtKstHour": null,
     "high": 23,
     "highAtKstHour": null,
-    "windChill": false
+    "windChill": false,
+    "sunny": false,
+    "humid": false
    },
    "text": "조금 선선해요. 얇은 겉옷 하나 챙기세요."
   },
@@ -429,7 +481,9 @@
     "lowAtKstHour": null,
     "high": 26,
     "highAtKstHour": null,
-    "windChill": false
+    "windChill": false,
+    "sunny": false,
+    "humid": false
    },
    "text": "가볍게 입어도 되는 날씨예요."
   },
@@ -445,9 +499,11 @@
     "lowAtKstHour": null,
     "high": 29.5,
     "highAtKstHour": null,
-    "windChill": false
+    "windChill": false,
+    "sunny": false,
+    "humid": false
    },
-   "text": "낮에 29.5°까지 올라가요. 가볍고 시원하게 입으세요."
+   "text": "오늘은 낮에 29.5°까지 올라요. 통풍이 잘되는 가벼운 옷을 입으세요."
   },
   {
    "name": "매우 더운 날",
@@ -461,9 +517,209 @@
     "lowAtKstHour": null,
     "high": 33,
     "highAtKstHour": null,
-    "windChill": false
+    "windChill": false,
+    "sunny": false,
+    "humid": false
    },
-   "text": "낮에 33°까지 올라가요. 가볍게 입고 물을 챙기세요."
+   "text": "오늘은 낮에 33°까지 올라요. 가볍게 입고 물을 충분히 챙기세요."
+  },
+  {
+   "name": "약간 강한 바람 + 재킷 단계",
+   "advice": {
+    "level": "jacket",
+    "rain": false,
+    "snow": false,
+    "wind": "slightly",
+    "lowFeel": 14,
+    "lowTemp": 14,
+    "lowAtKstHour": null,
+    "high": 18,
+    "highAtKstHour": null,
+    "windChill": false,
+    "sunny": false,
+    "humid": false
+   },
+   "text": "오늘은 바람이 제법 불어요. 체감 온도가 낮을 수 있으니 겉옷을 챙기세요."
+  },
+  {
+   "name": "약간 강한 바람 + 얇은 겉옷 단계",
+   "advice": {
+    "level": "light",
+    "rain": false,
+    "snow": false,
+    "wind": "slightly",
+    "lowFeel": 19,
+    "lowTemp": 19,
+    "lowAtKstHour": null,
+    "high": 23,
+    "highAtKstHour": null,
+    "windChill": false,
+    "sunny": false,
+    "humid": false
+   },
+   "text": "오늘은 바람이 제법 불어요. 체감 온도가 낮을 수 있으니 얇은 겉옷 하나 챙기세요."
+  },
+  {
+   "name": "약간 강한 바람이어도 두툼한 겉옷 단계는 바람 문장을 쓰지 않는다",
+   "advice": {
+    "level": "coat",
+    "rain": false,
+    "snow": false,
+    "wind": "slightly",
+    "lowFeel": 8,
+    "lowTemp": 8,
+    "lowAtKstHour": null,
+    "high": 12,
+    "highAtKstHour": null,
+    "windChill": false,
+    "sunny": false,
+    "humid": false
+   },
+   "text": "오늘은 많이 쌀쌀해요. 따뜻한 겉옷으로 체온을 지켜 주세요."
+  },
+  {
+   "name": "그 밖의 추운 날: 패딩",
+   "advice": {
+    "level": "heavy",
+    "rain": false,
+    "snow": false,
+    "wind": "weak",
+    "lowFeel": 2,
+    "lowTemp": 2,
+    "lowAtKstHour": null,
+    "high": 6,
+    "highAtKstHour": null,
+    "windChill": false,
+    "sunny": false,
+    "humid": false
+   },
+   "text": "오늘은 많이 추워요. 패딩과 목도리로 체온을 지켜 주세요."
+  },
+  {
+   "name": "매우 더운 날은 맑아도 기온 문장이 먼저",
+   "advice": {
+    "level": "veryHot",
+    "rain": false,
+    "snow": false,
+    "wind": "weak",
+    "lowFeel": 26,
+    "lowTemp": 26,
+    "lowAtKstHour": null,
+    "high": 34,
+    "highAtKstHour": null,
+    "windChill": false,
+    "sunny": true,
+    "humid": true
+   },
+   "text": "오늘은 낮에 34°까지 올라요. 가볍게 입고 물을 충분히 챙기세요."
+  },
+  {
+   "name": "더운 날 + 맑음",
+   "advice": {
+    "level": "hot",
+    "rain": false,
+    "snow": false,
+    "wind": "weak",
+    "lowFeel": 24,
+    "lowTemp": 24,
+    "lowAtKstHour": null,
+    "high": 30,
+    "highAtKstHour": null,
+    "windChill": false,
+    "sunny": true,
+    "humid": false
+   },
+   "text": "오늘은 맑고 햇볕이 따가울 수 있어요. 모자나 양산을 챙기세요."
+  },
+  {
+   "name": "더운 날 + 맑음 + 습도 높음이면 맑음이 먼저",
+   "advice": {
+    "level": "hot",
+    "rain": false,
+    "snow": false,
+    "wind": "weak",
+    "lowFeel": 24,
+    "lowTemp": 24,
+    "lowAtKstHour": null,
+    "high": 30,
+    "highAtKstHour": null,
+    "windChill": false,
+    "sunny": true,
+    "humid": true
+   },
+   "text": "오늘은 맑고 햇볕이 따가울 수 있어요. 모자나 양산을 챙기세요."
+  },
+  {
+   "name": "더운 날 + 습도 높음",
+   "advice": {
+    "level": "hot",
+    "rain": false,
+    "snow": false,
+    "wind": "weak",
+    "lowFeel": 24,
+    "lowTemp": 24,
+    "lowAtKstHour": null,
+    "high": 30,
+    "highAtKstHour": null,
+    "windChill": false,
+    "sunny": false,
+    "humid": true
+   },
+   "text": "오늘은 습도가 높아요. 통풍이 잘되는 옷을 입고 수분도 충분히 챙기세요."
+  },
+  {
+   "name": "가벼운 날 + 습도 높음",
+   "advice": {
+    "level": "none",
+    "rain": false,
+    "snow": false,
+    "wind": "weak",
+    "lowFeel": 23,
+    "lowTemp": 23,
+    "lowAtKstHour": null,
+    "high": 26,
+    "highAtKstHour": null,
+    "windChill": false,
+    "sunny": false,
+    "humid": true
+   },
+   "text": "오늘은 습도가 높아요. 통풍이 잘되는 옷을 입고 수분도 충분히 챙기세요."
+  },
+  {
+   "name": "가벼운 날은 맑아도 햇볕 문장을 쓰지 않는다",
+   "advice": {
+    "level": "none",
+    "rain": false,
+    "snow": false,
+    "wind": "weak",
+    "lowFeel": 23,
+    "lowTemp": 23,
+    "lowAtKstHour": null,
+    "high": 26,
+    "highAtKstHour": null,
+    "windChill": false,
+    "sunny": true,
+    "humid": false
+   },
+   "text": "가볍게 입어도 되는 날씨예요."
+  },
+  {
+   "name": "쌀쌀한 날은 습도가 높아도 습도 문장을 쓰지 않는다",
+   "advice": {
+    "level": "jacket",
+    "rain": false,
+    "snow": false,
+    "wind": "weak",
+    "lowFeel": 14,
+    "lowTemp": 14,
+    "lowAtKstHour": null,
+    "high": 18,
+    "highAtKstHour": null,
+    "windChill": false,
+    "sunny": true,
+    "humid": true
+   },
+   "text": "가장 쌀쌀할 때 14°예요. 겉옷을 챙기세요."
   }
  ]
 }

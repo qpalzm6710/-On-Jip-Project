@@ -10,5 +10,6 @@
       "excludeFiles": "{tests/**,docs/**,data/raw/**,**/*.xlsx,**/*.xls,apps/web/node_modules/**,node_modules/**,.venv/**,**/*.db,**/*.db-*,.env,.env.*,notices/**,.git/**,.agents/**}"
     }
   },
+  "crons": [{"path": "/api/v1/internal/tick", "schedule": "0 23 * * *"}],
   "rewrites": [{"source": "/(.*)", "destination": "/api/index"}]
 }

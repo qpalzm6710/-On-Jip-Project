@@ -110,6 +110,7 @@ def test_full_flow_signup_consent_household(harness):
         "login_id": body["login_id"],
         "has_household": False,
         "email_masked": "re***@example.invalid",
+        "tour_seen_at": None,
         "consents": [],
     }
     assert client.get("/api/v1/households/current").status_code == 401
@@ -634,3 +635,130 @@ def test_new_consent_version_needs_a_new_agreement_before_registering(harness):
     now[0] += timedelta(minutes=1)
     agree(client)
     assert client.post("/api/v1/households", json=HOUSEHOLD).status_code == 201
+
+
+# ---------- D-088: 가이드(투어) 노출 기록을 계정에, 로그인 유지 ----------
+
+
+def test_tour_seen_is_kept_on_the_account_across_devices(harness):
+    make, now = harness
+    first, _ = make()
+    body = sign_up(first)
+    assert first.get("/api/v1/account").json()["tour_seen_at"] is None
+    seen = first.patch("/api/v1/account", json={"tour_seen": True})
+    assert seen.status_code == 200, seen.text
+    stamp = seen.json()["tour_seen_at"]
+    assert stamp.startswith("2026-11-24T04:00")
+
+    # 다른 기기에서 로그인해도 본 것으로 나온다
+    second, _ = make()
+    assert second.post("/api/v1/login", json=body).json()["tour_seen_at"] == stamp
+    # 다시 보내도 처음 시각을 지킨다(되돌리지 않는다)
+    now[0] += timedelta(days=3)
+    assert second.patch("/api/v1/account", json={"tour_seen": True}).json()["tour_seen_at"] == stamp
+
+
+@pytest.mark.parametrize("body", [{"tour_seen": False}, {}, {"tour_seen": True, "login_id": "x"}])
+def test_tour_seen_cannot_be_undone_or_carry_other_fields(harness, body):
+    make, _ = harness
+    client, _ = make()
+    sign_up(client)
+    assert client.patch("/api/v1/account", json=body).status_code == 422
+    assert client.get("/api/v1/account").json()["tour_seen_at"] is None
+
+
+def test_tour_seen_needs_login(harness):
+    make, _ = harness
+    client, _ = make()
+    assert client.patch("/api/v1/account", json={"tour_seen": True}).status_code == 401
+
+
+def cookie_lines(response):
+    """Set-Cookie 줄을 쿠키 이름별로."""
+    return {line.split("=", 1)[0]: line for line in response.headers.get_list("set-cookie")}
+
+
+def test_login_keeps_the_session_for_30_days_by_default(harness):
+    make, _ = harness
+    first, _ = make()
+    body = sign_up(first)
+    agree(first)
+    first.post("/api/v1/households", json=HOUSEHOLD)
+
+    for payload in (body, {**body, "remember": True}):
+        client, _ = make()
+        lines = cookie_lines(client.post("/api/v1/login", json=payload))
+        assert "Max-Age=2592000" in lines["onjip_account"]
+        assert "Max-Age=2592000" in lines["onjip_session"]
+
+
+def test_login_without_remember_sets_session_cookies(harness):
+    make, _ = harness
+    first, _ = make()
+    body = sign_up(first)
+    agree(first)
+    household_id = first.post("/api/v1/households", json=HOUSEHOLD).json()["id"]
+
+    client, _ = make()
+    result = client.post("/api/v1/login", json={**body, "remember": False})
+    assert result.status_code == 200
+    lines = cookie_lines(result)
+    for name in ("onjip_account", "onjip_session"):
+        # 세션 쿠키: 만료 시각이 없어 브라우저를 닫으면 사라진다
+        assert "max-age" not in lines[name].lower() and "expires" not in lines[name].lower()
+        assert "HttpOnly" in lines[name]
+    # 쿠키가 살아 있는 동안에는 그대로 쓸 수 있다
+    assert client.get("/api/v1/account").status_code == 200
+    assert client.get("/api/v1/households/current").json()["id"] == household_id
+
+
+def test_household_registered_after_a_session_only_login_is_session_only_too(harness):
+    make, _ = harness
+    first, _ = make()
+    body = sign_up(first)
+    first.post("/api/v1/logout")
+
+    client, _ = make()
+    client.post("/api/v1/login", json={**body, "remember": False})
+    agree(client)
+    created = client.post("/api/v1/households", json=HOUSEHOLD)
+    assert created.status_code == 201, created.text
+    assert "max-age" not in cookie_lines(created)["onjip_session"].lower()
+
+    # 유지로 들어온 기기에서는 가구 세션도 30일이다
+    kept, _ = make()
+    lines = cookie_lines(kept.post("/api/v1/login", json=body))
+    assert "Max-Age=2592000" in lines["onjip_session"]
+
+
+def test_migration_0020_matches_models_and_reverses(tmp_path, monkeypatch):
+    from alembic import command
+    from alembic.config import Config
+    from app.db.models import Base
+    from sqlalchemy import create_engine, inspect
+
+    url = f"sqlite:///{tmp_path / 'migrate.sqlite'}"
+    monkeypatch.setenv("APP_MODE", "live")
+    monkeypatch.setenv("DATABASE_URL", url)
+    monkeypatch.setenv("SESSION_SECRET", "x" * 40)
+    config = Config("alembic.ini")
+    config.set_main_option("sqlalchemy.url", url)
+    engine = create_engine(url)
+
+    def columns(table):
+        return {c["name"]: c["nullable"] for c in inspect(engine).get_columns(table)}
+
+    def model(table):
+        return {c.name: c.nullable for c in Base.metadata.tables[table].columns}
+
+    added = {"accounts": {"tour_seen_at"}, "households": {"bill_so_far_won", "bill_so_far_on"}}
+    command.upgrade(config, "0019")
+    for table, names in added.items():
+        assert not names & set(columns(table)), table
+    command.upgrade(config, "head")
+    for table, names in added.items():
+        assert columns(table) == model(table) and names <= set(columns(table)), table
+    command.downgrade(config, "0019")
+    for table, names in added.items():
+        assert not names & set(columns(table)), table
+    engine.dispose()

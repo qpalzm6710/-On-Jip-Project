@@ -60,3 +60,24 @@ describe('예시 화면 투어(가입 직후, 우리 집 정보를 받기 전)',
     expect(readLocal().tour).toBe('done');
   });
 });
+
+describe('가이드를 봤다는 표시를 계정에 남긴다(D-088)', () => {
+  it('끝내거나 건너뛰면 이 기기와 계정 양쪽에 남긴다', async () => {
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ login_id: 'a', has_household: true, consents: [], tour_seen_at: '2026-12-06T00:00:00Z' }), { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+    act(() => { void startTour(); });
+    act(() => { endTour(); });
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    const [path, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(path).toBe('/api/v1/account');
+    expect(init.method).toBe('PATCH');
+    expect(JSON.parse(init.body as string)).toEqual({ tour_seen: true });
+    expect(readLocal().tour).toBe('done');
+  });
+  it('계정에 남기지 못해도(로그인 전·연결 끊김) 이 기기의 표시는 남는다', () => {
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('offline'); }));
+    act(() => { void startTour(); });
+    expect(() => act(() => { endTour(); })).not.toThrow();
+    expect(readLocal().tour).toBe('done');
+  });
+});

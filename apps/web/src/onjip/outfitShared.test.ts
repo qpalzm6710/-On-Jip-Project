@@ -7,7 +7,7 @@ import type { OutfitAdvice, OutfitLevel } from './outfit';
 
 type SharedCase = {
   name: string; text: string;
-  advice: { level: OutfitLevel; rain: boolean; snow: boolean; wind: OutfitAdvice['wind']; lowFeel: number; lowTemp: number; lowAtKstHour: number | null; high: number; highAtKstHour: number | null; windChill: boolean };
+  advice: { level: OutfitLevel; rain: boolean; snow: boolean; wind: OutfitAdvice['wind']; lowFeel: number; lowTemp: number; lowAtKstHour: number | null; high: number; highAtKstHour: number | null; windChill: boolean; sunny: boolean; humid: boolean };
 };
 const cases = (JSON.parse(shared) as { cases: SharedCase[] }).cases;
 const at = (kstHour: number | null) => (kstHour === null ? null : new Date(Date.UTC(2026, 3, 10, kstHour - 9)).toISOString());
@@ -17,7 +17,7 @@ describe('오늘 옷차림 한 문장: 알림(서버)과 같은 사례', () => {
   it.each(cases)('$name', ({ advice: a, text }) => {
     const advice: OutfitAdvice = {
       level: a.level, rain: a.rain, snow: a.snow, wind: a.wind, lowFeel: a.lowFeel, lowTemp: a.lowTemp, lowAt: at(a.lowAtKstHour), high: a.high, highAt: at(a.highAtKstHour),
-      windChill: a.windChill, windMs: null, lowLevel: a.level, highLevel: null, hourly: [],
+      windChill: a.windChill, sunny: a.sunny, humid: a.humid, windMs: null, lowLevel: a.level, highLevel: null, hourly: [],
     };
     // 화면은 이유와 할 일 사이에서 줄을 바꾸고, 알림은 한 칸 띄운다.
     expect(outfitLine(advice).text.replace(/\n/g, ' ')).toBe(text);

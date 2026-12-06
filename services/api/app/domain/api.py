@@ -92,6 +92,7 @@ BuiltEra = Literal["A", "B", "C", "D", "E"]  # ≤1990 / ≤2000 / ≤2009 / ≤
 MeterDay = Annotated[int, Field(ge=1, le=31)]
 BillDiscountWon = Annotated[int, Field(ge=0, le=100_000)]
 BillWon = Annotated[int, Field(gt=0, le=10_000_000)]
+BillSoFarWon = Annotated[int, Field(ge=0, le=10_000_000)]  # 0 = 아직 쓴 요금이 없다
 
 
 class HouseholdIn(BaseModel):
@@ -146,6 +147,9 @@ class HouseholdPatch(BaseModel):
     bill_discount_won: BillDiscountWon | None = None
     last_bill_won: BillWon | None = None
     monthly_budget_won: BillWon | None = None
+    # D-089: 이번 사용 기간에 지금까지 쓴 전기요금(원). 보내면 서버가 오늘(한국 날짜)을 입력한 날로
+    # 함께 적는다. null 이면 지운다. 입력한 날은 서버가 정하므로 받지 않는다.
+    bill_so_far_won: BillSoFarWon | None = None
 
 
 class HouseholdOut(BaseModel):
@@ -172,6 +176,8 @@ class HouseholdOut(BaseModel):
     bill_discount_won: int | None = None
     last_bill_won: int | None = None
     monthly_budget_won: int | None = None
+    bill_so_far_won: int | None = None  # D-089, null=입력하지 않음
+    bill_so_far_on: date | None = None  # 그 값을 입력한 날(한국 날짜)
 
 
 # ---------- home ----------
@@ -581,6 +587,19 @@ class TariffPlanOut(BaseModel):
     # 그 차이를 냉방 시간으로 바꾼 값. 에어컨 소비전력을 입력한 가구에만 준다.
     delta_cooling_hours: float | None = None
     delta_cooling_hours_per_day: float | None = None
+    # D-089: 오늘 써도 되는 전기요금(하루 몫). 목표가 없으면 모두 null 이다.
+    days_total: int  # 이번 사용 기간의 일수
+    days_left: int  # 오늘을 포함해 남은 일수
+    # 이번 사용 기간 안에 사용자가 입력한 '지금까지 쓴 요금'과 입력한 날.
+    # 지난 기간에 입력한 값은 싣지 않는다.
+    bill_so_far_won: int | None = None
+    bill_so_far_on: date | None = None
+    # so_far: (목표 − 지금까지 쓴 요금) ÷ (입력한 날부터 기간 끝까지의 일수)
+    # even:   목표 ÷ 기간 일수 (지금까지 쓴 요금을 모를 때. 매일 같은 값이다)
+    daily_allowance_won: int | None = None
+    daily_allowance_basis: Literal["so_far", "even"] | None = None
+    daily_allowance_days: int | None = None  # 나눈 일수
+    over_budget: bool = False  # 입력한 '지금까지 쓴 요금'이 이미 목표 이상이다(하루 몫은 0)
 
 
 # ---------- household preferences (D-052) ----------
@@ -677,6 +696,22 @@ class AccountIn(BaseModel):
     password: str = Field(min_length=1, max_length=72)
 
 
+class LoginIn(AccountIn):
+    """로그인. remember(로그인 유지, D-088): true(기본)면 SESSION_TTL_S(30일) 동안 유지하고,
+    false 면 브라우저를 닫을 때 사라지는 세션 쿠키로 심는다."""
+
+    remember: bool = True
+
+
+class AccountPatchIn(BaseModel):
+    """계정에 남기는 표시(D-088). 지금은 가이드(투어)를 봤다는 표시 하나다.
+    한 번 남기면 되돌리지 않으므로 true 만 받는다."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    tour_seen: Literal[True]
+
+
 class SignUpIn(AccountIn):
     """회원가입. 이메일은 비밀번호를 잊었을 때 재설정 안내를 보내는 데만 쓴다 (D-059)."""
 
@@ -728,6 +763,9 @@ class AccountOut(BaseModel):
     login_id: str
     has_household: bool
     email_masked: str | None = None  # 가린 이메일(예: hy***@example.com). 없으면 null
+    # D-088: 가이드(투어)를 끝냈거나 건너뛴 시각. 본 적이 없으면 null.
+    # 기기가 아니라 계정에 남겨, 다른 기기에서 다시 뜨지 않게 한다.
+    tour_seen_at: UtcDatetime | None = None
     consents: list[ConsentOut]  # 종류별 가장 최근 기록. 없으면 그 종류는 빠진다
 
 
