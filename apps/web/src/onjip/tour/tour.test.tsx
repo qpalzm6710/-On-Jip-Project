@@ -51,6 +51,28 @@ describe('서비스 이용 가이드(스포트라이트 투어)', () => {
 });
 
 describe('예시 화면 투어(가입 직후, 우리 집 정보를 받기 전)', () => {
+  beforeEach(() => {
+    HTMLElement.prototype.getClientRects = (() => [{}]) as unknown as typeof HTMLElement.prototype.getClientRects;
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ top: 100, left: 20, right: 320, bottom: 180, width: 300, height: 80, x: 20, y: 100, toJSON: () => ({}) });
+  });
+
+  it('첫 단계뿐 아니라 모든 단계에 예시 화면이라고 밝힌다', async () => {
+    mount();
+    await act(async () => { await startTour(false, true); });
+    expect(await screen.findByText('예시 화면이에요. 우리 집 정보는 곧 직접 입력해요.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '다음' }));
+    expect(await screen.findByRole('heading', { name: TOUR_STEPS[1]!.title })).toBeInTheDocument();
+    expect(screen.getByText('예시 화면이에요. 실제 우리 집 값이 아니에요.')).toBeInTheDocument();
+    act(() => { endTour(); });
+  });
+  it('보통의 다시 보기 투어(실제 우리 집 화면)에는 예시 표시를 붙이지 않는다', async () => {
+    mount();
+    act(() => { void startTour(true); });
+    expect(await screen.findByRole('heading', { name: TOUR_STEPS[0]!.title })).toBeInTheDocument();
+    expect(screen.queryByText(/예시 화면이에요/)).toBeNull();
+    act(() => { endTour(); });
+  });
+
   it('예시 모드를 켜서 시작하고, 끝내면 끈다', async () => {
     const { sampleApi } = await import('../../api');
     await act(async () => { await startTour(false, true); });

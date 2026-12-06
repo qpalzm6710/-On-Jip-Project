@@ -4144,6 +4144,14 @@
               }
             ]
           },
+          "timeline": {
+            "items": {
+              "$ref": "#/components/schemas/TimelineItemOut"
+            },
+            "type": "array",
+            "title": "Timeline",
+            "default": []
+          },
           "demo_scenario": {
             "anyOf": [
               {
@@ -6985,6 +6993,57 @@
           "key"
         ],
         "title": "ThermalPeriodOut"
+      },
+      "TimelineItemOut": {
+        "properties": {
+          "at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At"
+          },
+          "action_code": {
+            "$ref": "#/components/schemas/ActionCode"
+          },
+          "basis": {
+            "type": "string",
+            "enum": [
+              "now",
+              "secondary_cooling",
+              "forecast_ventilation"
+            ],
+            "title": "Basis"
+          },
+          "temp_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Temp C"
+          },
+          "muggy": {
+            "type": "boolean",
+            "title": "Muggy",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "action_code",
+          "basis"
+        ],
+        "title": "TimelineItemOut",
+        "description": "홈의 '이어서 할 행동' 한 줄 (D-090). 첫 줄은 지금 할 일이고, 그 뒤가 이어서 할 일이다."
       },
       "ValidationError": {
         "properties": {

@@ -87,7 +87,7 @@ function WarmView({ home, error, loading, refresh, onError }: { home: HomeRespon
   // 행동의 종류 표시와 추천 근거(이미 화면에 있는 값만 2~3줄로 모은다. 없는 값은 줄을 만들지 않는다).
   const codes = home.recommendation.reason_codes, ac = home.recommendation.action_code;
   const tag = holding ? null : ac === 'VENTILATE' ? '환기' : ac === 'USE_COOLING' ? '냉방' : ac === 'BLOCK_HEAT' ? '열기 차단' : ac === 'CLOSE_WINDOW' ? (codes.includes('AIR_QUALITY_BAD') || codes.includes('PRECIPITATION') || codes.includes('STRONG_WIND') ? '창문 닫기' : '열기 차단') : null;
-  const seq = actionSequence(home, usableHours(home), tag, hot, title); // 이어서 할 행동(없으면 비어 있다). 홈에는 '이어서'만, 전체 순서는 추천 이유 안에 보여 준다
+  const seq = actionSequence(home, tag, title); // 이어서 할 행동(없으면 비어 있다). 홈에는 '이어서'만, 전체 순서는 추천 이유 안에 보여 준다
   const outfitNow = alert ? null : outfitAdvice(home); // 안내 방식 아래에 작게 한 줄(폭염 주의 중에는 숨김)
 
   return <div className="v3-page has-nav warm" data-heat={alert ? 'on' : undefined}>

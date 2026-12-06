@@ -401,3 +401,31 @@ def test_demo_values_are_not_recorded(db, snapshot):  # noqa: F811
     ie.record_outdoor(db, snapshot, GRID, NOW)
     db.commit()
     assert db.scalars(select(OutdoorHourly)).all() == []
+
+
+def test_day_period_boundaries_come_from_config_and_match_the_screen(rules):  # noqa: F811
+    """D-091: 오전·오후·저녁 경계 5·12·18시. 화면의 같은 숫자가 설정과 어긋나면 실패한다."""
+    import re
+    from pathlib import Path
+
+    periods = rules.indoor_estimate.day_periods
+    spans = periods.spans()
+    assert spans == (("morning", 5, 12), ("afternoon", 12, 18), ("evening", 18, 24))
+    web = Path(__file__).resolve().parents[2] / "apps/web/src/onjip"
+    source = (web / "thermal.ts").read_text(encoding="utf-8")
+    declared = re.search(r"PERIOD_HOURS: [^=]+= \{([^}]+)\}", source).group(1)
+    assert {
+        key: (int(lo), int(hi))
+        for key, lo, hi in re.findall(r"(\w+): \[(\d+), (\d+)\]", declared)
+    } == {key: (lo, hi) for key, lo, hi in spans}
+    copy = (web / "copy.ts").read_text(encoding="utf-8")
+    labels = ", ".join(f"{key}: '{lo}~{hi - 1}시'" for key, lo, hi in spans)
+    assert f"periodHours: {{ {labels} }}" in copy
+
+
+def test_day_periods_must_be_ordered():
+    import pytest
+    from app.rules.config import DayPeriods
+
+    with pytest.raises(ValueError):
+        DayPeriods(morning_from_hour=12, afternoon_from_hour=5, evening_from_hour=18)

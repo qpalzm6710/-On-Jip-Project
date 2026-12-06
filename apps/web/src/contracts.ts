@@ -366,6 +366,7 @@ export type HomeResponse = {
   living_cards?: Array<LivingCardOut>;
   living_version?: string | null;
   safety_benefit?: BenefitOut | null;
+  timeline?: Array<TimelineItemOut>;
   demo_scenario?: DemoScenario | null;
   generated_at: string;
 };
@@ -804,6 +805,14 @@ export type ThermalPeriodOut = {
   key: "morning" | "afternoon" | "evening";
   level?: ThermalLevel | null;
   relative?: ThermalLevel | null;
+};
+
+export type TimelineItemOut = {
+  at?: string | null;
+  action_code: ActionCode;
+  basis: "now" | "secondary_cooling" | "forecast_ventilation";
+  temp_c?: number | null;
+  muggy?: boolean;
 };
 
 export type ValidationError = {

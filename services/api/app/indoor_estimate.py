@@ -296,7 +296,6 @@ def relative_level(value_c: float, day_range: tuple[float, float] | None) -> str
 # 모델이 여름만 계산하고 발표는 12월이기 때문이다. 결과에는 항상 sample=True 를 붙인다.
 DEMO_DAY = (8, 8)  # 시연의 '오늘' (2026-08-08, 그 주에서 가장 더웠던 구간의 끝)
 DEMO_HOME = ("C", "middle", "S")  # 가구 정보가 모자랄 때 쓰는 예시 집: 2001~2009 준공, 중간층, 남향
-PERIODS = (("morning", 5, 12), ("afternoon", 12, 18), ("evening", 18, 24))
 
 
 def load_demo_history(path) -> list[HourInput]:
@@ -336,7 +335,8 @@ def demo_estimate(state, household, scenario, now: datetime) -> EstimateResult |
         values = [today[h] for h in range(lo, hi) if h in today]
         return (max(values), sum(values) / len(values)) if values else (None, None)
 
-    periods = tuple((key, *spans(lo, hi)) for key, lo, hi in PERIODS)
+    # 오전·오후·저녁의 경계는 config/rules_v0.yaml 의 indoor_estimate.day_periods (D-091)
+    periods = tuple((key, *spans(lo, hi)) for key, lo, hi in cfg.day_periods.spans())
     at = datetime(2026, month, day, hour, tzinfo=KST).astimezone(UTC)
     estimate = IndoorEstimate(
         round(today[hour], 1), round(1.96 * series.rmse_c, 1), cfg.scenario, at

@@ -103,7 +103,8 @@ export function SpotlightTour() {
       <p className="tour__lead">{step.lead}</p>
       <p id="tour-d" className="tour__text">{step.text}</p>
       {step.note && <p className="tour__note">{step.note}</p>}
-      {sample && index === 0 && <p className="tour__sample">예시 화면이에요. 우리 집 정보는 곧 직접 입력해요.</p>}
+      {/* 예시 투어의 모든 단계에 붙인다: 뒤 단계의 숫자도 예시 자료라서, 실제 우리 집 값으로 보이면 안 된다(AGENTS.md 3, D-092). */}
+      {sample && <p className="tour__sample">{index === 0 ? '예시 화면이에요. 우리 집 정보는 곧 직접 입력해요.' : '예시 화면이에요. 실제 우리 집 값이 아니에요.'}</p>}
       <div className="tour__nav">
         {!last && <button type="button" className="tour__skip" onClick={close}>건너뛰기</button>}
         <span className="tour__sp"/>

@@ -11,5 +11,8 @@
     }
   },
   "crons": [{"path": "/api/v1/internal/tick", "schedule": "0 23 * * *"}],
+  "schedules": {
+    "notify-tick": {"schedule": "*/15 0-22 * * *", "path": "/api/v1/internal/tick", "requestMethod": "GET"}
+  },
   "rewrites": [{"source": "/(.*)", "destination": "/api/index"}]
 }

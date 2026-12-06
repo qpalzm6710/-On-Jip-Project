@@ -18,8 +18,7 @@ from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
-from app import notify, outfit
-from app.context import builder
+from app import notify, outfit, timeline
 from app.db.models import (
     ActionEvent,
     ComfortFeedback,
@@ -37,7 +36,7 @@ from app.domain.api import (
     PushTestOut,
     PushUnsubscribeIn,
 )
-from app.domain.enums import ActionCode, EnvKey, Mode, Quality
+from app.domain.enums import EnvKey, Mode, Quality
 from app.routers.access import TICK_PATH
 from app.routers.deps import current_household, fail, get_db, utc
 from app.routers.home import (
@@ -47,7 +46,6 @@ from app.routers.home import (
     resolve_recommendation,
 )
 from app.routers.preferences import quiet_window
-from app.rules import engine as rule_engine
 from app.settings import push_enabled
 
 DB_DEP = Depends(get_db)
@@ -442,32 +440,15 @@ async def _check_preview(state, db, household, resolved, now, sent_today, config
     )
     if blocked == "off":
         return None
-    recommendation = resolved.recommendation
-    # 이미 환기를 권하고 있거나 위험 단계면 예고가 필요 없다.
-    if recommendation.action_code == ActionCode.VENTILATE or any(
-        code in config.safety_reason_codes for code in recommendation.reason_codes
-    ):
-        return None
-    snapshot = resolved.snapshot
-    forecast = snapshot.forecast
-    if forecast is None or forecast.quality != Quality.VALID:
-        return None
-    start_c, _ = rule_engine.ventilation_start_c(snapshot, rules, household.vent_start_c)
-    indoor = resolved.indoor
-    if (
-        indoor is not None
-        and builder.indoor_quality(indoor, rules, now) == Quality.VALID
-        and indoor.temperature_c < start_c
-    ):
-        return None  # 직접 잰 집 안이 이미 선선하다
-    preview = notify.find_preview(
-        forecast_hours=forecast.hours,
-        threshold_c=start_c - rules.ventilate_temp_margin_c,
-        # D-065: 오늘 '끈적해요'를 남긴 가구에는 '환기 좋음' 단계의 시각만 예고한다.
-        dry_enough=lambda temp, humidity: rule_engine.outdoor_air_dry_enough(
-            temp, humidity, rules, strict=bool(resolved.comfort and resolved.comfort.sticky_today)
-        ),
-        muggy=lambda temp, humidity: rule_engine.outdoor_dew_tier(temp, humidity, rules) == "muggy",
+    # 홈의 '이어서 할 행동'(D-090)과 같은 함수로 찾는다.
+    preview = timeline.ventilation_preview(
+        recommendation=resolved.recommendation,
+        snapshot=resolved.snapshot,
+        indoor=resolved.indoor,
+        comfort=resolved.comfort,
+        rules=rules,
+        safety_reason_codes=config.safety_reason_codes,
+        vent_start_c=household.vent_start_c,
         now=now,
     )
     if preview is None:

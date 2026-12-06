@@ -377,6 +377,18 @@ class ComfortBandOut(BaseModel):
     adaptive_used: bool  # 고정 기준(26℃)보다 낮춰 썼는가
 
 
+class TimelineItemOut(BaseModel):
+    """홈의 '이어서 할 행동' 한 줄 (D-090). 첫 줄은 지금 할 일이고, 그 뒤가 이어서 할 일이다."""
+
+    at: UtcDatetime | None = None  # 그 행동을 할 시각. 지금 할 일과 지금 함께 할 일은 null
+    action_code: ActionCode
+    # now: 지금 추천 / secondary_cooling: 판단이 함께 낸 냉방(지금 함께 할 일이라 시각이 없다)
+    # forecast_ventilation: 예보로 찾은 환기 좋은 첫 시각(저녁 예고 알림과 같은 기준)
+    basis: Literal["now", "secondary_cooling", "forecast_ventilation"]
+    temp_c: float | None = None  # 그 시각의 예보 기온(℃)
+    muggy: bool = False  # 환기는 되지만 바깥 공기가 조금 습하다
+
+
 class HomeResponse(BaseModel):
     mode: Mode
     household: HouseholdOut
@@ -398,6 +410,8 @@ class HomeResponse(BaseModel):
     living_version: str | None = None
     # D-037: 4단계 안전 안내 중에만 붙는 제도 안내(경기 기후보험 청구). 아니면 null.
     safety_benefit: "BenefitOut | None" = None
+    # D-090: 지금 할 일 → 이어서 할 일. 이어서 할 일이 없으면 빈 목록이다.
+    timeline: list[TimelineItemOut] = []
     demo_scenario: DemoScenario | None = None  # demo mode only, always null in live
     generated_at: UtcDatetime
 
@@ -520,7 +534,8 @@ class ThermalLevel(StrEnum):
 
 
 class ThermalPeriodOut(BaseModel):
-    key: Literal["morning", "afternoon", "evening"]  # 오전 5~12시, 오후 12~18시, 저녁 18시 이후
+    # 경계는 rules_v0.yaml 의 indoor_estimate.day_periods (오전 5~11시·오후 12~17시·저녁 18~23시)
+    key: Literal["morning", "afternoon", "evening"]
     level: ThermalLevel | None = None  # 그 시간대에서 가장 높은 수준
     # D-058: 그날 안에서의 상대 수준(그날 최저~최고를 셋으로 나눈 위치).
     # 표시용이며 판단에 쓰지 않는다.
