@@ -597,3 +597,11 @@ html[data-skin='mono'] .wm-hero > .wm-link--alert { margin-right: 0 !important; 
 html[data-skin='mono'] .wm-list .wm-tag { margin-left: 6px; }
 html[data-skin='mono'] .wm-goal-hint { display: flex; justify-content: space-between; gap: 8px; margin: 8px 0 0; font-size: .75rem; color: var(--mn-muted); } html[data-skin='mono'] .wm-goal-hint:has(> span:empty) { justify-content: flex-end; }
 html[data-skin='mono'] .wm-goal-bar__row .wm-tag { margin-left: 6px; }
+/* 행동 순서가 없는 상황(실내 정보 없음·비 등)도 다른 상황처럼 숨숨이를 오른쪽에 작게 두고, 한 줄 문구와 기온을 왼쪽에 붙인다 */
+html[data-skin='mono'] .wm-hero:has(> .wm-sumsum--side):not(:has(> .wm-seq)) { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px; grid-auto-flow: row dense; }
+html[data-skin='mono'] .wm-hero:has(> .wm-sumsum--side):not(:has(> .wm-seq)) > * { grid-column: 1 / -1; }
+html[data-skin='mono'] .wm-hero:has(> .wm-sumsum--side):not(:has(> .wm-seq)) > .wm-headline { grid-column: 1; align-self: end; }
+html[data-skin='mono'] .wm-hero:has(> .wm-sumsum--side):not(:has(> .wm-seq)) > .wm-temp { grid-column: 1; align-self: start; flex-wrap: wrap; row-gap: 2px; }
+html[data-skin='mono'] .wm-hero:has(> .wm-sumsum--side):not(:has(> .wm-seq)) > .wm-temp > span { flex: none; white-space: nowrap; }
+html[data-skin='mono'] .wm-hero:has(> .wm-sumsum--side):not(:has(> .wm-seq)) > .wm-sumsum--side { order: 3; grid-column: 2; grid-row: span 2; align-self: end; margin: 10px 0 0; }
+html[data-skin='mono'] .wm-hero:has(> .wm-sumsum--side):not(:has(> .wm-seq)) > .wm-sumsum--side iframe { width: 124px; }
