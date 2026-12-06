@@ -118,7 +118,7 @@
 .dm__status { position: absolute; left: 0; right: 0; top: 0; height: 40px; padding: 0 26px; display: flex; align-items: center; justify-content: space-between; z-index: 8; pointer-events: none; color: #1d1d1b; font-size: 15px; }
 .dm__status b { font-weight: 700; letter-spacing: -0.01em; }
 .dm__status span { display: inline-flex; align-items: center; gap: 6px; }
-.dm__frame { height: 804px; margin-top: 40px; }
+.dm__frame { height: 892px; margin-top: 40px; }
 .dm__notif { top: 48px; }
 
 /* 스토리 시연(8장면) */

@@ -18,7 +18,7 @@ import { oj } from '../onjip/copy';
 import { modeOf, SAMPLE_EXPECTED_WON, won } from '../onjip/Goal';
 import { GoalGauge } from '../onjip/GoalGauge';
 import { CoolingGuide } from '../onjip/CoolingGuide';
-import { hasPlan, PlanLines, SAMPLE_PLAN } from '../onjip/Plan';
+import { hasCoolingMargin, hasPlan, PlanLines, SAMPLE_PLAN } from '../onjip/Plan';
 import { dayOf, todayKey, toMoments } from '../onjip/record';
 import { readLocal } from '../onjip/store';
 import { useHistory } from '../onjip/useHistory';
@@ -78,6 +78,14 @@ export function ReportWarm({ meta, onError }: { meta: MetaOut; onError: (e: unkn
     };
   }, [items, monthKey]);
 
+  const guideOn = saving && goal !== null && hasCoolingMargin(planShown);
+  const moreBlock = (shown !== null || hasPlan(planShown) || real === null) && <details className="hr-more">
+          <summary>{r.moreTitle}</summary>
+          {shown !== null && <p className="wm-line">{r.saveTitle} <b>{won(shown)}</b> <span className="wm-tag">{isSample ? r.sampleShort : r.estimateTag(report?.period_days ?? 7)}</span></p>}
+          {real === null && <p className="wm-note">{shown === null ? `${r.needTariff} ` : ''}<Link to="/settings?tariff=1" className="wm-link">{r.needTariffLink}</Link></p>}
+          {hasPlan(planShown) && <><h3 className="wm-note">{oc.plan.title}</h3><PlanLines plan={planShown} coolingPowerW={demo ? 600 : coolingPowerW}/></>}
+        </details> ;
+
   return <div className="v3-page has-nav warm">
     <ModePill mode={meta.mode}/>
     <main id="main" tabIndex={-1} className="home__main warm__main">
@@ -95,9 +103,15 @@ export function ReportWarm({ meta, onError }: { meta: MetaOut; onError: (e: unkn
         {month.cool > 0 && <p className="wm-line">{r.sumSafe}</p>}
       </section>}
 
-      {saving && goal !== null && <CoolingGuide plan={planShown} coolingW={demo ? 600 : coolingPowerW} goal={goal} demo={demo} monthLabel={`${tm}월`}/>}
+      {/* 냉방 가이드와 이번 달 전기요금(목표 대비)은 한 카드로 보여 준다. 냉방 시간 여유가 아직 없을 때만 아래 예전 목표 카드를 쓴다. */}
+      {guideOn && goal !== null && <CoolingGuide report expected={expected} plan={planShown} coolingW={demo ? 600 : coolingPowerW} goal={goal} demo={demo} monthLabel={`${tm}월`}
+        footer={<>
+          {expectedPct !== null && <p className="wm-note">{expectedPct > 100 ? r.vsOver : r.vsUnder}</p>}
+          <p className="wm-note"><Link to="/mode" className="wm-link">{r.goalEdit}</Link></p>
+          {moreBlock}
+        </>}/>}
 
-      {saving && <section className="wm-sec" aria-labelledby="rp-goal">
+      {saving && !guideOn && <section className="wm-sec" aria-labelledby="rp-goal">
         {/* 목표는 가입 때(시작 흐름 모드 단계) 정한다. 여기서는 정해 둔 목표와 예상 요금을 한 카드로 보고, 목표만 고친다. */}
         <h2 id="rp-goal" className="wm-sec__title">{r.goalTitle}{isSampleTag(demo, r)}</h2>
         {goal !== null ? <>
@@ -115,13 +129,8 @@ export function ReportWarm({ meta, onError }: { meta: MetaOut; onError: (e: unkn
           <p className="wm-big wm-big--none">–</p>
           <p className="wm-note">{r.goalNone} <Link to="/mode" className="wm-link">{r.goalEdit}</Link></p>
         </>}
-        {(shown !== null || hasPlan(planShown) || real === null) && <details className="hr-more">
-          <summary>{r.moreTitle}</summary>
-          {shown !== null && <p className="wm-line">{r.saveTitle} <b>{won(shown)}</b> <span className="wm-tag">{isSample ? r.sampleShort : r.estimateTag(report?.period_days ?? 7)}</span></p>}
-          {real === null && <p className="wm-note">{shown === null ? `${r.needTariff} ` : ''}<Link to="/settings?tariff=1" className="wm-link">{r.needTariffLink}</Link></p>}
-          {hasPlan(planShown) && <><h3 className="wm-note">{oc.plan.title}</h3><PlanLines plan={planShown} coolingPowerW={demo ? 600 : coolingPowerW}/></>}
-        </details>}
-      </section>}
+        {moreBlock}
+              </section>}
 
       {!saving && <section className="wm-sec" aria-labelledby="rp-switch">
         <h2 id="rp-switch" className="wm-sec__title">{r.switchTitle}</h2>
