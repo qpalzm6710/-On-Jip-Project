@@ -531,6 +531,11 @@ html[data-skin='mono'] .wm-hero:has(> .wm-seq) > * { grid-column: 1 / -1; }
 html[data-skin='mono'] .wm-hero > .wm-seq { order: 6; grid-column: 1; align-self: end; display: flex; flex-direction: column; gap: 8px; padding-top: 14px; }
 html[data-skin='mono'] .wm-hero:has(> .wm-seq) > .wm-sumsum--side { order: 7; grid-column: 2; align-self: end; margin: 10px 0 0; }
 html[data-skin='mono'] .wm-hero:has(> .wm-seq) > .wm-sumsum--side iframe { width: 150px; }
+/* 기온 줄과 '이어서 할 행동'을 위로 붙이고, 숨숨이는 오른쪽에서 두 줄에 걸쳐 놓아 사이 여백을 없앤다 */
+html[data-skin='mono'] .wm-hero:has(> .wm-seq) { grid-auto-flow: row dense; }
+html[data-skin='mono'] .wm-hero:has(> .wm-seq) > .wm-sumsum--side { order: 4; grid-column: 2; grid-row: span 2; align-self: end; margin: 10px 0 0; }
+html[data-skin='mono'] .wm-hero:has(> .wm-seq) > .wm-temp { order: 5; grid-column: 1; align-self: start; }
+html[data-skin='mono'] .wm-hero:has(> .wm-seq) > .wm-seq { grid-column: 1; align-self: start; }
 .wm-seq__t { margin: 0; font: 600 0.8125rem/1.3 var(--v3-font); color: var(--v3-text-sub); }
 .wm-seq ol { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
 .wm-seq li { display: flex; align-items: baseline; gap: 8px; }
