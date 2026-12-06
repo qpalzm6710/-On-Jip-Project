@@ -172,6 +172,25 @@ html[data-theme='warm'] .bottom-nav__item > span:not(.bottom-nav__dot) { font-si
 .wm-goal-bar__row b { font-weight: 600; }
 .wm-progress { height: 8px; border-radius: 4px; background: var(--wm-sage-soft, #dde8d0); overflow: hidden; }
 .wm-progress i { display: block; height: 100%; border-radius: 4px; background: var(--wm-sage, #a9bf92); }
+/* 목표 게이지: 초록 → 노랑 → 빨강 띠, 지금 위치 점, 목표 눈금(띠의 80% 지점) */
+.wm-gauge { position: relative; padding: 4px 0 22px; }
+.wm-gauge__track { position: relative; height: 12px; border-radius: 6px; } /* 띠 색은 GoalGauge.tsx 가 직접 가진다 */
+.wm-gauge__dot { position: absolute; top: 50%; width: 18px; height: 18px; box-sizing: border-box; border-radius: 50%; background: #fff; border: 3px solid #3f6b49; box-shadow: 0 1px 3px rgba(0,0,0,.18); transform: translate(-50%, -50%); }
+.wm-gauge__track::after { content: ''; position: absolute; left: 80%; top: -3px; bottom: -3px; width: 2px; border-radius: 1px; background: #6b7a68; }
+.wm-gauge__goal { position: absolute; bottom: 0; transform: translateX(-50%); font: 400 0.6875rem/1 var(--v3-font); color: var(--wm-sub, #7b8270); }
+/* 오늘의 냉방비 가이드 카드 */
+.wm-cg__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
+.wm-cg__head .wm-sec__title { margin: 0; }
+.wm-cg__pill { padding: 3px 10px; border-radius: 999px; background: #dcebd9; color: #4d7a50; font: 500 0.75rem/1.4 var(--v3-font); white-space: nowrap; }
+.wm-cg__panel { padding: 16px 16px 6px; border-radius: 16px; background: #e8f1e5; }
+.wm-cg__lab { margin: 0 0 4px; font: 600 0.875rem/1.4 var(--v3-font); }
+.wm-cg__big { margin: 0 0 6px; font: 700 1.25rem/1.4 var(--v3-font); letter-spacing: -0.01em; color: #2f5d3a; text-wrap: balance; }
+.wm-cg__sub { margin: 0; font: 400 0.75rem/1.5 var(--v3-font); color: var(--wm-sub, #7b8270); }
+.wm-cg__rule { margin: 14px 0 12px; border: 0; border-top: 1px solid #cfdccb; }
+.wm-cg__row { display: flex; justify-content: space-between; align-items: baseline; margin: 0 0 8px; font: 400 0.8125rem/1.4 var(--v3-font); color: var(--wm-sub, #7b8270); }
+.wm-cg__row b { font-weight: 600; font-size: 0.875rem; color: #2b3a2f; font-variant-numeric: tabular-nums; }
+.wm-cg__foot.wm-cg__foot--note { display: block; margin-bottom: 2px; }
+.wm-cg__foot { display: flex; justify-content: space-between; gap: 8px; margin: 10px 2px 8px; font: 400 0.75rem/1.4 var(--v3-font); color: var(--wm-sub, #7b8270); }
 .wm-line { margin: 0 0 8px; font: 400 0.9375rem/1.6 var(--v3-font); }
 .wm-sec__title .wm-tag { margin-left: 8px; }
 .wm-vbars { display: flex; align-items: flex-end; gap: 12px; height: 150px; margin: 16px 0 0; padding: 0; }

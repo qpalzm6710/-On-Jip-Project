@@ -25,6 +25,13 @@ export function hoursPerDayRange(v: number): string {
   return lo === hi ? `${lo}시간` : `${lo}~${hi}시간`;
 }
 
+/** 시연(데모)에서만 쓰는 예시 계획: 화면 모양용이며 실제 계산이 아니다. */
+export const SAMPLE_PLAN: TariffPlanOut = { tariff_source: 'sample', tariff_effective_from: '2026-06-01', period_start: '2026-11-01', period_end: '2026-11-30', period_basis: 'calendar_month', prorated: false, contract_type: 'low_voltage', contract_basis: 'assumed', discount_won: 0, last_usage_kwh: 300, last_usage_basis: 'from_bill', budget_won: 50000, budget_kwh: 346, budget_too_low: false, delta_kwh: 46.2, delta_cooling_hours: 70, delta_cooling_hours_per_day: 2.3 };
+
+/** 홈 한 줄 안내에 쓸 수 있는가: 목표 안에서 남는(또는 줄일) 하루 냉방 시간이 계산된 경우만. */
+export const hasCoolingMargin = (plan: TariffPlanOut | undefined): plan is TariffPlanOut & { delta_cooling_hours_per_day: number } =>
+  hasPlan(plan) && !plan.budget_too_low && plan.delta_cooling_hours_per_day != null;
+
 /** 보여 줄 값이 있는가. 목표가 없으면 그릴 것이 없다. */
 export const hasPlan = (plan: TariffPlanOut | undefined): plan is TariffPlanOut => !!plan && plan.budget_won != null;
 
