@@ -535,7 +535,7 @@ html[data-skin='mono'] .wm-hero:has(> .wm-seq) > .wm-sumsum--side iframe { width
 html[data-skin='mono'] .wm-hero:has(> .wm-seq) { grid-auto-flow: row dense; }
 html[data-skin='mono'] .wm-hero:has(> .wm-seq) > .wm-sumsum--side { order: 4; grid-column: 2; grid-row: span 2; align-self: end; margin: 10px 0 0; }
 html[data-skin='mono'] .wm-hero:has(> .wm-seq) > .wm-temp { order: 5; grid-column: 1; align-self: start; }
-html[data-skin='mono'] .wm-hero:has(> .wm-seq) > .wm-seq { grid-column: 1; align-self: start; }
+html[data-skin='mono'] .wm-hero:has(> .wm-seq) > .wm-seq { grid-column: 1; align-self: start; padding-top: 28px; }
 .wm-seq__t { margin: 0; font: 600 0.8125rem/1.3 var(--v3-font); color: var(--v3-text-sub); }
 .wm-seq ol { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
 .wm-seq li { display: flex; align-items: baseline; gap: 8px; }
