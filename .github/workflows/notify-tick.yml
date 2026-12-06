@@ -1,5 +1,7 @@
 # 알림 tick (DECISIONS D-031). 15분마다 배포된 서버의 /api/v1/internal/tick 을 부른다.
 # Vercel Hobby의 cron은 하루 1회뿐이라 스케줄러를 밖에 둔다.
+# 2026-12-06(D-092): vercel.json 에 15분 간격 예약(Vercel Schedules)을 더했다. 그 예약이 도는 것을 확인했다면
+# 아래 Secret 은 넣지 않는다(같은 tick 을 두 곳에서 부르게 된다). 이 워크플로는 대신 쓸 길로 남겨 둔다.
 #
 # 저장소 Settings → Secrets and variables → Actions 에 아래 Secret을 넣는다. 없는 쪽은 건너뛴다.
 #   ONJIP_LIVE_URL / ONJIP_LIVE_TICK_SECRET   (예: https://<live 배포 주소>, 그 배포의 TICK_SECRET)

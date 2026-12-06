@@ -91,9 +91,13 @@ VAPID 세 값이 모두 없으면 알림 기능만 꺼진 채로 정상 동작�
    그다음 휴대전화에서 '우리 집 → 알림 → 알림 켜기 → 시험 알림 보내기'.
    아이폰은 Safari 공유 버튼의 "홈 화면에 추가"로 설치한 뒤 그 아이콘으로 열어야 켤 수 있다.
 
-6. (D-087) Vercel cron: 각 Vercel 프로젝트에 `CRON_SECRET` 을 **`TICK_SECRET` 과 같은 값**으로 넣는다.
-   `vercel.json` 의 cron 이 하루 한 번(한국 시간 08시대) `/api/v1/internal/tick` 을 GET 으로 부르고, 이 값을 `Authorization: Bearer` 로 보낸다.
-   넣지 않으면 cron 호출은 404로 끝난다(해는 없다). 옷차림 아침 알림은 이 호출만으로도 간다.
+6. (D-087, D-092) Vercel 예약: 각 Vercel 프로젝트에 `CRON_SECRET` 을 **`TICK_SECRET` 과 같은 값**으로 넣고 다시 배포한다.
+   `vercel.json` 에 예약이 두 개 있다. 둘 다 `/api/v1/internal/tick` 을 GET 으로 부르고, 이 값을 `Authorization: Bearer` 로 보낸다.
+   - `crons`: 하루 한 번, 한국 시간 08시대. 옷차림 아침 알림은 이 호출만으로도 간다.
+   - `schedules`(Vercel Schedules, 베타): 15분 간격, 한국 시간 09시~다음 날 07:45. 권고·생활·저녁 예고 알림에 필요하다.
+   넣지 않으면 두 호출 모두 404로 끝난다(해는 없다).
+   확인: 배포 뒤 Vercel 프로젝트 화면에서 두 예약이 보이는지, 실행 기록의 응답이 200인지 본다. 15분 예약이 보이지 않거나 돌지 않으면 4·5번(GitHub Actions)으로 대신한다.
+   **Vercel 15분 예약이 도는 것을 확인했다면 4번의 GitHub Secret 은 넣지 않는다.** 같은 tick 을 두 곳에서 부르게 된다.
    2026-12-06 확인: 4번의 GitHub Secret 이 비어 있어 `notify-tick` 이 매번 건너뛰고 있었다.
 
 tick은 팀 접근 비밀번호(LIVE_ACCESS_PASSWORD)가 켜져 있어도 `X-Tick-Secret`(또는 Vercel cron 의 Bearer)만으로 호출된다.

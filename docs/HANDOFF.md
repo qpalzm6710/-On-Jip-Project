@@ -8,19 +8,25 @@
 
 ## 0-4. 2026-12-06 프론트 요청서 반영 (브랜치 `feature/sion-backend-requests`)
 
-`frontend-seoyoung`(PR #38)을 `main` 과 합치고 `docs/backend-requests_2026-12-05.md` 의 A1·A2·B1 과 '오늘 써도 되는 전기요금'을 넣었다. 결정은 D-087~D-089.
+`frontend-seoyoung`(PR #38)을 `main` 과 합치고 `docs/backend-requests_2026-12-05.md` 의 A1·A2·B1·B2·C1·C2·C3·D 와 '오늘 써도 되는 전기요금'을 넣었다. 결정은 D-087~D-092.
 
 - **배포 전에 DB를 0020으로 올린다.** `uv run python scripts/migrate.py` → `0019 -> 0020`
   (`accounts.tour_seen_at`, `households.bill_so_far_won`·`bill_so_far_on` 열 추가, 기존 자료는 그대로). 안 올리면 모든 API가 503이다.
 - **예약 알림이 운영에서 돌지 않고 있었다(D-087).** GitHub Secret `ONJIP_LIVE_URL`·`ONJIP_LIVE_TICK_SECRET` 이 비어 있고, 예약 실행도 하루 1~3번뿐이다.
-  해야 할 일: (1) Vercel 운영 프로젝트에 `TICK_SECRET`·VAPID 키가 있는지 확인, (2) `CRON_SECRET` 을 `TICK_SECRET` 과 같은 값으로 추가(하루 한 번 08시대 호출 → 옷차림 알림),
-  (3) GitHub Secret 을 넣고 `notify-tick` 을 수동 실행해 `HTTP 200` 확인, (4) 권고·생활 알림용 15분 간격 스케줄러 결정(미정). 절차는 `docs/deploy/env.md`.
+  해야 할 일: (1) Vercel 운영 프로젝트에 `TICK_SECRET`·VAPID 키가 있는지 확인, (2) `CRON_SECRET` 을 `TICK_SECRET` 과 같은 값으로 추가한 뒤 다시 배포,
+  (3) 배포 뒤 Vercel 프로젝트 화면에서 예약 두 개(하루 한 번 `crons`, 15분 간격 `schedules`)가 보이고 실행 기록이 200으로 남는지 확인. 절차는 `docs/deploy/env.md`.
+  15분 예약은 Vercel Schedules(베타)다. 돌지 않으면 옷차림 알림만 08시대에 가고 권고·생활 알림은 가지 않는다(D-092). 그때는 GitHub Secret 을 넣어 `notify-tick` 을 쓴다.
 - 옷차림 알림 문구는 F-013 4.1절 확정본과 같다. 서버와 화면이 같은 사례 파일로 시험한다.
 - 가이드를 봤는지는 계정에 남는다(`tour_seen_at`). 로그인 유지를 끄면 세션 쿠키다(D-088).
 - 절약 모드 홈에 '오늘 써도 되는 전기요금'이 생겼다. 쓴 요금은 사용자가 입력한 값만 쓴다(D-089).
-- 요청서에서 하지 않은 것: A3(예상 요금: 서버가 쓴 금액을 모른다, D-089가 대안), B2(시간대별 행동 일정), C1·C3(기준값 문서화), D(확인 항목). B3는 D-083에서 이미 경기도 전체로 넓혔다.
-- 시험(2026-12-06, Linux): 서버 `uv run pytest` 978건, 화면 vitest 409건, ruff·eslint·타입 검사 통과.
-- **확인하지 못한 것:** 운영에서 실제 푸시 도착, Vercel cron 이 실제로 도는지(배포 뒤 Vercel 의 Cron Jobs 화면에서 확인), PostgreSQL 에서의 0020 적용, 실제 브라우저에서 세션 쿠키가 닫을 때 사라지는지.
+- 홈의 '이어서 할 행동'은 서버가 낸다(`GET /home` 의 `timeline`, D-090). 환기 시각은 저녁 예고 알림과 같은 함수로 찾는다. 화면은 조건을 다시 계산하지 않는다.
+- 오전·오후·저녁 경계 5·12·18시는 `config/rules_v0.yaml` 의 `indoor_estimate.day_periods` 에 있다. 26·28℃ 경계의 근거와 "26℃ 이하가 안전"이라고 말하지 않는 이유는 D-091.
+- 예시 투어는 모든 단계에 "예시 화면이에요"를 붙인다. 최상층 여부는 `is_top_floor` 그대로다(D-092).
+- 요청서에서 하지 않은 것: A3(예상 요금: 서버가 쓴 금액을 모른다, D-089가 대안), B2 의 '열기 차단 시각'(엔진에 그런 규칙이 없다, D-090). B3는 D-083에서 이미 경기도 전체로 넓혔다.
+- 시험(2026-12-06, Linux): 서버 `uv run pytest` 988건, 화면 vitest 411건, ruff·eslint·타입 검사·빌드 통과.
+- 직접 확인한 것(2026-12-06, 로컬 PostgreSQL 16 + 실제 서버 + Chromium): 0020 적용과 되돌리기, 로그인 유지를 끈 로그인의 세션 쿠키(브라우저를 다시 띄우면 401),
+  다른 기기에서 가이드가 다시 뜨지 않음, '오늘 써도 되는 전기요금' 표시, tick 의 GET + Bearer 호출. 상세는 D-092.
+- **확인하지 못한 것:** 운영에서 실제 푸시 도착, 운영 Vercel 의 `TICK_SECRET`·VAPID 키 유무, Vercel 의 cron·schedule 이 운영에서 실제로 도는지.
 
 ## 0-3. 2026-12-03 옷차림 아침 알림·비밀번호 규칙 (브랜치 `feature/sion-outfit-notify`)
 
