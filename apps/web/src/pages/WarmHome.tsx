@@ -24,6 +24,7 @@ import { reasonOf } from '../onjip/reason';
 import { Sumsum } from '../onjip/Sumsum';
 import { outfitAdvice } from '../onjip/outfit';
 import { closetOn, untold } from '../onjip/closet/store';
+import { DemoDay, useDemoDay, type DemoDayState } from '../onjip/DemoDay';
 import { useCloset } from '../onjip/closet/useCloset';
 import { sumsumFor } from '../onjip/sumsumKind';
 import { readLocal } from '../onjip/store';
@@ -43,6 +44,7 @@ const dateLine = (iso: string) => new Intl.DateTimeFormat('ko-KR', { timeZone: K
 
 export function WarmHome({ meta, onError }: { meta: MetaOut; onError: (e: unknown) => void }) {
   const { home, error, loading, refresh } = useHome(onError);
+  const day = useDemoDay(meta, refresh, onError); // D-094: 권고가 바뀌면 WarmView 가 새로 그려지므로 여기서 들고 있는다
   if (!home) return <div className="v3-page has-nav warm">
     <ModePill mode={meta.mode}/>
     <main id="main" tabIndex={-1} className="home__main warm__main">
@@ -51,10 +53,10 @@ export function WarmHome({ meta, onError }: { meta: MetaOut; onError: (e: unknow
     </main>
     <BottomNav current="home"/>
   </div>;
-  return <WarmView key={home.recommendation.recommendation_id} home={home} error={error} loading={loading} refresh={refresh} onError={onError}/>;
+  return <WarmView key={home.recommendation.recommendation_id} home={home} day={day} error={error} loading={loading} refresh={refresh} onError={onError}/>;
 }
 
-function WarmView({ home, error, loading, refresh, onError }: { home: HomeResponse; error: string; loading: boolean; refresh: () => Promise<void>; onError: (e: unknown) => void }) {
+function WarmView({ home, day, error, loading, refresh, onError }: { home: HomeResponse; day: DemoDayState; error: string; loading: boolean; refresh: () => Promise<void>; onError: (e: unknown) => void }) {
   const w = oj.warm, h = oj.home;
   const push = usePush();
   const [pushOpen, setPushOpen] = useState(false);
@@ -97,6 +99,8 @@ function WarmView({ home, error, loading, refresh, onError }: { home: HomeRespon
         <span className="wm-logo"><Logo size="sm"/></span>
         <span className="wm-date">{dateLine(home.generated_at)}{dong ? ` · ${dong}` : ''}</span>
       </header>
+
+      <DemoDay day={day} current={home.demo_scenario ?? null} pushStatus={push.status} onPush={() => setPushOpen(true)}/>
 
       {error && <DataStatus kind="stale" title={ko.common.serverError} text={error}><Button variant="secondary" disabled={loading} onClick={() => void refresh()}>{ko.common.retry}</Button></DataStatus>}
 

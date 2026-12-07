@@ -1,4 +1,5 @@
 // 시온 재설계 화면 문구. 전부 "팀 검토 대상"이다. 개인정보 문구는 초안이며 법적으로 확정된 문구가 아니다.
+import type { DemoScenario } from '../contracts';
 export const oj = {
   slogan: '우리 집의 쾌적한 순간을 찾다.',
   startSub: ['날씨와 우리 집 정보를 바탕으로', '환기, 열기 차단, 냉방 행동을 안내해요.'],
@@ -342,6 +343,25 @@ export const oj = {
     feelKept: '내 응답은 기록으로 쌓여요.', seeRecord: '기록 보기',
     modeSaving: '절약 모드', modeComfort: '일반 모드', goalIs: (v: string) => `이번 달 목표 ${v}`, goalNone: '목표 정하기', goalHidden: '모드 바꾸기',
     updated: (t: string) => `마지막 갱신 ${t}`, updatedUnknown: '갱신 시각을 알 수 없어요', more: '더보기', less: '접기',
+  },
+  // D-094 여름 하루 체험(시연 서버의 홈에만 나온다). 장면의 값은 서버의 시연 장면(providers/fixtures.py)이 정하고, 여기 문구는 그 장면의 이름표다.
+  demoDay: {
+    title: '여름 하루 체험', tag: '시연 데이터',
+    lead: '여름날 하루를 장면으로 넘겨 볼 수 있어요.\n누르면 안내가 바뀌고, 몇 초 뒤 알림이 와요.',
+    steps: [
+      { id: 'ventilate_ok', when: '아침', what: '바깥이 선선해요' },
+      { id: 'block_heat', when: '한낮', what: '바깥이 뜨거워요' },
+      { id: 'cooling_required', when: '오후', what: '집 안이 더워요' },
+      { id: 'heat_guardrail', when: '폭염', what: '집 안이 위험해요' },
+      { id: 'rain_block', when: '저녁', what: '비가 와요' },
+      { id: 'estimate_night', when: '밤', what: '온도를 안 쟀어요' },
+    ] as { id: DemoScenario; when: string; what: string }[],
+    clockNote: '날짜와 시각은 바뀌지 않아요. 날씨와 집 안 온도만 장면의 예시 값으로 바뀌어요.',
+    changing: '장면을 바꾸고 있어요.', waiting: '안내가 바뀌었어요. 곧 알림을 보내요.',
+    sent: '알림을 보냈어요. 알림창을 확인해 보세요.', already: '이 안내는 이미 알림으로 보냈어요. 같은 안내는 한 번만 알려요.',
+    none: '이 장면은 알림을 보내지 않아요.', failed: '알림을 보내지 못했어요. 장면을 다시 눌러 주세요.',
+    previewLabel: '알림 미리보기', previewWhy: '이 기기에는 알림이 가지 않아 화면에 대신 보여 드려요.',
+    appName: '시온', turnOn: '이 기기에서 알림 켜기', howTo: '알림 받는 방법 보기',
   },
   // 오늘 옷차림(참고용). 기상청 예보(기온·바람·강수)로 어림한 안내이고, 몇 도에 어떤 옷인지는 시온이 정한 가정값이다.
   outfit: {

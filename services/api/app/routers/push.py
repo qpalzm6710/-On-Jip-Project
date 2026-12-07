@@ -7,6 +7,7 @@
 """
 
 import hmac
+import json
 import logging
 import time
 from collections import Counter
@@ -36,7 +37,7 @@ from app.domain.api import (
     PushTestOut,
     PushUnsubscribeIn,
 )
-from app.domain.enums import EnvKey, Mode, Quality
+from app.domain.enums import EnvKey, Mode, Outcome, Quality
 from app.routers.access import TICK_PATH
 from app.routers.deps import current_household, fail, get_db, utc
 from app.routers.home import (
@@ -657,6 +658,101 @@ async def _check_living(state, db, household, resolved, now, sent_today, config)
         )
     )
     return "living"
+
+
+# 기록의 reason. 고정 시각 설정(DEMO_NOW)과는 다른 것이다.
+DEMO_INSTANT_REASON = "demo_instant"
+
+
+async def notify_demo_now(state, db, household, now) -> dict:
+    """D-094 시연 전용: 지금 화면에 나온 안내를 tick 을 기다리지 않고 바로 알린다.
+
+    발표장에서 장면을 바꾼 사람이 몇 초 안에 알림을 받게 하려는 것이다. 본인이 방금 고른 장면의
+    알림이므로, tick 의 발송 기준 가운데 시간이 지나야 풀리는 것은 적용하지 않는다
+    (첫 tick 은 기준점만 잡기, 방해 금지 시간, 하루 상한, 되풀이 간격, 반응 없을 때 줄이기).
+    그대로 두는 것:
+      · 알릴 수 있는 행동(notify_actions)의 권고만 알린다. 문구는 tick 과 같은 함수로 만든다.
+      · 권고가 알릴 행동이 아니고 추정으로 집 안이 더울 수 있으면 '온도 재기 요청'을 알린다(D-063).
+      · 가구가 행동 권고 알림을 껐으면 안전 알림 말고는 보내지 않는다(D-052).
+      · 같은 안내는 한 번만 보낸다.
+    보낸 알림은 tick 과 같은 기록으로 남겨 기준점을 옮긴다.
+    다음 tick 이 같은 안내를 또 보내지 않는다.
+    기기에 전달하지 못했어도(알림을 켜지 않은 기기) 문구는 돌려준다.
+    화면이 그 문구를 '알림 미리보기'로 쓴다.
+
+    demo 라우터에서만 부른다(main.py 가 demo 모드에서만 붙인다). live 에는 이 길이 없다.
+    """
+    config = state.notify_config
+    demo = state.settings.app_mode == Mode.DEMO
+    resolved = await resolve_recommendation(state, db, household, now)
+    recommendation = resolved.recommendation
+    safety = any(code in config.safety_reason_codes for code in recommendation.reason_codes)
+    actionable = (
+        recommendation.outcome == Outcome.ADVICE
+        and recommendation.action_code in config.notify_actions
+    )
+    if actionable:
+        kind = "safety" if safety else "sent"
+        action_code, recommendation_id = recommendation.action_code, recommendation.id
+        payload = notify.build_payload(
+            recommendation,
+            demo=demo,
+            ask_feeling=config.feedback_actions
+            and not safety
+            and not _felt_today(db, household, now),
+        )
+    elif measure_suggested(state, resolved, now):
+        # 화면에 나온 권고(온도 확인)에 묶어 기록한다. 같은 장면에서 두 번 보내지 않기 위해서다.
+        kind, action_code, recommendation_id = "measure", notify.MEASURE_ACTION, recommendation.id
+        payload = notify.build_measure_payload(demo=demo)
+    else:
+        return {"kind": "none"}
+    text = json.loads(payload)
+    out = {
+        "kind": "recommendation" if kind == "sent" else kind,
+        "title": text["title"],
+        "body": text["body"],
+    }
+    # 시각이 아니라 권고로 가린다. 시연 시각을 고정한 서버(DEMO_NOW)에서도 같게 움직인다.
+    already = db.scalar(
+        select(NotificationEvent.id)
+        .where(
+            NotificationEvent.household_id == household.id,
+            NotificationEvent.mode == household.mode,
+            NotificationEvent.recommendation_id == recommendation_id,
+            NotificationEvent.kind == kind,
+        )
+        .limit(1)
+    )
+    if already:
+        return {**out, "already_sent": True}
+    if kind != "safety" and not notify.household_prefs(household).recommendation:
+        return out
+    if not push_enabled(state.settings):
+        return out
+    delivered = await _deliver(state, db, household, payload)
+    if delivered:
+        created_at = now
+        # 가장 최근 행이 tick 의 기준점이다. 같은 시각이면 순서가 흔들리므로 1마이크로초 뒤로 둔다.
+        baseline = _latest_event(db, household, *RECOMMENDATION_KINDS)
+        if baseline is not None and utc(baseline.created_at) >= created_at:
+            created_at = utc(baseline.created_at) + timedelta(microseconds=1)
+        db.add(
+            NotificationEvent(
+                id=str(uuid4()),
+                household_id=household.id,
+                mode=household.mode,
+                recommendation_id=recommendation_id,
+                action_code=action_code,
+                kind=kind,
+                reason=DEMO_INSTANT_REASON,
+                delivered=delivered,
+                notify_version=config.notify_version,
+                created_at=created_at,
+            )
+        )
+    db.commit()  # 전달하면서 지운 '없어진 구독'도 함께 반영한다
+    return {**out, "delivered": delivered}
 
 
 async def run_tick(state, now):

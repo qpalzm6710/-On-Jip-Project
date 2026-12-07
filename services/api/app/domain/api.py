@@ -892,6 +892,23 @@ class DemoScenarioSelect(BaseModel):
     scenario: DemoScenario
 
 
+class DemoNotifyOut(BaseModel):
+    """D-094: 시연 장면의 알림을 기다리지 않고 바로 보낸 결과. demo 전용.
+
+    title·body 는 기기로 보낸(또는 보냈을) 알림 문구 그대로다. 알림을 켜지 않은 기기에서는
+    화면이 이 문구를 '알림 미리보기'로 보여 준다.
+    """
+
+    # recommendation: 지금 할 일 / safety: [4단계] 안전 / measure: 온도 재기 요청
+    # none: 알릴 것이 없음
+    kind: Literal["recommendation", "safety", "measure", "none"]
+    title: str | None = None
+    body: str | None = None
+    delivered: int = 0  # 이번 호출로 전달에 성공한 기기 수
+    # 같은 안내를 이미 보냈다(다시 보내지 않았다).
+    already_sent: bool = False
+
+
 # ---------- web push (D-031) ----------
 
 
