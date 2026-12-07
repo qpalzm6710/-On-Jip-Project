@@ -2,7 +2,7 @@
 // 값은 전부 mode=demo, source=demo이며 화면 확인용이다. 운영 빌드에는 포함되지 않는다(api.ts 참고).
 import { GYEONGGI_DONGS } from './mockRegions';
 import { ApiError, sampleApi } from './api';
-import type { PreferencesOut, PreferencesPatch, AccountOut, ConsentDocument, ConsentIn, ConsentOut, ActionCode, ActionIn, ActionOut, AdminCodeIssued, AdminCodeList, AdminRecentRecords, AdminSummary, ComfortIn, ComfortOut, DemoScenario, DemoScenarioInfo, EnvKey, EnvValueOut, HistoryItem, HomeResponse, HouseholdIn, HouseholdOut, IndoorIn, IndoorOut, LivingCardDoneOut, MetaOut, PushConfigOut, RegionOut, SunlightOut, BenefitsOut, ReportOut } from './contracts';
+import type { PreferencesOut, PreferencesPatch, AccountOut, ConsentDocument, ConsentIn, ConsentOut, ActionCode, ActionIn, ActionOut, AdminCodeIssued, AdminCodeList, AdminRecentRecords, AdminSummary, ComfortIn, ComfortOut, DemoNotifyOut, DemoScenario, DemoScenarioInfo, EnvKey, EnvValueOut, HistoryItem, HomeResponse, HouseholdIn, HouseholdOut, IndoorIn, IndoorOut, LivingCardDoneOut, MetaOut, PushConfigOut, RegionOut, SunlightOut, BenefitsOut, ReportOut } from './contracts';
 
 // 공유 미리보기의 시연 재생이 '지금'을 8월로 고정할 때 쓴다. 정하지 않으면 실제 시각이다(개발용 모의 자료라 운영에는 없다).
 let clockOverride: Date | null = null;
@@ -257,6 +257,8 @@ export async function mockRequest(path: string, method: string, body?: unknown):
   if (route.endsWith('/push/config')) return { enabled: false, public_key: null, subscription_count: 0, daily_cap: 4, quiet_enabled: mockPrefs.quiet.enabled, quiet_start: mockPrefs.quiet.start, quiet_end: mockPrefs.quiet.end } satisfies PushConfigOut;
   if (route.endsWith('/demo/scenarios')) return scenarios();
   if (route.endsWith('/demo/scenario') && method === 'PUT') { applyScenario((body as { scenario: DemoScenario }).scenario); recommendation(); return scenarios(); }
+  // [D-094] 모의 서버는 알림을 보내지 않는다. 지금 권고의 문구만 돌려주고, 화면이 '알림 미리보기'로 보여 준다.
+  if (route.endsWith('/demo/notify') && method === 'POST') return { kind: 'recommendation', title: `[시연] ${home.recommendation.title}`, body: home.recommendation.message, delivered: 0, already_sent: false } satisfies DemoNotifyOut;
   if (route.endsWith('/indoor-observations') && method === 'POST') { home.indoor = { observation_id: `mock-indoor-${events.length}`, temperature_c: (body as IndoorIn).temperature_c, humidity_pct: (body as IndoorIn).humidity_pct ?? null, stickiness: (body as IndoorIn).stickiness ?? null, source: (body as IndoorIn).method === 'display' ? 'display' : 'manual', observed_at: stamp(), entered_at: stamp(), quality: 'valid' }; events.unshift({ type: 'indoor', id: home.indoor.observation_id!, occurred_at: stamp(), temperature_c: home.indoor.temperature_c }); recommendation(); return structuredClone(home.indoor); }
   if (route.endsWith('/actions') && method === 'POST') {
     const input = body as ActionIn; const existing = stored.get(input.idempotency_key); if (existing) return { ...existing, duplicate: true };

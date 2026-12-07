@@ -9,11 +9,18 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 
 from app.db.models import Household
-from app.domain.api import DemoScenarioInfo, DemoScenarioList, DemoScenarioSelect, ErrorResponse
+from app.domain.api import (
+    DemoNotifyOut,
+    DemoScenarioInfo,
+    DemoScenarioList,
+    DemoScenarioSelect,
+    ErrorResponse,
+)
 from app.domain.enums import Mode
 from app.providers.fixtures import list_scenarios as scenario_definitions
 from app.providers.fixtures import stored_scenario
 from app.routers.deps import current_household, get_db, get_settings_dep
+from app.routers.push import notify_demo_now
 from app.settings import Settings
 
 # Preserve the fixed public handler signatures. An async yield dependency scopes this
@@ -72,3 +79,17 @@ def select_scenario(body: DemoScenarioSelect, request: Request):
     db.add(household)
     db.commit()
     return list_scenarios()
+
+
+@router.post("/notify", response_model=DemoNotifyOut, responses={401: {"model": ErrorResponse}})
+async def notify_now(
+    request: Request,
+    household: Annotated[Household, Depends(current_household)],
+    db: Annotated[Session, Depends(get_db)],
+):
+    """D-094: 지금 장면의 안내를 세션 가구의 기기로 바로 알린다(예약 실행을 기다리지 않는다).
+
+    홈의 '여름 하루 체험'에서 장면을 바꾼 뒤 화면이 부른다. 보낸 문구를 그대로 돌려준다.
+    """
+    state = request.app.state
+    return await notify_demo_now(state, db, household, state.now())

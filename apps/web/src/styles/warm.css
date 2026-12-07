@@ -269,3 +269,22 @@ html[data-theme='warm'] .bottom-nav { padding-left: 8px; padding-right: 8px; jus
 .gx__cal i { width: 7px; height: 7px; border-radius: 50%; background: #4b6b3f; }
 .gx__bar { height: 8px; border-radius: 4px; background: #dde8d0; overflow: hidden; }
 .gx__bar i { display: block; height: 100%; background: #a9bf92; }
+
+/* D-094 여름 하루 체험(시연 서버의 홈). 장면 여섯 개를 3×2 로 놓고, 지금 장면만 진하게 칠한다. */
+.wm-day__lead { margin: 4px 0 12px; }
+.wm-day__steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+.wm-day__step { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; height: 100%; min-height: 60px; padding: 9px 10px; border: 1px solid var(--wm-line, #e6e9d6); border-radius: 14px; background: var(--wm-sage-soft, #eef2e4); color: var(--wm-ink, #2b3326); text-align: left; cursor: pointer; }
+.wm-day__step span { font: 400 0.75rem/1.4 var(--v3-font); color: var(--wm-sub, #7b8270); }
+.wm-day__step b { font: 600 0.8125rem/1.35 var(--v3-font); word-break: keep-all; }
+.wm-day__step[aria-pressed='true'] { border-color: transparent; background: var(--wm-ink, #2b3326); color: var(--mn-on, #ffffff); }
+.wm-day__step[aria-pressed='true'] span { color: inherit; opacity: 0.8; }
+.wm-day__step:disabled { opacity: 0.6; cursor: default; }
+.wm-day__line { margin-top: 12px; font: 500 0.8125rem/1.6 var(--v3-font); color: var(--wm-ink, #2b3326); }
+.wm-day__sent { margin-top: 2px; font: 700 0.875rem/1.5 var(--v3-font); word-break: keep-all; }
+.wm-day__preview { margin-top: 12px; }
+.wm-day__k { font: 500 0.75rem/1.4 var(--v3-font); color: var(--wm-sub, #7b8270); }
+.wm-day__noti { margin-top: 6px; padding: 12px 14px; border: 1px solid var(--wm-line, #e6e9d6); border-radius: 16px; background: var(--wm-bg, #f6f4ea); }
+.wm-day__noti span { display: block; font: 400 0.75rem/1.4 var(--v3-font); color: var(--wm-sub, #7b8270); }
+.wm-day__noti b { display: block; margin-top: 2px; font: 700 0.9375rem/1.4 var(--v3-font); word-break: keep-all; }
+.wm-day__noti p { margin-top: 2px; font: 400 0.8125rem/1.55 var(--v3-font); word-break: keep-all; }
+.wm-day__clock { margin-top: 12px; }

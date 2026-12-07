@@ -254,6 +254,14 @@ export type ConsentOut = {
 
 export type DataStatus = "ok" | "partial" | "insufficient";
 
+export type DemoNotifyOut = {
+  kind: "recommendation" | "safety" | "measure" | "none";
+  title?: string | null;
+  body?: string | null;
+  delivered?: number;
+  already_sent?: boolean;
+};
+
 export type DemoScenario = "ventilate_ok" | "block_heat" | "cooling_required" | "heat_guardrail" | "rain_block" | "dust_block" | "heat_alert" | "cold_alert" | "no_indoor" | "laundry_ok" | "laundry_rain" | "tropical_night" | "night_vent_later" | "humid_day" | "winter_condensation" | "estimate_night";
 
 export type DemoScenarioInfo = {
