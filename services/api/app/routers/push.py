@@ -28,6 +28,7 @@ from app.db.models import (
     LivingCardEvent,
     NotificationEvent,
     PushSubscription,
+    RecommendationRow,
 )
 from app.domain.api import (
     ErrorResponse,
@@ -287,6 +288,27 @@ def _felt_today(db, household, now) -> bool:
     )
 
 
+def _was_safety(db, event, config) -> bool:
+    """기준점이 된 권고가 안전 단계였는가(D-095).
+
+    안전 알림으로 보낸 행이면 그렇다. 보내지 않고 기준점만 옮긴 행(처음 봄, 이미 답함)은
+    그 행이 가리키는 권고의 사유 코드로 본다. 권고를 저장하지 않은 행은 알 수 없으므로
+    아니라고 본다(가구가 앱에서 그 권고를 본 적이 없다).
+    """
+    if event is None:
+        return False
+    if event.kind == "safety":
+        return True
+    if event.recommendation_id is None:
+        return False
+    codes = db.scalar(
+        select(RecommendationRow.reason_codes).where(
+            RecommendationRow.id == event.recommendation_id
+        )
+    )
+    return any(code in config.safety_reason_codes for code in codes or ())
+
+
 async def _check_household(state, db, household, now):
     """한 가구를 살펴 필요하면 알린다. 결과 사유(집계용 문자열)를 돌려준다."""
     config = state.notify_config
@@ -350,6 +372,7 @@ async def _check_household(state, db, household, now):
         prefs=notify.household_prefs(household),
         backoff_hold=hold,
         last_same_action_sent_at=utc(last_same) if last_same else None,
+        baseline_safety=_was_safety(db, baseline, config),
     )
     delivered = 0
     recommendation_id = recommendation.id if resolved.persisted else None

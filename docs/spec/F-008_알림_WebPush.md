@@ -266,7 +266,7 @@ VAPID 설정이 없으면 `{"checked": 0, "sent": 0, "remaining": 0, "outcomes":
 기준값은 모두 `config/notify_v1.yaml`(`NOTIFY_PATH`)에 있고 코드에 숫자가 없다. 설계 판단이며 시범 운영으로 조정한다.
 
 - BR-1 기준점: 가구의 가장 최근 `sent`·`safety`·`silent` 행의 `action_code`가 '이 가구가 아는 행동'이다. `living` 행은 기준점이 아니다(D-039).
-- BR-2 판단 순서(`notify.decide`): 기준점 없음 → 보내지 않고 기준점만 잡음(`first_seen`). 행동이 같음 → 보내지 않음(`same_action`). `outcome`이 advice가 아니거나 `notify_actions`에 없음 → 조용히 기준점 이동(`not_actionable`). 이미 앱에서 답함 → 조용히 이동(`answered`). 안전 사유 → BR-4. 방해 금지 시간 → 보류(`quiet_hours`). 하루 상한 → 보류(`daily_cap`). 그 밖 → 보냄(`transition`).
+- BR-2 판단 순서(`notify.decide`): 기준점 없음 → 보내지 않고 기준점만 잡음(`first_seen`). 행동이 같음 → 보내지 않음(`same_action`). 다만 지금 권고가 안전 사유를 갖고 기준점의 권고는 안전 단계가 아니었으면 행동이 같아도 다음으로 넘어간다(D-095: [3단계] 냉방 → [4단계] 위험). `outcome`이 advice가 아니거나 `notify_actions`에 없음 → 조용히 기준점 이동(`not_actionable`). 이미 앱에서 답함 → 조용히 이동(`answered`). 안전 사유 → BR-4. 방해 금지 시간 → 보류(`quiet_hours`). 하루 상한 → 보류(`daily_cap`). 그 밖 → 보냄(`transition`).
 - BR-3 보류는 기준점을 옮기지 않는다. 그래야 아침이나 다음 날에도 여전히 달라져 있으면 알린다. 전 기기 전송 실패도 옮기지 않는다(`send_failed`).
 - BR-4 안전 예외: `reason_codes`에 `safety_reason_codes`가 있으면 방해 금지 시간과 하루 상한을 무시한다. 같은 행동을 `safety_repeat_min` 안에는 다시 보내지 않는다(`safety_repeat`). 안전 알림은 하루 상한에 세지 않는다.
 - BR-5 하루 상한: 한국 날짜 0시 이후 `sent`·`living` 건수가 `daily_cap` 이상이면 보내지 않는다. 방해 금지 시간은 `quiet_start`~`quiet_end`(한국 시간, 자정을 넘을 수 있음).
@@ -322,3 +322,4 @@ VAPID 설정이 없으면 `{"checked": 0, "sent": 0, "remaining": 0, "outcomes":
 | --- | --- | --- |
 | 2026-11-15 | 최초 작성 (main 기준 코드에서 작성) | Claude |
 | 2026-11-17 | 담당자 지정 (FE 오서영, BE 이현지), 우선순위 확정 | Claude |
+| 2026-12-07 | D-095: 행동 코드가 같아도 안전 단계로 올라가면 안전 알림을 보낸다(BR-2) | Claude |
