@@ -249,20 +249,28 @@ def decide(
     prefs: HouseholdPrefs | None = None,
     backoff_hold: bool = False,
     last_same_action_sent_at: datetime | None = None,
+    baseline_safety: bool = False,
 ) -> Decision:
-    """이 권고를 지금 알릴지 정한다. 입력은 모두 호출하는 쪽이 DB에서 읽어 넘긴다."""
+    """이 권고를 지금 알릴지 정한다. 입력은 모두 호출하는 쪽이 DB에서 읽어 넘긴다.
+
+    baseline_safety: 기준점이 된 권고가 이미 안전 단계였는가(D-095).
+    """
     prefs = prefs or HouseholdPrefs()
     action = recommendation.action_code
+    safety = any(code in config.safety_reason_codes for code in recommendation.reason_codes)
     if baseline_action is None:
         # 알림을 막 켠 가구다. 방금 앱에서 본 내용을 다시 보내지 않고 기준점만 잡는다.
         return Decision(False, "first_seen", rebase=True)
-    if action == baseline_action:
+    # D-095: 행동 코드가 같아도 안전 단계로 올라간 것은 달라진 것으로 본다.
+    # [3단계] 냉방과 [4단계] 위험은 행동 코드가 같다(냉방기가 없는 집은 둘 다 더위 주의).
+    escalated = safety and not baseline_safety
+    if action == baseline_action and not escalated:
         return Decision(False, "same_action")
     if recommendation.outcome != Outcome.ADVICE or action not in config.notify_actions:
         return Decision(False, "not_actionable", rebase=True)
     if answered:
         return Decision(False, "answered", rebase=True)  # 이미 앱에서 보고 답한 권고다
-    if any(code in config.safety_reason_codes for code in recommendation.reason_codes):
+    if safety:
         if (
             last_safety_sent_at is not None
             and last_safety_action == action

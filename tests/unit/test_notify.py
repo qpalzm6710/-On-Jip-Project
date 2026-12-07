@@ -155,7 +155,40 @@ def test_safety_is_not_repeated_within_the_window_but_is_after_it():
 
 def test_safety_already_known_is_not_resent():
     guard = rec(ActionCode.USE_COOLING, reasons=("HEAT_RISK_GUARDRAIL",))
-    assert decide(guard, baseline_action="USE_COOLING").reason == "same_action"
+    known = decide(guard, baseline_action="USE_COOLING", baseline_safety=True)
+    assert (known.send, known.rebase, known.reason) == (False, False, "same_action")
+
+
+def test_escalation_to_safety_is_sent_even_when_the_action_code_is_the_same():
+    """D-095: [3단계] 냉방 → [4단계] 위험은 행동 코드가 같다. 그래도 안전 알림은 간다."""
+    guard = rec(ActionCode.USE_COOLING, reasons=("HEAT_RISK_GUARDRAIL",))
+    d = decide(
+        guard, baseline_action="USE_COOLING", baseline_safety=False, now=NIGHT, sent_today=99
+    )
+    assert (d.send, d.rebase, d.reason, d.safety) == (True, True, "safety", True)
+    # 냉방기가 없는 집은 두 단계 모두 '더위 주의'다.
+    warn = rec(ActionCode.HEAT_WARNING, reasons=("HEAT_RISK_GUARDRAIL", "COOLING_UNAVAILABLE"))
+    assert decide(warn, baseline_action="HEAT_WARNING").reason == "safety"
+
+
+def test_escalation_still_respects_answered_and_the_safety_repeat_window():
+    guard = rec(ActionCode.USE_COOLING, reasons=("HEAT_RISK_GUARDRAIL",))
+    answered = decide(guard, baseline_action="USE_COOLING", answered=True)
+    assert (answered.send, answered.rebase, answered.reason) == (False, True, "answered")
+    recent = decide(
+        guard,
+        baseline_action="USE_COOLING",
+        last_safety_sent_at=NOON - timedelta(minutes=1),
+        last_safety_action="USE_COOLING",
+    )
+    assert (recent.send, recent.rebase, recent.reason) == (False, False, "safety_repeat")
+
+
+def test_same_action_without_a_safety_reason_is_unchanged_by_the_baseline_level():
+    cooling = rec(ActionCode.USE_COOLING)
+    for baseline_safety in (False, True):  # [4단계] → [3단계]로 내려온 것은 알리지 않는다
+        d = decide(cooling, baseline_action="USE_COOLING", baseline_safety=baseline_safety)
+        assert d.reason == "same_action"
 
 
 def test_payload_is_the_recommendation_text_only():
