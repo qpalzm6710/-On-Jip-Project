@@ -1,4 +1,7 @@
-# 시온(Si°n, 구 온집 On-Jip) 인수인계
+# 시온(Si°N, 구 온집 On-Jip) 인수인계
+
+> **2026-12-27 최종 제출.** 이 문서는 마지막 작업 시점(2026-12-07)의 상태다. 이후 추가 개발 계획은 없다.
+> 아래 "확인하지 못한 것"과 "남은 일"은 해결하지 않은 채로 남아 있다. 최종 결과물은 [`docs/final/`](final)에 있다.
 
 > 저장소: https://github.com/qpalzm6710/-On-Jip-Project
 > 운영 주소: https://onjip-live-nu.vercel.app/start (`-nu` 가 붙는다. `onjip-live.vercel.app` 은 시온 주소가 아니다)
